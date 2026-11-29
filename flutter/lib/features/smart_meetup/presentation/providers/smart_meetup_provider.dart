@@ -213,7 +213,7 @@ class SmartMeetupProvider extends ChangeNotifier {
   Future<bool> updatePreferences(
     String sessionId,
     MeetupPreferences draft, {
-    required bool reset,
+    bool reset = false,
   }) async {
     final current = session;
     if (current == null || current.id != sessionId || !current.canManage) {
@@ -290,8 +290,12 @@ class SmartMeetupProvider extends ChangeNotifier {
         _needsSnapshot = false;
         accepted = true;
         _watchSession();
-        if (preferences.categories == null && preferences.failure == null) {
-          unawaited(preferences.loadCategories());
+        final options = preferences.options;
+        final cityIds = value.preferences.cityIds;
+        if (preferences.failure == null &&
+            (options == null ||
+                (cityIds.isNotEmpty && !options.supportsSelection(cityIds)))) {
+          unawaited(preferences.loadOptions(refresh: options != null));
         }
       },
     );

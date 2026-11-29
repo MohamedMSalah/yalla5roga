@@ -522,6 +522,8 @@ Home and Settings compose `core/widgets/app_page_background.dart` around their s
 
 ## Group Smart Meetup
 
+Group Smart Meetup and Quick Meetup share a preference sheet and search button. The filter-options provider supplies the active governorates and bilingual chip labels. The search button requires an active selection. Catalog results open independently of route readiness, and personal route previews use the existing starting-point and transportation flows.
+
 Planning and results providers lease Smart Meetup subscriptions through the existing `OutingChatSocketClient`. The visible foreground route owns the lease. Acknowledged joins and reconnects reconcile through REST. Providers debounce versioned hints and reject earlier responses by session version and calculation attempt. Result invalidation disables handoff immediately and displays the existing stale banner. Session expiry, access revocation and account changes clear protected state and release the room.
 
 `MeetupResultHandoffModel` carries the source calculation and catalog venues to `CreateOutingProvider`. `SmartMeetupLocationSource` opens the existing Group or Quick Meetup screens from the Location step and returns selected venues to the same route-local form. Stale submit responses open `StaleMeetupResultDialog`, which can refresh results while retaining that form and its request key. The draft serializer round-trips the source alongside selected places.
@@ -534,7 +536,7 @@ Both setup pages open `SmartMeetupResultsPage`. Its route-owned provider binds r
 
 ## Temporary starting-location editor
 
-Group Smart Meetup, Quick Meetup and eligible Outing Details compose `StartingLocationEditor` with a meetup or outing scope. Its route-local provider keeps the effective inputs in memory and binds requests to the current account and account generation. Mutations reload the corresponding meetup readiness and Quick Meetup map. The editor reuses saved-location, bookmark, MapLibre, foreground GPS and transportation controls. Saving a point in My Locations opens the existing named-location form with the point prefilled and requires a separate save. A future route preview can mount the same editor with the outing scope and refresh from its change callback.
+Group Smart Meetup, Quick Meetup and eligible Outing Details compose `StartingLocationEditor` with a meetup or outing scope. Its route-local provider keeps the effective inputs in memory and binds requests to the current account and account generation. Mutations reload the corresponding meetup readiness and Quick Meetup map. The editor reuses saved-location, bookmark, MapLibre, foreground GPS and transportation controls. It submits the current private-routing consent version when the user selects the separate permission. The route preview model renders a localized setup state when this permission is required. Saving a point in My Locations opens the existing named-location form with the point prefilled and requires a separate save. A future route preview can mount the same editor with the outing scope and refresh from its change callback.
 
 Group and Quick Meetup share `MeetupPreferencesBottomSheet` and `MeetupPreferencesSummary`. A route-local `MeetupPreferencesProvider` loads catalog labels for the current account. The sheet holds a temporary copy and sends the complete selection only on Apply. Reset stages defaults locally and uses the reset endpoint when applied directly. The session response refreshes the active chips in the planning/results area, including the current routing-unavailable state.
 
@@ -549,6 +551,8 @@ Discover sends Top Rated and minimum rating criteria through `PlaceFilters`. Rat
 ## Personal route preview
 
 The route-local provider binds requests to the authenticated account and context. Its repository bypasses offline snapshots and the provider drops late responses after request replacement or disposal. The preview reuses the contextual starting-location editor and shared YallaMapView. PersonalRouteMapLayer uses distinct GeoJSON sources for the selected line, alternatives, origin and destination. Sources are reapplied on style load and emptied when the overlay is removed. The preview fits the selected geometry and endpoints, and hands off only the validated destination to the external navigation app.
+
+Computed road previews display the shared OpenStreetMap attribution and ODbL link independently of the basemap style.
 
 
 ## Location requests and departure reminders

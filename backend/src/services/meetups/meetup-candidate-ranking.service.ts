@@ -1,37 +1,6 @@
 import { meetupOptimizationPolicy, type OptimizationPolicy } from "../../config/meetup-optimization-policy.js";
-import { OptimizationPriority, type MeetupPreferences, type TravelFairnessMode } from "../../types/meetups/meetup-preferences.js";
-import {
-  MeetupCandidateFilterService, type MeetupCandidate, type MeetupRoutingEvidence, type RoutedMeetupCandidate,
-} from "./meetup-candidate-filter.service.js";
-
-function metrics(candidate: RoutedMeetupCandidate) {
-  const times = candidate.journeys.map(journey => journey.durationSeconds);
-  const distances = candidate.journeys.map(journey => journey.distanceMeters);
-  const maximum = Math.max(...times);
-  return {
-    candidate,
-    times,
-    maximum,
-    spread: maximum - Math.min(...times),
-    total: times.reduce((sum, seconds) => sum + seconds, 0),
-    distance: distances.every(distance => distance !== null && Number.isFinite(distance) && distance >= 0)
-      ? distances.reduce<number>((sum, distance) => sum + (distance ?? 0), 0) : null,
-  };
-}
-
-type Metrics = ReturnType<typeof metrics>;
-
-function travelOrder(mode: TravelFairnessMode, a: Metrics, b: Metrics) {
-  switch (mode) {
-    case "BALANCED": return a.maximum - b.maximum || a.total - b.total || a.spread - b.spread;
-    case "EQUAL_TRAVEL": return a.spread - b.spread || a.maximum - b.maximum || a.total - b.total;
-    case "FASTEST_OVERALL": return a.total - b.total;
-  }
-}
-
-function dominates(a: Metrics, b: Metrics) {
-  return a.times.every((time, i) => time <= b.times[i]!) && a.times.some((time, i) => time < b.times[i]!);
-}
+import { OptimizationPriority, type MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
+import type { MeetupCandidate } from "./meetup-candidate-filter.service.js";
 
 function lowerIsBetter(values: readonly number[]) {
   const min = Math.min(...values), max = Math.max(...values);
@@ -39,50 +8,17 @@ function lowerIsBetter(values: readonly number[]) {
 }
 
 export class MeetupCandidateRankingService {
-  constructor(private readonly policy: OptimizationPolicy = meetupOptimizationPolicy,
-    private readonly filters = new MeetupCandidateFilterService()) {}
+  constructor(private readonly policy: OptimizationPolicy = meetupOptimizationPolicy) {}
 
-  rank(catalogMatches: readonly MeetupCandidate[], preferences: MeetupPreferences,
-    routing: MeetupRoutingEvidence): RoutedMeetupCandidate[] {
-    if (routing.status === "UNAVAILABLE") return [];
-    const eligible = this.filters.attachTravel(catalogMatches, routing, preferences.maximumTravelDurationSeconds ?? Infinity)
-      .map(metrics);
-
-    const mode = preferences.travelFairnessMode;
-    const contenders = mode === "EQUAL_TRAVEL" ? this.guardEqualTravel(eligible) : eligible;
-    const ordered = contenders.sort((a, b) => travelOrder(mode, a, b));
-    const ranked: RoutedMeetupCandidate[] = [];
-    for (let start = 0; start < ordered.length;) {
-      let end = start + 1;
-      while (end < ordered.length && travelOrder(mode, ordered[start]!, ordered[end]!) === 0) end++;
-      ranked.push(...this.rankTies(ordered.slice(start, end), preferences.additionalPriorities));
-      start = end;
-    }
-    return ranked;
-  }
-
-  private guardEqualTravel(eligible: Metrics[]) {
-    if (!eligible.length) return eligible;
-    // Anchor both ratios to one feasible candidate so the guardrail never eliminates every place.
-    const anchor = eligible.reduce((a, b) => travelOrder("BALANCED", a, b) <= 0 ? a : b);
-    const { maximumTravelRatio, totalTravelRatio } = this.policy.equalTravelEfficiency;
-    return eligible.filter(candidate =>
-      candidate.maximum <= anchor.maximum * maximumTravelRatio && candidate.total <= anchor.total * totalTravelRatio &&
-      !eligible.some(other => dominates(other, candidate)));
-  }
-
-  private rankTies(tied: Metrics[], priorities: readonly OptimizationPriority[]): RoutedMeetupCandidate[] {
+  rank(candidates: readonly MeetupCandidate[], preferences: MeetupPreferences): MeetupCandidate[] {
+    const priorities: readonly OptimizationPriority[] = preferences.additionalPriorities;
     const weights = this.policy.priorityWeights;
-    const distances = tied.map(item => item.distance);
-    const distance = distances.every(value => value !== null) ? lowerIsBetter(distances) : null;
-    const byScore = (a: { candidate: RoutedMeetupCandidate; score: number },
-      b: { candidate: RoutedMeetupCandidate; score: number }) =>
-      b.score - a.score || a.candidate.placeId.localeCompare(b.candidate.placeId);
-    const ranked = tied.map(({ candidate, distance: meters }) => ({
+    const byScore = (a: { candidate: MeetupCandidate; score: number },
+      b: { candidate: MeetupCandidate; score: number }) =>
+      b.score - a.score;
+    const ranked = candidates.map(candidate => ({
       candidate,
-      score: (priorities.includes("TOP_RATED") ? (candidate.bayesianRating ?? 0) / 5 * weights.TOP_RATED : 0) +
-        (priorities.includes("SHORTEST_DISTANCE") && distance && meters !== null
-          ? distance(meters) * weights.SHORTEST_DISTANCE : 0),
+      score: priorities.includes("TOP_RATED") ? (candidate.bayesianRating ?? 0) / 5 * weights.TOP_RATED : 0,
     })).sort(byScore);
     if (priorities.includes("BUDGET_FRIENDLY")) {
       const cohorts = new Map<string, { index: number; amount: number }[]>();
@@ -105,5 +41,25 @@ export class MeetupCandidateRankingService {
       }
     }
     return ranked.map(item => item.candidate);
+  }
+
+  sample(candidates: readonly MeetupCandidate[], preferences: MeetupPreferences, limit: number) {
+    const ranked = this.rank(candidates, preferences);
+    if (preferences.categoryIds.length) return ranked.slice(0, limit);
+
+    const byCategory = new Map<string | null, MeetupCandidate[]>();
+    for (const candidate of ranked) {
+      const group = byCategory.get(candidate.categoryId) ?? [];
+      group.push(candidate);
+      byCategory.set(candidate.categoryId, group);
+    }
+    const sample: MeetupCandidate[] = [];
+    for (let round = 0; sample.length < Math.min(limit, ranked.length); round++) {
+      for (const group of byCategory.values()) {
+        if (group[round]) sample.push(group[round]);
+        if (sample.length === limit) break;
+      }
+    }
+    return sample;
   }
 }

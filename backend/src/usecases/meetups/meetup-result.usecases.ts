@@ -1,14 +1,18 @@
 import type { Prisma } from "@prisma/client";
 import { MeetupCalculationRepository } from "../../repositories/meetups/meetup-calculation.repository.js";
 import { MeetupRecommendationRepository } from "../../repositories/meetups/meetup-recommendation.repository.js";
-import { MeetupCandidateFilterService, type MeetupRoutingEvidence } from "../../services/meetups/meetup-candidate-filter.service.js";
+import { MeetupCandidateFilterService, type MeetupCandidate } from "../../services/meetups/meetup-candidate-filter.service.js";
 import { MeetupCandidateRankingService } from "../../services/meetups/meetup-candidate-ranking.service.js";
 import { MeetupInvalidationService } from "../../services/meetups/meetup-invalidation.service.js";
 import { MeetupResultPrivacySerializer } from "../../services/meetups/meetup-result-privacy.serializer.js";
-import { meetupRecommendationLimit, type MeetupCalculation, type MeetupResult } from "../../types/meetups/meetup-result.js";
-import type { MeetupSession } from "../../types/meetups/meetup-session.js";
-import { ConflictError, NotFoundError } from "../../utils/errors.js";
+import { getTravelMatrixService } from "../../services/routing/valhalla-route-preview.service.js";
+import { meetupCatalogExplanations, meetupDiscoveryLimit, meetupOptimizationPolicyVersion, meetupRecommendationLimit,
+  type MeetupCalculation, type MeetupResult } from "../../types/meetups/meetup-result.js";
+import type { RoutingParticipant, TravelEstimate } from "../../types/routing/routing-provider.js";
+import type { MeetupReadinessSummary, MeetupSession } from "../../types/meetups/meetup-session.js";
+import { ConflictError, NotFoundError, ValidationError } from "../../utils/errors.js";
 import type { MeetupSessionWorkflow } from "./meetup-session.usecases.js";
+import { discoveryFingerprint } from "../../services/meetups/meetup-discovery-fingerprint.js";
 
 export class ValidateMeetupResultVersionUseCase {
   constructor(private readonly invalidation = new MeetupInvalidationService()) {}
@@ -23,36 +27,45 @@ export class ValidateMeetupResultVersionUseCase {
 
 const published = (status: MeetupCalculation["calculation_status"]) =>
   status === "READY" || status === "PARTIAL";
+const completed = (status: MeetupCalculation["calculation_status"]) =>
+  published(status) || status === "NO_MATCHING_VENUES";
 
 export class GetMeetupResultsUseCase {
   constructor(readonly flow: MeetupSessionWorkflow,
     readonly calculations = new MeetupCalculationRepository(),
-    private readonly recommendations = new MeetupRecommendationRepository(),
-    private readonly filters = new MeetupCandidateFilterService(),
+    readonly recommendations = new MeetupRecommendationRepository(),
+    readonly filters = new MeetupCandidateFilterService(),
     readonly versions = new ValidateMeetupResultVersionUseCase(),
     private readonly invalidation = new MeetupInvalidationService(),
     private readonly serializer = new MeetupResultPrivacySerializer()) {}
 
   execute(uid: string, sessionId: string, calculationId?: string) {
     return this.flow.withSession(uid, sessionId,
-      (tx, session) => this.read(tx, session, uid, { calculationId }));
+      async (tx, session) => {
+        const result = await this.read(tx, session, uid, { calculationId });
+        if (calculationId && !result.calculation) throw new NotFoundError("Meetup calculation");
+        return result;
+      });
   }
 
   async read(tx: Prisma.TransactionClient, session: MeetupSession, uid: string,
-    options: { calculationId?: string; refresh?: boolean; lockCatalog?: boolean }): Promise<MeetupResult> {
-    const resolved = await this.flow.resolve(tx, session, uid);
+    options: { calculationId?: string; lockCatalog?: boolean;
+      captureRoutingParticipants?: (participants: RoutingParticipant[]) => void }): Promise<MeetupResult> {
+    const resolved = await this.flow.resolve(tx, session, uid, undefined, options.captureRoutingParticipants);
     const { input_digest: fingerprint } = await tx.meetup_sessions.findUniqueOrThrow({
       where: { id: session.id }, select: { input_digest: true },
     });
     const { readiness, preferences } = resolved;
     const intended = readiness?.intended ?? 0;
     const included = readiness?.usable ?? 0;
-    let record = options.calculationId
+    const requested = options.calculationId
       ? await this.calculations.get(tx, session.id, options.calculationId)
-      : await this.calculations.latest(tx, session.id);
-    if (options.calculationId && !record) throw new NotFoundError("Meetup calculation");
-
-    let current = record !== null && await this.versions.execute(tx, record, resolved, fingerprint);
+      : null;
+    const search = requested?.discovery_batch?.search;
+    if (search && search.requester_id !== uid) throw new NotFoundError("Meetup calculation");
+    const record = options.calculationId ? requested : await this.calculations.latest(tx, session.id);
+    let current = record !== null && await this.versions.execute(tx, record, resolved, fingerprint) &&
+      (!search || (!search.superseded_at && search.configuration_fingerprint === discoveryFingerprint(preferences)));
     let recommendations: Awaited<ReturnType<MeetupRecommendationRepository["list"]>> = [];
     let eligible: Awaited<ReturnType<MeetupCandidateFilterService["findCatalogCandidates"]>> = [];
     if (record && current && published(record.calculation_status)) {
@@ -61,120 +74,152 @@ export class GetMeetupResultsUseCase {
       if (options.lockCatalog) await this.recommendations.lockCatalogPlaces(tx, placeIds);
       eligible = await this.filters.findCatalogCandidates(tx, placeIds, preferences, new Date());
       if (!recommendations.length || eligible.length !== recommendations.length ||
-          recommendations.some((row, index) => row.recommendation.rank !== index + 1)) {
+          recommendations.some((row, index) => !row.city || row.recommendation.rank !== index + 1)) {
         await this.invalidation.invalidate(tx, record);
         current = false;
       }
     }
 
-    const deferred = included === 0 ? "INSUFFICIENT_DATA" : "ROUTING_UNAVAILABLE";
-    if (options.refresh && readiness && fingerprint && (!current || record?.calculation_status === "FAILED")) {
-      if (record) await this.invalidation.invalidate(tx, record);
-      const attempt = record?.input_version === resolved.input_version ? record.attempt + 1 : 1;
-      record = await this.calculations.create(tx, session.id, resolved.input_version,
-        fingerprint, attempt, readiness, session.expires_at);
-      current = true;
-    }
+    const deferred = preferences.cityIds.length ? "ROUTING_UNAVAILABLE" : "INSUFFICIENT_DATA";
+    const discoveredCount = search?.result_count ??
+      (await this.recommendations.discovered(tx, session.id, resolved.input_version)).length;
     const status = !readiness || (record && !current) ? "STALE" : record?.calculation_status ?? deferred;
     return {
       status, sessionStatus: resolved.status, inputVersion: resolved.input_version, preferences,
       intendedParticipantCount: intended, includedParticipantCount: included,
       unavailableParticipantCount: intended - included, isPartial: included > 0 && included < intended,
+      discovery: {
+        discoveredPlaceCount: discoveredCount,
+        status: discoveredCount >= meetupDiscoveryLimit ? "LIMIT_REACHED" :
+          current && record?.discovery_complete ? "EXHAUSTED" : "MORE_POSSIBLE",
+      },
       calculation: record ? this.serializer.calculation(record, status) : null,
       recommendations: published(status) ? recommendations.map(row =>
-        this.serializer.recommendation(row, eligible.find(place => place.placeId === row.recommendation.place_id)!)) : [],
+        this.serializer.recommendation(row, eligible.find(place => place.placeId === row.recommendation.place_id)!, uid)) : [],
     };
   }
 }
 
+type DiscoveryRequest = { response: MeetupResult } | {
+  base: MeetupResult;
+  participants: RoutingParticipant[];
+  attempt: number;
+  fingerprint: string;
+  readiness: Omit<MeetupReadinessSummary, "participants">;
+};
+
 export class RefreshMeetupResultsUseCase {
-  constructor(private readonly results: GetMeetupResultsUseCase) {}
-
-  execute(uid: string, sessionId: string) {
-    return this.results.flow.withSession(uid, sessionId,
-      (tx, session) => this.results.read(tx, session, uid, { refresh: true }), { activeOnly: true });
-  }
-}
-
-export interface PublishMeetupResultInput {
-  sessionId: string;
-  calculationId: string;
-  // A future trusted routing worker must evaluate the selected input version as a complete cohort.
-  routing: Extract<MeetupRoutingEvidence, { status: "AVAILABLE" }>;
-}
-
-export interface PublishMeetupResultsUseCase {
-  execute(input: PublishMeetupResultInput): Promise<boolean>;
-}
-
-/** Internal handoff for a future routing coordinator. No HTTP route creates or publishes routed evidence. */
-export class PublishRoutedMeetupResultsUseCase implements PublishMeetupResultsUseCase {
-  constructor(private readonly flow: MeetupSessionWorkflow,
-    private readonly calculations = new MeetupCalculationRepository(),
-    private readonly recommendations = new MeetupRecommendationRepository(),
-    private readonly versions = new ValidateMeetupResultVersionUseCase(),
-    private readonly filters = new MeetupCandidateFilterService(),
+  constructor(private readonly results: GetMeetupResultsUseCase,
+    private readonly matrix = getTravelMatrixService,
     private readonly ranking = new MeetupCandidateRankingService()) {}
 
-  async execute({ sessionId, calculationId, routing }: PublishMeetupResultInput) {
-    return this.flow.repository.transaction(async tx => {
-      const session = await this.flow.repository.get(tx, sessionId);
-      const resolved = await this.flow.resolve(tx, session, session.created_by_user_id);
-      const { input_digest: fingerprint } = await tx.meetup_sessions.findUniqueOrThrow({
-        where: { id: sessionId }, select: { input_digest: true },
-      });
-      const record = await this.calculations.latest(tx, sessionId);
-      if (!record || record.id !== calculationId || !await this.versions.execute(tx, record, resolved, fingerprint)) {
-        return false;
-      }
-      if (!["QUEUED", "CALCULATING"].includes(record.calculation_status)) {
-        return published(record.calculation_status) || record.calculation_status === "NO_MATCHING_VENUES";
-      }
-      if (routing.status !== "AVAILABLE" || routing.participantCount < 1 ||
-          routing.participantCount !== record.included_participant_count ||
-          routing.participantCount !== resolved.readiness?.usable) {
-        throw new ConflictError("Routing evidence does not match the current cohort");
-      }
-      const catalogIds = [...routing.journeysByPlace.keys()];
-      await this.recommendations.lockCatalogPlaces(tx, catalogIds);
+  // Keep provider calls outside retried database transactions.
+  async execute(uid: string, sessionId: string, afterBatchId?: string): Promise<MeetupResult> {
+    const prepared = await this.results.flow.withSession(uid, sessionId, async (tx, session) => {
+      const request = await this.request(tx, session, uid, afterBatchId);
+      if ("response" in request) return request;
+      const { base, attempt } = request;
+      const discovered = await this.results.recommendations.discovered(tx, session.id, base.inputVersion);
+      const limit = Math.min(meetupRecommendationLimit, meetupDiscoveryLimit - discovered.length);
+      const { candidates, exhausted } = limit > 0
+        ? await this.results.filters.sample(tx, base.preferences, discovered, session.id, attempt, limit, new Date())
+        : { candidates: [], exhausted: true };
+      return { ...request, exhausted, venues: this.ranking.sample(candidates, base.preferences, limit) };
+    }, { activeOnly: true });
+    if ("response" in prepared) return prepared.response;
+
+    const destinations = prepared.venues.map(place => ({ id: place.placeId, point: place.point }));
+    const estimates = destinations.length ? await this.matrix().estimate(prepared.participants, destinations) : [];
+    const byPlace = new Map<string, TravelEstimate[]>();
+    for (const estimate of estimates) {
+      const rows = byPlace.get(estimate.place_id) ?? [];
+      rows.push(estimate);
+      byPlace.set(estimate.place_id, rows);
+    }
+
+    return this.results.flow.withSession(uid, sessionId, async (tx, session) => {
+      await tx.$queryRaw`SELECT id FROM meetup_sessions WHERE id = ${session.id}::uuid FOR UPDATE`;
+      const request = await this.request(tx, session, uid, afterBatchId);
+      if ("response" in request) return request.response;
+      if (request.base.inputVersion !== prepared.base.inputVersion || request.attempt !== prepared.attempt ||
+          request.fingerprint !== prepared.fingerprint) throw this.stale();
+
+      const placeIds = destinations.map(place => place.id);
+      await this.results.recommendations.lockCatalogPlaces(tx, placeIds);
       const now = new Date();
-      const candidates = await this.filters.findCatalogCandidates(tx, catalogIds, resolved.preferences, now);
-      const ranked = this.ranking.rank(candidates, resolved.preferences, routing).slice(0, meetupRecommendationLimit);
-      const expiresAt = new Date(Math.min(record.expires_at!.getTime(), session.expires_at.getTime(),
-        now.getTime() + 30 * 60 * 1000));
-      if (expiresAt <= new Date()) return false;
-      if (ranked.length) {
-        const preferences = resolved.preferences;
-        await this.recommendations.create(tx, ranked.map((candidate, index) => {
-          const durations = candidate.journeys.map(journey => Math.round(journey.durationSeconds));
-          const total = durations.reduce((sum, seconds) => sum + seconds, 0);
-          const maximum = Math.max(...durations);
-          const minimum = Math.min(...durations);
-          const meters = candidate.journeys.map(journey => journey.distanceMeters);
-          return {
-            calculation_id: record.id, place_id: candidate.placeId, rank: index + 1,
-            average_duration_seconds: total / durations.length, maximum_duration_seconds: maximum,
-            total_duration_seconds: total, minimum_duration_seconds: minimum,
-            duration_spread_seconds: maximum - minimum,
-            total_distance_meters: meters.every(value => value !== null && Number.isFinite(value) && value >= 0)
-              ? meters.reduce<number>((sum, value) => sum + (value ?? 0), 0) : null,
-            explanation_codes: [
-              ...(preferences.categoryIds.length ? ["MATCHES_CATEGORY"] : []),
-              ...(preferences.budgetLevels.length ? ["MATCHES_BUDGET"] : []),
-              ...(preferences.minimumRating !== null ? ["MEETS_MINIMUM_RATING"] : []),
-              ...(preferences.requireOpenAtMeetupTime ? ["OPEN_AT_MEETUP_TIME"] : []),
-            ],
-          };
-        }));
+      const { preferences, inputVersion } = request.base;
+      const current = await this.results.filters.findCatalogCandidates(tx, placeIds, preferences, now);
+      const points = new Map(current.map(place => [place.placeId, place.point]));
+      if (destinations.some(({ id, point }) => {
+        const expected = points.get(id);
+        return !expected || expected.latitude !== point.latitude || expected.longitude !== point.longitude;
+      })) throw this.stale();
+      const attempt = await this.results.calculations.nextAttempt(tx, session.id, inputVersion);
+      const record = await this.results.calculations.create(tx, session.id, inputVersion,
+        request.fingerprint, attempt, request.readiness, session.expires_at);
+      if (placeIds.length) {
+        const explanation_codes = meetupCatalogExplanations(preferences);
+        await this.results.recommendations.recordDiscovery(tx, sessionId, inputVersion, placeIds);
+        // Both explicit no-route and unavailable estimates are informational.
+        await this.results.recommendations.create(tx, placeIds.map((place_id, index) => ({
+          calculation_id: record.id, place_id, rank: index + 1, explanation_codes,
+          travel_estimates: (byPlace.get(place_id) ?? []).map(estimate => ({ ...estimate })),
+        })));
       }
       await tx.meetup_calculations.update({
-        where: { id: record.id }, data: {
-          calculation_status: !ranked.length ? "NO_MATCHING_VENUES" : record.is_partial ? "PARTIAL" : "READY",
-          candidate_place_ids: catalogIds,
-          calculated_at: now, expires_at: expiresAt, safe_failure_code: null,
+        where: { id: record.id },
+        data: {
+          calculation_status: !placeIds.length ? "NO_MATCHING_VENUES" : record.is_partial ? "PARTIAL" : "READY",
+          candidate_place_ids: placeIds, discovery_complete: prepared.exhausted, calculated_at: now,
+          expires_at: new Date(Math.min(session.expires_at.getTime(), now.getTime() + 30 * 60 * 1000)),
         },
       });
-      return true;
+      const currentSession = await this.results.flow.repository.get(tx, sessionId);
+      return this.results.read(tx, currentSession, uid, { calculationId: record.id });
+    }, { activeOnly: true });
+  }
+
+  private async request(tx: Prisma.TransactionClient, session: MeetupSession, uid: string,
+    afterBatchId?: string): Promise<DiscoveryRequest> {
+    let participants: RoutingParticipant[] = [];
+    const base = await this.results.read(tx, session, uid, {
+      captureRoutingParticipants: rows => { participants = rows; },
     });
+    await this.results.flow.preferences.validateCities(tx, base.preferences.cityIds);
+    await this.results.flow.preferences.validateCategories(tx, base.preferences.categoryIds);
+    const finished = completed(base.status);
+    if (afterBatchId) {
+      if (!finished || !base.calculation) throw this.stale();
+      if (base.calculation.id !== afterBatchId) {
+        const previous = await this.results.calculations.get(tx, session.id, afterBatchId);
+        if (!previous || previous.discovery_batch || previous.input_version !== base.inputVersion ||
+            previous.optimization_policy_version !== meetupOptimizationPolicyVersion ||
+            !completed(previous.calculation_status) || !previous.expires_at || previous.expires_at <= new Date()) throw this.stale();
+        const next = await this.results.calculations.getAttempt(tx, session.id, base.inputVersion, previous.attempt + 1);
+        if (!next) throw this.stale();
+        const response = next.id === base.calculation.id ? base :
+          await this.results.read(tx, await this.results.flow.repository.get(tx, session.id), uid, { calculationId: next.id });
+        if (!completed(response.status)) throw this.stale();
+        return { response };
+      }
+      if (base.discovery.status !== "MORE_POSSIBLE") {
+        throw new ConflictError("Discovery has reached its limit or has no more eligible venues", "meetup_discovery_complete");
+      }
+    } else if (finished) {
+      return { response: base };
+    }
+    const current = await this.results.flow.repository.get(tx, session.id);
+    const readiness = {
+      intended: base.intendedParticipantCount, usable: base.includedParticipantCount,
+      requiring_setup: base.unavailableParticipantCount,
+      status: base.isPartial ? "PARTIAL" : base.includedParticipantCount ? "READY" : "INSUFFICIENT_DATA",
+    } as const;
+    if (!current.input_digest) throw this.stale();
+    const attempt = base.calculation?.inputVersion === base.inputVersion ? base.calculation.attempt + 1 : 1;
+    return { base, participants, attempt, fingerprint: current.input_digest, readiness };
+  }
+
+  private stale() {
+    return new ConflictError("Refresh the Smart Meetup recommendations", "stale_meetup_result");
   }
 }

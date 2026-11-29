@@ -9,27 +9,36 @@ class MeetupPreferencesProvider extends ChangeNotifier {
 
   final SmartMeetupRepository _repository;
   final String? _account;
-  List<MeetupCategoryOption>? categories;
+  MeetupFilterOptions? options;
+  List<MeetupCategoryOption> get categories => options?.categories ?? const [];
+  List<MeetupCityOption> get cities => options?.cities ?? const [];
+
+  bool canSearch(Set<String> ids) => options?.supportsSelection(ids) ?? false;
   bool loading = false;
   Failure? failure;
   bool _closed = false;
 
-  Future<void> loadCategories() async {
+  Future<void> loadOptions({bool refresh = false}) async {
     final account = _account;
-    if (_closed || loading || categories != null || account == null) return;
+    if (_closed ||
+        loading ||
+        (!refresh && options != null) ||
+        account == null) {
+      return;
+    }
     loading = true;
     failure = null;
     notifyListeners();
     final result = await _repository.filterOptions(account);
     if (_closed) return;
     loading = false;
-    result.fold((error) => failure = error, (options) => categories = options);
+    result.fold((error) => failure = error, (value) => options = value);
     notifyListeners();
   }
 
   void close() {
     _closed = true;
-    categories = null;
+    options = null;
     failure = null;
     loading = false;
   }

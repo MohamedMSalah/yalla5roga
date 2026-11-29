@@ -3,13 +3,12 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { prisma } from "../src/config/database.js";
 import {
-  MeetupCandidateFilterService, type MeetupCandidate, type MeetupJourney, type MeetupRoutingEvidence,
+  MeetupCandidateFilterService, type MeetupCandidate,
 } from "../src/services/meetups/meetup-candidate-filter.service.js";
 import { MeetupCandidateRankingService } from "../src/services/meetups/meetup-candidate-ranking.service.js";
 import { isOpenAt } from "../src/services/meetups/meetup-opening-hours.js";
 import {
-  defaultMeetupPreferences, maximumTravelDurations, minimumRatings, OptimizationPriority,
-  selectableBudgetLevels, TravelFairnessMode,
+  defaultMeetupPreferences, minimumRatings, OptimizationPriority, selectableBudgetLevels,
 } from "../src/types/meetups/meetup-preferences.js";
 import { meetupPreferencesBody } from "../src/validators/meetups/meetup-preferences.validator.js";
 import { isolatedDatabase } from "./support/isolated-database.js";
@@ -18,93 +17,46 @@ function subsets<T>(values: readonly T[]) {
   return values.reduce<T[][]>((result, value) => [...result, ...result.map(items => [...items, value])], [[]]);
 }
 
-function routing(scenarios: Record<string, number[]>,
-  distances: Record<string, number[]> = {}): MeetupRoutingEvidence {
-  const journeysByPlace = new Map<string, MeetupJourney[]>();
-  for (const [place, durations] of Object.entries(scenarios)) {
-    journeysByPlace.set(place, durations.map((durationSeconds, i) => ({
-      durationSeconds, distanceMeters: distances[place]?.[i] ?? durationSeconds,
-    })));
-  }
-  return { status: "AVAILABLE", participantCount: 2, journeysByPlace };
-}
-
 function candidate(placeId: string, bayesianRating: number | null = null, amount?: number): MeetupCandidate {
   return { placeId, bayesianRating, categoryId: "test", budgetLevel: "UNKNOWN", averageRating: null,
+    point: { latitude: 30, longitude: 31 },
     comparablePrice: amount === undefined ? null : { categoryId: "test", amount, currency: "EGP", basis: "ADMISSION" } };
 }
 
-test("all 4,608 budget, rating, fairness, travel-limit and priority chip combinations validate and keep their primary objective", () => {
-  const ranker = new MeetupCandidateRankingService();
-  const candidates = [candidate("balanced"), candidate("equal", 5), candidate("fastest", 4), candidate("too-long", 5)];
-  const routes = routing({ balanced: [450, 550], equal: [565, 490], fastest: [100, 805], "too-long": [1000, 1000] });
-  let count = 0;
-  for (const travelFairnessMode of Object.values(TravelFairnessMode)) {
+test("city, budget, rating and place-priority selections validate without travel inputs", () => {
+  for (const cityIds of [["EG-C"], ["EG-GZ"], ["EG-C", "EG-GZ"]]) {
     for (const budgetLevels of subsets(selectableBudgetLevels)) {
       for (const minimumRating of [null, ...minimumRatings]) {
-        for (const maximumTravelDurationSeconds of [null, ...maximumTravelDurations]) {
-          for (const additionalPriorities of subsets(Object.values(OptimizationPriority))) {
-            const parsed = meetupPreferencesBody.parse({
-              ...defaultMeetupPreferences(), travelFairnessMode, budgetLevels, minimumRating,
-              maximumTravelDurationSeconds, additionalPriorities,
-            });
-            assert.deepEqual(parsed.additionalPriorities, additionalPriorities);
-            const scored = ranker.rank(candidates, parsed, routes).map(item => item.placeId);
-            const expected = { BALANCED: "balanced", EQUAL_TRAVEL: "equal", FASTEST_OVERALL: "fastest" }[travelFairnessMode];
-            assert.equal(scored[0], expected);
-            if (maximumTravelDurationSeconds === 900) assert.ok(!scored.includes("too-long"));
-            count++;
-          }
+        for (const additionalPriorities of subsets(Object.values(OptimizationPriority))) {
+          const parsed = meetupPreferencesBody.parse({
+            ...defaultMeetupPreferences(), cityIds, budgetLevels, minimumRating, additionalPriorities,
+          });
+          assert.deepEqual(parsed.cityIds, cityIds);
+          assert.deepEqual(parsed.additionalPriorities, additionalPriorities);
         }
       }
     }
   }
-  assert.equal(count, 4608);
+  for (const cityIds of [[], ["EG-C", "EG-C"], ["giza"], ["Cairo Governorate"]]) {
+    assert.equal(meetupPreferencesBody.safeParse({ ...defaultMeetupPreferences(), cityIds }).success, false);
+  }
 });
 
-test("ranking honors efficiency, participant dominance, comparable costs and selected signals within travel ties", () => {
+test("catalog ranking uses Bayesian ratings, comparable prices and stable sample order", () => {
   const ranker = new MeetupCandidateRankingService();
+  const candidates = [candidate("b", 4.8, 100), candidate("c", 4.2), candidate("a", 4.2, 200)];
   const defaults = defaultMeetupPreferences();
-  const equalCandidates = ["balanced", "unequal", "dominated", "slow"].map(id => candidate(id));
-  assert.deepEqual(ranker.rank(equalCandidates, { ...defaults, travelFairnessMode: "EQUAL_TRAVEL" },
-    routing({ balanced: [450, 550], unequal: [300, 600], dominated: [470, 550], slow: [900, 900] }))
-    .map(item => item.placeId), ["balanced", "unequal"]);
-
-  const candidates = [candidate("a", 4, 100), candidate("b", 5, 200), candidate("c", 3, 300)];
-  const routes = routing({ a: [500, 500], b: [500, 500], c: [500, 500] },
-    { a: [500, 500], b: [250, 250], c: [1000, 1000] });
-  for (const travelFairnessMode of Object.values(TravelFairnessMode)) {
-    const rankIds = (...additionalPriorities: OptimizationPriority[]) =>
-      ranker.rank(candidates, { ...defaults, travelFairnessMode, additionalPriorities }, routes).map(item => item.placeId);
-    assert.deepEqual(rankIds("TOP_RATED"), ["b", "a", "c"]);
-    assert.deepEqual(rankIds("BUDGET_FRIENDLY"), ["a", "b", "c"]);
-    assert.deepEqual(rankIds("SHORTEST_DISTANCE"), ["b", "a", "c"]);
-    assert.deepEqual(rankIds("TOP_RATED", "BUDGET_FRIENDLY"), ["a", "b", "c"]);
-    assert.deepEqual(rankIds("TOP_RATED", "BUDGET_FRIENDLY", "SHORTEST_DISTANCE"), ["b", "a", "c"]);
-  }
-
-  const tied = [candidate("b", 4, 1), candidate("a", 4, 200)];
-  const pricePriority = { ...defaults, additionalPriorities: [OptimizationPriority.BUDGET_FRIENDLY] };
-  const first = tied[0]!;
-  const incompatible = [
-    { ...first, comparablePrice: { ...first.comparablePrice!, basis: "PER_PERSON" as const } },
-    { ...first, comparablePrice: { ...first.comparablePrice!, categoryId: "other" } },
-    { ...first, comparablePrice: null },
-  ];
-  for (const variant of incompatible) {
-    assert.equal(ranker.rank([variant, tied[1]!], pricePriority, routes)[0]?.placeId, "a");
-  }
-  const withUnpriced = [candidate("a", 4, 200), candidate("b", 4), candidate("c", 4, 1)];
-  assert.deepEqual(ranker.rank(withUnpriced, pricePriority, routes).map(item => item.placeId), ["c", "b", "a"]);
-
-  const filters = new MeetupCandidateFilterService();
-  const unavailable = { status: "UNAVAILABLE" } as const;
-  const limited = { ...defaults, maximumTravelDurationSeconds: 900 } as const;
-  assert.equal(filters.applyTravelLimit(tied, limited, unavailable).length, 2);
-  assert.deepEqual(ranker.rank(tied, limited, unavailable), []);
-  assert.deepEqual(filters.applyTravelLimit(tied, limited, routing({ a: [0, 900], b: [1, 901] }))
-    .map(item => item.placeId), ["a"]);
-  assert.deepEqual(filters.applyTravelLimit(tied, limited, routing({ a: [100], b: [NaN, 2] })), []);
+  const rank = (...additionalPriorities: OptimizationPriority[]) =>
+    ranker.rank(candidates, { ...defaults, additionalPriorities }).map(place => place.placeId);
+  assert.deepEqual(rank(), ["b", "c", "a"]);
+  assert.deepEqual(rank("TOP_RATED"), ["b", "c", "a"]);
+  assert.deepEqual(rank("BUDGET_FRIENDLY"), ["b", "c", "a"]);
+  const nonComparable = { ...candidates[0]!, comparablePrice: {
+    ...candidates[0]!.comparablePrice!, basis: "PER_PERSON" as const,
+  } };
+  assert.deepEqual(ranker.rank([nonComparable, candidates[2]!], {
+    ...defaults, additionalPriorities: ["BUDGET_FRIENDLY"],
+  }).map(place => place.placeId), ["b", "a"]);
 });
 
 test("opening-hours checks use Cairo time, overnight carryover and strict proof", () => {
@@ -133,7 +85,7 @@ test("real catalog filtering uses actual ratings, relative levels, hours and evi
   const moderate = randomUUID(), expensive = randomUUID(), inactive = randomUUID();
   const catalog = new MeetupCandidateFilterService();
   const now = new Date("2026-11-27T23:30:00Z");
-  const defaults = defaultMeetupPreferences();
+  const defaults = { ...defaultMeetupPreferences(), cityIds: ["EG-C"] };
   await assert.rejects(prisma.$transaction(async tx => {
     const categoryIds = [randomUUID(), randomUUID()];
     await tx.place_categories.createMany({ data: categoryIds.map(id => ({
@@ -145,7 +97,7 @@ test("real catalog filtering uses actual ratings, relative levels, hours and evi
       { id: other, price_level: "budget", category_id: categoryIds[1] },
       { id: moderate, price_level: "moderate" }, { id: expensive, price_level: "luxury" },
       { id: inactive, price_level: "budget", is_active: false },
-    ].map(row => ({ name: "Fixture", opening_hours: "Fr 22:00-02:00", category_id: categoryIds[0], ...row })) });
+    ].map(row => ({ name: "Fixture", latitude: 30.0459, longitude: 31.236, opening_hours: "Fr 22:00-02:00", category_id: categoryIds[0], ...row })) });
     await tx.place_prices.create({ data: {
       place_id: unknown, label: "Admission", amount: 0, currency: "EGP", source: "osm", evidence: { fee: "no" },
     } });

@@ -1,6 +1,7 @@
 import { ratingStatistics } from "../../repositories/places/place-rating-statistics.repository.js";
 import type { MeetupRecommendationRepository } from "../../repositories/meetups/meetup-recommendation.repository.js";
 import type { MeetupCandidate } from "./meetup-candidate-filter.service.js";
+import type { TravelEstimate } from "../../types/routing/routing-provider.js";
 import { catalogExplanationCodes, type MeetupCalculation, type MeetupResult,
   type PublicMeetupRecommendation } from "../../types/meetups/meetup-result.js";
 
@@ -16,14 +17,19 @@ export class MeetupResultPrivacySerializer {
     };
   }
 
-  recommendation(row: RankedPlace, eligible: MeetupCandidate): PublicMeetupRecommendation {
-    const { recommendation, place, rating } = row;
+  recommendation(row: RankedPlace, eligible: MeetupCandidate, uid: string): PublicMeetupRecommendation {
+    const { recommendation, place, rating, city } = row;
     const { averageRating, ratingCount } = ratingStatistics(rating);
-    // Explicit allowlist. Even coarse releases can be compared across changing rosters.
+    const estimates = recommendation.travel_estimates as unknown as TravelEstimate[] | null;
+    const own = estimates?.find(estimate => estimate.participant_id === uid);
+    const travelEstimates = own ? [own] : [];
     return {
-      placeId: recommendation.place_id, place, rank: recommendation.rank, averageRating, ratingCount,
+      placeId: recommendation.place_id, place: { ...place, city: city! }, rank: recommendation.rank, averageRating, ratingCount,
       budgetLevel: eligible.budgetLevel,
       explanationCodes: catalogExplanationCodes.filter(code => recommendation.explanation_codes.includes(code)),
+      discoveryBatchId: recommendation.calculation_id,
+      travelEstimates, myTravelTimeSeconds: own?.duration_seconds ?? null, myRoadDistanceMeters: own?.distance_meters ?? null,
+      estimateStatus: own?.status ?? "TEMPORARILY_UNAVAILABLE",
     };
   }
 }

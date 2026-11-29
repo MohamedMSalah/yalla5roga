@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { StandaloneMeetupRepository } from "../../repositories/meetups/standalone-meetup.repository.js";
 import { summarizeMeetupReadiness } from "../../services/meetups/meetup-participant-resolver.js";
 import { ContextStartingLocationResolver } from "../../services/users/context-starting-location-resolver.js";
+import type { RoutingParticipant } from "../../types/routing/routing-provider.js";
 import type { MeetupSession, StandaloneParticipant } from "../../types/meetups/meetup-session.js";
 
 export class ResolveStandaloneParticipantsUseCase {
@@ -35,6 +36,14 @@ export class ResolveStandaloneParticipantsUseCase {
       status: participant.latitude === null ? "SETUP_REQUIRED" : "READY",
       district: participant.approximate_area,
     })));
-    return { participants, readiness, inputs: [location.dependency, participants] };
+    const routingParticipants: RoutingParticipant[] = participants.map(participant => ({
+      id: participant.participant_type === "OWNER" ? uid : participant.id,
+      scope: participant.participant_type === "OWNER" ? uid : session.id,
+      origin: participant.latitude === null || participant.longitude === null ? null :
+        { latitude: participant.latitude, longitude: participant.longitude },
+      profile: participant.transportation_mode ? { mode: participant.transportation_mode } : null,
+      routingAuthorized: location.routingAuthorized,
+    }));
+    return { participants, readiness, routingParticipants, inputs: [location.dependency, participants] };
   }
 }

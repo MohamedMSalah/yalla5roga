@@ -1,8 +1,10 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_preferences.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_session.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
@@ -19,13 +21,25 @@ void main() {
     await provider.open();
     await tester.pumpWidget(
       MaterialApp(
-        localizationsDelegates: const [L10n.delegate],
+        localizationsDelegates: const [
+          L10n.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         home: Scaffold(
           body: ListenableBuilder(
             listenable: provider,
-            builder: (context, _) => MeetupPreferencesSummary(
-              provider: provider,
-              session: provider.session!,
+            builder: (context, _) => Column(
+              children: [
+                MeetupPreferencesSummary(
+                  provider: provider,
+                  session: provider.session!,
+                ),
+                MeetupSearchButton(
+                  provider: provider,
+                  session: provider.session!,
+                  onPressed: () {},
+                ),
+              ],
             ),
           ),
         ),
@@ -47,24 +61,35 @@ void main() {
     final affordable = find.widgetWithText(FilterChip, r'$  Affordable');
     final moderate = find.widgetWithText(FilterChip, r'$$  Moderate');
 
-    expect(find.widgetWithText(Chip, 'Balanced'), findsOneWidget);
+    final cairo = find.widgetWithText(FilterChip, 'Cairo Governorate');
+    final giza = find.widgetWithText(FilterChip, 'Giza Governorate');
+    final search = find.ancestor(
+      of: find.text('View recommendations'),
+      matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+    );
+    expect(tester.widget<FilledButton>(search).onPressed, isNull);
     await tap(open);
+    expect(tester.widget<FilledButton>(apply).onPressed, isNull);
+    await tap(giza);
+    await tap(giza);
+    expect(tester.widget<FilledButton>(apply).onPressed, isNull);
     await tap(affordable);
     await tap(close);
     expect(repository.writes, 0);
     expect(find.widgetWithText(Chip, r'$  Affordable'), findsNothing);
 
     await tap(open);
+    await tap(cairo);
+    await tap(giza);
     await tap(find.text('Place category'));
     await tap(find.widgetWithText(FilterChip, 'Museums'));
     await tap(affordable);
     await tap(moderate);
     await tap(find.widgetWithText(ChoiceChip, '4.5+'));
-    await tap(
-      find.widgetWithText(RadioListTile<TravelFairnessMode>, 'Equal Travel'),
-    );
-    await tap(find.widgetWithText(ChoiceChip, '45 min'));
-    for (final label in ['Top Rated', 'Budget Friendly', 'Shortest Distance']) {
+    expect(find.text('Travel fairness'), findsNothing);
+    expect(find.text('Maximum travel time'), findsNothing);
+    expect(find.text('Shortest Distance'), findsNothing);
+    for (final label in ['Top Rated', 'Budget Friendly']) {
       await tap(find.widgetWithText(FilterChip, label));
     }
     await tap(apply);
@@ -75,35 +100,105 @@ void main() {
       BudgetLevel.moderate,
     });
     expect(repository.current.minimumRating, 4.5);
-    expect(repository.current.maximumTravelDurationSeconds, 2700);
-    expect(
-      repository.current.travelFairnessMode,
-      TravelFairnessMode.equalTravel,
-    );
+    expect(repository.current.cityIds, {'EG-C', 'EG-GZ'});
+    expect(tester.widget<FilledButton>(search).onPressed, isNotNull);
     expect(
       repository.current.additionalPriorities,
       OptimizationPriority.values.toSet(),
     );
     expect(find.widgetWithText(Chip, 'Museums'), findsOneWidget);
-    expect(find.widgetWithText(Chip, 'Equal Travel'), findsOneWidget);
+    expect(find.widgetWithText(Chip, 'Giza Governorate'), findsOneWidget);
 
     await tap(open);
     await tap(reset);
     expect(repository.writes, 1);
     await tap(close);
-    expect(find.widgetWithText(Chip, 'Equal Travel'), findsOneWidget);
+    expect(find.widgetWithText(Chip, 'Giza Governorate'), findsOneWidget);
     await tap(open);
     await tap(reset);
     await tap(apply);
-    expect(repository.resets, 1);
-    expect(find.widgetWithText(Chip, 'Balanced'), findsOneWidget);
+    expect(repository.writes, 2);
+    expect(repository.current.cityIds, {'EG-C', 'EG-GZ'});
     expect(find.widgetWithText(Chip, 'Museums'), findsNothing);
   });
+
+  for (final language in ['en', 'ar']) {
+    for (final mode in ThemeMode.values.where(
+      (mode) => mode != ThemeMode.system,
+    )) {
+      testWidgets('governorate chips render in $language with $mode', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(const Size(340, 680));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final provider = SmartMeetupProvider.standalone(
+          _MeetupFixture(),
+          'account',
+        );
+        addTearDown(provider.dispose);
+        await provider.open();
+        final locale = Locale(language);
+        final arabic = language == 'ar';
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: locale,
+            supportedLocales: const [Locale('en'), Locale('ar')],
+            localizationsDelegates: const [
+              L10n.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            theme: ThemeData(colorSchemeSeed: AppPalette.light.brand),
+            darkTheme: ThemeData(
+              colorSchemeSeed: AppPalette.dark.brand,
+              brightness: Brightness.dark,
+            ),
+            themeMode: mode,
+            home: Scaffold(
+              body: MeetupPreferencesSummary(
+                provider: provider,
+                session: provider.session!,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(
+            ListTile,
+            arabic ? 'تفضيلات المقابلة' : 'Meetup preferences',
+          ),
+        );
+        await tester.pumpAndSettle();
+        final cairo = find.widgetWithText(
+          FilterChip,
+          arabic ? 'محافظة القاهرة' : 'Cairo Governorate',
+        );
+        final giza = find.widgetWithText(
+          FilterChip,
+          arabic ? 'محافظة الجيزة' : 'Giza Governorate',
+        );
+        expect(
+          Directionality.of(tester.element(cairo)),
+          arabic ? TextDirection.rtl : TextDirection.ltr,
+        );
+        expect(
+          Theme.of(tester.element(giza)).brightness,
+          mode == ThemeMode.dark ? Brightness.dark : Brightness.light,
+        );
+        expect(cairo.hitTestable(), findsOneWidget);
+        expect(giza.hitTestable(), findsOneWidget);
+        await tester.tap(giza);
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilterChip>(giza).selected, isTrue);
+        expect(tester.widget<FilterChip>(cairo).selected, isFalse);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }
 
 class _MeetupFixture implements SmartMeetupRepository {
   var writes = 0;
-  var resets = 0;
   var current = const MeetupPreferences();
 
   MeetupSession get _session => MeetupSession(
@@ -111,8 +206,8 @@ class _MeetupFixture implements SmartMeetupRepository {
     status: MeetupSessionStatus.active,
     calculation: MeetupCalculationStatus.routingUnavailable,
     preferences: current,
-    inputVersion: 1 + writes + resets,
-    expiresAt: DateTime.utc(2026, 11, 28),
+    inputVersion: 1 + writes,
+    expiresAt: DateTime.now().add(const Duration(hours: 1)),
     canManage: true,
     readiness: null,
   );
@@ -122,9 +217,17 @@ class _MeetupFixture implements SmartMeetupRepository {
       Right(_session);
 
   @override
-  Future<Either<Failure, List<MeetupCategoryOption>>> filterOptions(
+  Future<Either<Failure, MeetupFilterOptions>> filterOptions(
     String account,
-  ) async => const Right([MeetupCategoryOption('museums', 'Museums', 'متاحف')]);
+  ) async => const Right(
+    MeetupFilterOptions(
+      categories: [MeetupCategoryOption('museums', 'Museums', 'متاحف')],
+      cities: [
+        MeetupCityOption('EG-C', 'Cairo Governorate', 'محافظة القاهرة'),
+        MeetupCityOption('EG-GZ', 'Giza Governorate', 'محافظة الجيزة'),
+      ],
+    ),
+  );
 
   @override
   Future<Either<Failure, MeetupSession>> update(
@@ -134,16 +237,6 @@ class _MeetupFixture implements SmartMeetupRepository {
   ) async {
     writes++;
     current = preferences;
-    return Right(_session);
-  }
-
-  @override
-  Future<Either<Failure, MeetupSession>> resetPreferences(
-    String account,
-    String id,
-  ) async {
-    resets++;
-    current = const MeetupPreferences();
     return Right(_session);
   }
 

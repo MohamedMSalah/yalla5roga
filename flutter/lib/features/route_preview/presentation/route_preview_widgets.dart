@@ -138,6 +138,8 @@ class RouteUnavailableWidget extends StatelessWidget {
         RoutePreviewStatus.startingLocationRequired =>
           l.startingLocationSetupRequired,
         RoutePreviewStatus.transportationRequired => l.routePreviewChooseMode,
+        RoutePreviewStatus.routingConsentRequired =>
+          l.routePreviewRoutingConsentRequired,
         RoutePreviewStatus.noRoute => l.routePreviewNoRoute,
         _ => l.routePreviewUnavailable,
       }),

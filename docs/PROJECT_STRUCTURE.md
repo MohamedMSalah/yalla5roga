@@ -490,6 +490,8 @@ The backend Meetup event publisher and subscription authorization live under `ba
 
 Group Smart Meetup lives under `flutter/lib/features/smart_meetup/` and the backend `meetups` route, controller, use case, service, repository and type folders. The served contract is in `backend/src/config/meetup-openapi.ts` and the isolated acceptance checks are in `backend/tests/smart-meetup.test.ts`.
 
+Incremental discovery is implemented in `backend/src/usecases/meetups/meetup-discovery.usecases.ts` and `backend/src/repositories/meetups/meetup-discovery.repository.ts`. Its served Swagger and Socket.IO acceptance checks are in `backend/tests/meetup-incremental-swagger.test.ts`.
+
 Quick Meetup extends those same folders with the standalone participant repository, use cases, validators and map-led Flutter page. Its temporary participant schema is in `backend/prisma/migrations/20261126000400_standalone_meetups/`.
 
 Meetup preference schema and category links live in migration `20261127000000_meetup_preferences`. The backend's `services/meetups` folder contains catalog filtering, evidence resolution and ranking. The `smart_meetup` Flutter feature shares one preferences sheet and summary across Group and Quick Meetup.
@@ -513,4 +515,6 @@ Result storage lives in migration `20261127000100_meetup_results`. Result use ca
 
 ## Personal route preview
 
-Backend contracts live under backend/src/types/routing, with the service in backend/src/services/routing and context-specific use cases in backend/src/usecases/routing. Swagger is extended in backend/src/config/route-preview-openapi.ts. Flutter's route_preview feature contains the model, repository, provider and screen. Its shared MapLibre overlay lives in flutter/lib/core/maps/personal_route_map_layer.dart.
+Backend routing contracts live in `backend/src/types/routing/`. `backend/src/services/routing/` contains the route, matrix, cache and health services, the Valhalla provider and its HTTP client. `backend/src/usecases/routing/` resolves authorized context inputs, revalidates calculation versions and projects caller-only results. Swagger is extended in backend/src/config/route-preview-openapi.ts. Flutter's route_preview feature contains the model, repository, provider and screen. Its shared MapLibre overlay lives in flutter/lib/core/maps/personal_route_map_layer.dart.
+
+`backend/routing/compose.yml` defines the private Valhalla sidecar, persistent graph volume and on-demand build job. `backend/scripts/valhalla-graph.py` builds, verifies, activates and rolls back Egypt graph releases. `backend/src/config/valhalla.ts` validates backend settings. [Valhalla runbook](development/VALHALLA_ROUTING.md)

@@ -57,6 +57,10 @@ export class MeetupSessionRepository {
       await tx.meetup_manual_participants.deleteMany({
         where: { meetup_session: { status: { not: "ACTIVE" } } },
       });
+      await tx.meetup_recommendations.updateMany({
+        where: { travel_estimates: { not: Prisma.DbNull }, calculation: { expires_at: { lte: new Date() } } },
+        data: { travel_estimates: Prisma.DbNull },
+      });
       await tx.$executeRaw`DELETE FROM notification_events
         WHERE event_key LIKE 'smart-meetup:%' AND channel = 'realtime'
           AND status IN ('sent', 'dead') AND created_at < now() - interval '7 days'`;

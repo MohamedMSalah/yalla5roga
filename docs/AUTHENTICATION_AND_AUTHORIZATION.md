@@ -217,7 +217,9 @@ Quick Meetup requires the Firebase UID that created the standalone session on ev
 
 Preference reads follow the session's visibility. Preference replacement and reset require the active session creator and, for a Group meetup, current membership. The filter-options endpoint requires authentication and provides active catalog labels and supported values.
 
-Recommendation reads, refresh and calculation lookup follow that same session visibility. An exact calculation lookup is scoped by both IDs, and the server checks the current input version and venue eligibility before releasing any places. The public API accepts no routing evidence or publication data.
+Recommendation reads and discovery follow the same session visibility. An exact batch lookup is scoped by both IDs. The server rechecks the current input version and venue eligibility before releasing places. The matrix service takes exact origins only when each participant has the required contextual routing consent. Recommendation responses project the authenticated caller’s estimate and status. Publication and routing evidence are internal operations.
+
+Incremental discovery also binds every search, batch and calculation lookup to its verified requester. The shared meetup socket room rechecks current session access and sends incremental stage events only to that requester's sockets. Using new shared preferences in a restart requires session-manager access.
 
 ## Temporary starting-location authorization
 

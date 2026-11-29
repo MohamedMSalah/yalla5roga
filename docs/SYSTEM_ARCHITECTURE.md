@@ -8,7 +8,7 @@
 
 ## Environment and Android release workflow (2026-11-23)
 
-The two primary root profiles, `.env.device` and `.env.production`, deliberately share cloud-service credentials and monitoring settings. Device selects the LAN API; production requires its deployed HTTPS API for APK builds. The launchers warn on shared development and suppress automatic mutation/cleanup workers there; explicit API actions can still change live data. Production retains its normal workers. Startup never deploys migrations. Android device/production flavors share the existing Firebase application ID and release signer; only device permits HTTP. Build scripts pass a temporary allowlisted client JSON, never the backend profile, and generate independent Release ABI splits. See [environment configuration](development/ENVIRONMENT_CONFIGURATION.md) for the current missing credentials and verification limits. The component topology diagrams are unchanged.
+The two primary root profiles, `.env.device` and `.env.production`, deliberately share cloud-service credentials and monitoring settings. Device selects the LAN API and production requires its deployed HTTPS API for APK builds. The launchers warn on shared development and suppress automatic mutation/cleanup workers there. Explicit API actions can still change live data. Production retains its normal workers. Startup never deploys migrations. Android device and production flavors share the existing Firebase application ID, and only device permits HTTP. Build scripts pass a temporary allowlisted client JSON and generate independent Release ABI splits. [Environment configuration](development/ENVIRONMENT_CONFIGURATION.md)
 
 ## 1. Major components
 
@@ -26,6 +26,7 @@ The two primary root profiles, `.env.device` and `.env.production`, deliberately
 | Media storage | `backend/src/services/media/` | Presigned uploads, signed delivery, cleanup |
 | Cloudflare R2 / CDN | External | Image binaries + public place media |
 | Prometheus and Grafana | `backend/monitoring/` | Optional local metrics collection and dashboards |
+| Valhalla | `backend/routing/` | Optional backend-only road routing with persistent Egypt OSM graph releases |
 
 ## 2. Overall system architecture
 
@@ -56,6 +57,12 @@ flowchart TB
     Neon[(Neon PostgreSQL)]
   end
 
+  subgraph Routing
+    Valhalla[Private Valhalla sidecar]
+    RoadGraph[(Persistent Egypt graph releases)]
+    GraphJob[Operator graph build and smoke checks]
+  end
+
   subgraph External
     FAuth[Firebase Auth]
     FCM[FCM]
@@ -83,6 +90,9 @@ flowchart TB
   Jobs --> WA
   Jobs -->|Account media deletion| R2
   Svc -->|Presign object operations| R2
+  Svc -->|Private routing| Valhalla
+  RoadGraph -->|Read-only mount| Valhalla
+  GraphJob -->|Verified Graph Release| RoadGraph
   Express --> Observability
   DS --> Observability
   IO --> Observability
@@ -354,7 +364,9 @@ Authenticated owner APIs hold exact saved starting points. The group-area API pr
 
 The existing notification worker delivers versioned Meetup hints on the shared Socket.IO server. The projection remains in authenticated REST, and reconnecting clients reconcile by reading current state. Session rooms authorize current group membership or Quick Meetup ownership without inheriting the broader outing chat audience.
 
-The Smart Meetup results interface reuses session authorization and the canonical place catalog. PostgreSQL stores versioned calculation attempts and up to five ranked venue references per published attempt. The results read path revalidates input and catalog state, then applies a restricted public serializer. A trusted publication interface is available for a future routing worker.
+Smart Meetup discovery reuses session authorization and the canonical governorate catalog. PostgreSQL stores up to 10 venues per batch and a version-scoped ledger for up to 50 unique venues. The backend selects a seeded catalog sample and calls the private travel matrix provider before atomic publication. Result reads revalidate inputs and the catalog, then expose the caller’s own travel fields alongside shared place facts.
+
+Incremental discovery adds a requester-scoped search and a durable batch reservation. The existing API process runs the job and sends stage hints over the existing Socket.IO room to the requester. PostgreSQL provides the reconnect state and the source of truth for accumulated results.
 
 The outing API accepts an optional Smart Meetup selection on the existing create command. The command checks the current result and saves canonical venues in the regular outing and vote-option records. The normal voting lifecycle owns venue resolution.
 
@@ -362,7 +374,7 @@ The Express planning API scopes meetup sessions to their group and optional outi
 
 Quick Meetup extends the same API, session table, versioning and routing coordinator with an owner-only standalone flow. Neon holds temporary guest inputs under the session FK. The existing scheduler expires sessions and removes guest rows. Flutter keeps the owner projection and guest points in route memory.
 
-Both session types use the same preference API and session-owned rows. A preference update and its calculation input version advance together. The catalog and ranking services are ready for a routing coordinator that provides measurements for the current version.
+Both session types use the same preference API and session-owned rows. A preference update and its calculation input version advance together. The private routing service takes published catalog place IDs and resolved participant inputs, groups compatible costing profiles and calculates metrics with the sidecar.
 
 ## Temporary planning inputs
 
@@ -378,4 +390,4 @@ The Places API computes Top Rated pages from the current catalog-wide prior and 
 
 ## Personal route preview
 
-Flutter requests the caller's preview from the API. The API authorizes the context, resolves the starting point and destination from existing records, and calls the provider-independent routing boundary. The default boundary reports unavailability. Flutter can present the endpoints and launch external navigation using the verified destination coordinates.
+Flutter requests the caller's preview from the API. The API authorizes the context, resolves the starting point and destination from existing records, and calls the provider-independent routing boundary. The API obtains explicit contextual routing permission before calling the Valhalla provider. Flutter can present the endpoints and launch external navigation using the verified destination coordinates.

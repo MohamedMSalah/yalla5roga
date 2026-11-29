@@ -7,6 +7,7 @@ import 'package:yalla_5roga/core/maps/personal_route_map_layer.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/widgets/open_street_map_attribution.dart';
 import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/providers/saved_locations_provider.dart';
@@ -164,6 +165,8 @@ class _RoutePreviewContentState extends State<_RoutePreviewContent>
                   preview: preview,
                   selected: provider.selected,
                 ),
+                if (preview.status == RoutePreviewStatus.available)
+                  const Center(child: OpenStreetMapAttribution()),
                 ExternalNavigationAction(destination: preview.destination),
               ],
               StartingLocationEditor(

@@ -13,11 +13,14 @@ test("device uses only its file and production accepts injected settings and mul
   try {
     writeFileSync(join(dir, ".env.device"), "DATABASE_URL=postgres://loopback/yalla_test\nHOST=127.0.0.1\n");
     writeFileSync(join(dir, ".env.production"), 'DATABASE_URL=postgres://prod.invalid/main\nFIREBASE_PRIVATE_KEY="first\nlast"\n');
-    const target = { DATABASE_URL: "postgres://prod.invalid/main", FIREBASE_PRIVATE_KEY: "injected", HOST: "injected" };
+    const target = { DATABASE_URL: "postgres://prod.invalid/main", FIREBASE_PRIVATE_KEY: "injected", HOST: "injected",
+      VALHALLA_ENABLED: "true", VALHALLA_BASE_URL: "http://injected:8002" };
     const device = loadEnvironment("device", { target, directory });
     assert.equal(device.DATABASE_URL, "postgres://loopback/yalla_test");
     assert.equal(device.HOST, "127.0.0.1");
     assert.equal(device.FIREBASE_PRIVATE_KEY, undefined);
+    assert.equal(device.VALHALLA_ENABLED, undefined);
+    assert.equal(device.VALHALLA_BASE_URL, undefined);
     const production = loadEnvironment("production", { target: { DATABASE_URL: "injected" }, directory });
     assert.equal(production.DATABASE_URL, "injected");
     assert.equal(production.FIREBASE_PRIVATE_KEY, "first\nlast");
@@ -39,6 +42,7 @@ test("client arguments exclude secrets and require an HTTPS release origin", () 
     FIREBASE_PRIVATE_KEY: "secret", FIREBASE_API_KEY: "server", DATABASE_URL: "postgres://secret",
     R2_SECRET_ACCESS_KEY: "secret", WHATSAPP_ACCESS_TOKEN: "secret", MONITORING_TOKEN: "secret",
     STORE_PASSWORD: "secret",
+    VALHALLA_ENABLED: "true", VALHALLA_BASE_URL: "http://valhalla:8002", ROUTING_CACHE_TTL_SECONDS: "90",
   };
   const args = clientArguments("production", values);
   assert.equal(args.length, 12);

@@ -5,6 +5,7 @@ import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
+import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_preferences.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_result_handoff_model.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/pages/group_smart_meetup_page.dart';
@@ -27,21 +28,23 @@ class SmartMeetupLocationSource extends StatelessWidget {
     required int limit,
     required bool refresh,
   }) async {
-    if (!refresh) {
-      return Get.to<MeetupResultHandoffModel>(
-        () => groupId == null
-            ? QuickMeetupPage(selectionLimit: limit)
-            : GroupSmartMeetupPage(groupId: groupId, selectionLimit: limit),
-      );
-    }
+    Future<MeetupResultHandoffModel?> openPreferences() async =>
+        Get.to<MeetupResultHandoffModel>(
+          () => groupId == null
+              ? QuickMeetupPage(selectionLimit: limit)
+              : GroupSmartMeetupPage(groupId: groupId, selectionLimit: limit),
+        );
+    if (!refresh) return openPreferences();
     final auth = context.read<AuthProvider>();
     final owner = auth.user?.id;
+    if (owner == null) return null;
     final meetup = SmartMeetupProvider(
       context.read<SmartMeetupRepository>(),
       groupId,
       owner,
     );
-    final (String, int, DateTime) target;
+    final (String, int, DateTime, Set<String>) target;
+    final MeetupFilterOptions? filterOptions;
     try {
       await meetup.open();
       if (!context.mounted || owner != auth.user?.id) return null;
@@ -54,11 +57,25 @@ class SmartMeetupLocationSource extends StatelessWidget {
         }
         return null;
       }
-      target = (session.id, session.inputVersion, session.expiresAt);
+      final options = await context.read<SmartMeetupRepository>().filterOptions(
+        owner,
+      );
+      if (!context.mounted || owner != auth.user?.id) return null;
+      filterOptions = options.fold((_) => null, (value) => value);
+      target = (
+        session.id,
+        session.inputVersion,
+        session.expiresAt,
+        session.preferences.cityIds,
+      );
     } finally {
       meetup.dispose();
     }
-    final (sessionId, inputVersion, expiresAt) = target;
+    final (sessionId, inputVersion, expiresAt, cityIds) = target;
+    final activeOptions = filterOptions;
+    if (activeOptions == null || !activeOptions.supportsSelection(cityIds)) {
+      return openPreferences();
+    }
     return Get.to<MeetupResultHandoffModel>(
       () => SmartMeetupResultsPage(
         sessionId: sessionId,
@@ -66,6 +83,8 @@ class SmartMeetupLocationSource extends StatelessWidget {
         expiresAt: expiresAt,
         groupId: groupId,
         selectionLimit: limit,
+        cities: activeOptions.cities,
+        categories: activeOptions.categories,
         refreshOnOpen: true,
       ),
     );

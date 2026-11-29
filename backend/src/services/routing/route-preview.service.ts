@@ -1,7 +1,7 @@
 import {
   routeOutcomeSchema, type RoutePoint, type RouteRequest, type RouteResult, type RoutingFailure,
 } from "../../types/routing/route-preview.js";
-import { routingCapabilities, routingUnavailableReason, type TransportationMode } from "../../types/users/transportation.types.js";
+import { routingCapabilities, type TransportationMode } from "../../types/users/transportation.types.js";
 
 export interface RoutePreviewService {
   readonly available: boolean;
@@ -24,31 +24,27 @@ type Inputs = Omit<RouteRequest, "origin" | "destination" | "mode"> & {
   origin: RoutePoint | null;
   destination: RoutePoint;
   mode: TransportationMode | null;
+  routingAuthorized: boolean;
 };
 
-export async function resolveRoutePreview(service: RoutePreviewService, { origin, destination, mode, ...context }: Inputs):
+export async function resolveRoutePreview(service: RoutePreviewService, { origin, destination, mode, routingAuthorized, ...context }: Inputs):
     Promise<RouteResult | RoutingFailure> {
   const capabilities = mode ? service.capabilities(mode) : null;
   if (!service.available) return { status: "ROUTING_UNAVAILABLE", capabilities };
   if (!mode) return { status: "TRANSPORTATION_MODE_REQUIRED", capabilities };
-  if (!capabilities || !capabilities.supports_routes) {
-    return {
-      status: capabilities?.unavailability_reason_code === routingUnavailableReason
-        ? "ROUTING_UNAVAILABLE" : "MODE_UNSUPPORTED",
-      capabilities,
-    };
-  }
   if (!origin) return { status: "STARTING_LOCATION_REQUIRED", capabilities };
+  if (!routingAuthorized) return { status: "ROUTING_CONSENT_REQUIRED", capabilities };
   const outcome = routeOutcomeSchema.safeParse(await service.preview({ ...context, origin, destination, mode }));
   if (!outcome.success) return { status: "INVALID_ROUTE", capabilities };
   if (outcome.data.status !== "AVAILABLE") return outcome.data;
-  if (outcome.data.mode !== mode || !capabilities.supports_distance || !capabilities.supports_duration) {
+  const reported = outcome.data.capabilities;
+  if (outcome.data.mode !== mode || reported.mode !== mode || !reported.supports_routes ||
+      !reported.supports_distance || !reported.supports_duration) {
     return { status: "INVALID_ROUTE", capabilities };
   }
   const { alternatives, ...route } = outcome.data;
   return {
     ...route,
-    capabilities,
-    ...(capabilities.supports_alternatives && alternatives?.length ? { alternatives } : {}),
+    ...(reported.supports_alternatives && alternatives?.length ? { alternatives } : {}),
   };
 }

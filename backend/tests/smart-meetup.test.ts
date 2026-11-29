@@ -116,19 +116,20 @@ test("Swagger verifies Quick Meetup owner scope, temporary inputs and cleanup",
       const defaults = defaultMeetupPreferences();
       assert.deepEqual(await call("GET", preferencesPath, { sessionId }), defaults);
       await call("GET", preferencesPath, { sessionId, who: "other", status: 404 });
-      await call("PUT", preferencesPath, { sessionId, who: "other", status: 404, body: defaults });
+      await call("PUT", preferencesPath, { sessionId, who: "other", status: 404, body: { ...defaults, cityIds: ["EG-C"] } });
       const filterOptions = await call("GET", filterOptionsPath);
       const selectedCategory = filterOptions.categories[0].id;
       const extraPreference = {
-        ...defaults, categoryIds: [selectedCategory], budgetLevels: ["MODERATE", "AFFORDABLE"],
-        minimumRating: 4.5, maximumTravelDurationSeconds: 2700, travelFairnessMode: "EQUAL_TRAVEL",
-        additionalPriorities: ["TOP_RATED", "BUDGET_FRIENDLY", "SHORTEST_DISTANCE"],
+        ...defaults, cityIds: ["EG-C", "EG-GZ"], categoryIds: [selectedCategory], budgetLevels: ["MODERATE", "AFFORDABLE"],
+        minimumRating: 4.5,
+        additionalPriorities: ["TOP_RATED", "BUDGET_FRIENDLY"],
         plannedMeetupAt: "2026-11-28T19:00:00+02:00", requireOpenAtMeetupTime: true,
       };
       for (const invalid of [
         { categoryIds: ["absent-category"] }, { categoryIds: [selectedCategory, selectedCategory] },
         { budgetLevels: ["UNKNOWN"] }, { budgetLevels: ["AFFORDABLE", "AFFORDABLE"] },
         { minimumRating: 3.5 }, { maximumTravelDurationSeconds: 45 },
+        { cityIds: [] }, { cityIds: ["EG-UNSUPPORTED"] }, { cityIds: ["Cairo"] }, { cityIds: ["EG-C", "EG-C"] },
         { travelFairnessMode: "SHORTEST_TOTAL_TIME" }, { additionalPriorities: ["ANYTHING"] },
         { plannedMeetupAt: "2026-11-28T19:00:00" }, { requireOpenAtMeetupTime: 1 }, { weight: 50 },
       ]) {
@@ -142,12 +143,12 @@ test("Swagger verifies Quick Meetup owner scope, temporary inputs and cleanup",
       assert.equal(stored.preferences.plannedMeetupAt, "2026-11-28T17:00:00.000Z");
       assert.deepEqual(await call("GET", preferencesPath, { sessionId: second.id, who: "other" }), stored.preferences);
       const reordered = await call("PUT", preferencesPath, { sessionId: second.id, who: "other",
-        body: { ...extraPreference, budgetLevels: ["AFFORDABLE", "MODERATE"] } });
+        body: { ...extraPreference, cityIds: ["EG-GZ", "EG-C"], budgetLevels: ["AFFORDABLE", "MODERATE"] } });
       assert.equal(reordered.input_version, stored.input_version);
       assert.deepEqual(await call("GET", preferencesPath, { sessionId }), defaults);
       const reset = await call("POST", resetPath, { sessionId: second.id, who: "other" });
       assert.equal(reset.input_version, stored.input_version + 1);
-      assert.deepEqual(reset.preferences, defaults);
+      assert.deepEqual(reset.preferences, { ...defaults, cityIds: ["EG-C", "EG-GZ"] });
       await call("POST", participantsPath, { sessionId, who: "other", status: 404, body: point });
       await call("POST", participantsPath, { sessionId, status: 400, body: { ...point, latitude: 91 } });
       await call("POST", participantsPath, { sessionId, status: 400, body: { ...point, display_name: "x".repeat(61) } });
@@ -297,7 +298,7 @@ test("Swagger verifies roster, privacy, concurrent initialization, scope, expiry
         intended: 2, usable: 1, requiring_setup: 1, status: "PARTIAL",
         participants: [...general.readiness.participants].map(({ display_name }: { display_name: string }) =>
           display_name === "member" ? { display_name, is_self: true, status: "READY", district: "Maadi" }
-            : { display_name: "owner", is_self: false, status: "SETUP_REQUIRED", district: null }),
+            : { display_name: "owner", is_self: false, status: "SETUP_REQUIRED", district: null, request_target_user_id: ids.owner }),
       });
       assert.deepEqual(general.readiness.participants.map((p: { display_name: string }) => p.display_name).sort(), ["member", "owner"]);
       assert.equal((await call("POST", groupPath, "owner")).id, general.id);
@@ -308,16 +309,16 @@ test("Swagger verifies roster, privacy, concurrent initialization, scope, expiry
 
       await call("GET", sessionPath, "pending", 403, undefined, general.id);
       assert.deepEqual(await call("GET", preferencesPath, "owner", 200, undefined, general.id), general.preferences);
-      await call("PUT", preferencesPath, "owner", 403, general.preferences, general.id);
+      await call("PUT", preferencesPath, "owner", 403, { ...general.preferences, cityIds: ["EG-C"] }, general.id);
       await call("POST", resetPath, "owner", 403, undefined, general.id);
       await call("PATCH", sessionPath + "/preferences", "owner", 403, { optimization: "BALANCED" }, general.id);
       await call("DELETE", sessionPath, "owner", 403, undefined, general.id);
       await call("POST", sessionPath + "/refresh", "member", 400, { remove: [ids.owner] }, general.id);
       const settings = await call("PATCH", sessionPath + "/preferences", "member", 200,
         { optimization: "SHORTEST_TOTAL_TIME" }, general.id);
-      assert.equal(settings.input_version, 2);
-      assert.equal(settings.preferences.travelFairnessMode, "FASTEST_OVERALL");
-      assert.equal((await call("GET", preferencesPath, "owner", 200, undefined, general.id)).travelFairnessMode, "FASTEST_OVERALL");
+      assert.equal(settings.input_version, general.input_version);
+      assert.equal(settings.optimization, "SHORTEST_TOTAL_TIME");
+      assert.deepEqual(await call("GET", preferencesPath, "owner", 200, undefined, general.id), general.preferences);
 
       await prisma.user_location_privacy.update({ where: { user_id: ids.member }, data: { location_visibility: "HIDDEN" } });
       const hidden = await call("GET", sessionPath + "/readiness", "owner", 200, undefined, general.id);

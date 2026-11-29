@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
+import 'package:yalla_5roga/core/widgets/open_street_map_attribution.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
 
@@ -243,16 +244,7 @@ class PlaceCatalogAttribution extends StatelessWidget {
   Widget build(BuildContext context) => Wrap(
     alignment: WrapAlignment.center,
     children: [
-      TextButton(
-        onPressed: () => launchUrl(
-          Uri.parse('https://www.openstreetmap.org/copyright'),
-          mode: LaunchMode.externalApplication,
-        ),
-        child: Text(
-          '© OpenStreetMap contributors · ODbL 1.0',
-          style: context.texts.bodySmall,
-        ),
-      ),
+      const OpenStreetMapAttribution(),
       TextButton(
         onPressed: () => launchUrl(
           Uri.parse('https://docs.overturemaps.org/attribution/'),

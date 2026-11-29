@@ -18,11 +18,7 @@ abstract final class MeetupSessionModel {
       ),
       preferences: preferences != null
           ? MeetupPreferencesModel.fromJson(preferences)
-          : MeetupPreferences(
-              travelFairnessMode: json['optimization'] == 'SHORTEST_TOTAL_TIME'
-                  ? TravelFairnessMode.fastestOverall
-                  : TravelFairnessMode.balanced,
-            ),
+          : const MeetupPreferences(),
       inputVersion: json['input_version'] as int,
       expiresAt: DateTime.parse(json['expires_at'] as String),
       canManage: json['can_manage'] as bool,

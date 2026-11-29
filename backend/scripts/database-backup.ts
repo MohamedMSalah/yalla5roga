@@ -83,6 +83,10 @@ try {
         'invalidate_meetup_personal_location_inputs', 'invalidate_meetup_transport_inputs',
         'invalidate_meetup_privacy_inputs', 'invalidate_meetup_exclusion_inputs', 'invalidate_meetup_outing_scope',
         'invalidate_meetup_candidate_fact', 'invalidate_meetup_candidate_category', 'invalidate_meetup_catalog_starting_points',
+        'invalidate_departure_reminders_for_outing', 'invalidate_departure_reminders_for_user',
+        'invalidate_departure_reminder_for_participant', 'invalidate_departure_reminders_for_group_member',
+        'invalidate_departure_reminders_for_location', 'invalidate_departure_reminders_for_catalog_place',
+        'delete_account_location_requests', 'assign_place_search_region', 'clear_stale_meetup_travel_estimates',
       ]);
       const triggers = catalog.triggers as { definition: string }[];
       const referenced = triggers.map(trigger =>
@@ -99,6 +103,10 @@ try {
       if (required.has('record_meetup_session_change')) {
         for (const helper of meetupHelpers) required.add(helper);
       }
+      const searchRegionHelpers = ['meetup_region_ring', 'classify_place_search_region'];
+      if (required.has('assign_place_search_region')) {
+        for (const helper of searchRegionHelpers) required.add(helper);
+      }
       const { rows: functions } = await db.query(`
         SELECT p.proname AS name, pg_get_functiondef(p.oid) AS definition
         FROM pg_proc p
@@ -110,9 +118,10 @@ try {
       if (functions.length !== required.size || functions.some(({ name }) => !required.has(name))) {
         throw Error('Unrecognized database triggers require explicit backup support');
       }
+      const helperOrder = [...meetupHelpers, ...searchRegionHelpers];
       const helpersFirst = (name: string) => {
-        const index = meetupHelpers.indexOf(name);
-        return index < 0 ? meetupHelpers.length : index;
+        const index = helperOrder.indexOf(name);
+        return index < 0 ? helperOrder.length : index;
       };
       functions.sort((a, b) => helpersFirst(a.name) - helpersFirst(b.name));
       for (const { definition } of functions) after.push(definition.replace('FUNCTION public.', 'FUNCTION ') + ';');

@@ -25,9 +25,7 @@ abstract interface class SmartMeetupRepository {
     String account,
     String id,
   );
-  Future<Either<Failure, List<MeetupCategoryOption>>> filterOptions(
-    String account,
-  );
+  Future<Either<Failure, MeetupFilterOptions>> filterOptions(String account);
   Future<Either<Failure, MeetupSession>> cancel(String account, String id);
   Future<Either<Failure, MeetupSession>> saveParticipant(
     String account,

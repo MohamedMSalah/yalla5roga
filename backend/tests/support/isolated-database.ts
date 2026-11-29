@@ -1,4 +1,4 @@
-import { readEnvironment } from "../../../scripts/environment.mjs";
+import { readEnvironment, routingSetting } from "../../../scripts/environment.mjs";
 
 // Read only the opt-in test database setting, and discard application injections
 // before any import can initialize a network provider.
@@ -6,7 +6,8 @@ const device = readEnvironment("device", { optional: true });
 const production = readEnvironment("production", { optional: true });
 const target = process.env.YALLA_TEST_DATABASE_URL ?? device.YALLA_TEST_DATABASE_URL;
 for (const key of new Set([...Object.keys(device), ...Object.keys(production), ...Object.keys(process.env)])) {
-  if (/^(DATABASE_URL|DIRECT_URL|FIREBASE_|GOOGLE_APPLICATION_CREDENTIALS|R2_|WHATSAPP_|GEOCODING_|EXPECTED_|MONITORING_TOKEN|PLACES_CURATOR_UIDS)/.test(key)) {
+  if (routingSetting.test(key) ||
+      /^(DATABASE_URL|DIRECT_URL|FIREBASE_|GOOGLE_APPLICATION_CREDENTIALS|R2_|WHATSAPP_|GEOCODING_|EXPECTED_|MONITORING_TOKEN|PLACES_CURATOR_UIDS)/.test(key)) {
     delete process.env[key];
   }
 }

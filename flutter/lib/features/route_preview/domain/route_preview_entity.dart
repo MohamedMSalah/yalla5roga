@@ -16,6 +16,7 @@ enum RoutePreviewStatus {
   unsupportedMode,
   startingLocationRequired,
   transportationRequired,
+  routingConsentRequired,
   noRoute,
   invalidRoute,
 }

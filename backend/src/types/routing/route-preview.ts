@@ -26,11 +26,14 @@ export type RoutePoint = z.infer<typeof routePointSchema>;
 export const isRoutePoint = (value: unknown): value is RoutePoint => routePointSchema.safeParse(value).success;
 
 export interface RouteRequest {
+  ownerId: string;
+  expiresAt: Date;
   context: StartingLocationContext;
   input_version: number;
   origin: RoutePoint;
   destination: RoutePoint;
   mode: TransportationMode;
+  signal?: AbortSignal;
 }
 
 export const routeAlternativeSchema = z.object({
@@ -58,6 +61,7 @@ const result = routeAlternativeSchema.extend({
   status: z.literal("AVAILABLE"),
   mode: z.enum(transportationModes),
   calculated_at: z.iso.datetime(),
+  routing_graph_version: z.string().optional(),
   estimate_quality: z.enum(["ESTIMATED", "TRAFFIC_AWARE"]),
   capabilities,
   alternatives: z.array(routeAlternativeSchema).optional(),
@@ -65,7 +69,7 @@ const result = routeAlternativeSchema.extend({
 
 const failure = z.object({
   status: z.enum(["ROUTING_UNAVAILABLE", "MODE_UNSUPPORTED", "STARTING_LOCATION_REQUIRED",
-    "TRANSPORTATION_MODE_REQUIRED", "NO_ROUTE", "INVALID_ROUTE"]),
+    "TRANSPORTATION_MODE_REQUIRED", "ROUTING_CONSENT_REQUIRED", "NO_ROUTE", "INVALID_ROUTE"]),
   capabilities: capabilities.nullable(),
 });
 

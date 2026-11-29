@@ -1,0 +1,53 @@
+name: yalla5roga-routing
+
+x-valhalla: &valhalla
+  image: ghcr.io/valhalla/valhalla:3.9.3@sha256:cf618ccafdead96829282acc81a70aa00947c2f28ddcf118f0194acf2fbc7e9d
+  entrypoint: ["python3", "/opt/yalla/valhalla-graph.py"]
+  read_only: true
+  tmpfs:
+    - /tmp:mode=1777
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  init: true
+
+services:
+  valhalla:
+    <<: *valhalla
+    command: ["serve"]
+    user: "65534:65534"
+    volumes:
+      - routing_graph:/graphs:ro
+      - ../scripts/valhalla-graph.py:/opt/yalla/valhalla-graph.py:ro
+    networks:
+      - private
+    cpus: 2
+    mem_limit: 3g
+    restart: unless-stopped
+    stop_grace_period: 35s
+    healthcheck:
+      test: ["CMD", "python3", "/opt/yalla/valhalla-graph.py", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  graph:
+    <<: *valhalla
+    profiles: ["operations"]
+    volumes:
+      - routing_graph:/graphs
+      - ../scripts/valhalla-graph.py:/opt/yalla/valhalla-graph.py:ro
+    networks:
+      - downloads
+
+networks:
+  private:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  downloads: {}
+
+volumes:
+  routing_graph:

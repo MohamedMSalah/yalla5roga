@@ -470,7 +470,7 @@ PUT takes `{ "source": "saved_place", "referenceId": "<catalog place UUID>" }` f
 
 All preference mutations require Firebase authentication. Accepted identifiers are `CAR`, `MOTORCYCLE`, `METRO`, and `WALKING`. Send JSON `null` to clear a value. Omitting the transportation field from a personal-location patch preserves its current value. Saved-location reads, the selected default starting location, and saved bookmark reads include their stored preference. A missing or foreign saved record returns 404, and invalid values return 400.
 
-Capabilities expose separate flags for preference storage, routes, matrices, distance, duration, alternatives, isochrones, and departure time. All four modes accept stored preferences and return `false` for calculation flags with the localizable `ROUTING_NOT_CONFIGURED` reason.
+Capabilities report preference storage and the operations enabled by the configured engine. `CAR`, `WALKING`, `BICYCLE`, `MOTORCYCLE`, `MOTOR_SCOOTER` and `TAXI` support road matrices and routes on the pinned sidecar. `METRO` is a valid preference, and its route flag requires verified transit tiles. Its matrix flag stays false. Disabled routing reports `ROUTING_NOT_CONFIGURED`, and a failed graph health check reports `ROUTING_TEMPORARILY_UNAVAILABLE`.
 
 ## Smart Meetup location privacy
 
@@ -501,16 +501,38 @@ The private, non-cacheable result endpoints use the normal success envelope. Cur
 | Operation | Contract |
 | --- | --- |
 | `GET /api/smart-meetups/:sessionId/results` | Reads the latest attempt and recomputes current readiness and input version. An active session without an attempt returns deferred or insufficient-data status. |
-| `POST /api/smart-meetups/:sessionId/calculate` | Idempotently records the outcome for the current inputs. An empty body is accepted. Routing currently yields `ROUTING_UNAVAILABLE` or `INSUFFICIENT_DATA`, with an empty recommendation list. A closed session returns 409. |
-| `GET /api/smart-meetups/:sessionId/calculations/:calculationId` | Revalidates an exact calculation before handoff. A calculation in another session returns 404. A superseded or expired calculation returns `STALE` with an empty list. |
+| `POST /api/smart-meetups/:sessionId/calculate` | With an empty body, starts discovery or reads the latest current batch. Send `{"after_batch_id":"<current calculation ID>"}` for the next batch. Replaying a cursor returns its current successor. Missing or invalid city selections return 400. A closed session, stale cursor, exhausted pool or reached limit returns 409. |
+| `GET /api/smart-meetups/:sessionId/calculations/:calculationId` | Revalidates an exact batch before handoff. Earlier batches remain accessible while their inputs, venues and expiry are current. A calculation in another session returns 404. A stale or expired calculation returns `STALE` with an empty list. |
 
 Result reads include `sessionStatus`. A calculation includes its positive `attempt` within the input version. A candidate change can invalidate that attempt without changing the session input version.
 
 Results include `status`, `inputVersion`, the intended, included and unavailable participant counts, `isPartial`, and applied `preferences`. The nullable `calculation` supplies the ID, evaluated input version, optimization policy version, calculation and expiry times, and a safe failure code when applicable. Statuses also cover queued, calculating, ready, partial, failed and no matching venues.
 
-Current ready or partial results include up to five ranked canonical place summaries with the actual branch rating and count, budget level and localizable catalog explanation codes. The current privacy policy omits `travelStatistics` and `matchScore`. Publication takes place through an internal trusted contract.
+Each ready or partial batch contains up to 10 canonical venues. The public venue summary includes coordinates, category, cover image and the validated governorate in `place.city`. The recommendation includes actual branch rating and count, budget level, catalog explanations and `discoveryBatchId`, which equals `calculation.id`. It includes the caller’s own estimate in `travelEstimates`, with `myTravelTimeSeconds`, `myRoadDistanceMeters` and `estimateStatus` for direct display. Unavailable and confirmed unreachable routes have null measurements. All journey details use the existing caller-only policy.
+
+`discovery.discoveredPlaceCount` counts unique venues across batches for the current input version, up to 50. `LIMIT_REACHED` means 50 venues have been discovered. `EXHAUSTED` means the remaining matching pool was checked. `MORE_POSSIBLE` means another batch can be requested, including after a short or empty bounded sample. Each calculation has its own expiry. Changes to session inputs start a new discovery scope.
 
 Group Smart Meetup requires current accepted membership and returns a private, non-cacheable response. The session manager is its creator while still a member.
+
+### Incremental discovery sessions
+
+These requester-scoped operations use `/api/smart-meetups/{sessionId}/searches` as their base. The backend defaults to 10 new places per batch and caps each search at 50 unique places. Accepted commands return 202 with the search and batch IDs. Retrieve the status for the terminal outcome.
+
+| Method | Relative path | Contract |
+| --- | --- | --- |
+| POST | `/` | Reserve the first batch using the meetup's current preferences and an `idempotency_key`. A new key returns 409 if a compatible search already exists. |
+| GET | `/current` | Recover the caller's current search and latest batch after reconnecting. |
+| GET | `/{searchId}` | Read durable search status, result count, limits and latest batch state. |
+| GET | `/{searchId}/results` | Read committed recommendations in discovery order. Optional `batch_id` restricts the response to one batch. |
+| POST | `/{searchId}/more` | Supply `after_batch_id` from the latest terminal batch and a new `idempotency_key`. Retries replay the original batch state. A competing or outdated cursor returns 409. |
+| POST | `/{searchId}/cancel` | Supply `batch_id` to cancel that batch and preserve completed results. Repeating a cancellation leaves newer batches running. |
+| POST | `/restart` | Supersede the caller's previous search and reserve a new first batch with an `idempotency_key`. A session manager may include a full `preferences` object to change the shared configuration atomically. |
+
+`COMPLETED` means the requested batch filled. `PARTIAL` means a bounded scan returned a short or empty batch and can continue. `EXHAUSTED` means all remaining catalog ranges were checked, while `LIMIT_REACHED` means the cap was reached. `TEMPORARY_ROUTING_FAILURE`, `FAILED` and `CANCELLED` consume no slots for uncommitted work and support a new attempt with a fresh key. `SUPERSEDED` and `EXPIRED` end the search. Result counts represent committed place IDs. Listing results rechecks catalog eligibility and may omit a venue that is no longer available.
+
+After `meetup:join`, the requester receives `smart_meetup:` events suffixed with `search_started`, `candidates_selected`, `routing_started`, `routing_progress`, `expansion_started`, `expansion_geometry_ready`, `batch_results_ready`, `search_completed`, `search_failed`, `search_cancelled`, `search_exhausted` or `search_limit_reached`. The events carry `sessionId`, `searchId`, `batchId`, `inputVersion`, `stage`, `candidateCount` and `routedCount`. Expansion geometry carries available public governorate boundaries for the remaining catalog scan. Routing progress counts evaluated destinations. Match the current search and batch IDs before applying a hint. Reconcile by REST after reconnecting or when an event is missed.
+
+### Session and preferences
 
 | Method | Path | Inputs and response |
 | --- | --- | --- |
@@ -518,14 +540,14 @@ Group Smart Meetup requires current accepted membership and returns a private, n
 | GET | `/api/smart-meetups/{sessionId}` | Current session and readiness. |
 | GET | `/api/smart-meetups/{sessionId}/readiness` | Readiness summary. Closed sessions return 409. |
 | POST | `/api/smart-meetups/{sessionId}/refresh` | Re-resolves current inputs and returns the session. |
-| GET | `/api/smart-meetups/filter-options` | Active catalog category IDs and bilingual names, supported options and defaults. |
+| GET | `/api/smart-meetups/filter-options` | Active governorate IDs and bilingual names in `cities`, active catalog categories, supported options and defaults. |
 | GET | `/api/smart-meetups/{sessionId}/preferences` | Current session preferences. Same visibility as the session. |
 | PUT | `/api/smart-meetups/{sessionId}/preferences` | Manager replaces the complete preference object for the active session. Returns the updated session. |
-| POST | `/api/smart-meetups/{sessionId}/preferences/reset` | Manager restores defaults. Returns the updated session. |
-| PATCH | `/api/smart-meetups/{sessionId}/preferences` | Deprecated older-client operation. Maps `BALANCED` and `SHORTEST_TOTAL_TIME` to the corresponding travel mode and keeps the other filters. |
+| POST | `/api/smart-meetups/{sessionId}/preferences/reset` | Manager restores catalog filter defaults and keeps the active governorate selections. Returns the updated session. |
+| PATCH | `/api/smart-meetups/{sessionId}/preferences` | Deprecated older-client operation. Preserves the deprecated `optimization` field for older clients. Venue search ranks by catalog preferences. |
 | DELETE | `/api/smart-meetups/{sessionId}` | Manager closes the identified session. Retrying returns the closed state. |
 
-Session responses embed `preferences`. Send `categoryIds`, `budgetLevels`, `minimumRating`, `travelFairnessMode`, `maximumTravelDurationSeconds`, `additionalPriorities`, `plannedMeetupAt` and `requireOpenAtMeetupTime` in a PUT. Empty category and budget arrays mean any. Nullable thresholds accept `null` for any, or 3, 4 and 4.5 for rating and 900, 1800, 2700, 3600 and 5400 seconds for travel. Timestamps require an explicit UTC offset or `Z`. Invalid values, duplicate options, inactive categories and extra properties return 400. Only the session creator may write or reset preferences. Active sessions start with Balanced, no category, budget, rating or travel restrictions, no additional priorities, and open-at-time filtering disabled. Changing preferences increments `input_version`. Reapplying the same selections in a different order keeps the version.
+Session responses embed `preferences`. A PUT requires `cityIds`, `categoryIds`, `budgetLevels`, `minimumRating`, `additionalPriorities`, `plannedMeetupAt` and `requireOpenAtMeetupTime`. Choose one or more distinct IDs from `GET /api/smart-meetups/filter-options`. The first regions are `EG-C` (Cairo Governorate) and `EG-GZ` (Giza Governorate). New and legacy sessions initially have no selected governorates. Empty category and budget arrays mean any. Rating accepts `null`, 3, 4 and 4.5. Priorities accept `TOP_RATED` and `BUDGET_FRIENDLY`. Timestamps require an explicit UTC offset or `Z`. Empty, duplicate, malformed, unknown or inactive governorate selections, invalid categories and unknown properties return 400. Only the session creator may write or reset preferences. Changing the effective preferences advances `input_version`. Reordering an identical selection keeps the version.
 
 A session has its own lifecycle status, calculation status, input version and expiry. Active sessions return counts and display-safe participant readiness, with an optional verified district. Closed sessions return null readiness. Roster or coordinate input is rejected with 400. Pending invitees and removed members receive 403.
 
@@ -563,7 +585,7 @@ PUT replaces the caller's override. Use `location_source` with one of the payloa
 | `SAVED_PLACE` | `saved_place_id` (catalog place ID from the caller's bookmark), `consent_policy_version` |
 | `MANUAL_POINT` | `latitude`, `longitude`, `consent_policy_version` |
 
-The last three sources accept optional `transportation_mode`. Sending the current version from GET records explicit calculation consent for the selected point in this context. Smart Meetup may also use a default covered by automatic consent. For an individual outing, authorize its default point by sending the contextual policy version with `DEFAULT`. A transport-only request leaves location authorization as is for Smart Meetup and leaves the default unavailable in an individual outing. Group exclusions apply to both forms of location consent. The response includes `status`, nullable `location` with the temporary indicator, `transportation` with its source, nullable `override` with expiry, `input_version` and the current `consent_policy_version`. The returned version is the meetup input version or outing travel input version. Invalid source shapes return 400. A stale consent version or closed context returns 409. Missing owner-scoped location references return 404. Group readiness continues to omit private planning inputs.
+The last three sources accept optional `transportation_mode`. Sending the current version from GET records explicit calculation consent for the selected point in this context. Smart Meetup may also use a default covered by automatic consent. For an individual outing, authorize its default point by sending the contextual policy version with `DEFAULT`. A transport-only request leaves location authorization as is for Smart Meetup and leaves the default unavailable in an individual outing. Group exclusions apply to both forms of location consent. The response includes `status`, nullable `location` with the temporary indicator, `transportation` with its source, nullable `override` with expiry, `input_version` and the current `consent_policy_version`. The returned version is the meetup input version or outing travel input version. Invalid source shapes return 400. A stale consent version or closed context returns 409. Missing owner-scoped location references return 404. Group readiness continues to omit private planning inputs. The owner response also supplies `routing_consent_policy_version` and `routing_consent_granted`. Send the current routing version in PUT only after the owner explicitly permits the private routing engine to use the selected source. Existing context-only permissions continue to authorize location readiness. Reset clears the routing permission for the context.
 
 
 ## Place ratings and reviews
@@ -593,6 +615,12 @@ The additive `rating_statistics` property uses the ratings response shape in cat
 Top Rated sets `pagination.rating_ranking_available` to `false` when the global eligible count is zero. The branch statistics retain their actual values. For ranked pagination, send `next_cursor` with the same filters. A rating or prior change that invalidates the cursor returns HTTP 409, and the client requests page one again. Offset callers can continue using the compatible offset API. Rating-dependent responses use `Cache-Control: no-store`.
 
 
+## Personal Smart Meetup travel estimates
+
+`GET /api/smart-meetups/{sessionId}/results/my-travel-estimates?calculation_id={id}&input_version={version}` requires Firebase authentication and current group membership or Quick Meetup ownership. It estimates trips for the specified current batch and returns `calculation_id`, `input_version`, `expires_at` and `estimates` with `Cache-Control: private, no-store`. The server resolves the starting inputs and destination coordinates. The query accepts only the two documented parameters.
+
+Each estimate gives the caller's `participant_id`, `place_id`, `transportation_mode`, `duration_seconds`, `distance_meters`, `status`, nullable `reason_code`, `estimate_quality`, `calculated_at` and `routing_graph_version`. `REACHABLE` reports road-network values, including a genuine zero where the engine returns one. `UNREACHABLE`, `UNSUPPORTED_TRANSPORTATION`, `TEMPORARILY_UNAVAILABLE`, `ROUTING_ERROR` and missing-input or consent statuses keep duration and distance null. The response excludes origin, geometry and other participant rows. A stale attempt or closed session returns 409. Shared recommendation ordering comes from catalog rules.
+
 ## Personal route preview
 
 | Endpoint | Inputs |
@@ -602,7 +630,7 @@ Top Rated sets `pagination.rating_ranking_available` to `false` when the global 
 
 Both operations require Firebase authentication and return private, non-cacheable responses. Request bodies and extra query parameters, including member identifiers and origin or destination coordinates, return 400. The backend uses the caller's effective start and transportation and the authorized venue. Meetup previews require a current READY or PARTIAL result and a venue in that result. A stale result or unavailable destination returns 409. Ineligible callers receive 403, and missing contexts or recommendations return 404.
 
-The 200 data envelope includes input_version, expires_at, starting_location_status, a nullable origin, destination, mode and a tagged routing result. Authorized previews currently report ROUTING_UNAVAILABLE. AVAILABLE includes distance_meters, duration_seconds, calculated_at, estimate_quality, capabilities, and geometry. Geometry is a GeoJSON LineString with finite [longitude, latitude] pairs and at least two distinct points. Alternatives appear only when supported. Other defined routing states cover unsupported mode, missing inputs, no route and invalid route.
+The 200 data envelope includes input_version, expires_at, starting_location_status, a nullable origin, destination, mode and a tagged routing result. AVAILABLE includes distance_meters, duration_seconds, calculated_at, estimate_quality, capabilities, and geometry. Geometry is a GeoJSON LineString with finite [longitude, latitude] pairs and at least two distinct points. Valhalla previews use `ESTIMATED` quality and include the graph version. Disabled or saturated infrastructure returns `ROUTING_UNAVAILABLE`. An engine-confirmed disconnected pair returns `NO_ROUTE`. `ROUTING_CONSENT_REQUIRED` means the caller needs to authorize the private engine in the starting-location editor. Other states cover unsupported modes, missing inputs and invalid route responses. [OpenStreetMap data attribution and ODbL](https://www.openstreetmap.org/copyright)
 
 
 ## Location requests and departure reminders

@@ -396,17 +396,19 @@ Users can choose Car, Motorcycle, Metro, Walking, or no preference for their acc
 
 ## Smart Meetup location privacy
 
-The owner controls district visibility independently of automatic calculation consent. Accepted group members can see a verified district by default. The owner can hide the district and still opt in to internal calculation. Consent begins disabled, applies across meetups while valid and can be withdrawn at any time or limited through group exclusions. A future routing provider requires a separate explicit disclosure and permission before receiving a saved starting point.
+The owner controls district visibility independently of automatic calculation consent. Accepted group members can see a verified district by default. The owner can hide the district and still opt in to internal calculation. Consent begins disabled, applies across meetups while valid and can be withdrawn at any time or limited through group exclusions. The private Valhalla engine requires separate explicit permission before receiving the selected starting point. The permission applies to the current planning context and can be cleared there. Group members can read only their own travel estimates.
 
 ## Group Smart Meetup
 
 Accepted members can open Smart Meetup directly from Group Details and see everyone currently in the group. The page shows who has an authorized starting point, how many members need setup, and whether routing is available. It provides a copyable setup request and links to the signed-in member's location and privacy settings.
 
-Group and Quick Meetup both offer **View recommendations**. While routing is deferred, the screen shows readiness, applied preferences and a calculation status. A future current result can display up to five ranked catalog venues and let the planner open place details or start an outing with one venue or multiple voting options.
+Group and Quick Meetup both offer **View recommendations** after the planner selects Cairo Governorate, Giza Governorate or both. Discovery returns up to 10 venues per batch from the selected areas and supports optional category, budget, rating and opening-hours filters. The API supports more batches up to 50 unique venues for the current setup. The planner can open place details or start an outing with one venue or multiple voting options. Each participant’s authorized travel estimates are informational.
+
+The incremental discovery API gives each planner a private search they can recover after reconnecting. Additional batches append new places. Cancelling a running batch preserves earlier batches. Changing the eligible catalog scope starts a new search, and changing travel inputs refreshes estimates for the existing venues.
 
 ## Quick Meetup
 
-Quick Meetup lets a signed-in planner add temporary guest points without a group or guest accounts. The planner alone can access the session and manage its guests. It uses the same optimization preferences and routing availability as Group Smart Meetup. Guest locations are approximate and the temporary entries expire with the session.
+Quick Meetup lets a signed-in planner add temporary guest points without a group or guest accounts. The planner alone can access the session and manage its guests. It uses the same governorate search and routing availability as Group Smart Meetup. Guest locations are approximate and the temporary entries expire with the session. Quick Meetup uses planner-entered guest points for internal routing when the planner permits routing for the session.
 
 ## Temporary starting location and transportation
 

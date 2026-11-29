@@ -5,7 +5,8 @@ import { StandaloneMeetupAuthorizationPolicy, StandaloneMeetupRepository } from 
 import { MeetupInputVersionService, MeetupParticipantResolver } from "../../services/meetups/meetup-participant-resolver.js";
 import { routingUnavailable, type MeetupCalculationCoordinator, type MeetupReadinessSummary, type MeetupSession, type StandaloneParticipant } from "../../types/meetups/meetup-session.js";
 import { ConflictError } from "../../utils/errors.js";
-import { legacyOptimization, type MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
+import type { RoutingParticipant } from "../../types/routing/routing-provider.js";
+import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
 import { ResolveStandaloneParticipantsUseCase } from "./resolve-standalone-participants.usecase.js";
 
 const configuredManualLimit = Number(process.env.MEETUP_MANUAL_PARTICIPANT_LIMIT);
@@ -38,12 +39,14 @@ export class MeetupSessionWorkflow {
     readonly preferences = new MeetupPreferencesRepository(),
   ) {}
 
-  async resolve(tx: Prisma.TransactionClient, session: MeetupSession, uid: string, currentPreferences?: MeetupPreferences) {
+  async resolve(tx: Prisma.TransactionClient, session: MeetupSession, uid: string, currentPreferences?: MeetupPreferences,
+    captureRoutingParticipants?: (participants: RoutingParticipant[]) => void) {
     const preferences = currentPreferences ?? await this.preferences.get(tx, session);
     if (session.status !== "ACTIVE") return sessionView(session, uid, preferences, null);
     const standalone = session.session_type === "STANDALONE"
       ? await this.standaloneResolver.execute(tx, session) : null;
-    const { readiness, inputs } = standalone ?? await this.participants.resolve(tx, session, uid);
+    const { readiness, inputs, routingParticipants } = standalone ?? await this.participants.resolve(tx, session, uid);
+    captureRoutingParticipants?.(routingParticipants);
     const digest = this.versions.digest(session.id, preferences, inputs);
     const changed = digest !== session.input_digest;
     const version = session.input_version + Number(changed && session.input_digest !== null);
@@ -51,8 +54,7 @@ export class MeetupSessionWorkflow {
     const calculation = await this.coordinator.prepare(tx, session.id, version, { intended, usable }, preferences);
     if (changed || calculation !== session.calculation_status) {
       session = await tx.meetup_sessions.update({ where: { id: session.id },
-        data: { input_digest: digest, input_version: version, calculation_status: calculation,
-          optimization: legacyOptimization(preferences.travelFairnessMode) } });
+        data: { input_digest: digest, input_version: version, calculation_status: calculation } });
     }
     return sessionView(session, uid, preferences, readiness, standalone?.participants);
   }

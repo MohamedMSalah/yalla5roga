@@ -6,6 +6,7 @@ import app, { swaggerCoverage } from "./app.js";
 import { prisma } from "./config/database.js";
 import { getMediaConfig } from "./config/media.js";
 import { validateProductionConfig } from "./config/deployment.js";
+import { getValhallaConfig } from "./config/valhalla.js";
 import { hasAutomaticWhatsApp } from "./config/notifications.js";
 import { initFirebase } from "./config/firebase.js";
 import { configuredGeocodingProvider } from "./services/places/geocoding.js";
@@ -127,6 +128,7 @@ async function start() {
   const dbKind = configuredDatabase();
   if (!Number.isInteger(PORT) || PORT < 0 || PORT > 65535) throw new Error("PORT");
   BayesianRatingService.configuredPriorWeight();
+  getValhallaConfig();
   if (environment === "production") validateProductionConfig();
 
   phase = "database";
@@ -274,7 +276,10 @@ void start().catch(error => {
   const settings = ["DATABASE_URL", "DIRECT_URL", "PORT", "DEPLOYMENT_ENV", "API_BASE_URL", "TRUST_PROXY",
     "WHATSAPP_PROVIDER", "FIREBASE_PRIVATE_KEY", "FIREBASE_API_KEY", "CORS_ORIGINS", "FIREBASE_PROJECT_ID",
     "FIREBASE_CLIENT_EMAIL", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME",
-    "R2_PUBLIC_BUCKET_NAME", "R2_PUBLIC_BASE_URL", "R2_ENDPOINT", "EXPECTED_R2_ACCOUNT_ID", "EXPECTED_R2_PRIVATE_BUCKET"];
+    "R2_PUBLIC_BUCKET_NAME", "R2_PUBLIC_BASE_URL", "R2_ENDPOINT", "EXPECTED_R2_ACCOUNT_ID", "EXPECTED_R2_PRIVATE_BUCKET",
+    "VALHALLA_ENABLED", "VALHALLA_BASE_URL", "VALHALLA_TIMEOUT_MS", "VALHALLA_MAX_CONCURRENT_REQUESTS",
+    "ROUTING_MATRIX_BATCH_SIZE", "ROUTING_CACHE_TTL_SECONDS", "ROUTING_EXPANSION_ENABLED",
+    "ROUTING_EXPANSION_MAX_EDGES", "ROUTING_EXPANSION_MAX_PAYLOAD_BYTES"];
   const reported = error instanceof Error ? error.message.split(" ", 1)[0] : undefined;
   const setting = reported && settings.includes(reported) ? reported : undefined;
   logger.fatal({ phase, setting, errorCode: errorCode(error) }, "API startup failed");

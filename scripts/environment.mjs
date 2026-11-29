@@ -4,6 +4,7 @@ import { parseEnv } from "node:util";
 
 export const root = new URL("../", import.meta.url);
 const modes = new Set(["device", "production"]);
+export const routingSetting = /^(?:VALHALLA_|ROUTING_)/;
 
 export function readEnvironment(mode, { optional = false, directory = root } = {}) {
   if (!modes.has(mode)) throw new Error("Select device or production.");
@@ -59,7 +60,8 @@ export function loadEnvironment(mode, { target = process.env, directory = root }
     const production = readEnvironment("production", { optional: true, directory });
     checkDeviceIsolation(file, production);
     // Never inherit application settings injected for a different deployment.
-    for (const key of new Set([...Object.keys(production), ...Object.keys(file)])) {
+    const injectedRouting = Object.keys(target).filter(key => routingSetting.test(key));
+    for (const key of new Set([...Object.keys(production), ...Object.keys(file), ...injectedRouting])) {
       if (file[key] !== undefined) target[key] = file[key];
       else delete target[key];
     }

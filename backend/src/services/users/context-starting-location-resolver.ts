@@ -1,7 +1,7 @@
 
 import type { Prisma, transportation_mode, user_location_privacy } from "@prisma/client";
 import { StartingLocationOverrideRepository } from "../../repositories/users/starting-location-override.repository.js";
-import type { StartingLocationContext, StartingLocationOverride } from "../../types/users/starting-location-override.js";
+import { privateRoutingConsentVersion, type StartingLocationContext, type StartingLocationOverride } from "../../types/users/starting-location-override.js";
 import { EffectiveTransportationResolver } from "./effective-transportation-resolver.js";
 import { LocationPrivacyPolicy } from "./location-privacy-policy.js";
 
@@ -62,6 +62,8 @@ export class ContextStartingLocationResolver {
       const selection = byDefaultOwner.get(owner.userId);
       const temporary = override && this.temporary(override);
       const location = temporary || (selection && this.referenced(selection.saved_location, selection.saved_place)) || null;
+      const routingAuthorized = Boolean(location && override?.consent_policy_version === privateRoutingConsentVersion &&
+        (override.location_source === "DEFAULT" || temporary));
       const transportation = this.transportation.resolvePreferences(
         override?.transportation_mode, location?.mode, owner.accountMode,
       );
@@ -69,13 +71,13 @@ export class ContextStartingLocationResolver {
         defaultAuthorized.has(owner.userId) ? "STARTING_LOCATION_REQUIRED" : "CONSENT_REQUIRED";
       const district = temporary ? null : this.privacy.sharedArea(owner.privacy, location?.district ?? null).district;
       return [owner.userId, {
-        status, location, transportation, override: override ?? null, temporary: Boolean(temporary),
+        status, location, transportation, routingAuthorized, override: override ?? null, temporary: Boolean(temporary),
         // Groups retain their existing district visibility rules for permanent locations.
         district,
         dependency: [!temporary && this.privacy.hasValidConsent(owner.privacy) ? owner.privacy.location_usage_consent_at : null, owner.excluded,
           override?.id, override?.updated_at, override?.expires_at,
           temporary ? null : selection?.saved_location_id, temporary ? null : selection?.saved_place_id,
-          location?.point, district, location ? transportation : null],
+          location?.point, routingAuthorized, district, location ? transportation : null],
       }] as const;
     }));
   }

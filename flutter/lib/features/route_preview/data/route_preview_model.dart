@@ -27,6 +27,7 @@ abstract final class RoutePreviewModel {
         RoutePreviewStatus.startingLocationRequired,
       'TRANSPORTATION_MODE_REQUIRED' =>
         RoutePreviewStatus.transportationRequired,
+      'ROUTING_CONSENT_REQUIRED' => RoutePreviewStatus.routingConsentRequired,
       'NO_ROUTE' => RoutePreviewStatus.noRoute,
       _ => RoutePreviewStatus.invalidRoute,
     };

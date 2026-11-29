@@ -45,6 +45,7 @@ class SmartMeetupResultsPage extends StatefulWidget {
     required this.expiresAt,
     this.groupId,
     this.categories = const [],
+    this.cities = const [],
     this.selectionLimit,
     this.refreshOnOpen = false,
   });
@@ -54,6 +55,7 @@ class SmartMeetupResultsPage extends StatefulWidget {
   final DateTime expiresAt;
   final String? groupId;
   final List<MeetupCategoryOption> categories;
+  final List<MeetupCityOption> cities;
   final int? selectionLimit;
   final bool refreshOnOpen;
 
@@ -271,9 +273,15 @@ class _SmartMeetupResultsPageState extends State<SmartMeetupResultsPage>
                   AppliedPreferencesBar(
                     preferences: result.preferences,
                     categories: widget.categories,
+                    cities: widget.cities,
                   ),
                   const SizedBox(height: 8),
-                  if (stale)
+                  if (result.preferences.cityIds.isEmpty && !closed)
+                    MeetupResultNotice(
+                      icon: Icons.place_outlined,
+                      message: l10n.meetupSelectGovernorate,
+                    )
+                  else if (stale)
                     const StaleResultsBanner()
                   else if (!offline && failure == null)
                     ..._statusWidgets(context, result),
@@ -342,7 +350,10 @@ class _SmartMeetupResultsPageState extends State<SmartMeetupResultsPage>
                   ),
                 if (!closed)
                   TextButton.icon(
-                    onPressed: _provider.loading || _provider.offline
+                    onPressed:
+                        _provider.loading ||
+                            _provider.offline ||
+                            result?.preferences.cityIds.isEmpty == true
                         ? null
                         : _provider.refresh,
                     icon: _provider.loading

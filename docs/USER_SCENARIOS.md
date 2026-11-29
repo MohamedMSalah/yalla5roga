@@ -584,11 +584,15 @@ Use **Excluded Groups** to disable automatic usage for particular groups. Turn o
 
 ## Group Smart Meetup
 
-Open **Group Details → Smart Meetup**. The page lists the current group members, the number ready and the number needing setup. Use **Copy setup request** to share instructions with the group, or open **My Locations** and **Location Privacy** to set up your own starting point. The session creator can set a shared optimization preference or cancel the session. Pull down to refresh current readiness.
+The incremental discovery API lets an authorized client resume a search after reconnecting, request more venues and cancel an in-progress batch while keeping earlier results. It accepts up to 50 venues in one discovery session. The current Flutter recommendations flow continues to use the calculation API.
+
+Open **Group Details → Smart Meetup**. The page lists the current group members, the number ready and the number needing setup. Use **Copy setup request** to share instructions with the group, or open **My Locations** and **Location Privacy** to set up your own starting point. The session creator can set shared search preferences or cancel the session. Pull down to refresh current readiness.
 
 Readiness updates while the planning screen is open. When the session's inputs or an evaluated venue changes, open recommendations show a stale notice and disable venue selection until current results are available.
 
-In either Group or Quick Meetup, tap **View recommendations** to see readiness and applied preferences. **Refresh recommendations** checks the session again. While routing is deferred, the page shows the missing setup or routing availability state. When a current result is available, open venue details or choose a venue to fill the Location step of Create Outing. **Select places for voting** lets you choose two to five venues and continue to the existing group and deadline setup. Special events use one fixed venue and the existing schedule and invitations. From the outing's Location step, you can open **Smart Meetup** and return with a selection or tap **Choose manually**. If recommendations become stale, the refresh dialog keeps your outing draft while you review current results.
+In either Group or Quick Meetup, tap **View recommendations** to search the selected governorates. **Refresh recommendations** checks the current filters and venues. The results page also shows participant readiness. When a current result is available, open venue details or choose a venue to fill the Location step of Create Outing. **Select places for voting** lets you choose two to five venues and continue to the existing group and deadline setup. Special events use one fixed venue and the existing schedule and invitations. From the outing's Location step, you can open **Smart Meetup** and return with a selection or tap **Choose manually**. If recommendations become stale, the refresh dialog keeps your outing draft while you review current results.
+
+A search batch can return up to 10 venues. A venue can match even if a participant starts outside the selected governorates or the routing service has no estimate.
 
 ## Plan a Quick Meetup
 
@@ -596,7 +600,7 @@ Open **Smart Meetup** from Home Quick Actions or Discover. Select **Quick Meetup
 
 Tap **Add guest** and pick an approximate point or public landmark. You can add a display name and transportation preference, then edit or remove that entry from its menu. Guest points are planning estimates. You can save the meetup preference while routing is unavailable. Reopening Quick Meetup resumes the active session for up to 24 hours. Cancelling or expiry clears the guest points.
 
-In either meetup, the session creator can open **Meetup preferences**, select any combination of catalog categories, relative budget levels and additional priorities, and choose a minimum rating, travel fairness mode and maximum travel time. The session opens automatically with Balanced. Close the sheet to discard edits, or tap **Apply Preferences** to share them with the session. To restore the defaults, tap **Reset** and then **Apply Preferences**. Current selections appear as chips in the meetup planning area.
+In either meetup, the session creator can open **Meetup preferences**, select **Cairo Governorate**, **Giza Governorate** or both. Choose any optional categories, budget levels, minimum rating and place priorities. Close the sheet to discard edits, or tap **Apply Preferences** to share them with the session. **Reset** clears the other filters and keeps the selected governorates. Current selections appear as chips in the meetup planning area.
 
 ## Use a temporary starting point
 
@@ -612,7 +616,7 @@ In Discover, select **Top Rated** to browse the visible catalog in confidence-aw
 
 ## Preview my route
 
-From a confirmed, scheduled outing or a current Smart Meetup recommendation, tap **My route preview**. The page shows the effective starting point, destination and transportation method. With routing deferred, the preview shows unavailable estimates and pins for the authorized endpoints. Tap **Change starting location** to update the point or transportation for this plan. If a meetup calculation becomes stale, return to recommendations and refresh. **Open in external navigation** opens directions to the venue coordinates.
+From a confirmed, scheduled outing or a current Smart Meetup recommendation, tap **My route preview**. The page shows the effective starting point, destination and transportation method. After allowing the private routing engine in **Edit starting point**, car, walking, bicycle, motorcycle, motor scooter and taxi previews can show the route and its estimated distance and duration. Metro requires a graph with a usable metro itinerary. When routing is unavailable, the map shows the authorized endpoint pins. Tap **Change starting location** to update the point or transportation for this plan. If a meetup calculation becomes stale, return to recommendations and refresh. **Open in external navigation** opens directions to the venue coordinates.
 
 
 ## Location setup requests and departure reminder preferences

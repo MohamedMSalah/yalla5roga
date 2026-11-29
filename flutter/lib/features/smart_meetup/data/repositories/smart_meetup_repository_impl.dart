@@ -85,9 +85,8 @@ class SmartMeetupRepositoryImpl implements SmartMeetupRepository {
   ) => _request(() => _remote.resetPreferences(account, id));
 
   @override
-  Future<Either<Failure, List<MeetupCategoryOption>>> filterOptions(
-    String account,
-  ) => _request(() => _remote.filterOptions(account));
+  Future<Either<Failure, MeetupFilterOptions>> filterOptions(String account) =>
+      _request(() => _remote.filterOptions(account));
 
   @override
   Future<Either<Failure, MeetupSession>> cancel(String account, String id) =>

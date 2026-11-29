@@ -121,8 +121,8 @@ class SmartMeetupRemoteDataSource {
     ),
   );
 
-  Future<List<MeetupCategoryOption>> filterOptions(String account) async =>
-      MeetupPreferencesModel.readCategories(
+  Future<MeetupFilterOptions> filterOptions(String account) async =>
+      MeetupPreferencesModel.readOptions(
         await _payload(
           _api.get<Map<String, dynamic>>(
             ApiConstants.meetupFilterOptions,
