@@ -126,8 +126,8 @@ class L10n {
     'أضف نقطة بداية عشان تجهّز الترشيحات.',
   );
   String get meetupNoMatchingVenues => _t(
-    'No venues match the current meetup preferences.',
-    'مفيش أماكن مناسبة لتفضيلات المقابلة الحالية.',
+    'This search returned no new venues.',
+    'البحث ده مارجّعش أماكن جديدة.',
   );
   String get meetupStaleResults => _t(
     'These recommendations are out of date. Refresh for the current meetup.',
@@ -136,8 +136,8 @@ class L10n {
   String get meetupCalculationFailed =>
       _t('Recommendations could not be calculated.', 'تعذّر حساب الترشيحات.');
   String meetupPartialResults(int count) => _t(
-    'Partial results · based on $count ready participants.',
-    'ترشيحات جزئية · حسب ${n(count)} مشارك جاهز.',
+    '$count participants are ready for route estimates.',
+    '${n(count)} من المشاركين جاهزين لحساب وقت ومسافة المشوار.',
   );
   String meetupParticipantsReady(int ready, int total) => _t(
     '$ready of $total participants ready',
@@ -196,6 +196,14 @@ class L10n {
   String get meetupRequestCopied =>
       _t('Setup request copied.', 'تم نسخ طلب تجهيز الموقع.');
   String get meetupPreferences => _t('Meetup preferences', 'تفضيلات المقابلة');
+  String get meetupSearchGovernorates =>
+      _t('Search governorates', 'محافظات البحث');
+  String get meetupSelectGovernorate =>
+      _t('Select at least one governorate.', 'اختار محافظة واحدة على الأقل.');
+  String get meetupWaitForGovernorate => _t(
+    'The planner needs to select a governorate.',
+    'صاحب المقابلة لازم يختار محافظة.',
+  );
   String get meetupPlaceCategory => _t('Place category', 'نوع المكان');
   String get meetupBudget => _t('Budget', 'الميزانية');
   String get meetupRelativeBudget => _t(
@@ -332,6 +340,9 @@ class L10n {
   String get transportationMotorcycle => _t('Motorcycle', 'موتوسيكل');
   String get transportationMetro => _t('Metro', 'مترو');
   String get transportationWalking => _t('Walking', 'مشي');
+  String get transportationBicycle => _t('Bicycle', 'عجلة');
+  String get transportationMotorScooter => _t('Motor scooter', 'سكوتر');
+  String get transportationTaxi => _t('Taxi', 'تاكسي');
   String get transportationNoPreference => _t('No preference', 'بدون تفضيل');
   String get transportationRoutingNotConfigured => _t(
     'Route calculations aren’t available yet. You can still save your preference.',
@@ -386,6 +397,14 @@ class L10n {
   String get startingContextExcluded => _t(
     'You excluded this group in Location Privacy.',
     'إنت استثنيت الجروب ده في خصوصية الموقع.',
+  );
+  String get startingPrivateRoutingConsent => _t(
+    'Allow Yalla 5roga’s private routing engine to use this exact starting point to estimate journeys for this plan.',
+    'اسمح لمحرّك المسارات الخاص بيلا خروجة يستخدم نقطة البداية الدقيقة لحساب تقديرات الرحلات للخطة دي.',
+  );
+  String get routePreviewRoutingConsentRequired => _t(
+    'Edit your starting location to allow route estimates for this plan.',
+    'عدّل نقطة بدايتك عشان تسمح بحساب المسارات للخطة دي.',
   );
   String get startingContextConsent => _t(
     'Allow this exact point to be used to calculate travel for this meetup or outing only.',

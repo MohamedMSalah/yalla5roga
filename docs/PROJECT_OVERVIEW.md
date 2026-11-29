@@ -111,11 +111,11 @@ Users can store a default transportation mode and choose a different preference 
 
 **Quick Meetup** gives a signed-in planner a private map for their starting point and temporary guest points. It uses the same meetup planning inputs and routing status with no group or guest account required.
 
-The session creator can narrow either meetup by category, relative budget and minimum rating, choose a travel objective and cap, and add ranking priorities. The preferences are optional and scoped to the current session.
+The session creator chooses one or more supported governorates and can narrow discovery by category, budget, minimum rating and opening hours. Smart Meetup returns seeded batches of up to 10 venues. Private routing estimates provide information for choosing a venue.
 
 ## Temporary starting locations
 
-Group Smart Meetup, Quick Meetup and active Outing Details support a starting point and transportation choice for the current plan. The user can reset to their authorized defaults. Travel estimates remain unavailable until routing is configured.
+Group Smart Meetup, Quick Meetup and active Outing Details support a starting point and transportation choice for the current plan. The user can reset to their authorized defaults. With a configured private routing engine and explicit contextual routing consent, callers can request road-network estimates for their Smart Meetup shortlist or open their own route to a selected venue.
 
 
 ## Place ratings and reviews

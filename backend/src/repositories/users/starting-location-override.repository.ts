@@ -4,7 +4,7 @@ import { prisma } from "../../config/database.js";
 import type {
   StartingLocationContext, StartingLocationOverrideInput,
 } from "../../types/users/starting-location-override.js";
-import { startingLocationContextConsentVersion } from "../../types/users/starting-location-override.js";
+import { privateRoutingConsentVersion, startingLocationContextConsentVersion } from "../../types/users/starting-location-override.js";
 
 const point = { latitude: true, longitude: true } as const;
 const catalog = { ...point, name: true, name_ar: true, district: true, is_active: true, status: true, updated_at: true } as const;
@@ -38,7 +38,7 @@ export class StartingLocationOverrideRepository {
         ...contextFields(context), user_id: { in: userIds }, expires_at: { gt: now },
         OR: [
           { location_source: "DEFAULT", consent_policy_version: null },
-          { consent_policy_version: startingLocationContextConsentVersion },
+          { consent_policy_version: { in: [startingLocationContextConsentVersion, privateRoutingConsentVersion] } },
         ],
       },
       include: { personal_location: { select: personal }, saved_place: { select: bookmark } },
@@ -74,7 +74,7 @@ export class StartingLocationOverrideRepository {
       saved_place_id: input.location_source === "SAVED_PLACE" ? input.saved_place_id : null,
       latitude: input.location_source === "MANUAL_POINT" ? input.latitude : null,
       longitude: input.location_source === "MANUAL_POINT" ? input.longitude : null,
-      consent_policy_version: input.consent_policy_version ?? null,
+      consent_policy_version: input.routing_consent_policy_version ?? input.consent_policy_version ?? null,
     };
     const previous = await tx.starting_location_overrides.findUnique({ where });
     if (previous && previous.expires_at > now && previous.expires_at.getTime() === expiresAt.getTime() &&

@@ -66,6 +66,7 @@ Blank entries use a source default or disable an optional service. Configure sec
 | Ingress and attendance | `CORS_ORIGINS` is required in production as a comma-separated HTTPS origin allowlist. `TRUST_PROXY` takes the exact ingress IPs/CIDRs and defaults to no trusted forwarder. `OUTING_ARRIVAL_MAX_ACCURACY_METERS`, `OUTING_ARRIVAL_RADIUS_METERS`, `OUTING_ARRIVAL_WINDOW_MINUTES` override the existing arrival policy. No separate Socket.IO URL, port or credential is needed. |
 | Catalog ingestion | `PLACES_BATCH_SIZE`, `PLACES_ABSENCE_THRESHOLD`, `PLACES_DUPLICATE_DISTANCE_METERS`, `PLACES_MIN_CONFIDENCE`, `PLACES_PYTHON`, `PLACES_EXPECTED_TARGET`, `PLACES_SYNC_QUIET` control the operator CLI. `OSM_OVERPASS_URLS` or `OSM_OVERPASS_URL` selects operator Overpass sources. `OSM_REQUEST_INTERVAL_MS`, `OSM_USER_AGENT`, `OSM_HEALTH_ENDPOINTS` control operator Overpass requests and health probes. |
 | Rating ranking | `PLACE_RATING_PRIOR_WEIGHT` is a positive safe integer with a default of 20. The API validates it at startup. Changing it invalidates previously issued Top Rated cursors. |
+| Road routing | `VALHALLA_ENABLED` defaults to `false`. Set the private `VALHALLA_BASE_URL` and optional timeout, concurrency, matrix, cache and expansion limits in the backend's own profile. Device and production may use independent sidecars. [Settings and deployment](VALHALLA_ROUTING.md) |
 | Observability | `OBSERVABILITY_ENABLED` defaults on. `OBS_MOBILE_TELEMETRY=1` enables the bounded authenticated mobile sink. A `MONITORING_TOKEN` of at least 24 characters enables private dependency and metrics routes. `OBS_LOG_FORMAT=json` selects JSON in device, and `LOG_LEVEL` overrides the production/device log threshold. |
 | Observability tuning | `OBS_HTTP_LOG_SAMPLE` defaults to 0 in production and 1 otherwise. `OBS_DUPLICATE_WINDOW_MS` defaults to 2000, `OBS_HEALTH_TTL_MS` to 15000, `OBS_DB_WARN_MS` to 100 and `OBS_DB_CRITICAL_MS` to 500. `OBS_ENDPOINT_THRESHOLDS` accepts a JSON object of per-route thresholds. `OBS_ISOLATED_LOAD_TEST` is fixture-only. `GRAFANA_ADMIN_PASSWORD` is a separate Compose setting. |
 
@@ -78,6 +79,10 @@ The [service setup guide](../SERVICE_SETUP_GUIDE.md) maps existing and missing c
 
 Set `PLACE_REVIEW_MODERATOR_UIDS` on the backend to authorize specific Firebase UIDs for report triage and review visibility changes. Leaving it empty disables moderator operations.
 
+
+### Smart Meetup discovery limits
+
+The backend reads `SMART_MEETUP_BATCH_SIZE` and `SMART_MEETUP_MAX_RESULTS` for discovery. Their defaults and hard ceilings are 10 and 50. Positive integer values can lower either limit. These controls belong in the backend profile.
 
 ### Smart Meetup location request limits
 

@@ -11,7 +11,7 @@ export class MeetupInvalidationService {
       calculation.input_version === session.input_version && calculation.input_fingerprint === fingerprint &&
       calculation.optimization_policy_version === meetupOptimizationPolicyVersion &&
       calculation.expires_at !== null && calculation.expires_at > now &&
-      (!completed || (calculation.calculated_at !== null && calculation.included_participant_count > 0));
+      (!completed || calculation.calculated_at !== null);
   }
 
   async invalidate(tx: Prisma.TransactionClient, calculation: MeetupCalculation) {

@@ -1,4 +1,4 @@
-export const transportationModes = ["CAR", "MOTORCYCLE", "METRO", "WALKING"] as const;
+export const transportationModes = ["CAR", "MOTORCYCLE", "METRO", "WALKING", "BICYCLE", "MOTOR_SCOOTER", "TAXI"] as const;
 export type TransportationMode = typeof transportationModes[number];
 
 export type TransportationPreferences = {

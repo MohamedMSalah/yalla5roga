@@ -13,6 +13,10 @@ const path = "/api/smart-meetups/:sessionId";
 const participants = path + "/participants";
 const participant = participants + "/:participantId";
 const participantParams = params.extend({ participantId: z.uuid() });
+const searchPath = path + "/searches";
+const search = searchPath + "/:searchId";
+const searchParams = params.extend({ searchId: z.uuid() });
+const searchKey = z.string().min(1).max(128).regex(/^[A-Za-z0-9_.:-]+$/);
 
 export function createMeetupRoutes(auth: RequestHandler = authMiddleware) {
   const router = Router();
@@ -34,7 +38,26 @@ export function createMeetupRoutes(auth: RequestHandler = authMiddleware) {
     params: participantParams, query: empty, body: empty,
   }), controller.removeParticipant);
   router.get(path + "/results", auth, noInputs, controller.results);
-  router.post(path + "/calculate", auth, noInputs, controller.calculate);
+  router.post(searchPath, auth, validate({
+    params, query: empty, body: z.strictObject({ idempotency_key: searchKey }),
+  }), controller.startSearch);
+  router.get(searchPath + "/current", auth, noInputs, controller.currentSearch);
+  router.post(searchPath + "/restart", auth, validate({
+    params, query: empty, body: z.strictObject({ idempotency_key: searchKey, preferences: meetupPreferencesBody.optional() }),
+  }), controller.restartSearch);
+  router.get(search, auth, validate({ params: searchParams, body: empty, query: empty }), controller.searchStatus);
+  router.get(search + "/results", auth, validate({
+    params: searchParams, body: empty, query: z.strictObject({ batch_id: z.uuid().optional() }),
+  }), controller.searchResults);
+  router.post(search + "/more", auth, validate({
+    params: searchParams, query: empty, body: z.strictObject({ idempotency_key: searchKey, after_batch_id: z.uuid() }),
+  }), controller.searchMore);
+  router.post(search + "/cancel", auth, validate({
+    params: searchParams, body: z.strictObject({ batch_id: z.uuid() }), query: empty,
+  }), controller.cancelSearch);
+  router.post(path + "/calculate", auth, validate({
+    params, query: empty, body: z.strictObject({ after_batch_id: z.uuid().optional() }).optional(),
+  }), controller.calculate);
   router.get(path + "/calculations/:calculationId", auth, validate({
     params: params.extend({ calculationId: z.uuid() }), query: empty, body: empty,
   }), controller.calculation);

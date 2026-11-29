@@ -692,9 +692,28 @@ sequenceDiagram
   API-->>Flutter: Updated planning snapshot and routing status
 ```
 
-Version changes make earlier results ineligible. The current routing coordinator returns routing unavailable for both session types.
+Version changes make earlier results ineligible and begin a new discovery scope. The separate travel endpoint can refresh estimates for any current batch after authorization.
 
 ### Read and hand off Smart Meetup results
+
+The incremental API uses the following reservation and publication sequence. The calculation API below continues to support the existing Flutter handoff.
+
+```mermaid
+sequenceDiagram
+  actor Requester
+  participant API
+  participant PostgreSQL
+  participant Matrix as TravelMatrixService
+  Requester->>API: Start or continue with key and cursor
+  API->>PostgreSQL: Authorize and reserve the batch under the meetup lock
+  API-->>Requester: Accepted with search and batch IDs
+  API->>PostgreSQL: Select unseen venues and extend the scan when sparse
+  API->>Matrix: Estimate journeys with current contextual consent
+  API-->>Requester: Publish authorized Socket.IO stage hints
+  API->>PostgreSQL: Revalidate reservation and atomically append results
+  Requester->>API: Recover search status and committed results
+  API-->>Requester: Durable state and caller-only estimates
+```
 
 ```mermaid
 sequenceDiagram
@@ -702,11 +721,17 @@ sequenceDiagram
   participant Flutter
   participant API
   participant PostgreSQL
+  participant Routing as TravelMatrixService
   Planner->>Flutter: View recommendations or refresh
   Flutter->>API: Read latest result or request calculation
   API->>PostgreSQL: Authorize and recompute input version
-  API->>PostgreSQL: Load attempt and validate current catalog
-  API-->>Flutter: Status, readiness and permitted venue fields
+  API->>PostgreSQL: Load attempt and active governorate selections
+  opt Initial calculation or next batch requested
+    API->>PostgreSQL: Sample eligible undiscovered places by governorate and seed
+    API->>Routing: Estimate authorized journeys to selected places
+    API->>PostgreSQL: Revalidate and commit batch, exclusion ledger and completion hint
+  end
+  API-->>Flutter: Status, up to ten venues and caller-only travel estimates
   Planner->>Flutter: Select a recommendation action
   Flutter->>API: Revalidate exact calculation and current result
   API-->>Flutter: Current rankings or stale status
@@ -725,6 +750,22 @@ sequenceDiagram
   end
 ```
 
+### Read personal travel estimates
+
+```mermaid
+sequenceDiagram
+  actor Caller
+  participant API
+  participant PostgreSQL
+  participant Valhalla
+  Caller->>API: Request estimates for a calculation and input version
+  API->>PostgreSQL: Authorize caller and snapshot shortlist and routing consent
+  API->>Valhalla: Verify graph and batch missing pairs by costing
+  Valhalla-->>API: Time and distance grids
+  API->>PostgreSQL: Recheck access, version and destinations
+  API-->>Caller: Return the caller's estimates with private, no-store
+```
+
 ## Apply meetup preferences
 
 ```mermaid
@@ -733,10 +774,11 @@ sequenceDiagram
   participant App as Flutter
   participant API as Meetup API
   participant DB as PostgreSQL
-  Creator->>App: Edit the local preference selection
+  App->>API: Read active governorates and catalog filter options
+  Creator->>App: Select one or more governorates and optional place filters
   Creator->>App: Apply
   App->>API: Replace preferences or apply Reset
-  API->>DB: Check access and validate catalog selections
+  API->>DB: Check access and validate active governorates and categories
   opt Selection changed
     API->>DB: Replace preferences and advance session input version
   end
@@ -792,11 +834,12 @@ flowchart LR
   A[Outing Details or Smart Meetup recommendation] --> B[Authenticated personal route endpoint]
   B --> C[Resolve current destination and caller's authorized start]
   C --> D[Route preview service]
+  D <-->|Private HTTP when enabled| V[Valhalla Egypt road graph]
   D --> E[Private preview response]
   E --> F[MapLibre route preview and external navigation]
 ```
 
-Smart Meetup ties the request to a calculation and input version. Outings use the confirmed venue from the same snapshot as the travel input version. The API expires a preview at the earliest relevant context, calculation or override expiry. Route data stays in memory for the active preview.
+Smart Meetup ties the request to a calculation and input version. Outings use the confirmed venue from the same snapshot as the travel input version. The API expires a preview at the earliest relevant context, calculation or override expiry. The preview service checks explicit router consent and its in-process cache respects context expiry, graph version and the configured TTL. The graph job verifies a versioned Egypt snapshot before the operator activates it. The sidecar opens the selected files read-only on startup.
 
 
 ## Location request and personalized departure reminder flows

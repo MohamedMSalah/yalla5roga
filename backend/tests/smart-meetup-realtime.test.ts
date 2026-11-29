@@ -156,7 +156,7 @@ test("committed Meetup hints use current socket authorization and Swagger return
         }));
 
         const preferences = await call("PUT", sessionPath + "/preferences", "owner", { params,
-          body: { ...ready.preferences, minimumRating: 4 } });
+          body: { ...ready.preferences, cityIds: ["EG-C"], minimumRating: 4 } });
         await send("PREFERENCES_CHANGED", preferences.input_version);
         assert.equal((await events()).filter(row =>
           (row.payload as { inputVersion: number }).inputVersion === preferences.input_version).length, 1);

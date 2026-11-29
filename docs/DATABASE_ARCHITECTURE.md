@@ -382,7 +382,7 @@ Migration `20261126000000_saved_starting_locations` adds the `saved_location_typ
 
 ## Transportation preferences
 
-Migration `20261126000100_transportation_preferences` adds one nullable `transportation_mode` enum column to each of `users`, `saved_locations`, and `saved_places`. It depends on `20261126000000_saved_starting_locations`. Existing records start with a null preference. Bookmark metadata belongs to the composite `(user_id, place_id)` association. Public catalog storage and ER relationships are unchanged.
+Migration `20261126000100_transportation_preferences` adds one nullable `transportation_mode` enum column to each of `users`, `saved_locations`, and `saved_places`. It depends on `20261126000000_saved_starting_locations`. Existing records start with a null preference. Bookmark metadata belongs to the composite `(user_id, place_id)` association. Public catalog storage and ER relationships are unchanged. Migration `20261129000100_add_road_transportation_modes` extends the shared enum with `BICYCLE`, `MOTOR_SCOOTER` and `TAXI` for account, saved-location, bookmark and temporary preferences. Existing enum values and records are preserved.
 
 ## Smart Meetup location privacy
 
@@ -426,16 +426,21 @@ Lifecycle, group exclusion and access changes delete affected rows. Withdrawal e
 
 ### Meetup preferences
 
-Migration `20261127000000_meetup_preferences` adds optional one-to-one session preferences and category selections referencing `place_categories`. The session owns the preference lifetime. PostgreSQL constrains the allowed ratings and travel-duration thresholds and uses enums for the travel mode, selected budget levels and selected priorities. The application resolves defaults for existing sessions without a preference row and maps the earlier shortest-time setting to Fastest Overall.
+Migration `20261127000000_meetup_preferences` adds optional one-to-one session preferences and category selections referencing `place_categories`. The session owns the preference lifetime. PostgreSQL constrains the allowed ratings and travel-duration thresholds and uses enums for the travel mode, selected budget levels and selected priorities. The city search keeps these legacy travel fields in storage for compatibility. Existing sessions keep their other preferences and initially have no governorate selections.
 
 ```mermaid
 erDiagram
   meetup_sessions ||--o| meetup_preferences : owns
   meetup_preferences ||--o{ meetup_preference_categories : selects
   place_categories ||--o{ meetup_preference_categories : identifies
+  meetup_preferences ||--o{ meetup_preference_search_regions : selects
+  search_regions ||--o{ meetup_preference_search_regions : identifies
+  search_regions o|--o{ places : classifies
 ```
 
-The read-only Neon catalog check found 11,607 active places with no price summary level or minimum. Eleven itemized EGP entries had evidence for free admission. Admission is a separate measurement from cost per person, so those entries can support comparable admission ranking within a category and do not establish a venue budget level. The migration adds no price thresholds.
+Migration `20261129000000_meetup_search_regions` adds ISO 3166-2 governorates, bilingual labels, active status and the existing catalog's OpenStreetMap administrative boundaries. A nullable indexed place FK uses coordinate containment on initial backfill, insert and changes to coordinates. Unmatched or overlapping boundaries leave the FK empty. Existing display city, district and import metadata retain their values. The session preference join uses a composite key and a reverse index. The place indexes cover governorate, active status, category and price level. A partial expression index supports minimum-rating filtering. Adding a governorate uses another catalog row and region boundary. Existing place coordinates can be reclassified through `classify_place_search_region` after boundary changes.
+
+The earlier read-only Neon catalog check found 11,607 active places with no price summary level or minimum. Eleven itemized EGP entries had evidence for free admission. Admission is a separate measurement from cost per person, so those entries can support comparable admission ranking within a category and do not establish a venue budget level. The migration adds no price thresholds.
 
 ### Meetup calculation results
 
@@ -443,13 +448,23 @@ Migration `20261127000200_meetup_realtime` records evaluated public place IDs on
 
 The existing `notification_events` table stores Meetup event IDs, type, timestamp and processing status. A database constraint limits the event payload to the session ID, input version, change type and calculation attempt when applicable. The Meetup expiry job removes processed and dead Meetup events after seven days.
 
-Migration `20261127000100_meetup_results` records calculation attempts by session and input version. The attempt stores the input fingerprint, policy version, readiness counts, status and expiry. The recommendation table stores ranks 1–5, canonical place IDs, internal aggregates and explanation codes. Unique calculation/place and calculation/rank pairs enforce distinct venues and the five-result cap. There are indexes for status and expiry and for place-based invalidation. The result schema stores no participant coordinates or route matrices.
+Migration `20261127000100_meetup_results` records calculation attempts by session and input version with an input fingerprint, policy version, readiness counts, status and expiry. Migration `20261129000200_meetup_discovery_batches` expands ranks to 1–10, adds a pool-exhaustion marker to each calculation, and supports a seeded UUID range walk with a partial index on active `(search_region_id, id)`. Unique calculation/place and calculation/rank pairs enforce batch uniqueness.
+
+`meetup_discovered_places` uses a composite primary key of session, input version and place ID. The discovery use case atomically appends up to 50 entries per version with recommendation publication. The ledger retains a place ID if its venue row is deleted and cascades on session deletion. Recommendation estimate snapshots store normalized routing outcomes with no origin coordinates or geometry. The stale transition trigger and expiry job clear snapshots when they leave the valid calculation window. Legacy aggregate columns remain for historical rows.
+
+Migration `20261129000300_meetup_incremental_search` adds requester-scoped searches, durable batches and a per-search place ledger. Each search stores its city and filter snapshot, fingerprint, seed, scan position, result count and lifetime. Each batch stores its idempotency key, cursor, input version, stage, lease and committed place IDs. The batch can reference an existing calculation for the recommendation rows. Unique requester and session keys protect start retries, and partial indexes enforce one current search per requester and one running batch per search. The ledger enforces one row per search and place and permits only one row per position from 1 to 50. Publication writes the batch, recommendations, ledger positions and new count in one transaction.
 
 ```mermaid
 erDiagram
   meetup_sessions ||--o{ meetup_calculations : owns
+  meetup_sessions ||--o{ meetup_discovered_places : tracks
   meetup_calculations ||--o{ meetup_recommendations : ranks
   places ||--o{ meetup_recommendations : identifies
+  users ||--o{ meetup_discovery_searches : requests
+  meetup_sessions ||--o{ meetup_discovery_searches : scopes
+  meetup_discovery_searches ||--|{ meetup_discovery_batches : contains
+  meetup_discovery_searches ||--o{ meetup_discovery_places : tracks
+  meetup_discovery_batches o|--o| meetup_calculations : publishes
 ```
 
 Session version or lifecycle changes and relevant venue deactivation, removal and coordinate changes invalidate the affected attempts. Session deletion cascades through results. Venue deletion removes the affected recommendation rows and marks their calculations stale.
@@ -492,7 +507,7 @@ Run `pnpm project production tsx scripts/reconcile-place-ratings.ts` to count dr
 
 ## Personal route preview data
 
-Route previews reuse contextual starting locations, temporary overrides, current meetup recommendations and outing venue snapshots. Preview data is transient. Prompt 18 must evaluate provider licensing, privacy and retention before any persistent route cache is introduced. If temporary metadata is later required, scope it by account and context, and include the input version or fingerprint, transportation mode, provider version, expiry and availability.
+Route previews reuse contextual starting locations, temporary overrides, current meetup recommendations and outing venue snapshots. Per-participant estimates and preview geometry stay in process memory. The existing override consent-version column records the combined contextual and routing permission when the owner explicitly grants both. The routing cache has a bounded TTL and derives its keys from account scope, graph version, points and routing profile.
 
 
 ## Location request and departure reminder storage

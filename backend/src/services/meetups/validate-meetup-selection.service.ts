@@ -46,7 +46,9 @@ export class ValidateMeetupSelectionService {
     }
 
     if (session.status !== "ACTIVE" || session.expires_at <= new Date()) throw staleResult();
-    const result = await this.results.read(tx, session, input.created_by, { lockCatalog: true });
+    const result = await this.results.read(tx, session, input.created_by, {
+      lockCatalog: true, calculationId: selection.calculation_id.toLowerCase(),
+    });
     const calculation = result.calculation;
     if (!calculation || calculation.id !== selection.calculation_id.toLowerCase() ||
         !calculation.calculatedAt || !calculation.expiresAt ||

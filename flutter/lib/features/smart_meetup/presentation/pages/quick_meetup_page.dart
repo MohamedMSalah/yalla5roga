@@ -61,7 +61,9 @@ class _QuickMeetupPageState extends State<QuickMeetupPage>
         sessionId: sessionId,
         inputVersion: inputVersion,
         expiresAt: expiresAt,
-        categories: _meetup.preferences.categories ?? const [],
+        categories: _meetup.preferences.categories,
+        cities: _meetup.preferences.cities,
+        refreshOnOpen: true,
         selectionLimit: widget.selectionLimit,
       ),
     );
@@ -298,10 +300,10 @@ class _QuickMeetupPageState extends State<QuickMeetupPage>
       if (atLimit) Text(l10n.meetupGuestLimit(session.manualParticipantLimit)),
       const Divider(),
       MeetupPreferencesSummary(session: session, provider: _meetup),
-      FilledButton.icon(
-        onPressed: _meetup.loading ? null : () => _openResults(session),
-        icon: const Icon(Icons.place_outlined),
-        label: Text(l10n.meetupViewResults),
+      MeetupSearchButton(
+        session: session,
+        provider: _meetup,
+        onPressed: () => _openResults(session),
       ),
       TextButton(
         onPressed: enabled ? _cancel : null,

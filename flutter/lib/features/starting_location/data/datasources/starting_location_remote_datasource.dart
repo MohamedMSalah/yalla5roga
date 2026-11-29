@@ -52,6 +52,7 @@ class StartingLocationRemoteDataSource {
         if (override.transportation case final mode?)
           'transportation_mode': mode.code,
         'consent_policy_version': ?consentPolicyVersion,
+        'routing_consent_policy_version': ?override.routingConsentPolicyVersion,
         if (override.source == OverrideLocationSource.personal)
           'personal_location_id': override.referenceId,
         if (override.source == OverrideLocationSource.savedPlace)
@@ -92,6 +93,9 @@ class StartingLocationRemoteDataSource {
       ),
       consentPolicyVersion: data['consent_policy_version'] as String,
       inputVersion: data['input_version'] as int,
+      routingConsentPolicyVersion:
+          data['routing_consent_policy_version'] as String?,
+      routingConsentGranted: data['routing_consent_granted'] == true,
       point: _point(location),
       name: location?['name'] as String?,
       arabicName: location?['name_ar'] as String?,

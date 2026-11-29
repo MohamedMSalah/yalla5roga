@@ -31,8 +31,10 @@ class StartingLocationOverride {
     this.referenceId,
     this.point,
     this.transportation,
+    this.routingConsentPolicyVersion,
   });
 
+  final String? routingConsentPolicyVersion;
   final OverrideLocationSource source;
   final String? referenceId;
   final LatLng? point;
@@ -44,6 +46,8 @@ class EffectiveStartingLocation {
     required this.status,
     required this.consentPolicyVersion,
     required this.inputVersion,
+    this.routingConsentPolicyVersion,
+    this.routingConsentGranted = false,
     this.override,
     this.point,
     this.name,
@@ -57,6 +61,8 @@ class EffectiveStartingLocation {
   final EffectiveLocationStatus status;
   final String consentPolicyVersion;
   final int inputVersion;
+  final String? routingConsentPolicyVersion;
+  final bool routingConsentGranted;
   final StartingLocationOverride? override;
   final LatLng? point;
   final String? name;

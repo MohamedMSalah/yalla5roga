@@ -33,7 +33,7 @@ class MeetupPreferencesSummary extends StatelessWidget {
           trailing: session.canManage ? const Icon(Icons.edit_outlined) : null,
           onTap: session.canManage && !provider.loading
               ? () {
-                  options.loadCategories();
+                  options.loadOptions(refresh: true);
                   AppBottomSheet.show<void>(
                     context: context,
                     builder: (_) => MeetupPreferencesBottomSheet(
@@ -49,10 +49,56 @@ class MeetupPreferencesSummary extends StatelessWidget {
           listenable: options,
           builder: (context, _) => AppliedPreferencesBar(
             preferences: preferences,
-            categories: options.categories ?? const [],
+            categories: options.categories,
+            cities: options.cities,
           ),
         ),
       ],
     );
   }
+}
+
+class MeetupSearchButton extends StatelessWidget {
+  const MeetupSearchButton({
+    super.key,
+    required this.session,
+    required this.provider,
+    required this.onPressed,
+  });
+
+  final MeetupSession session;
+  final SmartMeetupProvider provider;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: provider.preferences,
+    builder: (context, _) {
+      final options = provider.preferences;
+      final canSearch = options.canSearch(session.preferences.cityIds);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!canSearch && !options.loading && options.failure == null)
+            Text(
+              session.canManage
+                  ? context.l10n.meetupSelectGovernorate
+                  : context.l10n.meetupWaitForGovernorate,
+            ),
+          if (options.failure != null && options.options == null)
+            TextButton(
+              onPressed: () => options.loadOptions(refresh: true),
+              child: Text(context.l10n.retry),
+            ),
+          FilledButton.icon(
+            onPressed: provider.loading || options.loading || !canSearch
+                ? null
+                : onPressed,
+            icon: const Icon(Icons.place_outlined),
+            label: Text(context.l10n.meetupViewResults),
+          ),
+        ],
+      );
+    },
+  );
 }

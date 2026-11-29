@@ -149,7 +149,8 @@ class _AccountEditorState extends State<_AccountEditor>
     final saved =
         override.source == OverrideLocationSource.defaultLocation &&
             override.transportation == null &&
-            consent == null
+            consent == null &&
+            override.routingConsentPolicyVersion == null
         ? await _location.reset()
         : await _location.save(override, consent);
     if (mounted && saved && _location.active) await widget.onChanged?.call();
@@ -253,6 +254,7 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
   MapLocationIssue? _issue;
   bool _selecting = false;
   bool _consent = false;
+  bool _routingConsent = false;
   bool _busy = false;
   String? _error;
 
@@ -265,6 +267,11 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
     _label = widget.initial.temporaryLocation ? widget.initial.name : null;
     _point = previous?.point;
     _mode = previous?.transportation;
+    _routingConsent = widget.initial.routingConsentGranted;
+    _consent =
+        previous != null &&
+        (_routingConsent ||
+            previous.source != OverrideLocationSource.defaultLocation);
   }
 
   void _setSource(
@@ -279,6 +286,7 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
       _label = label;
       _point = point;
       _consent = false;
+      _routingConsent = false;
       _error = null;
       _issue = null;
       _selecting = false;
@@ -347,6 +355,9 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
         referenceId: _reference,
         point: _point,
         transportation: _mode,
+        routingConsentPolicyVersion: _routingConsent
+            ? widget.location.value?.routingConsentPolicyVersion
+            : null,
       ),
       _consent ? widget.location.value?.consentPolicyVersion : null,
     );
@@ -366,6 +377,7 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
     setState(() {
       _busy = false;
       _consent = false;
+      _routingConsent = false;
       _error = message;
     });
   }
@@ -445,6 +457,16 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
                 : (value) => setState(() => _consent = value ?? false),
             controlAffinity: ListTileControlAffinity.leading,
           ),
+          if (widget.location.value?.routingConsentPolicyVersion != null)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.startingPrivateRoutingConsent),
+              value: _routingConsent,
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _routingConsent = value ?? false),
+              controlAffinity: ListTileControlAffinity.leading,
+            ),
           CustomButton(
             label: l.saveChanges,
             isLoading: _busy,

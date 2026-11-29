@@ -21,6 +21,9 @@ class TransportationModeChip extends StatelessWidget {
     TransportationMode.motorcycle => Icons.two_wheeler_outlined,
     TransportationMode.metro => Icons.subway_outlined,
     TransportationMode.walking => Icons.directions_walk_outlined,
+    TransportationMode.bicycle => Icons.directions_bike_outlined,
+    TransportationMode.motorScooter => Icons.moped_outlined,
+    TransportationMode.taxi => Icons.local_taxi_outlined,
     null => Icons.remove_circle_outline,
   };
 
@@ -29,6 +32,9 @@ class TransportationModeChip extends StatelessWidget {
     TransportationMode.motorcycle => l10n.transportationMotorcycle,
     TransportationMode.metro => l10n.transportationMetro,
     TransportationMode.walking => l10n.transportationWalking,
+    TransportationMode.bicycle => l10n.transportationBicycle,
+    TransportationMode.motorScooter => l10n.transportationMotorScooter,
+    TransportationMode.taxi => l10n.transportationTaxi,
     null => l10n.transportationNoPreference,
   };
 

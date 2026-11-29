@@ -124,6 +124,7 @@ export function extendSavedLocationsOpenApi(spec: {
     get: {
       tags: ["System"],
       summary: "List transportation preference and routing support by mode",
+      description: "Calculation support reflects the configured engine. The Egypt road graph supports car, motorcycle and walking. Metro requires transit data.",
       operationId: "getRoutingCapabilities",
       security: [],
       responses: {

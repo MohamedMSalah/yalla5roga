@@ -1,4 +1,4 @@
-# Yalla 5roga — Business Logic
+# Yalla 5roga â€” Business Logic
 
 | Metadata | Value |
 |----------|-------|
@@ -7,9 +7,9 @@
 | Product authority | [`PRODUCT_SCENARIOS.md`](PRODUCT_SCENARIOS.md) |
 | Implementation evidence | `docs/audit/FINAL_COMPLIANCE_REPORT.md`, voting use cases, lifecycle tests |
 
-This document maps **approved rules** ↔ **current implementation**. It does not invent open decisions.
+This document maps **approved rules** â†” **current implementation**. It does not invent open decisions.
 
-Legend: **Approved** · **Implemented** · **Partial** · **Missing** · **OPEN**
+Legend: **Approved** Â· **Implemented** Â· **Partial** Â· **Missing** Â· **OPEN**
 
 ---
 
@@ -32,7 +32,7 @@ Legend: **Approved** · **Implemented** · **Partial** · **Missing** · **OPEN*
 | Member | Accepted membership (`outing_guests.status=accepted`) and/or group member of `outing.group_id` | Yes |
 | Guest role | **Does not exist** | Table name `outing_guests` is historical naming only |
 
-Pending invitation ≠ role. Owner auto Going; Owner cannot leave Going.
+Pending invitation â‰  role. Owner auto Going; Owner cannot leave Going.
 
 ---
 
@@ -58,16 +58,16 @@ stateDiagram-v2
 
 | Transition | Authority | Status |
 |------------|-----------|--------|
-| Create → draft/confirmed/voting | `CreateOutingUseCase` | Implemented (single location → draft/confirmed path; **Add places** on shared create page → voting + options; former suggest sheet removed) |
-| draft → voting | Adding options | Implemented |
+| Create â†’ draft/confirmed/voting | `CreateOutingUseCase` | Implemented (single location â†’ draft/confirmed path; **Add places** on shared create page â†’ voting + options; former suggest sheet removed) |
+| draft â†’ voting | Adding options | Implemented |
 | All members voted | Remain open until backend deadline | Implemented |
 | Deadline close | `close-voting-deadline.job` | Implemented |
-| Unique winner → confirmed | `vote-resolution` | Implemented |
-| Tie → lock votes, await Owner | `markVotingClosedPendingTie` | Implemented |
-| Tie-break → confirmed | `POST …/tie-break` | Implemented |
-| Zero votes → tie_pending | creator random/revote | Implemented |
-| Owner cancel | `POST …/cancel` | Implemented |
-| confirmed → past | `complete-outings.job` | Implemented |
+| Unique winner â†’ confirmed | `vote-resolution` | Implemented |
+| Tie â†’ lock votes, await Owner | `markVotingClosedPendingTie` | Implemented |
+| Tie-break â†’ confirmed | `POST â€¦/tie-break` | Implemented |
+| Zero votes â†’ tie_pending | creator random/revote | Implemented |
+| Owner cancel | `POST â€¦/cancel` | Implemented |
+| confirmed â†’ past | `complete-outings.job` | Implemented |
 
 Flutter lists an outing in History once `scheduled_at` is at or before the current instant, or when the server reports `past` or `cancelled`. It excludes those outings from Upcoming and Active Votes. Unscheduled outings still follow their server status. The display cutoff leaves the server lifecycle and attendance rules in effect, so a started outing can still have status `confirmed` and allow eligible arrival check-in from its details.
 
@@ -82,13 +82,13 @@ Backend is source of truth. Flutter must not finalize winners.
 1. The voting endpoints serve the shared outing lifecycle. Create Outing exposes place voting for group outings and a fixed venue for special events. The atomic initial-options create payload follows the group flow.
 2. Only Owner adds/modifies candidates before deadline.
 3. Eligible: Owner + accepted Members (+ documented group members).
-4. One active selection per user/outing/option. The owner-approved Phase 3 ballot may contain multiple distinct options; PUT replaces the complete selection atomically. Empty selection removes the caller’s ballot.
+4. One active selection per user/outing/option. The owner-approved Phase 3 ballot may contain multiple distinct options; PUT replaces the complete selection atomically. Empty selection removes the callerâ€™s ballot.
 5. Locked after closure (`vote_closed_at` / confirmed / cancelled).
 6. Unique highest wins automatically.
-7. Tie → Owner-triggered backend RNG among **tied leaders only**; Flutter animates server result.
-8. All distinct eligible voters have a nonempty ballot → close immediately after the entire submitted selection is persisted.
-9. Deadline → close; zero votes → creator random/revote with all eligible places. Open voting never cancels because of zero votes.
-10. Candidate set change → reset all votes, keep deadline, notify.
+7. Tie â†’ Owner-triggered backend RNG among **tied leaders only**; Flutter animates server result.
+8. All distinct eligible voters have a nonempty ballot â†’ close immediately after the entire submitted selection is persisted.
+9. Deadline â†’ close; zero votes â†’ creator random/revote with all eligible places. Open voting never cancels because of zero votes.
+10. Candidate set change â†’ reset all votes, keep deadline, notify.
 
 **Implemented:** Encoded in `voting.usecase.ts`, `vote-resolution.ts`, validators requiring deadline on create, participant helpers.
 
@@ -96,7 +96,7 @@ Backend is source of truth. Flutter must not finalize winners.
 
 ### OPEN decisions
 
-None that contradict `PRODUCT_SCENARIOS.md` §22 Open decisions. Eligibility includes group members of `outing.group_id` (documented convenience, not a third role).
+None that contradict `PRODUCT_SCENARIOS.md` Â§22 Open decisions. Eligibility includes group members of `outing.group_id` (documented convenience, not a third role).
 
 ---
 
@@ -108,13 +108,13 @@ None that contradict `PRODUCT_SCENARIOS.md` §22 Open decisions. Eligibility inc
 - Notifies Owner on member change (`attendance_changed`).
 - Arrival is separate from RSVP and place voting. Only a confirmed, pinned venue opens a check-in window. It begins at the scheduled start and ends at the earlier of the outing end and the configured window (360 minutes by default).
 - Actual Attendance uses automatic GPS for the authenticated participant. For group outings eligibility is current group membership, independent of RSVP and creator role. The backend checks that the sample is at most 30 seconds old and at most five seconds ahead of server time. Accuracy must meet the configured maximum (50 m by default), and Haversine distance must fit within the configured radius (100 m by default).
-- The first successful fix stores the server timestamp, GPS method, distance and accuracy. Further requests preserve it. The backend sends a roster invalidation to current participants through authenticated Socket.IO user rooms. When a device cannot supply location, the viewer’s own row shows Location unavailable. Other participants without an arrival are shown as Not yet verified.
+- The first successful fix stores the server timestamp, GPS method, distance and accuracy. Further requests preserve it. The backend sends a roster invalidation to current participants through authenticated Socket.IO user rooms. When a device cannot supply location, the viewerâ€™s own row shows Location unavailable. Other participants without an arrival are shown as Not yet verified.
 
 ---
 
 ## Invitations / membership
 
-**Approved (outing invitations):** Deep link → auth if needed → explicit accept → Member. Opening link alone must not auto-join. Group invitations also require explicit acceptance. Verified-phone registration/login/sync only links identity and preserves pending status.
+**Approved (outing invitations):** Deep link â†’ auth if needed â†’ explicit accept â†’ Member. Opening link alone must not auto-join. Group invitations also require explicit acceptance. Verified-phone registration/login/sync only links identity and preserves pending status.
 
 Group invitation consent (owner-approved 2026-11-14): Create Group and Add people require one explicit confirmation covering WhatsApp invitations for recipients who do not already use the app. Both UI submit actions and the group provider reject unchecked consent; recipient edits clear confirmation. Consent is never inferred from registration status. The backend checks the verified app identity after persisting the pending invitation and queues WhatsApp only for a consented non-user. Registered users retain pending in-app invitations and must explicitly accept.
 
@@ -122,10 +122,10 @@ The Groups tab invitation banner selects from the account's accepted memberships
 
 | Flow | Status |
 |------|--------|
-| Create group → creator is first member | Implemented — the group and its first `group_members` owner commit atomically; `member_count` starts at 1; members list includes the creator card (`name`/`phone`/`image_url` from `users`) |
+| Create group â†’ creator is first member | Implemented â€” the group and its first `group_members` owner commit atomically; `member_count` starts at 1; members list includes the creator card (`name`/`phone`/`image_url` from `users`) |
 | Group phone invite + deep link + claim | Invitation creation records pending for every invitee. Current Firebase-verified identity discovers/links pending rows; only explicit acceptance creates membership transactionally with duplicate protection. Decline preserves history without membership. Existing members remain active. Pending rows are excluded from counts and eligibility. |
-| Non-user → `outing_guests` by phone | Outing membership requires a registered `user_id`. Special-event phone messages carry event details and links without creating a member. |
-| Outing invite accept/decline APIs | Implemented (`…/invitations/accept|decline`) |
+| Non-user â†’ `outing_guests` by phone | Outing membership requires a registered `user_id`. Special-event phone messages carry event details and links without creating a member. |
+| Outing invite accept/decline APIs | Implemented (`â€¦/invitations/accept|decline`) |
 | Outing deep-link accept UI restore | **Partial** |
 
 ---
@@ -170,13 +170,13 @@ PostgreSQL remains authoritative. Snapshots are historical views and do not conf
 
 ## Notifications
 
-Approved event set in PRODUCT_SCENARIOS §14. Outbox + PushChannel + WhatsApp channel implemented; **device FCM delivery NOT RUN**.
+Approved event set in PRODUCT_SCENARIOS Â§14. Outbox + PushChannel + WhatsApp channel implemented; **device FCM delivery NOT RUN**.
 
 ---
 
 ## Owner vs Member matrix
 
-See PRODUCT_SCENARIOS §13. Backend enforces; Flutter visibility is not authZ.
+See PRODUCT_SCENARIOS Â§13. Backend enforces; Flutter visibility is not authZ.
 
 ---
 
@@ -190,54 +190,54 @@ The existing DELETE endpoint authorizes against `created_by` and permanently rem
 
 ### Outing isolation and explicit venue choice
 
-Group schedules may overlap. Each outing has an independent ID, RSVP rows, ordered options, place votes, arrival records, and chat. The creator may close a still-unconfirmed outing’s poll by selecting one of its proposed options. The resolved venue stays locked. Automatic resolution continues to apply if the existing close rules resolve the poll first.
+Group schedules may overlap. Each outing has an independent ID, RSVP rows, ordered options, place votes, arrival records, and chat. The creator may close a still-unconfirmed outingâ€™s poll by selecting one of its proposed options. The resolved venue stays locked. Automatic resolution continues to apply if the existing close rules resolve the poll first.
 
 
-## Chat mentions and refresh rules — 2026-11-11
+## Chat mentions and refresh rules â€” 2026-11-11
 
 Mention targets follow chat authorization, including pending outing guests where chat access already allows them; this does not grant voting or attendance rights. Display names come from Neon, IDs define mention identity, and duplicate mention tokens do not multiply notifications. A sender never receives their own chat/mention notification. Chat message/recipient event keys preserve idempotency across REST retry and offline recovery. General refresh does not synchronize accounts or show a global loading/connection banner.
 
 
-## Synchronization authority — 2026-11-11
+## Synchronization authority â€” 2026-11-11
 
 Realtime events mirror committed Neon state and never decide vote winners, closure, attendance eligibility or access. Complete attendance rows can update client state directly; incomplete events trigger authenticated resource reads. Historical replay does not restore revoked permissions. The central coordinator performs no write in response to an invalidation, preventing refresh/write feedback loops. Product rules and REST mutation semantics are unchanged. See [centralized synchronization report](audit/CENTRALIZED_REALTIME_SYNC.md).
 
-## Password recovery — 2026-11-11
+## Password recovery â€” 2026-11-11
 
 Forgot Password requires fresh Firebase OTP proof for the canonical UID and its current verified phone matching Neon. Unregistered, passwordless, disabled, or unbound/split identities cannot recover through a profile phone alone. No merge or provisioning occurs. A ten-minute request becomes a five-minute single-use reset authorization only after server verification. UID + phone + password version are rechecked; reset atomically consumes authorization and replaces the existing bcrypt hash. Replayed proofs/grants fail. Existing sessions/data remain intact. Password requirements match the established Flutter eight-character upper/lower/digit/symbol policy, with a 72-byte bcrypt limit. API limits and limitations are defined in [AUTHENTICATION_AND_AUTHORIZATION](AUTHENTICATION_AND_AUTHORIZATION.md); verification scope is in [PASSWORD_RECOVERY_REPORT](audit/PASSWORD_RECOVERY_REPORT.md).
 
-## Confirmed audit rules — 2026-11-13
+## Confirmed audit rules â€” 2026-11-13
 
 The server derives initial outing status from options/venue, never client status. The member-add use case refuses owner assignment even when called without HTTP validation. General outing reads are independent of chat-open state. Cancel notifications use the existing participant audience and stable dedupe keys. User directory access remains exact-ID/shared-group-phone lookup only, with phone-free summaries; authorized roster and identity matching retain phones. Notifications are bounded and database-filtered by authenticated user.
 
 Authenticated drafts use PostgreSQL as canonical storage. Local pending edits/deletes are persisted in the existing draft cache, scoped by origin/account, and synchronized once per recovery pass. Server versions are checked before writes and under a row lock. Conflicts retain the local copy and stop automatic retries; transient failures retain pending state. Form drafts do not change outing lifecycle. Arrival time is authoritative server time; a mock flag is only a rejection signal, and genuine GPS cannot be proven from this client payload.
 
-## Phase 2 membership display consistency — 2026-11-13
+## Phase 2 membership display consistency â€” 2026-11-13
 
 Verified identity linking is not acceptance. Group roster pending display now includes identity-linked pending invitations as well as phone-only pending rows; neither contributes to active member count. Group creation no longer constructs temporary member objects for invitees. All invitations still use the pending invitation API; only explicit acceptance creates membership. Group-scoped invitation history displays persisted decisions without changing them. Dashboard vote/upcoming/history sections reuse existing OutingsProvider classification and never infer attendance or vote eligibility from presentation state.
 
 
-## Phase 3 ballots and presentation — 2026-11-14
+## Phase 3 ballots and presentation â€” 2026-11-14
 
-The complete ballot uses the existing authenticated participant definition and an outing-row lock. It validates every option against the outing, replaces only the caller’s selections, and keeps the round open until its backend deadline. Duplicate options are rejected. POST idempotently adds one selection; DELETE can remove one or all caller selections. These writers also serialize on the outing and reject expired/closed voting. Unique winners confirm at deadline. Tied/zero-vote results await creator random selection or a tied-only revote. Single proposed venues retain explicit confirmation. RSVP and GPS arrival never add/remove votes. UI category, schedule and deadline values remain in the existing route-local create provider between wizard steps; draft deadlines also survive saving without multi-place mode.
-
-
-## Create voting deadline policy — 2026-11-14
-
-The selected duration is 1–168 hours and remains a duration throughout the wizard/draft lifecycle. The posted absolute deadline is calculated at the request boundary so time spent editing does not shorten it. Every create deadline must be future-dated and, when scheduled_at exists, strictly earlier than that start; equality is invalid. Creation validation and the use-case boundary both enforce this, including direct use-case callers. Legacy relative-only API requests are resolved using server time. Existing deadline jobs, winner/closure/tie-break and vote eligibility are unchanged. The optional integer duration field is metadata; vote_ends_at remains the authoritative closure instant. The API response is authoritative for confirmation, including idempotent retries.
+The complete ballot uses the existing authenticated participant definition and an outing-row lock. It validates every option against the outing, replaces only the callerâ€™s selections, and keeps the round open until its backend deadline. Duplicate options are rejected. POST idempotently adds one selection; DELETE can remove one or all caller selections. These writers also serialize on the outing and reject expired/closed voting. Unique winners confirm at deadline. Tied/zero-vote results await creator random selection or a tied-only revote. Single proposed venues retain explicit confirmation. RSVP and GPS arrival never add/remove votes. UI category, schedule and deadline values remain in the existing route-local create provider between wizard steps; draft deadlines also survive saving without multi-place mode.
 
 
-## Default RSVP read model — 2026-11-14
+## Create voting deadline policy â€” 2026-11-14
 
-Persisted attendance responses remain going/not_going/maybe. No saved response is authoritative no_response; reads project that default from current accepted membership without writing fake votes or attendance rows. GET attendance and PUT’s items include the complete phone-free participant roster. Each unanswered row has status=no_response and updated_at=null; the creator remains Going. Summary counts include no_response and my_response uses that explicit default. No response is read-only, not an additional user-selected RSVP write. This remains stable across sessions, membership acceptance and offline snapshots. Countdown display is local wall-clock arithmetic only and never closes or resolves a vote.
+The selected duration is 1â€“168 hours and remains a duration throughout the wizard/draft lifecycle. The posted absolute deadline is calculated at the request boundary so time spent editing does not shorten it. Every create deadline must be future-dated and, when scheduled_at exists, strictly earlier than that start; equality is invalid. Creation validation and the use-case boundary both enforce this, including direct use-case callers. Legacy relative-only API requests are resolved using server time. Existing deadline jobs, winner/closure/tie-break and vote eligibility are unchanged. The optional integer duration field is metadata; vote_ends_at remains the authoritative closure instant. The API response is authoritative for confirmation, including idempotent retries.
 
 
-## Phase 5 chat mutation policy — 2026-11-14
+## Default RSVP read model â€” 2026-11-14
+
+Persisted attendance responses remain going/not_going/maybe. No saved response is authoritative no_response; reads project that default from current accepted membership without writing fake votes or attendance rows. GET attendance and PUTâ€™s items include the complete phone-free participant roster. Each unanswered row has status=no_response and updated_at=null; the creator remains Going. Summary counts include no_response and my_response uses that explicit default. No response is read-only, not an additional user-selected RSVP write. This remains stable across sessions, membership acceptance and offline snapshots. Countdown display is local wall-clock arithmetic only and never closes or resolves a vote.
+
+
+## Phase 5 chat mutation policy â€” 2026-11-14
 
 Participant checks precede chat-closure checks. History and read cursors remain available after closure; send/edit/delete return 409 CHAT_CLOSED. Own-message checks reject other senders with 403; a message outside the outing is 404. Delete clears text while preserving the message UUID/client UUID, sender and timestamp as a tombstone, so retries cannot recreate content. Editing a tombstone is 409 MESSAGE_DELETED. Edit is allowed only before sent_at + 60 seconds; at or after that instant it returns 409 MESSAGE_EDIT_WINDOW_EXPIRED. The write predicate enforces the age again at persistence. Delete remains available to the sender while chat is open, independently of the edit window. Edit validates/canonicalizes mentions but does not create additional mention notifications. No group chat or attendance/voting rule changes.
 
 
-## Android system push rules — 2026-11-14
+## Android system push rules â€” 2026-11-14
 
 Notification persistence is transactional with successful chat, group invitation/membership, outing, voting, RSVP and arrival writes. FCM delivery occurs asynchronously and cannot undo valid business operations. Send only to the current authorized audience; recheck access/content/preferences at delivery. Pending group invitations do not create membership, and sync only links verified phone identity. Acceptance alone produces membership activation/join notifications; decisions retain their history and serialize conflicting operations.
 
@@ -246,29 +246,29 @@ Individual votes do not notify. Voting start/close/winner/tie-break/owner-confir
 Arrival reminders require the confirmed pinned venue and existing attendance window and exclude already-arrived users. Actual arrival still requires backend location verification; notification actions cannot write presence. Read actions affect only the caller's selected conversation, including its inbox rows. Edits/deletions preserve chat authorization/window, replace previews or tombstone them, and never regenerate deleted text. See [current notification behavior](NOTIFICATIONS.md) and [audit](audit/ANDROID_SYSTEM_PUSH.md).
 
 
-## Place taxonomy and lifecycle — 2026-11-14
+## Place taxonomy and lifecycle â€” 2026-11-14
 
 The owner-approved [places rules](PRODUCT_SCENARIOS.md#places-catalog-synchronization-and-filters--owner-approved-2026-11-14) replace the former catalog's fixed-vibe filtering model. Place category/vibes are independent database definitions; four-value outing vibes remain unchanged. One shared client filter object and one server query policy apply categories/vibes/search/distance to both list and map results. Active is the default status. Temporary/permanent/unverified records remain readable for history, with availability labels; new selection rejects permanent closure on the backend.
 
 Absence is review evidence, never proof of permanent closure: only three complete successful covered cycles yield unverified. A limited/dry/failed run cannot advance absence. Positive current tags restore availability; explicit retirement/demolition/removal supports permanent closure and ambiguous disuse/hours supports temporary closure. Every change stores source evidence. Manually created or curator-managed source identities are protected. Only simple explicit weekday hours are projected when exactly representable by the existing place/day schema; other expressions stay raw. Absent source images preserve existing covers/fallbacks. Unknown prices remain null. Budget/work vibes require explicit supporting tags, and no romantic inference exists. There is no weekly schedule or due gate (owner update 2026-11-15). Manual source imports retain the lease, checkpoints and idempotency. Absence advances at most once per distinct complete source release; replaying a release cannot increase it.
 
 
-## Saved place cards and filter — 2026-11-14
+## Saved place cards and filter â€” 2026-11-14
 
 Saved place bookmarks are independent of outings and drafts. Confirmed backend success updates the bookmark; errors retain its state. The saved Places filter includes unavailable saved places with status labels and current detail navigation. Account changes clear bookmark state and in-flight results from the prior account.
 
 
-## Sole-owner group leave — 2026-11-14
+## Sole-owner group leave â€” 2026-11-14
 
 The confirmed sole owner's leave uses the existing group DELETE operation. Deletion revalidates that the caller is an owner and is the only active group member inside the existing group row lock/transaction. Other active members cause 409; groups with any outings retain the existing 409 history protection. Pending invitations do not count as active members. A failed deletion leaves group/membership intact. Ordinary member self-removal and the last-owner prohibition remain unchanged. There is no separate Delete Group UI action.
 
 
-## Arrival work begins at scheduled start — 2026-11-14
+## Arrival work begins at scheduled start â€” 2026-11-14
 
 Flutter defers arrival roster reads and device GPS/permission work until scheduledAt <= now. A local one-shot timer starts work only on the visible foreground outing route; schedule/visibility/lifecycle changes cancel and re-arm it as appropriate. The service also checks the server-supplied opensAt/closesAt window around location operations. The backend already rejects verification before scheduled_at or outside the confirmed outing window; no server rule or endpoint changes. This restriction does not postpone RSVP or place voting.
 
 
-## Multi-branch places — 2026-11-15
+## Multi-branch places â€” 2026-11-15
 
 Places remain physical branches with stable UUIDs and existing outing/vote, taxonomy, hours, image and price relations. Nullable place_brands association and bilingual aliases identify shared brands. Explicit brand evidence and conservative address/distance matching prevent name-only physical merges; ambiguous matches are logged. Independent places remain supported. Existing source/type/source_id fields provide namespaced external identity, with an additional SQL uniqueness index.
 
@@ -277,7 +277,7 @@ GET /api/places accepts brand_id; GET /api/place-brands/:id and /:id/branches ex
 Verification: ten requested scenarios passed through served Swagger/HTTP against local PostgreSQL/WASM, migration applied twice, 15 catalog logic tests passed, TypeScript and Prisma validation passed. Targeted Dart analysis has no errors/warnings and three existing style infos. Flutter runtime, themes/locales/sizes/input states and device/realtime behavior were not exercised. See audit/PLACE_BRANCHES_OPENAPI_RESULTS.json and audit/PLACE_BRANCHES_MIGRATION_DEPLOYMENT.json for deployment status.
 
 
-## Round-based location voting — 2026-11-15
+## Round-based location voting â€” 2026-11-15
 
 `resolveClosedVoting` freezes valid current-participant votes into relational round-option results at the deadline. Historical ballots remain immutable when a revote starts. The outing row is locked for every ballot, closure, random resolution, revote and ordinary cancellation. `current_voting_round` selects the authoritative round; votes are unique per outing/user/option/round. The round table persists active/tie_pending/closed/confirmed/cancelled; API derives `revote_active` from an active round numbered above one. Group-owner status is irrelevant to creator authorization.
 
@@ -295,7 +295,7 @@ Using a marker as the current starting location keeps the selection in the owner
 
 Resolve transportation in this order: an explicit temporary mode, the selected owned personal location or bookmark's preference, the account default, then unspecified. A null preference falls through. A missing or foreign selected reference is rejected when looked up. Each resolution reads current preference data so subsequent planning input requests see committed changes. Future cached planning inputs must resolve again before reuse and include the effective mode and its source. Temporary overrides are stored by owner and planning context.
 
-Preference and capability are independent. All four modes can be saved. Once calculations exist, an unavailable mode requires an explicit alternative selection and preserves the stored preference.
+Preference and capability are independent. All seven modes can be saved. An unsupported operation keeps the stored preference and returns an explicit unavailable estimate.
 
 ## Location visibility and automatic usage
 
@@ -305,13 +305,15 @@ Only the owner can grant or withdraw consent to the current policy or exclude an
 
 ## Group Smart Meetup
 
+Incremental discovery appends at most 10 previously unseen venues per batch, up to 50 per requester search. Partial batches keep the remaining slots available and advance a seeded catalog scan. The search confirms exhaustion only after the scan reaches the end of the remaining governorate ranges. Cancellation and routing failure preserve prior committed venues. City and filter changes supersede discovery. Participant starting-location or transportation changes keep the catalog selections and re-evaluate affected travel estimates.
+
 Current group membership determines the roster automatically. Changes to a member's effective starting point, transportation or consent refresh the affected planning views. Group exclusions apply to that group. Input changes advance the session version, and changes to evaluated candidate facts can invalidate an individual calculation at its current version.
 
 ### Recommendation eligibility and privacy
 
 Only an authorized session viewer can read outcomes. The server recomputes the input version from the current roster, location authorization, effective starting points, transportation and preferences before returning a result. Results expire at most 30 minutes after future publication and never outlive the session. Stale or expired attempts suppress recommendations entirely. Catalog eligibility is rechecked before handoff.
 
-The shared response permits readiness counts, current catalog facts, ranks and explanations based on category, budget, rating and scheduled opening hours. Both Group and Quick Meetup suppress all journey-derived numeric metrics, including sums, averages, extrema, spread, distance, fairness and Match Score. A participant could subtract a known trip from a small-group total or compare aggregates across overlapping rosters. Temporary guest points also carry no guest consent for sharing trip data. Participant-to-place evidence stays in worker memory. Any future public travel statistic needs a reviewed release policy that addresses small and changing cohorts.
+The shared response permits readiness counts, current catalog facts, ranks and catalog explanations. Each authenticated participant can see their own road-network duration, distance and estimate status. Group aggregates and other participant rows stay private, including measurements for temporary guests. The batch stores only normalized estimate fields until invalidation or expiry.
 
 Any accepted member opens a shared session with all current members. General planning and each existing outing have independent sessions. A session expires 24 hours after creation. The creator can change the balanced default optimization or cancel while still a member. Usable starts require an authorized, valid saved default. A missing point is represented as setup required. Routing availability and readiness are independent.
 
@@ -326,24 +328,23 @@ A session override affects that Smart Meetup only, including when the session is
 
 ## Place ratings and reviews
 
-A user may give one 1–5 rating per catalog branch. Written feedback is optional. New ratings and edits require an active branch. Closed branches retain their history and authors can delete their own entries. An edit leaves the moderation state in place. Moderator hides remove the rating and review from public statistics and listings. A block filters written reviews across places for the blocker, and the public aggregate remains the same for every viewer.
+A user may give one 1â€“5 rating per catalog branch. Written feedback is optional. New ratings and edits require an active branch. Closed branches retain their history and authors can delete their own entries. An edit leaves the moderation state in place. Moderator hides remove the rating and review from public statistics and listings. A block filters written reviews across places for the blocker, and the public aggregate remains the same for every viewer.
 
-Top Rated uses `(place rating sum + m × C) / (eligible place rating count + m)`. `C` is the sum of all eligible individual ratings divided by their count, including eligible history retained by archived branches. Search, viewport and brand filters restrict candidates only. The default prior weight `m` is 20. With `C = 4.0`, five stars from one rating gives about 4.047619 and 4.8 stars from 500 ratings gives about 4.769231. Shrinkage moves small samples toward the catalog mean and makes the ranking more sensitive to confidence. Relative order can change when the global average or prior changes. The displayed score is the actual branch average. The future Smart Meetup Match Score is a separate measure.
+Top Rated uses `(place rating sum + m Ã— C) / (eligible place rating count + m)`. `C` is the sum of all eligible individual ratings divided by their count, including eligible history retained by archived branches. Search, viewport and brand filters restrict candidates only. The default prior weight `m` is 20. With `C = 4.0`, five stars from one rating gives about 4.047619 and 4.8 stars from 500 ratings gives about 4.769231. Shrinkage moves small samples toward the catalog mean and makes the ranking more sensitive to confidence. Relative order can change when the global average or prior changes. The displayed score is the actual branch average. The future Smart Meetup Match Score is a separate measure.
 
 ## Meetup preferences and ranking
 
 A current result can supply a fixed outing venue or two to five distinct candidates for regular group voting. The planner submits the existing outing form and meets its schedule, audience and voting deadline rules. Group results are scoped to their group. Quick Meetup results belong to the session creator, who must be an accepted member of any target group. The ballot resolves according to the existing vote counts and tie rules. Recalculation affects future handoffs only.
 
-Category, budget, actual average rating and strict opening hours are hard filters on the active catalog shortlist. Unknown budgets, unrated venues and unknown hours fail their respective explicit filters. With an empty budget selection, unknown prices are eligible. The strict hours check uses the proposed instant, or the evaluation instant when no planned time was supplied, in `Africa/Cairo`. It handles previous-day overnight intervals and daylight saving time. An explicit travel cap is evaluated per person when routing is available and requires valid routes for every participant.
+An active catalog venue must belong to one of the selected active governorates. At least one governorate is required. Category, budget, actual average rating and strict opening hours are optional filters. Unknown budgets, unrated venues and unknown hours fail their respective explicit filters. The strict hours check uses the proposed instant, or the evaluation instant when no planned time was supplied, in Egypt's local time zone. It handles previous-day overnight intervals and daylight saving time.
 
-Balanced sorts by longest journey, then total duration, then duration spread. Fastest Overall sorts by total duration. Equal Travel discards choices that are slower for at least one participant and faster for none. Its configurable efficiency guardrail caps both the longest journey and total duration relative to the best Balanced option. Eligible destinations then sort by spread, longest journey and total duration.
+Discovery samples undiscovered venues in a seeded order, with up to 10 per batch and 50 across the current input version. Without a category filter, discovery takes turns across categories present in the eligible sample. Top Rated can favor places in that sample using existing Bayesian review scores. Budget Friendly can favor lower verified EGP prices within a comparable category and price basis. Ties retain sample order. Absolute minimum rating and selected budget levels still apply as eligibility checks.
 
-Additional priorities act within travel ties. Top Rated uses the existing Bayesian prior and review counts. Shortest Distance normalizes total routed distance when the tied venues have complete distance measurements. Budget Friendly groups known EGP amounts by category and price basis, normalizes cost within each group, and reorders only the positions already held by members of that group. This keeps admission and per-person prices separate and leaves unknown prices outside cost comparisons. The backend combines selected normalized signals with equal default weights and uses the place ID as the final tie-breaker. Routing must supply genuine measurements before the ranking produces results.
-
+Travel estimates are calculated after selection and remain informational, including very long trips. A confirmed unreachable venue remains eligible and carries `UNREACHABLE` for the affected participant. Temporary failures carry an unavailable or error status with null measurements. Participants can start anywhere the routing graph supports. Departure points and road-network measurements have no role in catalog filtering or ranking.
 
 ## Personal route preview rules
 
-A meetup route belongs to the caller and a venue from a current published meetup calculation. Starting-location edits can invalidate that calculation, so the caller must refresh recommendations before reopening the preview. An outing route uses the currently confirmed venue and the caller's resolved point and mode. Contextual consent, exclusions and expiry govern origin use. Route metrics and geometry require genuine routing evidence.
+A meetup route belongs to the caller and a venue from a current published meetup calculation. Starting-location edits can invalidate that calculation, so the caller must refresh recommendations before reopening the preview. An outing route uses the currently confirmed venue and the caller's resolved point and mode. Contextual consent, exclusions and expiry govern origin use. Route metrics and geometry require genuine routing evidence and explicit permission for the private router in that context. Each member can read their own estimates. A routing timeout, missing GTFS data, unsupported operation or malformed engine response carries its own status and leaves measurements empty.
 
 
 ## Personalized departure reminder timing

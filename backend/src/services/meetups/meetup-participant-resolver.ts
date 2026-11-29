@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
 import type { MeetupReadinessSummary, MeetupSession, ParticipantReadiness } from "../../types/meetups/meetup-session.js";
+import type { RoutingParticipant } from "../../types/routing/routing-provider.js";
 import { canRequestLocation } from "./location-request-authorization.policy.js";
 import { isDeletedAccount } from "../users/account-deletion-access.js";
 import { ContextStartingLocationResolver } from "../users/context-starting-location-resolver.js";
@@ -39,10 +40,14 @@ export class MeetupParticipantResolver {
       })), new Date(),
     );
     const inputs = [];
+    const routingParticipants: RoutingParticipant[] = [];
     const participants: ParticipantReadiness[] = [];
     for (const { users, user_id, joined_at } of members) {
       const location = locations.get(user_id)!;
       inputs.push([user_id, joined_at, location.dependency]);
+      const mode = location.transportation.mode;
+      routingParticipants.push({ id: user_id, scope: user_id, origin: location.location?.point ?? null,
+        profile: mode ? { mode } : null, routingAuthorized: location.routingAuthorized });
       participants.push({
         display_name: users.name.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, "").trim() || "Member",
         is_self: user_id === requester,
@@ -50,6 +55,6 @@ export class MeetupParticipantResolver {
         ...(user_id !== requester && !isDeletedAccount(user_id) && canRequestLocation(location.status) && { request_target_user_id: user_id }),
       });
     }
-    return { inputs, readiness: summarizeMeetupReadiness(participants) };
+    return { inputs, routingParticipants, readiness: summarizeMeetupReadiness(participants) };
   }
 }

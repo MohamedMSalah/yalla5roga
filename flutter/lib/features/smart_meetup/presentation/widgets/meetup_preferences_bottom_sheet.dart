@@ -28,18 +28,15 @@ class _MeetupPreferencesBottomSheetState
     extends State<MeetupPreferencesBottomSheet> {
   late MeetupPreferences _draft = widget.initial;
   bool _saving = false;
-  bool _reset = false;
   String? _error;
 
   void _edit(MeetupPreferences preferences) => setState(() {
     _draft = preferences;
-    _reset = false;
     _error = null;
   });
 
   void _resetDraft() => setState(() {
-    _draft = const MeetupPreferences();
-    _reset = true;
+    _draft = MeetupPreferences(cityIds: _draft.cityIds);
     _error = null;
   });
 
@@ -54,16 +51,13 @@ class _MeetupPreferencesBottomSheetState
   }
 
   Future<void> _apply() async {
+    if (!widget.provider.preferences.canSearch(_draft.cityIds)) return;
     setState(() {
       _saving = true;
       _error = null;
     });
     final provider = widget.provider;
-    final saved = await provider.updatePreferences(
-      widget.sessionId,
-      _draft,
-      reset: _reset,
-    );
+    final saved = await provider.updatePreferences(widget.sessionId, _draft);
     if (!mounted) return;
     if (saved && ModalRoute.of(context)?.isCurrent == true) {
       Navigator.of(context).pop();
@@ -81,8 +75,14 @@ class _MeetupPreferencesBottomSheetState
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.provider.preferences,
+    builder: (context, _) => _buildForm(context),
+  );
+
+  Widget _buildForm(BuildContext context) {
     final l10n = context.l10n;
+    final options = widget.provider.preferences;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -102,6 +102,31 @@ class _MeetupPreferencesBottomSheetState
             ),
           ],
         ),
+        _section(l10n.meetupSearchGovernorates, [
+          for (final city in options.cities)
+            FilterChip(
+              label: Text(city.label(l10n.locale.languageCode)),
+              selected: _draft.cityIds.contains(city.id),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              onSelected: _saving
+                  ? null
+                  : (selected) => _edit(
+                      _draft.copyWith(
+                        cityIds: _toggle(_draft.cityIds, city.id, selected),
+                      ),
+                    ),
+            ),
+        ], hint: l10n.meetupSelectGovernorate),
+        if (options.loading && options.options == null)
+          const LinearProgressIndicator(),
+        if (options.failure != null)
+          TextButton.icon(
+            onPressed: _saving
+                ? null
+                : () => options.loadOptions(refresh: true),
+            icon: const Icon(Icons.refresh),
+            label: Text(l10n.retry),
+          ),
         _categories(),
         _section(l10n.meetupBudget, [
           for (final level in MeetupPreferences.selectableBudgets)
@@ -129,26 +154,6 @@ class _MeetupPreferencesBottomSheetState
               onSelected: _saving
                   ? null
                   : () => _edit(_draft.copyWith(minimumRating: rating)),
-            ),
-        ]),
-        const SizedBox(height: AppSpacing.md),
-        Text(l10n.meetupTravelFairness, style: context.texts.titleMedium),
-        TravelFairnessSelector(
-          selected: _draft.travelFairnessMode,
-          onChanged: _saving
-              ? null
-              : (mode) => _edit(_draft.copyWith(travelFairnessMode: mode)),
-        ),
-        _section(l10n.meetupMaximumTravelTime, [
-          for (final seconds in MeetupPreferences.maximumTravelDurations)
-            MaximumTravelTimeChip(
-              seconds: seconds,
-              selected: _draft.maximumTravelDurationSeconds == seconds,
-              onSelected: _saving
-                  ? null
-                  : () => _edit(
-                      _draft.copyWith(maximumTravelDurationSeconds: seconds),
-                    ),
             ),
         ]),
         _section(l10n.meetupAdditionalPriorities, [
@@ -188,7 +193,9 @@ class _MeetupPreferencesBottomSheetState
               child: Text(l10n.meetupResetPreferences),
             ),
             FilledButton(
-              onPressed: _saving ? null : _apply,
+              onPressed: _saving || !options.canSearch(_draft.cityIds)
+                  ? null
+                  : _apply,
               child: _saving
                   ? const SizedBox.square(
                       dimension: AppSizes.icon,
@@ -205,65 +212,45 @@ class _MeetupPreferencesBottomSheetState
   Widget _categories() {
     final l10n = context.l10n;
     final provider = widget.provider.preferences;
-    return ListenableBuilder(
-      listenable: provider,
-      builder: (context, _) {
-        final categories = {
-          for (final option
-              in provider.categories ?? const <MeetupCategoryOption>[])
-            option.id: option.label(l10n.locale.languageCode),
-        };
-        for (final id in _draft.categoryIds) {
-          categories.putIfAbsent(id, () => l10n.meetupUnavailableCategory);
-        }
-        return ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          title: Text(
-            l10n.meetupPlaceCategory,
-            style: context.texts.titleMedium,
-          ),
-          subtitle: _draft.categoryIds.isEmpty
-              ? null
-              : Text(l10n.meetupSelectedCategories(_draft.categoryIds.length)),
+    final categories = {
+      for (final option in provider.categories)
+        option.id: option.label(l10n.locale.languageCode),
+    };
+    for (final id in _draft.categoryIds) {
+      categories.putIfAbsent(id, () => l10n.meetupUnavailableCategory);
+    }
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      title: Text(l10n.meetupPlaceCategory, style: context.texts.titleMedium),
+      subtitle: _draft.categoryIds.isEmpty
+          ? null
+          : Text(l10n.meetupSelectedCategories(_draft.categoryIds.length)),
+      children: [
+        Wrap(
+          spacing: AppSpacing.sm,
           children: [
-            if (provider.loading)
-              const Padding(
-                padding: EdgeInsets.all(AppSpacing.sm),
-                child: CircularProgressIndicator(),
-              ),
-            if (provider.failure != null)
-              TextButton.icon(
-                onPressed: provider.loadCategories,
-                icon: const Icon(Icons.refresh),
-                label: Text(l10n.catalogRetryCategories),
-              ),
-            Wrap(
-              spacing: AppSpacing.sm,
-              children: [
-                for (final entry in categories.entries)
-                  FilterChip(
-                    label: Text(entry.value),
-                    materialTapTargetSize: MaterialTapTargetSize.padded,
-                    visualDensity: VisualDensity.standard,
-                    selected: _draft.categoryIds.contains(entry.key),
-                    onSelected: _saving
-                        ? null
-                        : (selected) => _edit(
-                            _draft.copyWith(
-                              categoryIds: _toggle(
-                                _draft.categoryIds,
-                                entry.key,
-                                selected,
-                              ),
-                            ),
+            for (final entry in categories.entries)
+              FilterChip(
+                label: Text(entry.value),
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                visualDensity: VisualDensity.standard,
+                selected: _draft.categoryIds.contains(entry.key),
+                onSelected: _saving
+                    ? null
+                    : (selected) => _edit(
+                        _draft.copyWith(
+                          categoryIds: _toggle(
+                            _draft.categoryIds,
+                            entry.key,
+                            selected,
                           ),
-                  ),
-              ],
-            ),
+                        ),
+                      ),
+              ),
           ],
-        );
-      },
+        ),
+      ],
     );
   }
 

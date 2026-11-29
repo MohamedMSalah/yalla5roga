@@ -48,6 +48,10 @@ Stop the previous notification worker before applying `20261127000200_meetup_rea
 
 To build the hosting-neutral Linux image from the repository root, run `docker build -t yalla5roga-api:candidate .`. Deploy a single replica using the host's secret injection and restart policy. Bind Node to the container interface and place the listener on a private network behind ingress. The image uses Node.js 24, a frozen pnpm install, native Sharp and Prisma, and runs the direct Node process as a non-root user. The image excludes the local profiles and signing assets. Run migration tooling separately from the image startup.
 
+For optional road routing, apply the additive road transportation enum migration through the standard target, backup and rehearsal procedure. Build and verify the Egypt graph, attach the API container to the Valhalla private network, and inject that private origin into the existing production service. [Valhalla runbook](VALHALLA_ROUTING.md)
+
+Apply `20261129000300_meetup_incremental_search` with its pending predecessors before releasing the API that reads and writes incremental search state. The production preflight and disposable restore results are recorded in the [incremental search verification](../audit/SMART_MEETUP_INCREMENTAL_SEARCH_VERIFICATION.md).
+
 ```sh
 curl --fail --silent "$API_ORIGIN/health/live"
 curl --fail --silent "$API_ORIGIN/health/ready"

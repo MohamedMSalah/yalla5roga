@@ -5,7 +5,7 @@ import { LocationPrivacyRepository } from "../../repositories/users/location-pri
 import { StartingLocationOverrideRepository } from "../../repositories/users/starting-location-override.repository.js";
 import { ContextStartingLocationResolver } from "../../services/users/context-starting-location-resolver.js";
 import {
-  startingLocationContextConsentVersion, type StartingLocationContext, type StartingLocationOverrideInput,
+  privateRoutingConsentVersion, startingLocationContextConsentVersion, type StartingLocationContext, type StartingLocationOverrideInput,
 } from "../../types/users/starting-location-override.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors.js";
 
@@ -96,7 +96,7 @@ class StartingLocationOverrideUseCase {
       : (await tx.outings.findUniqueOrThrow({ where: { id: context.id },
           select: { travel_input_version: true } })).travel_input_version;
     return {
-      dependency: effective.dependency,
+      dependency: effective.dependency, routingAuthorized: effective.routingAuthorized,
       view: {
         status: effective.status,
         location: location && { ...location.point, name: location.name, name_ar: location.name_ar, temporary },
@@ -109,6 +109,8 @@ class StartingLocationOverrideUseCase {
         },
         input_version: version,
         consent_policy_version: startingLocationContextConsentVersion,
+        routing_consent_policy_version: privateRoutingConsentVersion,
+        routing_consent_granted: effective.routingAuthorized,
       },
     };
   }
@@ -121,8 +123,8 @@ export class GetEffectiveStartingLocationUseCase extends StartingLocationOverrid
 
   async read(tx: Prisma.TransactionClient, userId: string, context: StartingLocationContext) {
     const scope = await this.scope(tx, userId, context);
-    const { view, dependency } = await this.effective(tx, context, scope);
-    return { effective: view, dependency, expiresAt: scope.expiresAt };
+    const { view, dependency, routingAuthorized } = await this.effective(tx, context, scope);
+    return { effective: view, dependency, routingAuthorized, expiresAt: scope.expiresAt };
   }
 }
 
@@ -134,6 +136,10 @@ export class SetStartingLocationOverrideUseCase extends StartingLocationOverride
       if ((input.location_source !== "DEFAULT" || input.consent_policy_version !== undefined) &&
           input.consent_policy_version !== startingLocationContextConsentVersion) {
         throw new ConflictError("Read and accept the current temporary location usage policy");
+      }
+      if (input.routing_consent_policy_version !== undefined &&
+          input.routing_consent_policy_version !== privateRoutingConsentVersion) {
+        throw new ConflictError("Read and accept the current private routing policy");
       }
       if (input.location_source === "PERSONAL_LOCATION" &&
           !await this.repository.personal(tx, userId, input.personal_location_id)) {

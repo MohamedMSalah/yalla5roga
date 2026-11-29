@@ -64,7 +64,9 @@ class _GroupSmartMeetupPageState extends State<GroupSmartMeetupPage>
         inputVersion: inputVersion,
         expiresAt: expiresAt,
         groupId: widget.groupId,
-        categories: _meetup.preferences.categories ?? const [],
+        categories: _meetup.preferences.categories,
+        cities: _meetup.preferences.cities,
+        refreshOnOpen: true,
         selectionLimit: widget.selectionLimit,
       ),
     );
@@ -208,12 +210,10 @@ class _GroupSmartMeetupPageState extends State<GroupSmartMeetupPage>
                             session: session,
                             provider: _meetup,
                           ),
-                          FilledButton.icon(
-                            onPressed: _meetup.loading
-                                ? null
-                                : () => _openResults(session),
-                            icon: const Icon(Icons.place_outlined),
-                            label: Text(l10n.meetupViewResults),
+                          MeetupSearchButton(
+                            session: session,
+                            provider: _meetup,
+                            onPressed: () => _openResults(session),
                           ),
                           if (readiness.requiringSetup > 0)
                             MissingLocationsBanner(

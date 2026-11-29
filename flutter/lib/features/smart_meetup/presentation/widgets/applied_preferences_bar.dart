@@ -10,10 +10,12 @@ class AppliedPreferencesBar extends StatelessWidget {
     super.key,
     required this.preferences,
     this.categories = const [],
+    this.cities = const [],
   });
 
   final MeetupPreferences preferences;
   final List<MeetupCategoryOption> categories;
+  final List<MeetupCityOption> cities;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +28,9 @@ class AppliedPreferencesBar extends StatelessWidget {
         .where((id) => !names.containsKey(id))
         .length;
     final labels = [
-      fairnessLabel(l10n, preferences.travelFairnessMode),
+      for (final city in cities)
+        if (preferences.cityIds.contains(city.id))
+          city.label(l10n.locale.languageCode),
       for (final id in preferences.categoryIds) ?names[id],
       if (unknown > 0) l10n.meetupSelectedCategories(unknown),
       for (final level in MeetupPreferences.selectableBudgets)
@@ -34,8 +38,6 @@ class AppliedPreferencesBar extends StatelessWidget {
           '${budgetSymbol(level)}  ${budgetLabel(l10n, level)}',
       if (preferences.minimumRating != null)
         ratingLabel(l10n, preferences.minimumRating),
-      if (preferences.maximumTravelDurationSeconds != null)
-        travelTimeLabel(l10n, preferences.maximumTravelDurationSeconds),
       if (preferences.plannedMeetupAt?.toLocal() case final time?)
         '${l10n.formatDate(time)} · ${l10n.formatTime(time)}',
       if (preferences.requireOpenAtMeetupTime) l10n.meetupOpenAtTime,

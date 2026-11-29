@@ -10,6 +10,7 @@ datasource db {
 model users {
   starting_location_overrides       starting_location_overrides[]
   meetup_sessions                   meetup_sessions[]
+  meetup_discovery_searches         meetup_discovery_searches[]
   id                                String                @id @db.VarChar(128)
   name                              String                @db.VarChar(30)
   phone                             String                @unique @db.VarChar(16)
@@ -155,6 +156,8 @@ model places {
   category_id         String?                @db.VarChar(64)
   address             String?                @db.VarChar(1000)
   city                String?                @db.VarChar(100)
+  search_region_id    String?                @db.VarChar(16)
+  search_region       search_regions?        @relation(fields: [search_region_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
   district            String?                @db.VarChar(100)
   phone               String?                @db.VarChar(100)
   website             String?                @db.VarChar(2048)
@@ -196,6 +199,19 @@ model places {
   @@index([status, is_active, updated_at(sort: Desc), id], map: "idx_places_catalog_updated")
   @@index([category_id], map: "idx_places_category")
   @@index([source_region, source], map: "idx_places_region_source")
+  @@index([search_region_id, status, is_active, category_id], map: "idx_places_search_region_status_category")
+  @@index([search_region_id, status, is_active, price_level], map: "idx_places_search_region_status_price")
+}
+
+model search_regions {
+  id               String @id @db.VarChar(16)
+  name_en          String @db.VarChar(100)
+  name_ar          String @db.VarChar(100)
+  osm_relation_id  Int?
+  boundary_geojson Json?
+  is_active        Boolean @default(true)
+  places           places[]
+  preferences      meetup_preference_search_regions[]
 }
 
 model place_catalog_changes {
@@ -784,6 +800,8 @@ model meetup_sessions {
   starting_location_overrides starting_location_overrides[]
   preferences         meetup_preferences?
   calculations        meetup_calculations[]
+  discovered_places   meetup_discovered_places[]
+  discovery_searches  meetup_discovery_searches[]
 
   @@index([group_id, status])
   @@index([created_by_user_id])
@@ -809,8 +827,10 @@ model meetup_calculations {
   updated_at                    DateTime @default(now()) @updatedAt @db.Timestamptz(6)
   safe_failure_code             String? @db.VarChar(64)
   candidate_place_ids           String[] @default([]) @db.Uuid
+  discovery_complete            Boolean @default(false)
   session                       meetup_sessions @relation(fields: [meetup_session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   recommendations               meetup_recommendations[]
+  discovery_batch               meetup_discovery_batches?
 
   @@unique([meetup_session_id, input_version, attempt], map: "meetup_calculations_version_attempt_key")
   @@index([calculation_status, expires_at])
@@ -831,6 +851,7 @@ model meetup_recommendations {
   fairness_score           Float?
   match_score              Float?
   explanation_codes        String[] @default([])
+  travel_estimates         Json?
   created_at               DateTime @default(now()) @db.Timestamptz(6)
   calculation              meetup_calculations @relation(fields: [calculation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   place                    places @relation(fields: [place_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -838,6 +859,87 @@ model meetup_recommendations {
   @@unique([calculation_id, place_id])
   @@unique([calculation_id, rank])
   @@index([place_id])
+}
+
+model meetup_discovered_places {
+  meetup_session_id String @db.Uuid
+  input_version     Int
+  place_id          String @db.Uuid
+  session           meetup_sessions @relation(fields: [meetup_session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([meetup_session_id, input_version, place_id])
+}
+
+enum meetup_discovery_status {
+  RUNNING
+  COMPLETED
+  PARTIAL
+  EXHAUSTED
+  TEMPORARY_ROUTING_FAILURE
+  FAILED
+  CANCELLED
+  LIMIT_REACHED
+  SUPERSEDED
+  EXPIRED
+}
+
+model meetup_discovery_searches {
+  id                        String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  meetup_session_id         String @db.Uuid
+  requester_id              String @db.VarChar(128)
+  start_key                 String @db.VarChar(128)
+  start_fingerprint         String @db.Char(64)
+  configuration_fingerprint String @db.Char(64)
+  preferences               Json
+  city_ids                  String[]
+  random_seed               String @db.Uuid
+  scan_after                String? @db.Uuid
+  scan_wrapped              Boolean @default(false)
+  status                    meetup_discovery_status
+  result_count              Int @default(0)
+  created_at                DateTime @default(now()) @db.Timestamptz(6)
+  expires_at                DateTime @db.Timestamptz(6)
+  superseded_at             DateTime? @db.Timestamptz(6)
+  session                   meetup_sessions @relation(fields: [meetup_session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  requester                 users @relation(fields: [requester_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  batches                   meetup_discovery_batches[]
+  places                    meetup_discovery_places[]
+
+  @@unique([meetup_session_id, requester_id, start_key], map: "meetup_discovery_start_key")
+  @@index([requester_id])
+}
+
+model meetup_discovery_batches {
+  id                String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  search_id         String @db.Uuid
+  request_key       String @db.VarChar(128)
+  after_batch_id    String? @db.Uuid
+  calculation_id    String? @unique @db.Uuid
+  sequence          Int
+  input_version     Int
+  status            meetup_discovery_status
+  stage             String @db.VarChar(48)
+  candidate_count   Int @default(0)
+  routed_count      Int @default(0)
+  place_ids         String[] @default([]) @db.Uuid
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+  lease_expires_at  DateTime @db.Timestamptz(6)
+  finished_at       DateTime? @db.Timestamptz(6)
+  search            meetup_discovery_searches @relation(fields: [search_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  calculation       meetup_calculations? @relation(fields: [calculation_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@unique([search_id, request_key], map: "meetup_discovery_batch_key")
+  @@unique([search_id, sequence], map: "meetup_discovery_batch_sequence_key")
+}
+
+model meetup_discovery_places {
+  search_id String @db.Uuid
+  place_id  String @db.Uuid
+  position  Int
+  search    meetup_discovery_searches @relation(fields: [search_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([search_id, place_id])
+  @@unique([search_id, position])
 }
 
 model meetup_preferences {
@@ -852,6 +954,17 @@ model meetup_preferences {
   updated_at                      DateTime @default(now()) @updatedAt @db.Timestamptz(6)
   meetup_session                  meetup_sessions @relation(fields: [meetup_session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   categories                      meetup_preference_categories[]
+  search_regions                  meetup_preference_search_regions[]
+}
+
+model meetup_preference_search_regions {
+  meetup_session_id String @db.Uuid
+  search_region_id  String @db.VarChar(16)
+  preferences       meetup_preferences @relation(fields: [meetup_session_id], references: [meetup_session_id], onDelete: Cascade, onUpdate: NoAction)
+  search_region     search_regions @relation(fields: [search_region_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([meetup_session_id, search_region_id])
+  @@index([search_region_id])
 }
 
 model meetup_preference_categories {
@@ -919,6 +1032,9 @@ enum transportation_mode {
   MOTORCYCLE
   METRO
   WALKING
+  BICYCLE
+  MOTOR_SCOOTER
+  TAXI
 }
 
 enum saved_location_type {

@@ -20,7 +20,7 @@ test("served routing capabilities declare all preferences storable and all calcu
     assert.equal(response.status, 200);
     const payload = await response.json();
     responseAssertion(spec, operation, 200, "application/json", payload);
-    assert.deepEqual(payload.data, ["CAR", "MOTORCYCLE", "METRO", "WALKING"].map((mode) => ({
+    assert.deepEqual(payload.data, ["CAR", "MOTORCYCLE", "METRO", "WALKING", "BICYCLE", "MOTOR_SCOOTER", "TAXI"].map((mode) => ({
       mode,
       can_store_preference: true,
       supports_routes: false,
@@ -116,7 +116,7 @@ test("served Saved Locations operations enforce ownership and maintain a single 
       assert.deepEqual(await call("GET", account, 200, "owner-second-device"), { default_transportation_mode: "CAR" });
       assert.deepEqual(await call("GET", account, 200, "other"), { default_transportation_mode: null });
       assert.deepEqual(await resolve.resolveForOwner(owner), { mode: "CAR", source: "user_default" });
-      await call("POST", list, 400, "owner", { ...input, preferred_transportation_mode: "BICYCLE" });
+      await call("POST", list, 400, "owner", { ...input, preferred_transportation_mode: "TRANSIT" });
 
       const created = await call("POST", list, 201, "owner", input);
       assert.equal(created.address, input.address);
@@ -137,15 +137,15 @@ test("served Saved Locations operations enforce ownership and maintain a single 
       const savedPlace = { source: "saved_place" as const, referenceId: place.id };
       const selectedLocation = { ...personal, source: "saved_location" as const };
       const second = await call("POST", list, 201, "owner", {
-        ...input, name: "Second location", preferred_transportation_mode: "WALKING",
+        ...input, name: "Second location", preferred_transportation_mode: "BICYCLE",
       });
-      assert.equal(second.preferred_transportation_mode, "WALKING");
+      assert.equal(second.preferred_transportation_mode, "BICYCLE");
       await call("PATCH", item, 400, "owner", { preferred_transportation_mode: 1 }, created.id);
       await call("PATCH", item, 404, "other", { preferred_transportation_mode: "METRO" }, created.id);
       await call("PATCH", item, 200, "owner", { preferred_transportation_mode: "METRO" }, created.id);
       const secondDeviceLocation = await call("GET", item, 200, "owner-second-device", undefined, created.id);
       assert.equal(secondDeviceLocation.preferred_transportation_mode, "METRO");
-      assert.equal((await call("GET", item, 200, "owner", undefined, second.id)).preferred_transportation_mode, "WALKING");
+      assert.equal((await call("GET", item, 200, "owner", undefined, second.id)).preferred_transportation_mode, "BICYCLE");
       await call("DELETE", item, 200, "owner", undefined, second.id);
       assert.deepEqual(await call("GET", account, 200, "owner"), { default_transportation_mode: "CAR" });
       assert.deepEqual(await resolve.resolveForOwner(owner, { selectedLocation }), { mode: "METRO", source: "saved_location" });
