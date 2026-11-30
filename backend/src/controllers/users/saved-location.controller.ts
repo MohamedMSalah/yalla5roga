@@ -1,4 +1,4 @@
-import type { Request, RequestHandler } from "express";
+import type { Request, RequestHandler, Response } from "express";
 import type { ISavedLocationRepository } from "../../repositories/users/i-saved-location.repository.js";
 import { SavedLocationRepository } from "../../repositories/users/saved-location.repository.js";
 import { EffectiveStartingLocationResolver } from "../../services/users/effective-starting-location-resolver.js";
@@ -15,15 +15,15 @@ import {
 import { UnauthorizedError } from "../../utils/errors.js";
 
 export function ownerResponse(
-  action: (userId: string, req: Request) => Promise<unknown>,
+  action: (userId: string, req: Request, res: Response) => Promise<unknown>,
   status = 200,
 ): RequestHandler {
   return async (req, res, next) => {
     res.set("Cache-Control", "private, no-store");
     try {
       if (!req.user?.uid) throw new UnauthorizedError();
-      const data = await action(req.user.uid, req);
-      res.status(status).json({ success: true, data: data ?? null });
+      const data = await action(req.user.uid, req, res);
+      if (!res.destroyed) res.status(status).json({ success: true, data: data ?? null });
     } catch (error) {
       next(error);
     }

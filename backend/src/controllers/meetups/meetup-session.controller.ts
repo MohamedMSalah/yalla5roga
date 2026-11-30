@@ -53,6 +53,17 @@ export class MeetupSessionController {
       true, req.body.preferences), 202);
     this.currentSearch = ownerResponse((uid, req) => discovery.status(scope(uid, req)));
     this.searchStatus = ownerResponse((uid, req) => discovery.status(scope(uid, req), searchId(req)));
+    this.searchExpansion = ownerResponse(async (uid, req, res) => {
+      const disconnect = new AbortController();
+      const closed = () => disconnect.abort();
+      res.once("close", closed);
+      try {
+        return await discovery.expansion(scope(uid, req), searchId(req),
+          String(req.query.batch_id).toLowerCase(), disconnect.signal);
+      } finally {
+        res.off("close", closed);
+      }
+    });
     this.searchResults = ownerResponse((uid, req) => discovery.accumulated(scope(uid, req), searchId(req),
       typeof req.query.batch_id === "string" ? req.query.batch_id.toLowerCase() : undefined));
     this.searchMore = ownerResponse((uid, req) => discovery.more(scope(uid, req), searchId(req),
@@ -87,6 +98,7 @@ export class MeetupSessionController {
   readonly restartSearch;
   readonly currentSearch;
   readonly searchStatus;
+  readonly searchExpansion;
   readonly searchResults;
   readonly searchMore;
   readonly cancelSearch;

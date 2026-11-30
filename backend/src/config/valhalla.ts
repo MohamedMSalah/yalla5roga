@@ -7,6 +7,7 @@ export interface ValhallaConfig {
   matrixBatchSize: number;
   cacheTtlSeconds: number;
   expansionEnabled: boolean;
+  expansionBaseUrl?: string;
   expansionMaxEdges: number;
   expansionMaxPayloadBytes: number;
 }
@@ -33,20 +34,30 @@ function privateHost(hostname: string): boolean {
   return /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/.test(host) || /\.(?:internal|local)$/.test(host);
 }
 
-export function getValhallaConfig(env: NodeJS.ProcessEnv = process.env): ValhallaConfig | null {
-  if (!flag(env, "VALHALLA_ENABLED")) return null;
-  const url = URL.parse(env.VALHALLA_BASE_URL?.trim() ?? "");
+function privateOrigin(value: string | undefined, key: string) {
+  const url = URL.parse(value?.trim() ?? "");
   if (!url || !["http:", "https:"].includes(url.protocol) || !privateHost(url.hostname) ||
     url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
-    throw new Error("VALHALLA_BASE_URL");
+    throw new Error(key);
   }
+  return url.origin;
+}
+
+export function getValhallaConfig(env: NodeJS.ProcessEnv = process.env): ValhallaConfig | null {
+  if (!flag(env, "VALHALLA_ENABLED")) return null;
+  const baseUrl = privateOrigin(env.VALHALLA_BASE_URL, "VALHALLA_BASE_URL");
+  const expansionEnabled = flag(env, "ROUTING_EXPANSION_ENABLED");
+  const expansionBaseUrl = expansionEnabled && env.ROUTING_EXPANSION_BASE_URL?.trim()
+    ? privateOrigin(env.ROUTING_EXPANSION_BASE_URL, "ROUTING_EXPANSION_BASE_URL") : undefined;
+  if (expansionBaseUrl === baseUrl) throw new Error("ROUTING_EXPANSION_BASE_URL");
   return {
-    baseUrl: url.origin,
+    baseUrl,
     timeoutMs: integer(env, "VALHALLA_TIMEOUT_MS", 4000, 100, 20_000),
     maxConcurrentRequests: integer(env, "VALHALLA_MAX_CONCURRENT_REQUESTS", 4, 1, 16),
     matrixBatchSize: integer(env, "ROUTING_MATRIX_BATCH_SIZE", 100, 1, 2500),
     cacheTtlSeconds: integer(env, "ROUTING_CACHE_TTL_SECONDS", 60, 0, 600),
-    expansionEnabled: flag(env, "ROUTING_EXPANSION_ENABLED"),
+    expansionEnabled,
+    expansionBaseUrl,
     expansionMaxEdges: integer(env, "ROUTING_EXPANSION_MAX_EDGES", 5000, 1, 20_000),
     expansionMaxPayloadBytes: integer(env, "ROUTING_EXPANSION_MAX_PAYLOAD_BYTES", 1_048_576, 1024, 4_194_304),
   };

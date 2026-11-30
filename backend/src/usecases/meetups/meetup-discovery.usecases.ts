@@ -10,6 +10,7 @@ import { MeetupCandidateRankingService } from "../../services/meetups/meetup-can
 import { MeetupResultPrivacySerializer } from "../../services/meetups/meetup-result-privacy.serializer.js";
 import { SmartMeetupRealtimeService } from "../../services/meetups/smart-meetup-realtime.service.js";
 import { getTravelMatrixService } from "../../services/routing/valhalla-route-preview.service.js";
+import { getRoadNetworkExpansionService, visualizationOrigins } from "../../services/routing/road-network-expansion.service.js";
 import type { DiscoveryEvent, DiscoveryStage } from "../../types/meetups/meetup-discovery.js";
 import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
 import { meetupCatalogExplanations } from "../../types/meetups/meetup-result.js";
@@ -21,6 +22,8 @@ import type { GetMeetupResultsUseCase } from "./meetup-result.usecases.js";
 
 const leaseMs = 120_000;
 const processingMs = 90_000;
+const replayGraceMs = 2000;
+const commitStatuses = new Set<Batch["status"]>(["COMPLETED", "PARTIAL", "EXHAUSTED", "LIMIT_REACHED"]);
 type Scope = { uid: string; sessionId: string };
 type Snapshot = Awaited<ReturnType<MeetupDiscoveryUseCases["resolve"]>>;
 type DiscoverySnapshot = { search: Search; latest: Batch };
@@ -133,6 +136,43 @@ export class MeetupDiscoveryUseCases {
 
   status(scope: Scope, id?: string) {
     return this.locked(scope, async (tx, session) => view(await this.load(tx, session, scope.uid, id)));
+  }
+
+  async expansion(scope: Scope, id: string, batchId: string, disconnect: AbortSignal) {
+    const service = getRoadNetworkExpansionService();
+    const empty = { networks: [] };
+    const worker = this.workers.get(batchId);
+    const signal = worker ? AbortSignal.any([disconnect, worker.signal]) : disconnect;
+    const read = <T>(fn: (tx: Prisma.TransactionClient, session: MeetupSession, batch: Batch) => T | Promise<T>) =>
+      this.results.flow.withSession(scope.uid, scope.sessionId, async (tx, session) => {
+        const search = await this.repo.current(tx, session.id, scope.uid);
+        if (search?.id !== id) throw new NotFoundError("Meetup discovery search");
+        const latest = await this.repo.latest(tx, id);
+        if (!latest || latest.id !== batchId || latest.input_version !== session.input_version ||
+            session.status !== "ACTIVE" || search.expires_at <= new Date()) return null;
+        return fn(tx, session, latest);
+      });
+    const request = await read(async (tx, session, batch) => {
+      const now = Date.now();
+      const live = batch.status === "RUNNING" && batch.lease_expires_at.getTime() > now;
+      const justCommitted = commitStatuses.has(batch.status) && batch.finished_at && now - batch.finished_at.getTime() < replayGraceMs;
+      if (!service.enabled || signal.aborted || (!live && !justCommitted)) return null;
+      const participants = await this.results.flow.readRoutingParticipants(tx, session, scope.uid);
+      return { inputVersion: batch.input_version, origins: visualizationOrigins(participants,
+        scope.uid, session.session_type === "STANDALONE") };
+    });
+    if (!request || signal.aborted) return empty;
+    const result = await service.expand(JSON.stringify([scope.uid, scope.sessionId, request.inputVersion]),
+      request.origins, signal);
+    if (!result.networks.length || signal.aborted) return empty;
+    const stillAuthorized = await read(async (tx, session, batch) => {
+      if (signal.aborted || session.input_version !== request.inputVersion ||
+          (batch.status !== "RUNNING" && !commitStatuses.has(batch.status))) return false;
+      const participants = await this.results.flow.readRoutingParticipants(tx, session, scope.uid);
+      const origins = visualizationOrigins(participants, scope.uid, session.session_type === "STANDALONE");
+      return JSON.stringify(origins) === JSON.stringify(request.origins);
+    });
+    return stillAuthorized && !signal.aborted ? result : empty;
   }
 
   async cancel(scope: Scope, id: string, batchId: string) {

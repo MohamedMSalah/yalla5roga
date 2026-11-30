@@ -143,6 +143,63 @@ class L10n {
     '$ready of $total participants ready',
     '${n(ready)} من ${n(total)} مشاركين جاهزين',
   );
+  String get meetupStartSearch => _t('Search places', 'ابحث عن أماكن');
+  String get meetupSearchMore =>
+      _t('Search for more places', 'ابحث عن أماكن تانية');
+  String get meetupSearchingFirst => _t('Finding places…', 'بنبحث عن أماكن…');
+  String get meetupScanningCities => _t(
+    'Checking more places in the selected governorates…',
+    'بنراجع أماكن أكتر في المحافظات المختارة…',
+  );
+  String get meetupCheckingCandidates =>
+      _t('Checking shortlisted places…', 'بنراجع الأماكن المرشحة…');
+  String get meetupCheckingTravel => _t(
+    'Estimating travel to shortlisted places…',
+    'بنقدّر وقت المشوار للأماكن المرشحة…',
+  );
+  String get meetupSearchingMore =>
+      _t('Searching for more places…', 'بنبحث عن أماكن تانية…');
+  String get meetupCancelSearch => _t('Cancel search', 'إلغاء البحث');
+  String get meetupSearchCancelled =>
+      _t('Search cancelled.', 'تم إلغاء البحث.');
+  String get meetupSearchExhausted => _t(
+    'No more places match these filters.',
+    'مفيش أماكن تانية مطابقة للفلاتر دي.',
+  );
+  String meetupSearchLimit(int limit) => _t(
+    'Maximum of $limit places reached.',
+    'وصلت للحد الأقصى وهو ${n(limit)} مكان.',
+  );
+  String get meetupSearchOffline => _t(
+    'Reconnect to continue searching.',
+    'اتصل بالإنترنت عشان تكمّل البحث.',
+  );
+  String get meetupSearchRoutingFailed => _t(
+    'Routing is temporarily unavailable.',
+    'حساب المسارات مش متاح مؤقتًا.',
+  );
+  String meetupDiscoveredCount(int count, int limit) =>
+      '${n(count)}/${n(limit)}';
+  String meetupDiscoveredPlaces(int count, int limit) => _t(
+    '$count of $limit places found',
+    'تم العثور على ${n(count)} من ${n(limit)} مكان',
+  );
+  String get meetupViewRoute => _t('View route', 'اعرض المسار');
+  String get meetupHideRoute => _t('Hide route', 'اخفِ المسار');
+  String get meetupLoadingRoute => _t('Loading route…', 'بنحمّل المسار…');
+  String get meetupSelectMapVenue =>
+      _t('Select meetup place', 'اختار مكان الخروجة');
+  String get meetupParticipantTravel =>
+      _t('Participant travel estimates', 'تقديرات مشاوير المشاركين');
+  String get meetupYourTravel => _t('You', 'أنت');
+  String get meetupTravelVisibility => _t(
+    'Travel estimates are visible to each participant for their own trip.',
+    'كل مشارك يقدر يشوف تقديرات مشواره هو.',
+  );
+  String meetupEstimatedTime(String value) =>
+      _t('Estimated time · $value', 'الوقت التقديري · $value');
+  String meetupEstimatedRoadDistance(String value) =>
+      _t('Estimated road distance · $value', 'مسافة الطريق التقديرية · $value');
   String get meetupViewPlace => _t('View place details', 'اعرض تفاصيل المكان');
   String get meetupSelectVotingPlaces =>
       _t('Select places for voting', 'اختار أماكن للتصويت');

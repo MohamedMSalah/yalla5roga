@@ -135,6 +135,7 @@ class SmartMeetupProvider extends ChangeNotifier {
         requestReload();
       case SmartMeetupChange.resultsInvalidated:
       case SmartMeetupChange.calculationCompleted:
+      case SmartMeetupChange.discovery:
         // The readiness snapshot has no result details to replace.
         return;
     }

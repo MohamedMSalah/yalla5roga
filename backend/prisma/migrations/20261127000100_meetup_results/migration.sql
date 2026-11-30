@@ -86,3 +86,4 @@ BEFORE UPDATE OF status, is_active, latitude, longitude OR DELETE ON places
 FOR EACH ROW EXECUTE FUNCTION invalidate_meetup_calculations_for_place();
 
 COMMIT;
+

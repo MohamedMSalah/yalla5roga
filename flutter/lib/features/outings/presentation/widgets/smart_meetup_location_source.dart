@@ -7,10 +7,11 @@ import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_preferences.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_result_handoff_model.dart';
+import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_session.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/pages/group_smart_meetup_page.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/pages/quick_meetup_page.dart';
-import 'package:yalla_5roga/features/smart_meetup/presentation/pages/smart_meetup_results_page.dart';
+import 'package:yalla_5roga/features/smart_meetup/presentation/pages/smart_meetup_map_page.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/providers/smart_meetup_provider.dart';
 
 class SmartMeetupLocationSource extends StatelessWidget {
@@ -43,7 +44,7 @@ class SmartMeetupLocationSource extends StatelessWidget {
       groupId,
       owner,
     );
-    final (String, int, DateTime, Set<String>) target;
+    final MeetupSession target;
     final MeetupFilterOptions? filterOptions;
     try {
       await meetup.open();
@@ -62,30 +63,21 @@ class SmartMeetupLocationSource extends StatelessWidget {
       );
       if (!context.mounted || owner != auth.user?.id) return null;
       filterOptions = options.fold((_) => null, (value) => value);
-      target = (
-        session.id,
-        session.inputVersion,
-        session.expiresAt,
-        session.preferences.cityIds,
-      );
+      target = session;
     } finally {
       meetup.dispose();
     }
-    final (sessionId, inputVersion, expiresAt, cityIds) = target;
     final activeOptions = filterOptions;
-    if (activeOptions == null || !activeOptions.supportsSelection(cityIds)) {
+    if (activeOptions == null ||
+        !activeOptions.supportsSelection(target.preferences.cityIds)) {
       return openPreferences();
     }
     return Get.to<MeetupResultHandoffModel>(
-      () => SmartMeetupResultsPage(
-        sessionId: sessionId,
-        inputVersion: inputVersion,
-        expiresAt: expiresAt,
+      () => SmartMeetupMapPage(
+        session: target,
         groupId: groupId,
         selectionLimit: limit,
-        cities: activeOptions.cities,
-        categories: activeOptions.categories,
-        refreshOnOpen: true,
+        options: activeOptions,
       ),
     );
   }

@@ -37,10 +37,22 @@ Set these through `.env.device`, `.env.production`, or the existing production e
 | `ROUTING_MATRIX_BATCH_SIZE` | `100` | Maximum source × target pairs per engine request, 1–2,500. |
 | `ROUTING_CACHE_TTL_SECONDS` | `60` | Lifetime of account-scoped matrix measurements and successful road previews in memory, 0–600 seconds. Zero disables TTL reuse. A preview context can expire sooner. |
 | `ROUTING_EXPANSION_ENABLED` | `false` | Enable the internal backend expansion adapter. |
+| `ROUTING_EXPANSION_BASE_URL` | empty | Private origin for the dedicated discovery visualization worker. When omitted, Smart Meetup shows its normal search status. |
 | `ROUTING_EXPANSION_MAX_EDGES` | `5000` | Reject expansions above 1–20,000 features, as configured. |
 | `ROUTING_EXPANSION_MAX_PAYLOAD_BYTES` | `1048576` | Cap the decoded response body at 1,024–4,194,304 bytes, as configured. |
 
 The Valhalla process uses a service concurrency of two, a 20-second engine request timeout, and Compose CPU and memory limits. The engine retains a straight-line request ceiling sized to cover the full Egypt extract. Backend guards cover request count, processing time, response bytes and edges. The app adds no travel-distance or duration filter. Preview overload and timeout give `ROUTING_UNAVAILABLE`. The adapter makes at most one retry for transient transport or upstream HTTP failures inside the configured request timeout. A matrix returns an explicit status for each pair. Whole-batch coverage or correlation errors use a bounded split recovery to preserve reachable pairs. Timeouts and malformed responses leave measurements null. Expansion rejects oversize responses before exposing any result. The engine can allocate the expansion before the backend receives it, so keep the sidecar's timeout and memory limit enabled.
+
+### Enable Smart Meetup road exploration
+
+Start `valhalla-expansion` with the `exploration` Compose profile alongside `valhalla`. The visualization worker opens the active Egypt graph read-only and has one Valhalla service worker, one CPU and a 768 MiB memory ceiling. Use `ROUTING_EXPANSION_ENABLED=true` and `ROUTING_EXPANSION_BASE_URL=http://valhalla-expansion:8002` on the API. The device overlay maps the separate worker to `127.0.0.1:8003`. Recreate both services when activating a graph release.
+
+```sh
+docker compose -f backend/routing/compose.yml --profile exploration up -d --wait valhalla valhalla-expansion
+docker compose -f backend/routing/compose.yml exec -T valhalla-expansion python3 /opt/yalla/valhalla-graph.py smoke-exploration
+```
+
+The app calls `/expansion` with `action: "isochrone"`, one coarse origin, one one-minute time contour and bounded location correlation. Engine validation limits the contour and source count. Valhalla 3.9.3 internally pads the cutoff, so the worker has its own request timeout and resource limits. The API accepts one replay at a time, allows up to 2.5 seconds per engine request within a 3.5 second total budget, and caps the display response at approximately 96 KiB. It rebuilds a connected reveal from the engine edge and predecessor IDs, then discards the raw metadata. The map replays that bounded snapshot. Unavailable geometry leaves the interactive map and search-stage feedback available. [Pinned isochrone implementation](https://github.com/valhalla/valhalla/blob/3.9.3/src/thor/isochrone.cc) · [Pinned expansion serializer](https://github.com/valhalla/valhalla/blob/3.9.3/src/tyr/expansion_serializer.cc)
 
 ## Update and recover
 

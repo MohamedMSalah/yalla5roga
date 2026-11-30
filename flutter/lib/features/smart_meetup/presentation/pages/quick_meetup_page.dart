@@ -31,7 +31,7 @@ import '../widgets/manual_participant_editor.dart';
 import '../widgets/meetup_preferences_summary.dart';
 import '../widgets/meetup_widgets.dart';
 import '../widgets/smart_meetup_realtime_route.dart';
-import 'smart_meetup_results_page.dart';
+import 'smart_meetup_map_page.dart';
 
 class QuickMeetupPage extends StatefulWidget {
   const QuickMeetupPage({super.key, this.selectionLimit});
@@ -53,17 +53,10 @@ class _QuickMeetupPageState extends State<QuickMeetupPage>
 
   Future<void> _openResults(MeetupSession session) async {
     final owner = _auth.user?.id;
-    final sessionId = session.id;
-    final inputVersion = session.inputVersion;
-    final expiresAt = session.expiresAt;
     final selected = await Get.to<MeetupResultHandoffModel>(
-      () => SmartMeetupResultsPage(
-        sessionId: sessionId,
-        inputVersion: inputVersion,
-        expiresAt: expiresAt,
-        categories: _meetup.preferences.categories,
-        cities: _meetup.preferences.cities,
-        refreshOnOpen: true,
+      () => SmartMeetupMapPage(
+        session: session,
+        options: _meetup.preferences.options,
         selectionLimit: widget.selectionLimit,
       ),
     );

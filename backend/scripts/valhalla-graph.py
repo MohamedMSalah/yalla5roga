@@ -68,7 +68,7 @@ def verified_release(release_id):
     return release, manifest
 
 
-def config_file(work, artifacts, *, building=False, local=False):
+def config_file(work, artifacts, *, building=False, local=False, exploration=False):
     config = json.loads(subprocess.check_output(["valhalla_build_config"]))
     config["mjolnir"].update(
         tile_dir=str(work / "tiles"),
@@ -94,6 +94,13 @@ def config_file(work, artifacts, *, building=False, local=False):
         else:
             # Requests contain private coordinates. Keep the release ID in service logs.
             config["logging"]["type"] = ""
+    if exploration:
+        config["loki"]["actions"] = ["status", "expansion"]
+        config["service_limits"]["isochrone"].update(
+            max_locations=1, max_contours=1, max_time_contour=1, max_distance_contour=0,
+        )
+        config["service_limits"].update(max_radius=100, max_reachability=0)
+        config["httpd"]["service"]["timeout_seconds"] = 3
     config_path = work / "valhalla.json"
     write_json(config_path, config)
     return str(config_path)
@@ -165,6 +172,33 @@ def smoke():
     return {"status": status, "has_transit_tiles": detailed.get("has_transit_tiles"),
             "routes": routes, "cairo_to_giza_matrix": matrices,
             "expansion_edges": len(expansion["features"]), "isochrone_features": len(isochrone["features"])}
+
+
+def exploration_smoke():
+    status = healthy()
+    roads = []
+    for costing in ("pedestrian", "auto"):
+        started = time.monotonic()
+        data = request("expansion", {"action": "isochrone", "costing": costing,
+                                    "locations": [{**CAIRO, "radius": 100, "search_cutoff": 200,
+                                                   "minimum_reachability": 0}],
+                                    "contours": [{"time": 1}], "dedupe": True,
+                                    "expansion_properties": ["edge_id", "pred_edge_id", "cost"]})
+        by_id = {row["properties"]["edge_id"]: row for row in data["features"]}
+        linked = 0
+        for row in by_id.values():
+            parent = by_id.get(row["properties"]["pred_edge_id"])
+            points = row["geometry"]["coordinates"]
+            if row["geometry"]["type"] != "LineString" or len(points) < 2:
+                raise ValueError("Invalid expansion edge shape")
+            if parent:
+                other = parent["geometry"]["coordinates"]
+                linked += int(points[0] in (other[0], other[-1]) or points[-1] in (other[0], other[-1]))
+        if not linked:
+            raise ValueError("Expansion did not return connected predecessor edges")
+        roads.append({"costing": costing, "edges": len(by_id), "connected_predecessors": linked,
+                      "request_ms": round((time.monotonic() - started) * 1000)})
+    return {"version": status["version"], "networks": roads}
 
 
 def check_candidate(config):
@@ -260,12 +294,12 @@ def select(release_id):
     print(json.dumps(manifest, indent=2))
 
 
-def serve():
+def serve(exploration=False):
     release, manifest = verified_release(state()["active"])
     with TemporaryDirectory(prefix="valhalla-", dir="/tmp") as temporary:
-        cfg = config_file(Path(temporary), release)
+        cfg = config_file(Path(temporary), release, exploration=exploration)
         print(f"Serving graph {manifest['release']} with Valhalla {VERSION}", flush=True)
-        os.execlp("valhalla_service", "valhalla_service", cfg, "2")
+        os.execlp("valhalla_service", "valhalla_service", cfg, "1" if exploration else "2")
 
 
 def main(args):
@@ -292,12 +326,16 @@ def main(args):
                 shutil.rmtree(releases_path(release_id))
         case ["serve"]:
             serve()
+        case ["serve-exploration"]:
+            serve(exploration=True)
         case ["health"]:
             print(json.dumps(healthy()))
         case ["smoke"]:
             print(json.dumps(smoke(), indent=2))
+        case ["smoke-exploration"]:
+            print(json.dumps(exploration_smoke(), indent=2))
         case _:
-            raise ValueError("Use build ID, activate ID, rollback, current, prune ID, serve, health, or smoke")
+            raise ValueError("Use build ID, activate ID, rollback, current, prune ID, serve, serve-exploration, health, smoke, or smoke-exploration")
 
 
 if __name__ == "__main__":

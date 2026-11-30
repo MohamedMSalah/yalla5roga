@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, listEquals, mapEquals;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, kDebugMode, listEquals, mapEquals;
 import 'package:latlong2/latlong.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 import 'package:yalla_5roga/core/maps/personal_location_map_layer.dart';
@@ -12,6 +13,7 @@ import 'package:yalla_5roga/core/maps/yalla_map_camera_manager.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_clusters.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_markers.dart';
+import 'package:yalla_5roga/core/maps/road_exploration_map_layer.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_offline.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_style.dart';
@@ -30,8 +32,11 @@ class YallaMapView extends StatefulWidget {
     this.places = const [],
     this.placeLabelPrefixes = const {},
     this.privatePlaces = const [],
+    this.recentPlaces = const [],
     this.personalLocations = const [],
+    this.personalLocationColors = const {},
     this.personalRoute,
+    this.roadExploration,
     this.onPersonalLocationTap,
     this.categories = const [],
     this.selection = const YallaMapPlaceSelection(),
@@ -56,10 +61,12 @@ class YallaMapView extends StatefulWidget {
   final YallaMapController controller;
   final LatLng center;
   final double zoom, selectionBottom;
-  final List<Place> places, privatePlaces;
+  final List<Place> places, privatePlaces, recentPlaces;
   final Map<String, String> placeLabelPrefixes;
   final List<PersonalMapMarker> personalLocations;
+  final Map<String, String> personalLocationColors;
   final PersonalRouteOverlay? personalRoute;
+  final ValueListenable<RoadExplorationFrame?>? roadExploration;
   final void Function(String key, Place? catalogPlace)? onPersonalLocationTap;
   final List<CatalogDefinition> categories;
   final YallaMapPlaceSelection selection;
@@ -86,7 +93,12 @@ class _YallaMapViewState extends State<YallaMapView>
   final _markers = YallaMapMarkers();
   final _personal = PersonalLocationMapLayer();
   final _route = PersonalRouteMapLayer();
+  final _exploration = RoadExplorationMapLayer();
+  bool _explorationQueued = false, _explorationDirty = false;
+  (int, int)? _explorationFailedAt;
   bool _personalInstalled = false;
+  bool _recentInstalled = false;
+  List<Place>? _mappedRecent;
   late final AnimationController _selectionAnimation = AnimationController(
     vsync: this,
     duration: AppMotion.standard,
@@ -117,6 +129,12 @@ class _YallaMapViewState extends State<YallaMapView>
   bool _active = true;
   Widget? _nativeSurface;
   (String, int, double, double, TextDirection, bool)? _surfaceKey;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.roadExploration?.addListener(_queueExploration);
+  }
 
   @override
   void didChangeDependencies() {
@@ -157,6 +175,11 @@ class _YallaMapViewState extends State<YallaMapView>
   void didUpdateWidget(covariant YallaMapView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.darkBasemap != widget.darkBasemap) _resolveStyle();
+    if (oldWidget.roadExploration != widget.roadExploration) {
+      oldWidget.roadExploration?.removeListener(_queueExploration);
+      widget.roadExploration?.addListener(_queueExploration);
+      _queueExploration();
+    }
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.detach();
     }
@@ -164,7 +187,12 @@ class _YallaMapViewState extends State<YallaMapView>
     if (!identical(oldWidget.places, widget.places) ||
         !mapEquals(oldWidget.placeLabelPrefixes, widget.placeLabelPrefixes) ||
         !identical(oldWidget.privatePlaces, widget.privatePlaces) ||
+        !identical(oldWidget.recentPlaces, widget.recentPlaces) ||
         !listEquals(oldWidget.personalLocations, widget.personalLocations) ||
+        !mapEquals(
+          oldWidget.personalLocationColors,
+          widget.personalLocationColors,
+        ) ||
         oldWidget.personalRoute != widget.personalRoute ||
         !identical(oldWidget.categories, widget.categories) ||
         oldWidget.selection.focusedId != widget.selection.focusedId ||
@@ -197,8 +225,10 @@ class _YallaMapViewState extends State<YallaMapView>
     _ready = true;
     _installed = false;
     _personalInstalled = false;
+    _recentInstalled = false;
     _personal.reset();
     _route.reset();
+    _exploration.reset();
     widget.controller.ready = false;
     widget.controller.reportFailure(false);
     _queueLayers();
@@ -233,16 +263,20 @@ class _YallaMapViewState extends State<YallaMapView>
               );
               _privateKey = jsonEncode(_privateData);
             }
+            final recent = widget.recentPlaces;
             if (!identical(places, _mappedPlaces) ||
+                !identical(recent, _mappedRecent) ||
                 !mapEquals(widget.placeLabelPrefixes, _mappedPrefixes) ||
                 _language != _mappedLanguage) {
               _mappedPlaces = places;
+              _mappedRecent = recent;
               _mappedPrefixes = widget.placeLabelPrefixes;
               _mappedLanguage = _language;
               _mappedData = YallaMapMarkers.collection(
                 places,
                 language: _language,
                 labelPrefixes: widget.placeLabelPrefixes,
+                recentIds: recent.map((place) => place.id).toSet(),
               );
               _mappedKey = jsonEncode(_mappedData);
             }
@@ -346,9 +380,12 @@ class _YallaMapViewState extends State<YallaMapView>
                 );
               }
               _installed = true;
+              if (widget.roadExploration != null) _queueExploration();
               widget.controller.attach();
               _settled();
             }
+            if (!current()) return;
+            await _renderRecent(map, current);
             if (!current()) return;
             final personal = widget.personalLocations;
             if (!_personalInstalled && personal.isNotEmpty) {
@@ -357,7 +394,12 @@ class _YallaMapViewState extends State<YallaMapView>
               _personalInstalled = true;
             }
             if (_personalInstalled) {
-              await _personal.update(map, personal, current: current);
+              await _personal.update(
+                map,
+                personal,
+                current: current,
+                colors: widget.personalLocationColors,
+              );
               if (!current()) return;
               await _markers.setPersonalOverlaps(map, {
                 for (final place in [...places, ...highlighted])
@@ -425,6 +467,68 @@ class _YallaMapViewState extends State<YallaMapView>
           _queued = false;
           if (_dirty && mounted && _ready) _queueLayers();
         });
+  }
+
+  void _queueExploration() {
+    _explorationDirty = true;
+    final generation = (_epoch, _styleLoads);
+    if (!_ready ||
+        !_installed ||
+        _explorationQueued ||
+        _explorationFailedAt == generation) {
+      return;
+    }
+    _explorationQueued = true;
+    bool current() => mounted && _ready && generation == (_epoch, _styleLoads);
+    _work = _work
+        .then((_) async {
+          if (!current()) return;
+          _explorationDirty = false;
+          await _exploration.render(
+            _native!,
+            () => widget.roadExploration?.value,
+            below: YallaMapMarkers.pins,
+            dark: _dark,
+            current: current,
+          );
+        })
+        .catchError((Object error) {
+          // An optional overlay must not fail the map or place interaction.
+          if (current()) _explorationFailedAt = generation;
+        })
+        .whenComplete(() {
+          _explorationQueued = false;
+          if (mounted && _explorationDirty) _queueExploration();
+        });
+  }
+
+  Future<void> _renderRecent(
+    ml.MapLibreMapController map,
+    bool Function() current,
+  ) async {
+    if (_recentInstalled || widget.recentPlaces.isEmpty) return;
+    await map.addCircleLayer(
+      YallaMapClusters.source,
+      'yalla-recent-halo',
+      ml.CircleLayerProperties(
+        circleRadius: 13,
+        circleColor: _dark ? '#C4B5FD' : '#7C3AED',
+        circleOpacity: .22,
+        circleStrokeColor: _dark ? '#DDD6FE' : '#6D28D9',
+        circleStrokeWidth: 1.5,
+      ),
+      filter: [
+        'all',
+        [
+          '!',
+          ['has', 'point_count'],
+        ],
+        ['has', 'recent'],
+      ],
+      belowLayerId: YallaMapMarkers.pins,
+      enableInteraction: false,
+    );
+    if (current()) _recentInstalled = true;
   }
 
   Map<String, dynamic> _locationData((LatLng?, double?, bool) data) {
@@ -698,6 +802,7 @@ class _YallaMapViewState extends State<YallaMapView>
 
   @override
   void dispose() {
+    widget.roadExploration?.removeListener(_queueExploration);
     _epoch++;
     _ready = false;
     _idle?.cancel();

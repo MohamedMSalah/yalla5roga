@@ -33,6 +33,27 @@ services:
       retries: 3
       start_period: 30s
 
+  valhalla-expansion:
+    <<: *valhalla
+    profiles: ["exploration"]
+    command: ["serve-exploration"]
+    user: "65534:65534"
+    volumes:
+      - routing_graph:/graphs:ro
+      - ../scripts/valhalla-graph.py:/opt/yalla/valhalla-graph.py:ro
+    networks:
+      - private
+    cpus: 1
+    mem_limit: 768m
+    restart: unless-stopped
+    stop_grace_period: 35s
+    healthcheck:
+      test: ["CMD", "python3", "/opt/yalla/valhalla-graph.py", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
   graph:
     <<: *valhalla
     profiles: ["operations"]

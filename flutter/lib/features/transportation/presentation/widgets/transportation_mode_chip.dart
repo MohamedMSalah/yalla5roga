@@ -16,7 +16,7 @@ class TransportationModeChip extends StatelessWidget {
   final bool selected;
   final VoidCallback? onSelected;
 
-  static IconData _icon(TransportationMode? mode) => switch (mode) {
+  static IconData icon(TransportationMode? mode) => switch (mode) {
     TransportationMode.car => Icons.directions_car_outlined,
     TransportationMode.motorcycle => Icons.two_wheeler_outlined,
     TransportationMode.metro => Icons.subway_outlined,
@@ -40,7 +40,7 @@ class TransportationModeChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ChoiceChip(
-    avatar: Icon(_icon(mode), size: 18),
+    avatar: Icon(icon(mode), size: 18),
     label: Text(label(context.l10n, mode)),
     selected: selected,
     onSelected: onSelected == null ? null : (_) => onSelected!(),

@@ -24,10 +24,10 @@ export class MeetupInputVersionService {
 export class MeetupParticipantResolver {
   constructor(private readonly locations = new ContextStartingLocationResolver()) {}
 
-  async resolve(tx: Prisma.TransactionClient, session: MeetupSession, requester: string) {
+  async resolve(tx: Prisma.TransactionClient, session: MeetupSession, requester: string, requesterOnly = false) {
     const groupId = session.group_id!;
     const members = await tx.group_members.findMany({
-      where: { group_id: groupId }, orderBy: { user_id: "asc" },
+      where: { group_id: groupId, ...(requesterOnly && { user_id: requester }) }, orderBy: { user_id: "asc" },
       select: { user_id: true, joined_at: true, users: { select: {
         name: true, default_transportation_mode: true, location_privacy: true,
         location_group_exclusions: { where: { group_id: groupId }, select: { group_id: true } },

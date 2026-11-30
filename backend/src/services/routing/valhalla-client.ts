@@ -50,6 +50,15 @@ const expansionResponse = z.object({
     properties: z.object({ distance: measurement, duration: measurement }),
   })),
 });
+const isochroneEdges = z.object({
+  type: z.literal("FeatureCollection"),
+  features: z.array(z.object({
+    type: z.literal("Feature"),
+    geometry: routeGeometrySchema,
+    properties: z.object({ edge_id: z.int().nonnegative(), pred_edge_id: z.int().nonnegative(), cost: measurement }),
+  })),
+});
+export type ValhallaExpansionEdge = z.infer<typeof isochroneEdges>["features"][number];
 const locate = ({ latitude, longitude }: Point) => ({ lat: latitude, lon: longitude });
 const statusResponse = z.object({
   version: z.string().regex(/^3\.9\.3(?:[-+].+)?$/),
@@ -142,8 +151,22 @@ export class ValhallaClient {
     return expansionResponse.parse(payload);
   }
 
+  async expandOrigin(origin: Point, profile: RoutingProfile, signal: AbortSignal) {
+    const costing = valhallaCosting[profile.mode];
+    if (costing === "multimodal") throw new ValhallaError("unsupported");
+    const payload = await this.request("expansion", {
+      action: "isochrone", costing, locations: [{ ...locate(origin), radius: 100, search_cutoff: 200,
+        minimum_reachability: 0 }], contours: [{ time: 1 }], dedupe: true,
+      expansion_properties: ["edge_id", "pred_edge_id", "cost"],
+      ...toSettings(costing, { costingOptions: profile.costingOptions }),
+    }, signal, this.config.expansionMaxPayloadBytes, 1);
+    const { features } = z.object({ features: z.array(z.unknown()) }).parse(payload);
+    if (features.length > this.config.expansionMaxEdges) throw new ValhallaError("limit");
+    return isochroneEdges.parse(payload).features;
+  }
+
   private async request(action: Action, payload?: object, signal?: AbortSignal,
-    maxBytes = normalPayloadMaxBytes): Promise<unknown> {
+    maxBytes = normalPayloadMaxBytes, maxAttempts = 2): Promise<unknown> {
     signal?.throwIfAborted();
     if (this.running >= this.config.maxConcurrentRequests) throw new ValhallaError("limit");
     this.running++;
@@ -156,7 +179,7 @@ export class ValhallaClient {
         } catch (error) {
           signal?.throwIfAborted();
           const unavailable = error instanceof ValhallaError ? error.kind === "unavailable" : !(error instanceof SyntaxError);
-          if (!unavailable || requestSignal.aborted || attempt === 1) {
+          if (!unavailable || requestSignal.aborted || attempt + 1 >= maxAttempts) {
             if (error instanceof ValhallaError) throw error;
             throw new ValhallaError(unavailable ? "unavailable" : "invalid_response");
           }

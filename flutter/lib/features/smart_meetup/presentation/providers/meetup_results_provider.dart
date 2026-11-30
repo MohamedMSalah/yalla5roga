@@ -139,6 +139,7 @@ class MeetupResultsProvider extends ChangeNotifier {
   }
 
   void _onChange(SmartMeetupRealtimeEvent event) {
+    if (event.change == SmartMeetupChange.discovery) return;
     if (!_active || event.sessionId != sessionId) return;
     if (event.change == SmartMeetupChange.subscriptionRevoked) {
       _clearAccess(
@@ -189,6 +190,7 @@ class MeetupResultsProvider extends ChangeNotifier {
         }
         _invalidate(stale: newerInputs || _attemptFor(result) != attempt);
       case SmartMeetupChange.subscriptionRevoked:
+      case SmartMeetupChange.discovery:
         return;
     }
   }

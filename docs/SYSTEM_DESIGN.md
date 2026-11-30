@@ -704,15 +704,24 @@ sequenceDiagram
   participant API
   participant PostgreSQL
   participant Matrix as TravelMatrixService
+  participant Roads as Dedicated Valhalla expansion worker
   Requester->>API: Start or continue with key and cursor
   API->>PostgreSQL: Authorize and reserve the batch under the meetup lock
   API-->>Requester: Accepted with search and batch IDs
-  API->>PostgreSQL: Select unseen venues and extend the scan when sparse
-  API->>Matrix: Estimate journeys with current contextual consent
-  API-->>Requester: Publish authorized Socket.IO stage hints
-  API->>PostgreSQL: Revalidate reservation and atomically append results
-  Requester->>API: Recover search status and committed results
-  API-->>Requester: Durable state and caller-only estimates
+  par Venue discovery
+    API->>PostgreSQL: Select unseen venues and extend the scan when sparse
+    API->>Matrix: Estimate journeys with current contextual consent
+    API-->>Requester: Publish authorized Socket.IO stage hints
+    API->>PostgreSQL: Revalidate reservation and atomically append results
+    Requester->>API: Recover search status and committed results
+    API-->>Requester: Durable state and caller-only estimates
+  and Optional map exploration
+    Requester->>API: Request the current batch's road replay
+    API->>PostgreSQL: Check requester, version and visualization consent
+    API->>Roads: Send coarse origins with bounded costing requests
+    Roads-->>API: Return graph edges and predecessors
+    API-->>Requester: Return authorized display batches or empty data
+  end
 ```
 
 ```mermaid

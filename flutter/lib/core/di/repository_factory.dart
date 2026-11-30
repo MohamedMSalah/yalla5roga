@@ -4,7 +4,6 @@ import 'package:yalla_5roga/features/place_reviews/domain/repositories/place_rev
 import 'package:yalla_5roga/core/media/media_upload_service.dart';
 import 'package:yalla_5roga/features/smart_meetup/data/datasources/smart_meetup_remote_datasource.dart';
 import 'package:yalla_5roga/features/smart_meetup/data/repositories/smart_meetup_repository_impl.dart';
-import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
 import 'package:yalla_5roga/features/notifications/domain/repositories/location_travel_notification_repository.dart';
 import 'package:yalla_5roga/features/notifications/data/datasources/location_travel_notification_remote_datasource.dart';
 import 'package:yalla_5roga/features/notifications/data/repositories/location_travel_notification_repository_impl.dart';
@@ -183,7 +182,7 @@ class RepositoryFactory {
         networkInfo,
       );
 
-  SmartMeetupRepository smartMeetup() => SmartMeetupRepositoryImpl(
+  SmartMeetupRepositoryImpl smartMeetup() => SmartMeetupRepositoryImpl(
     SmartMeetupRemoteDataSource(apiClient),
     networkInfo,
   );

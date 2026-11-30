@@ -26,10 +26,12 @@ class PersonalLocationMapLayer {
 
   final _images = <IconData, String?>{};
   List<PersonalMapMarker> _shown = const [];
+  Map<String, String> _colors = const {};
 
   void reset() {
     _images.clear();
     _shown = const [];
+    _colors = const {};
   }
 
   Future<void> install(
@@ -43,8 +45,11 @@ class PersonalLocationMapLayer {
       source,
       dots,
       ml.CircleLayerProperties(
-        circleColor:
-            '#${AppColors.brand700.toARGB32().toRadixString(16).substring(2)}',
+        circleColor: [
+          'coalesce',
+          ['get', 'color'],
+          '#${AppColors.brand700.toARGB32().toRadixString(16).substring(2)}',
+        ],
         circleRadius: [
           'case',
           ['get', 'is_default'],
@@ -84,8 +89,9 @@ class PersonalLocationMapLayer {
     ml.MapLibreMapController map,
     List<PersonalMapMarker> markers, {
     required bool Function() current,
+    Map<String, String> colors = const {},
   }) async {
-    if (listEquals(_shown, markers)) return;
+    if (listEquals(_shown, markers) && mapEquals(_colors, colors)) return;
     for (final icon in markers.map((marker) => marker.icon).toSet()) {
       if (_images.containsKey(icon)) continue;
       final id = 'yalla-personal-icon-${icon.codePoint}';
@@ -118,11 +124,15 @@ class PersonalLocationMapLayer {
               'personal_key': marker.key,
               'is_default': marker.isDefault,
               'icon': ?_images[marker.icon],
+              'color': ?colors[marker.key],
             },
           },
       ],
     });
-    if (current()) _shown = markers;
+    if (current()) {
+      _shown = markers;
+      _colors = colors;
+    }
   }
 
   static Future<Uint8List> _drawIcon(IconData icon) async {

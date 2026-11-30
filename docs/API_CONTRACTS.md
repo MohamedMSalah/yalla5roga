@@ -523,6 +523,7 @@ These requester-scoped operations use `/api/smart-meetups/{sessionId}/searches` 
 | POST | `/` | Reserve the first batch using the meetup's current preferences and an `idempotency_key`. A new key returns 409 if a compatible search already exists. |
 | GET | `/current` | Recover the caller's current search and latest batch after reconnecting. |
 | GET | `/{searchId}` | Read durable search status, result count, limits and latest batch state. |
+| GET | `/{searchId}/expansion?batch_id={batchId}` | Fetch an optional road replay for the caller's current in-progress or just-committed batch. The response is private and non-cacheable. |
 | GET | `/{searchId}/results` | Read committed recommendations in discovery order. Optional `batch_id` restricts the response to one batch. |
 | POST | `/{searchId}/more` | Supply `after_batch_id` from the latest terminal batch and a new `idempotency_key`. Retries replay the original batch state. A competing or outdated cursor returns 409. |
 | POST | `/{searchId}/cancel` | Supply `batch_id` to cancel that batch and preserve completed results. Repeating a cancellation leaves newer batches running. |
@@ -531,6 +532,8 @@ These requester-scoped operations use `/api/smart-meetups/{sessionId}/searches` 
 `COMPLETED` means the requested batch filled. `PARTIAL` means a bounded scan returned a short or empty batch and can continue. `EXHAUSTED` means all remaining catalog ranges were checked, while `LIMIT_REACHED` means the cap was reached. `TEMPORARY_ROUTING_FAILURE`, `FAILED` and `CANCELLED` consume no slots for uncommitted work and support a new attempt with a fresh key. `SUPERSEDED` and `EXPIRED` end the search. Result counts represent committed place IDs. Listing results rechecks catalog eligibility and may omit a venue that is no longer available.
 
 After `meetup:join`, the requester receives `smart_meetup:` events suffixed with `search_started`, `candidates_selected`, `routing_started`, `routing_progress`, `expansion_started`, `expansion_geometry_ready`, `batch_results_ready`, `search_completed`, `search_failed`, `search_cancelled`, `search_exhausted` or `search_limit_reached`. The events carry `sessionId`, `searchId`, `batchId`, `inputVersion`, `stage`, `candidateCount` and `routedCount`. Expansion geometry carries available public governorate boundaries for the remaining catalog scan. Routing progress counts evaluated destinations. Match the current search and batch IDs before applying a hint. Reconcile by REST after reconnecting or when an event is missed.
+
+The road replay returns `networks`, an array of up to six color slots with up to twelve ordered geometry batches of six roads each. A road contains a response-local numeric `id` and a LineString `coordinates` array in longitude, latitude order. Shared roads reuse that ID within a response. The replay omits raw graph metadata, participant identifiers and origin coordinates. For Group Smart Meetup the requester can visualize their own authorized starting area. Quick Meetup can also visualize owner-entered guests. Empty `networks` indicates that the optional replay is unavailable. Recommendations and result counts continue through the search endpoints independently of this response.
 
 ### Session and preferences
 

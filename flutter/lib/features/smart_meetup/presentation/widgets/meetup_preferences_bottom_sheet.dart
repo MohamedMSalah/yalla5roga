@@ -1,23 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
 import '../../domain/entities/meetup_preferences.dart';
-import '../providers/smart_meetup_provider.dart';
+import '../providers/meetup_preferences_provider.dart';
 import 'meetup_preference_chips.dart';
 
 class MeetupPreferencesBottomSheet extends StatefulWidget {
   const MeetupPreferencesBottomSheet({
     super.key,
     required this.initial,
-    required this.provider,
-    required this.sessionId,
+    required this.options,
+    this.onSave,
   });
 
   final MeetupPreferences initial;
-  final SmartMeetupProvider provider;
-  final String sessionId;
+  final MeetupPreferencesProvider options;
+  final Future<String?> Function(MeetupPreferences)? onSave;
 
   @override
   State<MeetupPreferencesBottomSheet> createState() =>
@@ -51,38 +50,37 @@ class _MeetupPreferencesBottomSheetState
   }
 
   Future<void> _apply() async {
-    if (!widget.provider.preferences.canSearch(_draft.cityIds)) return;
+    if (!widget.options.canSearch(_draft.cityIds)) return;
+    final save = widget.onSave;
+    if (save == null) {
+      Navigator.of(context).pop(_draft);
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
     });
-    final provider = widget.provider;
-    final saved = await provider.updatePreferences(widget.sessionId, _draft);
+    final error = await save(_draft);
     if (!mounted) return;
-    if (saved && ModalRoute.of(context)?.isCurrent == true) {
+    if (error == null && ModalRoute.of(context)?.isCurrent == true) {
       Navigator.of(context).pop();
       return;
     }
     setState(() {
       _saving = false;
-      if (!saved) {
-        final failure = provider.failure;
-        _error = failure == null
-            ? context.l10n.errorUnexpected
-            : FailureMessageMapper.localize(failure, context.l10n);
-      }
+      _error = error;
     });
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.provider.preferences,
+    listenable: widget.options,
     builder: (context, _) => _buildForm(context),
   );
 
   Widget _buildForm(BuildContext context) {
     final l10n = context.l10n;
-    final options = widget.provider.preferences;
+    final options = widget.options;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -211,7 +209,7 @@ class _MeetupPreferencesBottomSheetState
 
   Widget _categories() {
     final l10n = context.l10n;
-    final provider = widget.provider.preferences;
+    final provider = widget.options;
     final categories = {
       for (final option in provider.categories)
         option.id: option.label(l10n.locale.languageCode),

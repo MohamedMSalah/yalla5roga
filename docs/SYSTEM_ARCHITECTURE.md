@@ -26,7 +26,7 @@ The two primary root profiles, `.env.device` and `.env.production`, deliberately
 | Media storage | `backend/src/services/media/` | Presigned uploads, signed delivery, cleanup |
 | Cloudflare R2 / CDN | External | Image binaries + public place media |
 | Prometheus and Grafana | `backend/monitoring/` | Optional local metrics collection and dashboards |
-| Valhalla | `backend/routing/` | Optional backend-only road routing with persistent Egypt OSM graph releases |
+| Valhalla | `backend/routing/` | Optional backend-only routing and bounded map exploration with persistent Egypt OSM graph releases |
 
 ## 2. Overall system architecture
 
@@ -59,6 +59,7 @@ flowchart TB
 
   subgraph Routing
     Valhalla[Private Valhalla sidecar]
+    RoadReplay[Dedicated Valhalla expansion worker]
     RoadGraph[(Persistent Egypt graph releases)]
     GraphJob[Operator graph build and smoke checks]
   end
@@ -92,6 +93,8 @@ flowchart TB
   Svc -->|Presign object operations| R2
   Svc -->|Private routing| Valhalla
   RoadGraph -->|Read-only mount| Valhalla
+  Svc -->|Authorized coarse display origins| RoadReplay
+  RoadGraph -->|Read-only mount| RoadReplay
   GraphJob -->|Verified Graph Release| RoadGraph
   Express --> Observability
   DS --> Observability
@@ -365,6 +368,8 @@ Authenticated owner APIs hold exact saved starting points. The group-area API pr
 The existing notification worker delivers versioned Meetup hints on the shared Socket.IO server. The projection remains in authenticated REST, and reconnecting clients reconcile by reading current state. Session rooms authorize current group membership or Quick Meetup ownership without inheriting the broader outing chat audience.
 
 Smart Meetup discovery reuses session authorization and the canonical governorate catalog. PostgreSQL stores up to 10 venues per batch and a version-scoped ledger for up to 50 unique venues. The backend selects a seeded catalog sample and calls the private travel matrix provider before atomic publication. Result reads revalidate inputs and the catalog, then expose the caller’s own travel fields alongside shared place facts.
+
+A requester-scoped endpoint fetches road geometry from a separate, opt-in Valhalla worker. Flutter replays the connected road batches on the map while catalog search proceeds independently. The worker reads the same graph release as routing and has its own capacity and deadline.
 
 Incremental discovery adds a requester-scoped search and a durable batch reservation. The existing API process runs the job and sends stage hints over the existing Socket.IO room to the requester. PostgreSQL provides the reconnect state and the source of truth for accumulated results.
 
