@@ -11,6 +11,7 @@ import { prisma } from "../src/config/database.js";
 import { bindChatEmitter } from "../src/realtime/chat-emitter.js";
 import { attachRealtime } from "../src/realtime/socket-server.js";
 import { TravelMatrixService } from "../src/services/routing/travel-matrix.service.js";
+import { RoadNetworkExpansionService } from "../src/services/routing/road-network-expansion.service.js";
 import { defaultMeetupPreferences } from "../src/types/meetups/meetup-preferences.js";
 import { discoveryStages, type DiscoveryEvent } from "../src/types/meetups/meetup-discovery.js";
 import type { PublicMeetupRecommendation } from "../src/types/meetups/meetup-result.js";
@@ -41,6 +42,12 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
   let routingFailure = false;
   let routeGate: { entered: () => void; wait: Promise<void> } | undefined;
   const routed: RoutingParticipant[][] = [];
+  t.mock.getter(RoadNetworkExpansionService.prototype, "enabled", () => true);
+  const replay = t.mock.method(RoadNetworkExpansionService.prototype, "expand", async (_key, origins, signal) => {
+    assert.equal(signal.aborted, false);
+    assert.deepEqual(origins, [{ slot: 0, point: { latitude: 30.04, longitude: 31.22 }, profile: { mode: "CAR" } }]);
+    return { networks: [{ slot: 0, batches: [[{ id: 0, coordinates: [[31.22, 30.04], [31.221, 30.04]] }]] }] };
+  });
   const routing = t.mock.method(TravelMatrixService.prototype, "estimate", async (
     participants: RoutingParticipant[], venues: RoutingDestination[], signal?: AbortSignal,
   ): Promise<TravelEstimate[]> => {
@@ -168,6 +175,13 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         searchId = started.searchId;
         assert.equal(duplicate.searchId, searchId);
         assert.equal(duplicate.batch.batchId, started.batch.batchId);
+        const expansion = "/expansion";
+        const selector = "?batch_id=" + started.latestBatchId;
+        const roads = await call<{ networks: unknown[] }>("GET", search + expansion, undefined, 200, "owner", selector);
+        assert.equal(roads.networks.length, 1);
+        assert.equal(replay.mock.callCount(), 1);
+        await call("GET", search + expansion, undefined, 404, "observer", selector);
+        assert.deepEqual(await call("GET", search + expansion, undefined, 200, "owner", "?batch_id=" + randomUUID()), { networks: [] });
         await firstGate.entered;
         await next(started, "too-early", 409);
         await call("GET", search, undefined, 404, "observer");

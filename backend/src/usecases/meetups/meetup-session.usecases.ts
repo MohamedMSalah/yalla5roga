@@ -39,6 +39,12 @@ export class MeetupSessionWorkflow {
     readonly preferences = new MeetupPreferencesRepository(),
   ) {}
 
+  async readRoutingParticipants(tx: Prisma.TransactionClient, session: MeetupSession, uid: string) {
+    const resolved = session.session_type === "STANDALONE"
+      ? await this.standaloneResolver.execute(tx, session) : await this.participants.resolve(tx, session, uid, true);
+    return resolved.routingParticipants;
+  }
+
   async resolve(tx: Prisma.TransactionClient, session: MeetupSession, uid: string, currentPreferences?: MeetupPreferences,
     captureRoutingParticipants?: (participants: RoutingParticipant[]) => void) {
     const preferences = currentPreferences ?? await this.preferences.get(tx, session);

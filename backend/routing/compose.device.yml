@@ -4,6 +4,11 @@ services:
       - "127.0.0.1:8002:8002"
     networks:
       device_loopback: {}
+  valhalla-expansion:
+    ports:
+      - "127.0.0.1:8003:8002"
+    networks:
+      device_loopback: {}
 
 networks:
   device_loopback: {}

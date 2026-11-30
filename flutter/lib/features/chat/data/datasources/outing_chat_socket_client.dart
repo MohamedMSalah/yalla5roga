@@ -275,11 +275,21 @@ class OutingChatSocketClient {
         }
       });
       for (final change in SmartMeetupChange.values) {
+        if (change == SmartMeetupChange.discovery) continue;
         socket.on(change.topic, (raw) {
           if (_disposed || session != _session || _socket != socket) return;
           final payload = _asStringKeyedMap(raw);
           if (payload == null) return;
           final event = SmartMeetupRealtimeEvent.fromMessage(change, payload);
+          if (event != null) _meetupController.add(event);
+        });
+      }
+      for (final stage in SmartMeetupRealtimeEvent.discoveryStages) {
+        socket.on('smart_meetup:$stage', (raw) {
+          if (_disposed || session != _session || _socket != socket) return;
+          final payload = _asStringKeyedMap(raw);
+          if (payload == null) return;
+          final event = SmartMeetupRealtimeEvent.fromDiscovery(stage, payload);
           if (event != null) _meetupController.add(event);
         });
       }

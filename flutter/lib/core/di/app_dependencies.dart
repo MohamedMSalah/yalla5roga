@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yalla_5roga/core/cache/cached_remote.dart';
 import 'package:yalla_5roga/core/config/app_config.dart';
 import 'package:yalla_5roga/core/di/repository_factory.dart';
+import 'package:yalla_5roga/features/smart_meetup/domain/repositories/meetup_discovery_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
 import 'package:yalla_5roga/features/notifications/domain/repositories/location_travel_notification_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/data/datasources/socket_smart_meetup_realtime.dart';
@@ -85,6 +86,7 @@ class AppDependencies {
     required this.settings,
     required this.geocoding,
     required this.smartMeetup,
+    required this.meetupDiscovery,
     required this.locationTravelNotifications,
     required this.smartMeetupRealtime,
     required this.startingLocation,
@@ -118,6 +120,7 @@ class AppDependencies {
   final SettingsProvider settings;
   final LocationRepository geocoding;
   final SmartMeetupRepository smartMeetup;
+  final MeetupDiscoveryRepository meetupDiscovery;
   final LocationTravelNotificationRepository locationTravelNotifications;
   final SmartMeetupRealtime smartMeetupRealtime;
   final StartingLocationRepository startingLocation;
@@ -382,6 +385,7 @@ class AppDependencies {
     );
     activeSync = sync;
     await offlineMaps;
+    final meetup = repos.smartMeetup();
     return AppDependencies(
       sync: sync,
       config: appConfig,
@@ -408,7 +412,8 @@ class AppDependencies {
       placeRatingUpdates: placeRatingUpdates,
       settings: SettingsProvider(),
       geocoding: repos.geocoding(),
-      smartMeetup: repos.smartMeetup(),
+      smartMeetup: meetup,
+      meetupDiscovery: meetup,
       locationTravelNotifications: repos.locationTravelNotifications(),
       smartMeetupRealtime: SocketSmartMeetupRealtime(
         outingChatSocket,

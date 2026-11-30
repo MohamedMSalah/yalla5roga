@@ -5,7 +5,8 @@ enum SmartMeetupChange {
   preferencesChanged('PREFERENCES_CHANGED'),
   resultsInvalidated('RESULTS_INVALIDATED'),
   calculationCompleted('CALCULATION_COMPLETED'),
-  subscriptionRevoked(null);
+  subscriptionRevoked(null),
+  discovery(null);
 
   const SmartMeetupChange(this.wireValue);
   final String? wireValue;
@@ -20,12 +21,61 @@ class SmartMeetupRealtimeEvent {
     required this.change,
     this.inputVersion,
     this.calculationAttempt,
+    this.searchId,
+    this.batchId,
+    this.discoveryStage,
   });
 
   final String sessionId;
   final SmartMeetupChange change;
   final int? inputVersion;
   final int? calculationAttempt;
+  final String? searchId, batchId;
+  final String? discoveryStage;
+
+  static const discoveryStages = [
+    'search_started',
+    'expansion_started',
+    'expansion_geometry_ready',
+    'candidates_selected',
+    'routing_started',
+    'routing_progress',
+    'batch_results_ready',
+    'search_completed',
+    'search_failed',
+    'search_cancelled',
+    'search_exhausted',
+    'search_limit_reached',
+  ];
+
+  static SmartMeetupRealtimeEvent? fromDiscovery(
+    String stage,
+    Map<String, dynamic> payload,
+  ) {
+    final session = payload['sessionId'];
+    final search = payload['searchId'];
+    final batch = payload['batchId'];
+    final version = payload['inputVersion'];
+    if (payload['stage'] != stage ||
+        session is! String ||
+        session.isEmpty ||
+        search is! String ||
+        search.isEmpty ||
+        batch is! String ||
+        batch.isEmpty ||
+        version is! int ||
+        version < 1) {
+      return null;
+    }
+    return SmartMeetupRealtimeEvent(
+      sessionId: session,
+      change: SmartMeetupChange.discovery,
+      inputVersion: version,
+      searchId: search,
+      batchId: batch,
+      discoveryStage: stage,
+    );
+  }
 
   static SmartMeetupRealtimeEvent? fromMessage(
     SmartMeetupChange change,

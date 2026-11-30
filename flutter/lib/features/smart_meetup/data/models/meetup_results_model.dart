@@ -19,7 +19,7 @@ abstract final class MeetupResultsModel {
             )
             .toList()
           ..sort((a, b) => a.rank.compareTo(b.rank));
-    if (ranked.length > 5 ||
+    if (ranked.length > 10 ||
         ranked.map((row) => row.place.id).toSet().length != ranked.length ||
         ranked.indexed.any((entry) => entry.$2.rank != entry.$1 + 1)) {
       throw const FormatException('Invalid meetup recommendations');

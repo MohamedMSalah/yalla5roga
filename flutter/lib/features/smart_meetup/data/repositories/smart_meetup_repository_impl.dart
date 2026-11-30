@@ -3,17 +3,58 @@ import 'package:yalla_5roga/core/error/exception_mapper.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
 
+import '../../domain/entities/meetup_discovery.dart';
+import '../../domain/entities/meetup_road_network.dart';
 import '../../domain/entities/meetup_preferences.dart';
+import '../../domain/repositories/meetup_discovery_repository.dart';
 import '../../domain/entities/meetup_results.dart';
 import '../../domain/entities/meetup_session.dart';
 import '../../domain/entities/standalone_participant.dart';
 import '../../domain/repositories/smart_meetup_repository.dart';
 import '../datasources/smart_meetup_remote_datasource.dart';
 
-class SmartMeetupRepositoryImpl implements SmartMeetupRepository {
+class SmartMeetupRepositoryImpl
+    implements SmartMeetupRepository, MeetupDiscoveryRepository {
   const SmartMeetupRepositoryImpl(this._remote, this._network);
   final SmartMeetupRemoteDataSource _remote;
   final NetworkInfo _network;
+
+  @override
+  Future<Either<Failure, MeetupDiscovery>> currentSearch(
+    String account,
+    String sessionId,
+  ) => _request(() => _remote.currentSearch(account, sessionId));
+
+  @override
+  Future<Either<Failure, MeetupDiscovery>> searchResults(
+    String account,
+    String sessionId,
+    String searchId,
+  ) => _request(() => _remote.searchResults(account, sessionId, searchId));
+
+  @override
+  Future<Either<Failure, List<MeetupRoadNetwork>>> roadExpansion(
+    String account,
+    String sessionId,
+    String searchId,
+    String batchId, {
+    required Future<void> cancelled,
+  }) => _request(
+    () => _remote.roadExpansion(
+      account,
+      sessionId,
+      searchId,
+      batchId,
+      cancelled: cancelled,
+    ),
+  );
+
+  @override
+  Future<Either<Failure, MeetupDiscovery>> submitSearch(
+    String account,
+    String sessionId,
+    MeetupSearchCommand command,
+  ) => _request(() => _remote.submitSearch(account, sessionId, command));
 
   @override
   Future<Either<Failure, MeetupResults>> results(

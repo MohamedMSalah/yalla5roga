@@ -4,35 +4,37 @@ import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import 'package:yalla_5roga/core/widgets/app_offline_indicator.dart';
 
 import '../../domain/entities/meetup_results.dart';
-import '../providers/meetup_results_provider.dart';
 import 'meetup_result_states.dart';
 import 'recommended_venue_selection_card.dart';
 
 class MeetupVenueSelectionSheet extends StatefulWidget {
   const MeetupVenueSelectionSheet({
     super.key,
-    required this.provider,
-    required this.calculationId,
+    required this.state,
+    required this.isAvailable,
+    required this.isOffline,
     required this.recommendations,
     required this.limit,
   });
 
-  final MeetupResultsProvider provider;
-  final String calculationId;
+  final Listenable state;
+  final bool Function() isAvailable, isOffline;
   final List<MeetupRecommendation> recommendations;
   final int limit;
 
   static Future<Set<String>?> show(
     BuildContext context, {
-    required MeetupResultsProvider provider,
-    required String calculationId,
+    required Listenable state,
+    required bool Function() isAvailable,
+    required bool Function() isOffline,
     required List<MeetupRecommendation> recommendations,
     required int limit,
   }) => AppBottomSheet.show(
     context: context,
     builder: (_) => MeetupVenueSelectionSheet(
-      provider: provider,
-      calculationId: calculationId,
+      state: state,
+      isAvailable: isAvailable,
+      isOffline: isOffline,
       recommendations: recommendations,
       limit: limit,
     ),
@@ -48,14 +50,12 @@ class _MeetupVenueSelectionSheetState extends State<MeetupVenueSelectionSheet> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.provider,
+    listenable: widget.state,
     builder: (context, _) {
-      if (widget.provider.offline) {
+      if (widget.isOffline()) {
         return const AppOfflineIndicator(isOffline: true);
       }
-      final calculation = widget.provider.result?.calculation;
-      if (!widget.provider.canConsume ||
-          calculation?.id != widget.calculationId) {
+      if (!widget.isAvailable()) {
         return const StaleResultsBanner();
       }
       final l10n = context.l10n;

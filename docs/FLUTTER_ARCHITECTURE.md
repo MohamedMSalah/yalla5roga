@@ -524,6 +524,8 @@ Home and Settings compose `core/widgets/app_page_background.dart` around their s
 
 Group Smart Meetup and Quick Meetup share a preference sheet and search button. The filter-options provider supplies the active governorates and bilingual chip labels. The search button requires an active selection. Catalog results open independently of route readiness, and personal route previews use the existing starting-point and transportation flows.
 
+The discovery map requests road batches once per active search batch. The road replay advances several participant fronts in parallel and coalesces each update into one MapLibre GeoJSON source write. Style layers distinguish explored, active and shared segments and leading points. Origin markers, catalog pins, recent pin highlights and the selected route retain their own layers. The timer uses a 110 ms interval, and the map may skip intermediate frames while a native update is pending. Results reveal independently. Cancellation, account or input changes, route deactivation and Reduce Motion clear pending road work. Stage labels come from the durable search status and authorized Socket.IO hints.
+
 Planning and results providers lease Smart Meetup subscriptions through the existing `OutingChatSocketClient`. The visible foreground route owns the lease. Acknowledged joins and reconnects reconcile through REST. Providers debounce versioned hints and reject earlier responses by session version and calculation attempt. Result invalidation disables handoff immediately and displays the existing stale banner. Session expiry, access revocation and account changes clear protected state and release the room.
 
 `MeetupResultHandoffModel` carries the source calculation and catalog venues to `CreateOutingProvider`. `SmartMeetupLocationSource` opens the existing Group or Quick Meetup screens from the Location step and returns selected venues to the same route-local form. Stale submit responses open `StaleMeetupResultDialog`, which can refresh results while retaining that form and its request key. The draft serializer round-trips the source alongside selected places.
@@ -532,7 +534,21 @@ Group Details pushes `GroupSmartMeetupPage` immediately for an accepted member. 
 
 Home and Discover open `MeetupEntrySelector`, which routes to Group Smart Meetup or `QuickMeetupPage`. The standalone instance of `SmartMeetupProvider` holds the current session in route memory and applies mutation responses atomically to the view. The map reuses the shared MapLibre layer, with owner and guest symbols identified in the participant list. The guest editor reuses the shared catalog, geocoding, foreground GPS picker and transportation controls.
 
-Both setup pages open `SmartMeetupResultsPage`. Its route-owned provider binds requests to the signed-in account, discards superseded responses and disables handoff while offline, stale or unverified. Ranked public places reuse MapLibre and the shared place card. The provider revalidates the exact calculation and selected place IDs before navigating to Discover details or opening the existing outing creation form. The results are held in route memory and no refresh is queued offline.
+Both setup pages and the outing Location picker open `SmartMeetupMapPage`. Its route-owned `MeetupSearchProvider` binds the incremental search to the signed-in account, recovers current state via REST, and reconciles matching terminal realtime hints or polls while a batch is running. Start and continuation commands carry idempotency keys. Cancellation targets the active batch. Accumulated results have their own observable, allowing controls to update independently of the native map. Map interaction, venue selection, marker entrance and the caller's route overlay each have route-local state. The shared `YallaMapView` supplies the basemap roads, offline tiles where available, native clusters, marker artwork and camera helpers. Venue actions revalidate their original calculation and selected IDs. Participant origins use the caller's authorized point and planner-visible Quick Meetup guests. The recommendation card displays caller-only travel estimates.
+
+```mermaid
+flowchart LR
+    Setup["Group, Quick Meetup or outing picker"] --> MeetupMap["Smart Meetup map"]
+    MeetupMap --> Search["Route-local search provider"]
+    Search --> Discovery["Authenticated discovery and exact calculation APIs"]
+    Discovery --> Search
+    Search --> Controls["Search count, status and controls"]
+    Search --> Pins["Accumulated places and marker entrance"]
+    Pins --> MapLibre["Shared MapLibre surface"]
+    MeetupMap --> Selection["Selected venue and personal route"]
+    Selection --> MapLibre
+    Selection --> Handoff["Venue details or outing handoff"]
+```
 
 ## Temporary starting-location editor
 

@@ -488,7 +488,9 @@ The backend Meetup event publisher and subscription authorization live under `ba
 
 `backend/src/services/meetups/validate-meetup-selection.service.ts` checks the Smart Meetup handoff inside the outing transaction. The Flutter results feature owns the handoff model and venue selection sheet. The existing outing Location step exposes `SmartMeetupLocationSource`.
 
-Group Smart Meetup lives under `flutter/lib/features/smart_meetup/` and the backend `meetups` route, controller, use case, service, repository and type folders. The served contract is in `backend/src/config/meetup-openapi.ts` and the isolated acceptance checks are in `backend/tests/smart-meetup.test.ts`.
+Group Smart Meetup lives under `flutter/lib/features/smart_meetup/` and the backend `meetups` route, controller, use case, service, repository and type folders. The dedicated discovery map entry is `presentation/pages/smart_meetup_map_page.dart`. Its route-local providers and map widgets are under the same feature. The served contract is in `backend/src/config/meetup-openapi.ts` and the isolated acceptance checks are in `backend/tests/smart-meetup.test.ts`.
+
+`backend/src/services/routing/road-network-expansion.service.ts` prepares display road batches. Flutter's route-local `meetup_road_exploration.dart` replays those batches through `core/maps/road_exploration_map_layer.dart`. The private Valhalla expansion worker is defined alongside the core router in `backend/routing/compose.yml`.
 
 Incremental discovery is implemented in `backend/src/usecases/meetups/meetup-discovery.usecases.ts` and `backend/src/repositories/meetups/meetup-discovery.repository.ts`. Its served Swagger and Socket.IO acceptance checks are in `backend/tests/meetup-incremental-swagger.test.ts`.
 

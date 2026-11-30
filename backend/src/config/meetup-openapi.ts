@@ -200,6 +200,20 @@ export function extendMeetupOpenApi(spec: {
   spec.paths[search] = {
     get: operation("getMeetupDiscoveryStatus", "Read durable search and latest batch status", bySearch, discovery),
   };
+  const replay = operation("getMeetupDiscoveryExpansion", "Read the optional road-network replay for the current batch", bySearch,
+    object({ networks: { type: "array", maxItems: 6, items: object({
+      slot: { ...count, maximum: 5 }, batches: { type: "array", maxItems: 12, items: {
+        type: "array", maxItems: 6, items: object({ id: count, coordinates: {
+          type: "array", minItems: 2, maxItems: 32,
+          items: { type: "array", minItems: 2, maxItems: 2, items: { type: "number" } },
+          description: "Road LineString positions in longitude, latitude order.",
+        } }),
+      } },
+    }) } }));
+  spec.paths[search + "/expansion"] = { get: {
+    ...replay, parameters: [...replay.parameters, { in: "query", name: "batch_id", required: true, schema: uuid }],
+    description: "Requester-only. Connected road batches start from authorized coarse inputs. Shared edges reuse an opaque response-local ID. Empty when unavailable or no longer current. Independent of recommendations.",
+  } };
   const accumulated = operation("getMeetupDiscoveryResults", "Read committed recommendations in discovery order", bySearch,
     ref("MeetupDiscoveryResults"));
   spec.paths[search + "/results"] = { get: {

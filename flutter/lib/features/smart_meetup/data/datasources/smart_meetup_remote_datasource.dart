@@ -3,7 +3,11 @@ import 'package:yalla_5roga/core/constants/api_constants.dart';
 import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/dio_interceptors.dart';
 
+import '../../domain/entities/meetup_discovery.dart';
+import '../../domain/entities/meetup_road_network.dart';
 import '../../domain/entities/meetup_preferences.dart';
+import '../models/meetup_discovery_model.dart';
+import '../models/meetup_road_network_model.dart';
 import '../../domain/entities/meetup_results.dart';
 import '../../domain/entities/meetup_session.dart';
 import '../../domain/entities/standalone_participant.dart';
@@ -17,6 +21,83 @@ class SmartMeetupRemoteDataSource {
 
   Options _bound(String account) =>
       Options(extra: {expectedUserIdKey: account});
+
+  Future<MeetupDiscovery> currentSearch(String account, String id) =>
+      _readSearch(account, '${ApiConstants.meetupSearches(id)}/current');
+
+  Future<MeetupDiscovery> searchResults(
+    String account,
+    String id,
+    String searchId,
+  ) => _readSearch(
+    account,
+    '${ApiConstants.meetupSearches(id)}/$searchId/results',
+  );
+
+  Future<MeetupDiscovery> _readSearch(String account, String path) async =>
+      MeetupDiscoveryModel.fromJson(
+        await _payload(
+          _api.get<Map<String, dynamic>>(path, options: _bound(account)),
+        ),
+      );
+
+  Future<List<MeetupRoadNetwork>> roadExpansion(
+    String account,
+    String id,
+    String searchId,
+    String batchId, {
+    required Future<void> cancelled,
+  }) async {
+    final token = CancelToken();
+    cancelled.then((_) => token.cancel());
+    return MeetupRoadNetworkModel.fromJson(
+      await _payload(
+        _api.get<Map<String, dynamic>>(
+          '${ApiConstants.meetupSearches(id)}/$searchId/expansion',
+          queryParameters: {'batch_id': batchId},
+          options: _bound(account),
+          cancelToken: token,
+          useSnapshots: false,
+        ),
+      ),
+    );
+  }
+
+  Future<MeetupDiscovery> submitSearch(
+    String account,
+    String id,
+    MeetupSearchCommand command,
+  ) async {
+    final base = ApiConstants.meetupSearches(id);
+    final (path, body) = switch (command) {
+      StartMeetupSearch(:final key) => (base, {'idempotency_key': key}),
+      RestartMeetupSearch(:final key, :final preferences) => (
+        '$base/restart',
+        {
+          'idempotency_key': key,
+          if (preferences != null)
+            'preferences': MeetupPreferencesModel.toJson(preferences),
+        },
+      ),
+      MoreMeetupSearch(:final key, :final searchId, :final after) => (
+        '$base/$searchId/more',
+        {'idempotency_key': key, 'after_batch_id': after},
+      ),
+      CancelMeetupSearch(:final searchId, :final batchId) => (
+        '$base/$searchId/cancel',
+        {'batch_id': batchId},
+      ),
+    };
+    return MeetupDiscoveryModel.fromJson(
+      await _payload(
+        _api.post<Map<String, dynamic>>(
+          path,
+          data: body,
+          options: _bound(account),
+        ),
+      ),
+    );
+  }
 
   Future<MeetupResults> results(
     String account,

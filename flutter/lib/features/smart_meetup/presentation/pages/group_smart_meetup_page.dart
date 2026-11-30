@@ -25,7 +25,7 @@ import '../widgets/meetup_preferences_summary.dart';
 import '../widgets/meetup_widgets.dart';
 import '../widgets/request_location_button.dart';
 import '../widgets/smart_meetup_realtime_route.dart';
-import 'smart_meetup_results_page.dart';
+import 'smart_meetup_map_page.dart';
 
 class GroupSmartMeetupPage extends StatefulWidget {
   const GroupSmartMeetupPage({
@@ -55,18 +55,11 @@ class _GroupSmartMeetupPageState extends State<GroupSmartMeetupPage>
 
   Future<void> _openResults(MeetupSession session) async {
     final owner = _auth.user?.id;
-    final sessionId = session.id;
-    final inputVersion = session.inputVersion;
-    final expiresAt = session.expiresAt;
     final selected = await Get.to<MeetupResultHandoffModel>(
-      () => SmartMeetupResultsPage(
-        sessionId: sessionId,
-        inputVersion: inputVersion,
-        expiresAt: expiresAt,
+      () => SmartMeetupMapPage(
+        session: session,
         groupId: widget.groupId,
-        categories: _meetup.preferences.categories,
-        cities: _meetup.preferences.cities,
-        refreshOnOpen: true,
+        options: _meetup.preferences.options,
         selectionLimit: widget.selectionLimit,
       ),
     );

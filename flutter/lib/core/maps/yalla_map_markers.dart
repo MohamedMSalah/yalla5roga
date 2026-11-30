@@ -51,6 +51,7 @@ class YallaMapMarkers {
     required String language,
     bool includeUnavailable = false,
     Map<String, String> labelPrefixes = const {},
+    Set<String> recentIds = const {},
   }) => {
     'type': 'FeatureCollection',
     'features': [
@@ -73,6 +74,7 @@ class YallaMapMarkers {
                 place.displayName(language),
               ].join(' '),
               'category': place.categoryId,
+              if (recentIds.contains(place.id)) 'recent': true,
               'icon':
                   place.id.startsWith('private:') && place.categoryId.isEmpty
                   ? 'yalla-private'

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
@@ -38,8 +39,18 @@ class MeetupPreferencesSummary extends StatelessWidget {
                     context: context,
                     builder: (_) => MeetupPreferencesBottomSheet(
                       initial: preferences,
-                      provider: provider,
-                      sessionId: session.id,
+                      options: options,
+                      onSave: (draft) async {
+                        final saved = await provider.updatePreferences(
+                          session.id,
+                          draft,
+                        );
+                        if (saved) return null;
+                        final failure = provider.failure;
+                        return failure == null
+                            ? l10n.errorUnexpected
+                            : FailureMessageMapper.localize(failure, l10n);
+                      },
                     ),
                   );
                 }
