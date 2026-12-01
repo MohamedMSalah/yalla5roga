@@ -51,14 +51,28 @@ export class MeetupSessionRepository {
     return this.transaction(async tx => {
       await this.expireDue(tx, { session_type: "GROUP" });
       await this.expireDue(tx, { session_type: "STANDALONE" });
+      const now = new Date();
+      const closedSearches = {
+        superseded_at: null,
+        status: { notIn: ["SUPERSEDED", "EXPIRED"] },
+        OR: [{ expires_at: { lte: now } }, { session: { status: { not: "ACTIVE" } } }],
+      } satisfies Prisma.meetup_discovery_searchesWhereInput;
+      await tx.meetup_discovery_batches.updateMany({
+        where: { status: "RUNNING", search: closedSearches },
+        data: { status: "CANCELLED", stage: "search_cancelled", finished_at: now },
+      });
+      await tx.meetup_discovery_searches.updateMany({
+        where: closedSearches,
+        data: { status: "EXPIRED" },
+      });
       await tx.starting_location_overrides.deleteMany({
-        where: { expires_at: { lte: new Date() } },
+        where: { expires_at: { lte: now } },
       });
       await tx.meetup_manual_participants.deleteMany({
         where: { meetup_session: { status: { not: "ACTIVE" } } },
       });
       await tx.meetup_recommendations.updateMany({
-        where: { travel_estimates: { not: Prisma.DbNull }, calculation: { expires_at: { lte: new Date() } } },
+        where: { travel_estimates: { not: Prisma.DbNull }, calculation: { expires_at: { lte: now } } },
         data: { travel_estimates: Prisma.DbNull },
       });
       await tx.$executeRaw`DELETE FROM notification_events

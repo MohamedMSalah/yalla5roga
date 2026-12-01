@@ -25,7 +25,7 @@ abstract final class MeetupDiscoveryModel {
       id: json['searchId'] as String,
       batchId: batch['batchId'] as String,
       latestBatchId: json['latestBatchId'] as String,
-      inputVersion: batch['inputVersion'] as int,
+      inputVersion: (json['inputVersion'] ?? batch['inputVersion']) as int,
       batchSequence: batch['sequence'] as int,
       stage: MeetupDiscoveryStage.fromWire(batch['stage']),
       status: MeetupSearchStatus.values.firstWhere(

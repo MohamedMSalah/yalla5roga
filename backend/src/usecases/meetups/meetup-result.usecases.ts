@@ -61,19 +61,27 @@ export class GetMeetupResultsUseCase {
     const requested = options.calculationId
       ? await this.calculations.get(tx, session.id, options.calculationId)
       : null;
-    const search = requested?.discovery_batch?.search;
+    const batch = requested?.discovery_batch;
+    const search = batch?.search;
     if (search && search.requester_id !== uid) throw new NotFoundError("Meetup calculation");
     const record = options.calculationId ? requested : await this.calculations.latest(tx, session.id);
-    let current = record !== null && await this.versions.execute(tx, record, resolved, fingerprint) &&
-      (!search || (!search.superseded_at && search.configuration_fingerprint === discoveryFingerprint(preferences)));
+    const discoveryStatus = batch && batch.place_ids.length ? (record?.is_partial ? "PARTIAL" : "READY") : null;
+    let current = record !== null && (search
+      ? discoveryStatus !== null && resolved.status === "ACTIVE" && search.expires_at > new Date() &&
+        !search.superseded_at && search.configuration_fingerprint === discoveryFingerprint(preferences)
+      : await this.versions.execute(tx, record, resolved, fingerprint));
     let recommendations: Awaited<ReturnType<MeetupRecommendationRepository["list"]>> = [];
     let eligible: Awaited<ReturnType<MeetupCandidateFilterService["findCatalogCandidates"]>> = [];
-    if (record && current && published(record.calculation_status)) {
+    if (record && current && published(discoveryStatus ?? record.calculation_status)) {
       recommendations = await this.recommendations.list(tx, record.id);
       const placeIds = recommendations.map(row => row.recommendation.place_id);
       if (options.lockCatalog) await this.recommendations.lockCatalogPlaces(tx, placeIds);
-      eligible = await this.filters.findCatalogCandidates(tx, placeIds, preferences, new Date());
-      if (!recommendations.length || eligible.length !== recommendations.length ||
+      eligible = await this.filters.findCatalogCandidates(tx, placeIds, preferences, search?.created_at ?? new Date());
+      if (search) {
+        const eligibleIds = new Set(eligible.map(place => place.placeId));
+        recommendations = recommendations.filter(row => row.city && eligibleIds.has(row.recommendation.place_id));
+        current = recommendations.length > 0;
+      } else if (!recommendations.length || eligible.length !== recommendations.length ||
           recommendations.some((row, index) => !row.city || row.recommendation.rank !== index + 1)) {
         await this.invalidation.invalidate(tx, record);
         current = false;
@@ -83,7 +91,8 @@ export class GetMeetupResultsUseCase {
     const deferred = preferences.cityIds.length ? "ROUTING_UNAVAILABLE" : "INSUFFICIENT_DATA";
     const discoveredCount = search?.result_count ??
       (await this.recommendations.discovered(tx, session.id, resolved.input_version)).length;
-    const status = !readiness || (record && !current) ? "STALE" : record?.calculation_status ?? deferred;
+    const status = !readiness || (record && !current) ? "STALE" : discoveryStatus ?? record?.calculation_status ?? deferred;
+    const includeEstimates = !search || (record !== null && this.invalidation.isCurrent(record, resolved, fingerprint));
     return {
       status, sessionStatus: resolved.status, inputVersion: resolved.input_version, preferences,
       intendedParticipantCount: intended, includedParticipantCount: included,
@@ -93,9 +102,10 @@ export class GetMeetupResultsUseCase {
         status: discoveredCount >= meetupDiscoveryLimit ? "LIMIT_REACHED" :
           current && record?.discovery_complete ? "EXHAUSTED" : "MORE_POSSIBLE",
       },
-      calculation: record ? this.serializer.calculation(record, status) : null,
+      calculation: record ? this.serializer.calculation(record, status, search?.expires_at) : null,
       recommendations: published(status) ? recommendations.map(row =>
-        this.serializer.recommendation(row, eligible.find(place => place.placeId === row.recommendation.place_id)!, uid)) : [],
+        this.serializer.recommendation(row, eligible.find(place => place.placeId === row.recommendation.place_id)!,
+          uid, includeEstimates)) : [],
     };
   }
 }

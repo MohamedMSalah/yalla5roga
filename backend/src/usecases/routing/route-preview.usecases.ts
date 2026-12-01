@@ -57,7 +57,7 @@ export class GetMyMeetupRouteUseCase {
       const result = await this.results.read(tx, session, uid, { calculationId });
       const calculation = result.calculation;
       if (result.inputVersion !== inputVersion || own.effective.input_version !== inputVersion ||
-          calculation?.id !== calculationId || calculation.inputVersion !== inputVersion || !calculation.expiresAt ||
+          calculation?.id !== calculationId || !calculation.expiresAt ||
           (result.status !== "READY" && result.status !== "PARTIAL")) return null;
       const place = result.recommendations.find(row => row.placeId === placeId)?.place;
       if (!place) throw new NotFoundError("Meetup recommendation");

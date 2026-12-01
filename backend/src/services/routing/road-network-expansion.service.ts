@@ -1,5 +1,6 @@
 import { getValhallaConfig } from "../../config/valhalla.js";
 import type { RoutingParticipant, RoutingPoint, RoutingProfile } from "../../types/routing/routing-provider.js";
+import { RoutingCacheService, routingKey } from "./routing-cache.service.js";
 import { ValhallaClient, type ValhallaExpansionEdge } from "./valhalla-client.js";
 
 export const roadExpansionBounds = { origins: 6, edgesPerOrigin: 72, edgesPerBatch: 6, pointsPerEdge: 32 } as const;
@@ -8,8 +9,7 @@ type DisplayEdge = { id: number; coordinates: Position[] };
 type DisplayNetwork = { slot: number; batches: DisplayEdge[][] };
 type DisplayOrigin = { slot: number; point: RoutingPoint; profile: RoutingProfile };
 type RoadEdge = { key: string; coordinates: Position[] };
-type ExpansionEngine = Pick<ValhallaClient, "expandOrigin">;
-type CacheEntry = { until: number; edges: RoadEdge[] };
+type ExpansionEngine = Pick<ValhallaClient, "expandOrigin" | "status">;
 const noPredecessor = 0x3fffffffffff; // Valhalla 3.9.3's invalid GraphId.
 
 const distanceSquared = (a: Position, b: Position) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
@@ -121,11 +121,13 @@ export function connectedRoadReplay(features: ValhallaExpansionEdge[], point: Ro
 }
 
 export class RoadNetworkExpansionService {
-  private readonly cache = new Map<string, CacheEntry>();
+  private readonly cache: RoutingCacheService<RoadEdge[]>;
   private running = false;
 
-  constructor(private readonly engine: ExpansionEngine | null, private readonly ttlMs: number,
-    private readonly maxOutputBytes = 96 * 1024) {}
+  constructor(private readonly engine: ExpansionEngine | null, ttlMs: number,
+    private readonly maxOutputBytes = 96 * 1024) {
+    this.cache = new RoutingCacheService(ttlMs, 48, edges => edges.length > 0);
+  }
 
   get enabled() { return this.engine !== null; }
 
@@ -138,24 +140,16 @@ export class RoadNetworkExpansionService {
     const ids = new Map<string, number>();
     let bytes = 32;
     try {
+      const { version, tileset_last_modified, available_actions } = await engine.status(signal);
+      if (!available_actions.some(action => action === "expansion" || action === "/expansion")) return { networks };
+      const graph = `${version}:${tileset_last_modified}`;
       for (const { slot, point, profile } of origins) {
         if (signal.aborted) break;
-        const key = JSON.stringify([scopeKey, point, profile]);
-        const cached = this.cache.get(key);
-        let edges = cached && cached.until > Date.now() ? cached.edges : undefined;
-        if (!edges) {
-          try {
-            edges = connectedRoadReplay(await engine.expandOrigin(point, profile, signal), point);
-            if (signal.aborted) break;
-            if (edges.length && this.ttlMs > 0) {
-              this.cache.delete(key);
-              this.cache.set(key, { edges, until: Date.now() + this.ttlMs });
-              if (this.cache.size > 48) this.cache.delete(this.cache.keys().next().value!);
-            }
-          } catch {
-            continue;
-          }
-        }
+        const key = routingKey("expansion", scopeKey, graph, profile, point, point);
+        const cached = await this.cache.resolve([key], async (_, shared) => new Map([
+          [key, connectedRoadReplay(await engine.expandOrigin(point, profile, shared), point)],
+        ]), signal).catch(() => null);
+        const edges = cached?.get(key) ?? [];
         const batches: DisplayEdge[][] = [];
         bytes += 32;
         for (const [index, edge] of edges.entries()) {
@@ -170,6 +164,8 @@ export class RoadNetworkExpansionService {
         if (batches.length) networks.push({ slot, batches });
       }
       return { networks: cancelled.aborted ? [] : networks };
+    } catch {
+      return { networks: [] };
     } finally {
       this.running = false;
     }

@@ -26,10 +26,8 @@ const replayGraceMs = 2000;
 const commitStatuses = new Set<Batch["status"]>(["COMPLETED", "PARTIAL", "EXHAUSTED", "LIMIT_REACHED"]);
 type Scope = { uid: string; sessionId: string };
 type Snapshot = Awaited<ReturnType<MeetupDiscoveryUseCases["resolve"]>>;
-type DiscoverySnapshot = { search: Search; latest: Batch };
+type DiscoverySnapshot = { search: Search; latest: Batch; inputVersion: number };
 const stale = () => new ConflictError("The Smart Meetup search changed. Recover current search status.", "stale_meetup_search");
-const retryableRouting = (estimate: TravelEstimate) =>
-  estimate.status === "TEMPORARILY_UNAVAILABLE" || estimate.status === "ROUTING_ERROR";
 
 function batchView(batch: Batch) {
   return {
@@ -39,9 +37,10 @@ function batchView(batch: Batch) {
   };
 }
 
-function view({ search, latest }: DiscoverySnapshot, batch = latest) {
+function view({ search, latest, inputVersion }: DiscoverySnapshot, batch = latest) {
   return {
     searchId: search.id, sessionId: search.meetup_session_id, status: search.status, resultCount: search.result_count,
+    inputVersion,
     preferences: search.preferences, createdAt: search.created_at, expiresAt: search.expires_at,
     batchSize: meetupRecommendationLimit, maxResults: meetupDiscoveryLimit,
     batch: batchView(batch), latestBatchId: latest.id,
@@ -104,7 +103,8 @@ export class MeetupDiscoveryUseCases {
         status: "RUNNING", expires_at: session.expires_at,
       } });
       const batch = await this.reserve(tx, search, key, snapshot.session.input_version);
-      return { response: view({ search, latest: batch }), job: { search, batch }, interruptedBatchId: interrupted?.id };
+      return { response: view({ search, latest: batch, inputVersion: batch.input_version }),
+        job: { search, batch }, interruptedBatchId: interrupted?.id };
     });
     if (action.interruptedBatchId) this.workers.get(action.interruptedBatchId)?.abort();
     if (action.job) this.launch(scope, action.job.search, action.job.batch);
@@ -128,7 +128,8 @@ export class MeetupDiscoveryUseCases {
       const snapshot = await this.results.flow.repository.get(tx, session.id);
       const batch = await this.reserve(tx, search, key, snapshot.input_version, latest);
       const updated = await tx.meetup_discovery_searches.update({ where: { id }, data: { status: "RUNNING" } });
-      return { response: view({ search: updated, latest: batch }), job: { search: updated, batch } };
+      return { response: view({ search: updated, latest: batch, inputVersion: batch.input_version }),
+        job: { search: updated, batch } };
     });
     if (action.job) this.launch(scope, action.job.search, action.job.batch);
     return action.response;
@@ -262,7 +263,7 @@ export class MeetupDiscoveryUseCases {
     const worker = new AbortController();
     this.workers.set(batch.id, worker);
     const signal = AbortSignal.any([worker.signal, AbortSignal.timeout(processingMs)]);
-    void this.run(scope, { search, latest: batch }, signal)
+    void this.run(scope, search, batch, signal)
       .catch(async () => {
         if (worker.signal.aborted) return;
         try {
@@ -279,7 +280,7 @@ export class MeetupDiscoveryUseCases {
       .finally(() => this.workers.delete(batch.id));
   }
 
-  private async run(scope: Scope, { search, latest: batch }: DiscoverySnapshot, signal: AbortSignal) {
+  private async run(scope: Scope, search: Search, batch: Batch, signal: AbortSignal) {
     await this.emit(scope, search, batch, "search_started");
     const input = await this.locked(scope, async (tx, session) => {
       const snapshot = await this.resolve(tx, session, scope.uid);
@@ -319,7 +320,12 @@ export class MeetupDiscoveryUseCases {
     if (venues.length && input.participants.length) {
       const routing = input.participants.some(person => person.routingAuthorized && person.origin && person.profile);
       if (routing && !await this.stage(scope, search, batch, "routing_started", signal)) return;
-      estimates = await this.matrix().estimate(input.participants, destinations, signal);
+      try {
+        estimates = await this.matrix().estimate(input.participants, destinations, signal);
+      } catch {
+        signal.throwIfAborted();
+        logger.warn({ searchId: search.id, batchId: batch.id }, "Meetup discovery routing was unavailable");
+      }
       if (routing && !await this.stage(scope, search, batch, "routing_progress", signal, {
         routed_count: new Set(estimates.filter(row => ["REACHABLE", "UNREACHABLE", "TEMPORARILY_UNAVAILABLE",
           "ROUTING_ERROR"].includes(row.status)).map(row => row.place_id)).size,
@@ -330,10 +336,6 @@ export class MeetupDiscoveryUseCases {
       const snapshot = await this.resolve(tx, session, scope.uid);
       const current = await this.load(tx, session, scope.uid, search.id, snapshot);
       if (!this.owns(current, batch)) return null;
-      if (estimates.some(retryableRouting) && !estimates.some(row =>
-        row.status === "REACHABLE" || row.status === "UNREACHABLE")) {
-        return this.finish(tx, current, "TEMPORARY_ROUTING_FAILURE", "search_failed");
-      }
       const placeIds = destinations.map(place => place.id);
       await this.results.recommendations.lockCatalogPlaces(tx, placeIds);
       const eligible = await this.results.filters.findCatalogCandidates(tx, placeIds, snapshot.preferences, search.created_at);
@@ -434,7 +436,7 @@ export class MeetupDiscoveryUseCases {
   private async reconcile(tx: Prisma.TransactionClient, search: Search, snapshot: Snapshot): Promise<DiscoverySnapshot> {
     const latest = await this.repo.latest(tx, search.id);
     if (!latest) throw new NotFoundError("Meetup discovery batch");
-    const current = { search, latest };
+    const current = { search, latest, inputVersion: snapshot.session.input_version };
     if (search.superseded_at || search.status === "EXPIRED") return current;
     if (snapshot.session.status !== "ACTIVE" || search.expires_at <= new Date()) {
       return this.closeSearch(tx, current, "EXPIRED");
@@ -455,7 +457,7 @@ export class MeetupDiscoveryUseCases {
     const updated = await tx.meetup_discovery_searches.update({ where: { id: search.id }, data: {
       status, ...(status === "SUPERSEDED" && { superseded_at: new Date() }),
     } });
-    return { search: updated, latest: batch };
+    return { ...current, search: updated, latest: batch };
   }
 
   private supersede(tx: Prisma.TransactionClient, current: DiscoverySnapshot) {
@@ -477,7 +479,7 @@ export class MeetupDiscoveryUseCases {
     const search = await tx.meetup_discovery_searches.update({
       where: { id: current.search.id }, data: { ...searchData, status },
     });
-    return { search, latest: batch };
+    return { ...current, search, latest: batch };
   }
 
   private owns({ latest }: DiscoverySnapshot, expected: Batch) {

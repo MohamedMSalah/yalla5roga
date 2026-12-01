@@ -12,6 +12,7 @@ const d: [number, number] = [31.202, 30.04];
 const e: [number, number] = [31.199, 30.04];
 const root = 0x3fffffffffff;
 const point = { latitude: a[1], longitude: a[0] };
+const ready = { version: "3.9.3", tileset_last_modified: 1, available_actions: ["expansion"] };
 const participant: RoutingParticipant = { id: "caller", scope: "caller", origin: { latitude: 30.04013, longitude: 31.20037 },
   profile: { mode: "WALKING" }, routingAuthorized: true };
 
@@ -38,7 +39,8 @@ test("only explicitly authorized caller and owner-entered visual origins produce
 
 test("display batches share opaque road IDs and use bounded account-scoped cached input", async () => {
   let calls = 0;
-  const service = new RoadNetworkExpansionService({ expandOrigin: async () => {
+  let graph = 1;
+  const service = new RoadNetworkExpansionService({ status: async () => ({ ...ready, tileset_last_modified: graph }), expandOrigin: async () => {
     calls++;
     return [edge(987654, root, 10, a, b)];
   } }, 5000);
@@ -52,7 +54,12 @@ test("display batches share opaque road IDs and use bounded account-scoped cache
   assert.equal(calls, 1);
   await service.expand("session:different", origins, signal);
   assert.equal(calls, 2);
-  const capped = new RoadNetworkExpansionService({ expandOrigin: async () => [edge(1, root, 3, a, b)] }, 0, 80);
+  graph++;
+  assert.deepEqual(await service.expand("session:caller", origins, signal), expected);
+  assert.equal(calls, 3);
+  const capped = new RoadNetworkExpansionService({
+    status: async () => ready, expandOrigin: async () => [edge(1, root, 3, a, b)],
+  }, 0, 80);
   assert.deepEqual(await capped.expand("session", origins, signal), { networks: [] });
 });
 
@@ -60,7 +67,7 @@ test("an active replay rejects concurrent work and aborts the engine without ret
   const entered = Promise.withResolvers<void>();
   const cancellation = new AbortController();
   let aborted = false;
-  const service = new RoadNetworkExpansionService({ expandOrigin: async (_point, _profile, signal) => {
+  const service = new RoadNetworkExpansionService({ status: async () => ready, expandOrigin: async (_point, _profile, signal) => {
     entered.resolve();
     await delay(2000, undefined, { signal }).catch(() => { aborted = signal.aborted; });
     return [edge(1, root, 10, a, b)];
