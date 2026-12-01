@@ -160,13 +160,18 @@ export function extendMeetupOpenApi(spec: {
     },
   };
   spec.paths[path + "/calculations/{calculationId}"] = {
-    get: operation("getMeetupCalculation", "Revalidate a calculation scoped to this session", ["sessionId", "calculationId"], result),
+    get: {
+      ...operation("getMeetupCalculation", "Revalidate a calculation scoped to this session", ["sessionId", "calculationId"], result),
+      description: "Committed discovery batches remain selectable while their search is current and the venues are eligible. "
+        + "The result inputVersion is current. Calculation inputVersion identifies the original batch inputs, and stale estimates are omitted.",
+    },
   };
   const searchStatus = choices(Object.values(meetup_discovery_status));
   const createdAt = { type: "string", format: "date-time" };
   const requestKey = { type: "string", minLength: 1, maxLength: 128, pattern: "^[A-Za-z0-9_.:-]+$" };
   const searchFields = {
     searchId: uuid, sessionId: uuid, status: searchStatus, resultCount: { ...count, maximum: 50 }, preferences,
+    inputVersion: { ...version, description: "Current meetup inputs. The batch retains the version used when it was reserved." },
     createdAt, expiresAt: createdAt, batchSize: { ...version, maximum: 10 }, maxResults: { ...version, maximum: 50 },
     latestBatchId: uuid, batch: ref("MeetupDiscoveryBatch"),
   };
@@ -187,7 +192,9 @@ export function extendMeetupOpenApi(spec: {
   spec.paths[searches] = { post: {
     ...operation("startMeetupDiscovery", "Start a private incremental search", bySession,
       discovery, object({ idempotency_key: requestKey }), true, 202),
-    description: "Uses the current session preferences. Poll the search status or join the meetup Socket.IO room for requester-only stage events. Retries replay the reserved first batch.",
+    description: "Uses the selected governorates and catalog preferences. Origins can be outside these governorates. "
+      + "Travel time, distance and routing availability do not determine venue eligibility or order. "
+      + "Poll for status or join the meetup Socket.IO room for requester-only stages. Retries replay the reserved first batch.",
   } };
   spec.paths[searches + "/current"] = {
     get: operation("currentMeetupDiscovery", "Recover the caller’s latest search after reconnecting", bySession, discovery),
@@ -220,7 +227,8 @@ export function extendMeetupOpenApi(spec: {
     ...accumulated,
     parameters: [...accumulated.parameters, { in: "query", name: "batch_id", schema: uuid,
       description: "Return only this batch's recommendations. Omit to read all committed batches." }],
-    description: "Only the caller’s estimates are returned. Recommendations revalidate catalog availability and refresh the caller’s routing estimates when inputs change.",
+    description: "Only the caller’s estimates are returned. Unavailable estimates carry null measurements and do not prevent discovery. "
+      + "Recommendations revalidate catalog availability and refresh the caller’s routing estimates when inputs change.",
   } };
   spec.paths[search + "/more"] = { post: {
     ...operation("continueMeetupDiscovery", "Append a batch of previously unseen venues", bySearch, discovery,
