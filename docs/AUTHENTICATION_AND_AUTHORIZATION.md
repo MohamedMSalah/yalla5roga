@@ -1,5 +1,9 @@
 # Yalla 5roga — Authentication and Authorization
 
+> **V2 status.** V2 retains the Firebase UID in `users.id`, and PostgreSQL owns account status and settings. The backend port must enforce account status in REST and Socket.IO and read authorization from V2 membership. Existing auth flows below describe pre-V2 code. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
+
+The V2 profile directory and login use active accounts. OTP identity repair checks all registrations and deletion journals before moving a phone credential, so a disabled or retired identity cannot be treated as an unused identity. The isolated integration suite exercises account provisioning, recovery, revocation, and account erasure with synthetic Firebase responses. Hosted Firebase acceptance still requires an approved staging environment.
+
 | Metadata | Value |
 |----------|-------|
 | Last verified | 2026-11-10 |
@@ -81,7 +85,7 @@ For legacy signup identities, Settings OTP can return an optional `phoneVerifica
 
 ## Eligible voters
 
-Owner ∪ accepted `outing_guests` ∪ `group_members` of `outing.group_id`. Pending invites excluded. Attendance ignored.
+For the V2 port, resolve access from the authorized `outing_participants` roster and enforce scoped group membership rules. Exclude pending participants. RSVP remains independent.
 
 ## Security boundaries
 
@@ -139,7 +143,7 @@ Only SHA-256 digests of random request/reset secrets and phone sign-in replay ke
 
 Limits are shared in PostgreSQL: 30 recovery API attempts/IP/minute, five starts/phone/hour, one start/phone/minute, five verification attempts/request and five reset attempts/secret per ten minutes. SMS sending is direct to Firebase: these API limits cannot prevent a modified client from calling Firebase directly. Firebase quotas, app verification and SMS region policies must remain configured. Resend starts a new request; earlier valid requests expire normally or are invalidated by a successful reset. Old proof markers remain beyond accepted proof lifetime and are cleaned opportunistically after a day; expired rate-limit buckets are also removed.
 
-Unsupported legacy identities fail closed with recovery unavailable. No account transfer/merge or Firebase password-provider migration is attempted. Migration `20261111180000_password_recovery` was applied to the configured Neon schema on 2026-11-11. A real eligible-account start succeeded afterward; Firebase SMS delivery remains a device check. See [verification and limits](audit/PASSWORD_RECOVERY_REPORT.md).
+Unsupported legacy identities fail closed with recovery unavailable. No account transfer/merge or Firebase password-provider migration is attempted. V2 provides digest-backed recovery and rate-limit tables. Verify the updated service and real SMS delivery after porting. See [historical verification and limits](audit/PASSWORD_RECOVERY_REPORT.md).
 
 ## Confirmed authorization corrections — 2026-11-13
 

@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Production service configuration
 
 Recorded 2026-11-22. No deployment, migration, production record writes, billing activation, credential rotation, IAM change or public exposure was performed.

@@ -1,4 +1,5 @@
 import { isolatedDatabase } from "./support/isolated-database.js";
+import { createFixturePlaces } from "./support/meetups-v2-fixtures.js";
 import assert from "node:assert/strict";
 import { randomInt, randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -51,16 +52,12 @@ test("served Saved Locations operations enforce ownership and maintain a single 
       { id: owner, name: "Fixture owner", phone: `+2010${randomInt(10000000, 99999999)}` },
       { id: other, name: "Fixture other", phone: `+2011${randomInt(10000000, 99999999)}` },
     ] });
-    const place = await prisma.places.create({
-      data: { name: "Fixture library", area: "Fixture district", latitude: 30, longitude: 31 },
-      select: { id: true },
-    });
-    places.push(place.id);
-    const unlocated = await prisma.places.create({
-      data: { name: "Fixture without coordinates" },
-      select: { id: true },
-    });
-    places.push(unlocated.id);
+    const [place, unavailable] = await prisma.$transaction(tx => createFixturePlaces(tx, [
+      { name: "Fixture library", area: "Fixture district", latitude: 30, longitude: 31 },
+      { name: "Archived fixture", is_active: false },
+    ]));
+    assert.ok(place && unavailable);
+    places.push(place.id, unavailable.id);
 
     await withApi(app, async (url) => {
       const served = await fetch(`${url}/api-docs/openapi.json`);
@@ -190,8 +187,8 @@ test("served Saved Locations operations enforce ownership and maintain a single 
       assert.deepEqual(await resolve.resolveForOwner(owner, { selectedLocation: savedPlace }), {
         mode: null, source: "unspecified",
       });
-      await call("POST", bookmark, 201, "owner", undefined, unlocated.id);
-      await call("PUT", defaultPath, 400, "owner", { source: "saved_place", referenceId: unlocated.id });
+      await prisma.saved_places.create({ data: { user_id: owner, place_id: unavailable.id } });
+      await call("PUT", defaultPath, 400, "owner", { source: "saved_place", referenceId: unavailable.id });
       await call("PUT", defaultPath, 404, "other", savedPlace);
       await call("DELETE", defaultPath, 200, "owner");
       await Promise.all(Array.from({ length: 8 }, (_, i) =>

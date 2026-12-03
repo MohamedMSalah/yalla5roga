@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomInt, randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import app from "../src/app.js";
@@ -8,6 +9,7 @@ import { prisma } from "../src/config/database.js";
 import { defaultMeetupPreferences } from "../src/types/meetups/meetup-preferences.js";
 import type { MeetupResult } from "../src/types/meetups/meetup-result.js";
 import { isolatedDatabase } from "./support/isolated-database.js";
+import { clearFixtureAccounts, createFixturePlaces } from "./support/meetups-v2-fixtures.js";
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
 
 const startPath = "/api/smart-meetups/standalone";
@@ -15,7 +17,7 @@ const sessionPath = "/api/smart-meetups/{sessionId}";
 const calculatePath = sessionPath + "/calculate";
 
 test("served Swagger discovery enforces eligibility, diversity, continuation and the 50-place cap",
-  { skip: !isolatedDatabase, timeout: 60_000 }, async t => {
+  { skip: !isolatedDatabase, timeout: 120_000 }, async t => {
   const uid = "discovery-" + randomUUID();
   const categories = Array.from({ length: 4 }, () => "discovery-" + randomUUID());
   const [common, small, rare, unknownHours] = categories;
@@ -48,9 +50,9 @@ test("served Swagger discovery enforces eligibility, diversity, continuation and
   try {
     await prisma.users.create({ data: { id: uid, name: "Discovery fixture", phone: "+2012" + randomInt(10000000, 99999999) } });
     await prisma.place_categories.createMany({ data: categories.map(id => ({
-      id, name_en: "Discovery fixture", name_ar: "اختبار", group_id: "test", icon: "test", legacy_vibe: "activity",
+      id, name_en: "Discovery fixture", name_ar: "اختبار", category_group_id: "activities", icon_key: "test", map_pin_asset_key: "test",
     })) });
-    await prisma.places.createMany({ data: fixtures });
+    await prisma.$transaction(tx => createFixturePlaces(tx, fixtures));
     await prisma.place_rating_statistics.createMany({
       data: fixtures.filter(row => row.name !== "Unrated").map(({ id, name }) => ({
         place_id: id, rating_count: 1, rating_sum: name === "Low rating" ? 3 : 5,
@@ -61,8 +63,10 @@ test("served Swagger discovery enforces eligibility, diversity, continuation and
     await withApi(app, async base => {
       const spec: OpenApi = await (await fetch(base + "/api-docs/openapi.json")).json();
       let sessionId = "";
+      let searchId = "";
       async function call<T>(method: string, path: string, body?: unknown, status = 200, calculationId = ""): Promise<T> {
-        const res = await fetch(base + path.replace("{sessionId}", sessionId).replace("{calculationId}", calculationId), {
+        const res = await fetch(base + path.replace("{sessionId}", sessionId).replace("{calculationId}", calculationId)
+          .replace("{searchId}", searchId), {
           method,
           headers: { authorization: "Bearer discovery", "content-type": "application/json" },
           ...(body !== undefined && { body: JSON.stringify(body) }),
@@ -118,16 +122,17 @@ test("served Swagger discovery enforces eligibility, diversity, continuation and
       const historical = await call<MeetupResult>("GET", sessionPath + "/calculations/{calculationId}", undefined, 200, initialId);
       assert.equal(historical.calculation!.id, initialId);
       assert.equal(historical.recommendations.length, 10);
-      assert.equal(await prisma.meetup_discovered_places.count({ where: { meetup_session_id: sessionId, input_version: version } }), 50);
-      await assert.rejects(prisma.meetup_discovered_places.create({ data: {
-        meetup_session_id: sessionId, input_version: version, place_id: [...seen][0]!,
-      } }), { code: "P2002" });
+      const persisted = await prisma.meetup_recommendations.findMany({
+        where: { meetup_calculations_ref: { meetup_session_id: sessionId, input_version: version } },
+        select: { place_id: true }, distinct: ["place_id"],
+      });
+      assert.equal(persisted.length, 50);
       const capped = await call<{ code: string }>("POST", calculatePath, { after_batch_id: batch.calculation!.id }, 409);
       assert.equal(capped.code, "meetup_discovery_complete");
       const repeatedContinuation = await calculate(initialId);
       assert.equal(repeatedContinuation.calculation!.attempt, 2);
       await prisma.meetup_calculations.update({ where: { id: initialId }, data: {
-        calculated_at: new Date(1), expires_at: new Date(2),
+        expires_at: new Date(2),
       } });
       const expired = await call<{ code: string }>("POST", calculatePath, { after_batch_id: initialId }, 409);
       assert.equal(expired.code, "stale_meetup_result");
@@ -147,9 +152,31 @@ test("served Swagger discovery enforces eligibility, diversity, continuation and
       assert.deepEqual(bounded.recommendations, []);
       assert.deepEqual(bounded.discovery, { discoveredPlaceCount: 0, status: "MORE_POSSIBLE" });
       assert.notEqual((await calculate(bounded.calculation!.id)).calculation!.id, bounded.calculation!.id);
+
+      const searches = sessionPath + "/searches";
+      const exact = searches + "/{searchId}";
+      for (const categoryIds of [[], [common]]) {
+        const started = await call<{ searchId: string }>("POST", searches + "/restart", {
+          idempotency_key: randomUUID(), preferences: { ...preferences, categoryIds },
+        }, 202);
+        searchId = started.searchId;
+        let status = "RUNNING";
+        for (let attempt = 0; status === "RUNNING" && attempt < 100; attempt++) {
+          await delay(100);
+          status = (await call<{ status: string }>("GET", exact)).status;
+        }
+        assert.equal(status, "COMPLETED");
+        const { recommendations } = await call<Pick<MeetupResult, "recommendations">>("GET", exact + "/results");
+        assert.equal(recommendations.length, 10);
+        const foundCategories = new Set(recommendations.map(row => row.place.category_id));
+        assert.deepEqual(foundCategories, new Set(categoryIds.length ? categoryIds : [common, small, rare]));
+        assert.ok(recommendations.every(row => preferences.cityIds.includes(row.place.city.id) &&
+          row.budgetLevel === "AFFORDABLE" && row.averageRating === 5 &&
+          !["Low rating", "Unrated"].includes(row.place.name)));
+      }
     });
   } finally {
-    await prisma.users.deleteMany({ where: { id: uid } });
+    await clearFixtureAccounts([uid]);
     await prisma.places.deleteMany({ where: { id: { in: fixtures.map(row => row.id) } } });
     await prisma.place_categories.deleteMany({ where: { id: { in: categories } } });
     await prisma.$disconnect();

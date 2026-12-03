@@ -4,6 +4,8 @@ import { OutingRepository } from "../../repositories/outings/outing.repository.j
 import { persistNotificationControl } from "../../services/notifications/persist-notification.js";
 import { notifyOutingParticipants } from "../../services/notifications/outing-notifier.js";
 import { assertIsOutingCreator } from "../../services/outings/outing-access.js";
+import { guestView, lockOuting, outingRelations, outingView } from "../../services/outings/outing-v2.js";
+import { persistOutingTransition } from "../../services/notifications/outing-events.js";
 import type { OutingGuest } from "../../types/outings/outing.types.js";
 import {
   ConflictError,
@@ -90,14 +92,34 @@ async function resolveOutingInvitation(
 ): Promise<OutingGuest> {
   const key = { outing_id: outingId, user_id: userId };
   return prisma.$transaction(async (tx) => {
-    const [updated] = await tx.outing_guests.updateManyAndReturn({
-    where: { ...key, status: "pending" },
-    data: { status },
+    const outing = await lockOuting(tx, outingId);
+    if (!outing) throw new NotFoundError("Outing");
+    const where = { outing_id_user_id: key, participation_source: "explicit_invitation" as const };
+    const existing = await tx.outing_participants.findUnique({ where });
+    if (!existing) throw new NotFoundError("Invitation");
+    if (existing.status === status) return guestView(existing);
+    const now = new Date();
+    if (outing.status === "past" || outing.status === "cancelled") {
+      throw new ConflictError("Invitation is no longer available");
+    }
+    const [updated] = await tx.outing_participants.updateManyAndReturn({
+    where: { ...key, participation_source: "explicit_invitation", status: "pending", expires_at: { gt: now } },
+    data: { status, accepted_at: status === "accepted" ? now : null },
   });
   if (updated) {
-      const outing = await tx.outings.findUniqueOrThrow({
-        where: { id: outingId },
-      });
+      if (status === "declined" && outing.type === "special_event" && !outing.group_id &&
+          (outing.status === "voting" || outing.status === "confirmed") &&
+          await tx.outing_participants.count({ where: { outing_id: outingId, participation_source: "explicit_invitation",
+            status: { in: ["pending","accepted"] },
+          } }) === 0) {
+        await tx.outing_voting_rounds.updateMany({
+          where: { outing_id: outingId, status: "active" }, data: { status: "cancelled", closed_at: now, close_reason: "cancelled" },
+        });
+        const cancelled = outingView(await tx.outings.update({
+          where: { id: outingId }, data: { status: "cancelled", cancelled_at: now }, include: outingRelations,
+        }));
+        await persistOutingTransition(tx, outing, cancelled);
+      }
       if (status === "accepted")
         await notifyOutingParticipants(
           {
@@ -117,21 +139,16 @@ async function resolveOutingInvitation(
           type: "invitation",
           action_required: true,
         },
-        data: { is_read: true, action_required: false },
+        data: { read_at: now, action_required: false },
       });
       await persistNotificationControl(tx, {
         recipients: [userId],
         outingId,
         type: "invitation_resolved",
-        eventKey: `outing_invitation_resolved:${outingId}:${userId}:${updated.invited_at.toISOString()}`,
+        eventKey: `outing_invitation_resolved:${outingId}:${userId}:${guestView(updated).invited_at.toISOString()}`,
       });
-      return updated;
+      return guestView(updated);
     }
-    const existing = await tx.outing_guests.findUnique({
-    where: { outing_id_user_id: key },
-  });
-  if (!existing) throw new NotFoundError("Invitation");
-  if (existing.status === status) return existing;
   throw new ConflictError("Invitation is no longer available");
   });
 }

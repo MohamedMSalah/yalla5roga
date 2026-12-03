@@ -1,14 +1,21 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
-import { ForbiddenError, NotFoundError } from "../../utils/errors.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors.js";
 import type { MeetupSession } from "../../types/meetups/meetup-session.js";
 
 export class MeetupSessionAuthorizationPolicy {
   async requireMember(tx: Prisma.TransactionClient, groupId: string, uid: string) {
     const member = await tx.group_members.findUnique({
-      where: { group_id_user_id: { group_id: groupId, user_id: uid } }, select: { user_id: true },
+      where: { group_id_user_id: { group_id: groupId, user_id: uid }, users_ref: { status: "active" } }, select: { user_id: true },
     });
     if (!member) throw new ForbiddenError("Current group membership required");
+  }
+
+  async requireAccess(tx: Prisma.TransactionClient, session: MeetupSession, uid: string) {
+    const [row] = await tx.$queryRaw<Array<{ allowed: boolean }>>`
+      SELECT v2_session_access(${session.id}::uuid, ${uid}) AS allowed
+    `;
+    if (!row?.allowed) throw new ForbiddenError("Current meetup participation required");
   }
 
   requireManager(session: MeetupSession, uid: string) {
@@ -20,7 +27,7 @@ export class MeetupSessionRepository {
   invalidateInputs(tx: Prisma.TransactionClient, sessionId: string) {
     return tx.meetup_sessions.update({
       where: { id: sessionId },
-      data: { input_version: { increment: 1 }, input_digest: null, calculation_status: "STALE" },
+      data: { input_version: { increment: 1 }, input_fingerprint: null },
     });
   }
 
@@ -40,40 +47,56 @@ export class MeetupSessionRepository {
     }
   }
 
-  async expireDue(tx: Prisma.TransactionClient, scope: Prisma.meetup_sessionsWhereInput & {
-    session_type: "GROUP" | "STANDALONE";
-  }) {
-    await tx.meetup_sessions.updateMany({ where: { ...scope, status: "ACTIVE", expires_at: { lte: new Date() } },
-      data: { status: "EXPIRED", ...(scope.session_type === "STANDALONE" && { input_digest: null }) } });
+  async expireDue(tx: Prisma.TransactionClient, scope: Prisma.meetup_sessionsWhereInput) {
+    await tx.meetup_sessions.updateMany({ where: { ...scope, status: "active", expires_at: { lte: new Date() } },
+      data: { status: "expired", input_fingerprint: null } });
+  }
+
+  closedOuting(tx: Prisma.TransactionClient, outingId: string) {
+    return tx.outings.findFirst({ where: { id: outingId, status: { in: ["past", "cancelled"] } }, select: { id: true } });
   }
 
   cleanupExpired() {
     return this.transaction(async tx => {
-      await this.expireDue(tx, { session_type: "GROUP" });
-      await this.expireDue(tx, { session_type: "STANDALONE" });
+      await this.expireDue(tx, {});
       const now = new Date();
+      await tx.meetup_sessions.updateMany({
+        where: { status: "active", outings_ref: { status: { in: ["past", "cancelled"] } } },
+        data: { status: "cancelled", input_fingerprint: null },
+      });
+      await tx.$executeRaw`SELECT v2_expire_private_inputs()`;
       const closedSearches = {
-        superseded_at: null,
-        status: { notIn: ["SUPERSEDED", "EXPIRED"] },
-        OR: [{ expires_at: { lte: now } }, { session: { status: { not: "ACTIVE" } } }],
+        status: { notIn: ["superseded", "expired"] },
+        OR: [{ expires_at: { lte: now } }, { meetup_sessions_ref: { status: { not: "active" } } }],
       } satisfies Prisma.meetup_discovery_searchesWhereInput;
       await tx.meetup_discovery_batches.updateMany({
-        where: { status: "RUNNING", search: closedSearches },
-        data: { status: "CANCELLED", stage: "search_cancelled", finished_at: now },
+        where: { status: { in: ["queued", "running"] }, meetup_discovery_searches_ref: {
+          OR: [...closedSearches.OR, { status: { in: ["superseded", "expired"] } }],
+        } },
+        data: { status: "cancelled", stage: "search_cancelled", finished_at: now, lease_token: null, lease_expires_at: null },
       });
       await tx.meetup_discovery_searches.updateMany({
         where: closedSearches,
-        data: { status: "EXPIRED" },
+        data: { status: "expired" },
       });
-      await tx.starting_location_overrides.deleteMany({
-        where: { expires_at: { lte: now } },
+      // Scope authorization is checked in the database. Private coordinates never leave the query.
+      await tx.$executeRaw`
+        DELETE FROM starting_location_overrides o
+        WHERE o.id IN (
+          SELECT item.id FROM starting_location_overrides item
+          LEFT JOIN meetup_sessions s ON s.id=item.meetup_session_id
+          LEFT JOIN outings outing ON outing.id=item.outing_id
+          WHERE (item.meetup_session_id IS NOT NULL AND (s.status<>'active' OR NOT v2_session_access(s.id,item.user_id)))
+            OR (item.outing_id IS NOT NULL AND (outing.status IN ('past','cancelled') OR NOT v2_can_participate(outing.id,item.user_id)))
+          LIMIT 500 FOR UPDATE OF item SKIP LOCKED
+        )
+      `;
+      await tx.meetup_location_requests.updateMany({
+        where: { status: "pending", expires_at: { lte: now } }, data: { status: "expired" },
       });
-      await tx.meetup_manual_participants.deleteMany({
-        where: { meetup_session: { status: { not: "ACTIVE" } } },
-      });
-      await tx.meetup_recommendations.updateMany({
-        where: { travel_estimates: { not: Prisma.DbNull }, calculation: { expires_at: { lte: now } } },
-        data: { travel_estimates: Prisma.DbNull },
+      await tx.meetup_participants.updateMany({
+        where: { participant_type: "manual", manual_latitude: { not: null }, meetup_sessions_ref: { status: { not: "active" } } },
+        data: { manual_latitude: null, manual_longitude: null, location_status: "expired" },
       });
       await tx.$executeRaw`DELETE FROM notification_events
         WHERE event_key LIKE 'smart-meetup:%' AND channel = 'realtime'
@@ -82,14 +105,11 @@ export class MeetupSessionRepository {
   }
 
   async initializeStandalone(tx: Prisma.TransactionClient, uid: string) {
-    const scope = { created_by_user_id: uid, session_type: "STANDALONE" as const };
+    const scope = { created_by_user_id: uid, session_type: "standalone" as const };
     await this.expireDue(tx, scope);
-    await tx.meetup_manual_participants.deleteMany({
-      where: { meetup_session: { ...scope, status: { not: "ACTIVE" } } },
-    });
-    const existing = await tx.meetup_sessions.findFirst({ where: { ...scope, status: "ACTIVE" } });
+    const existing = await tx.meetup_sessions.findFirst({ where: { ...scope, status: "active" } });
     return existing ?? tx.meetup_sessions.create({ data: {
-      ...scope, expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      ...scope, status: "active", expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
     } });
   }
 
@@ -97,24 +117,24 @@ export class MeetupSessionRepository {
     if (outingId && !await tx.outings.findFirst({ where: { id: outingId, group_id: groupId }, select: { id: true } })) {
       throw new NotFoundError("Group outing");
     }
-    const scope = { group_id: groupId, outing_id: outingId, session_type: "GROUP" as const };
+    if (outingId) {
+      const [row] = await tx.$queryRaw<Array<{ allowed: boolean }>>`
+        SELECT v2_can_participate(${outingId}::uuid, ${uid}) AS allowed
+      `;
+      if (!row?.allowed) throw new ForbiddenError("Current outing participation required");
+      if (await this.closedOuting(tx, outingId)) throw new ConflictError("Outing is closed");
+    }
+    const scope = { group_id: groupId, outing_id: outingId, session_type: "group" as const };
     await this.expireDue(tx, scope);
-    const existing = await tx.meetup_sessions.findFirst({ where: { ...scope, status: "ACTIVE" } });
+    const existing = await tx.meetup_sessions.findFirst({ where: { ...scope, status: "active" } });
     return existing ?? tx.meetup_sessions.create({ data: {
-      ...scope, created_by_user_id: uid, expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      ...scope, status: "active", created_by_user_id: uid, expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
     } });
   }
 
   async get(tx: Prisma.TransactionClient, id: string) {
-    const session = await tx.meetup_sessions.findFirst({
-      where: { id },
-      include: { outing: { select: { group_id: true } } },
-    });
-    if (!session || (session.session_type === "GROUP" &&
-        (!session.group_id || (session.outing_id && session.outing?.group_id !== session.group_id)))) {
-      throw new NotFoundError("Meetup");
-    }
-    const { outing: _outing, ...record } = session;
-    return record;
+    const session = await tx.meetup_sessions.findUnique({ where: { id } });
+    if (!session) throw new NotFoundError("Meetup");
+    return session;
   }
 }

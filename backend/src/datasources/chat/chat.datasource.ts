@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 import { prisma } from "../../config/database.js";
 import {
   chatParticipantIds,
@@ -8,7 +9,10 @@ import {
   persistNotifications,
   persistNotificationControl,
 } from "../../services/notifications/persist-notification.js";
-import { ConflictError, ForbiddenError } from "../../utils/errors.js";
+import { ConflictError, NotFoundError } from "../../utils/errors.js";
+import { entityImageSelect, entityImageUrl } from "../../services/media/entity-image.js";
+import { assertCanChat, assertChatParticipant } from "../../services/chat/chat-access.js";
+import { deletedAccountPlaceholder } from "../../services/users/account-deletion-access.js";
 import type {
   ChatMessage,
   ChatHistoryPage,
@@ -17,14 +21,19 @@ import type {
   UpsertChatReadInput,
 } from "../../types/chat/chat.types.js";
 
-const senderProfile = { users: { select: { name: true, image_url: true } },
-} as const;
+const senderProfile = {
+  outing_participants_ref: { select: { users_via_user_id: { select: {
+    name: true, status: true, media_assets_ref: { select: entityImageSelect },
+  } } } },
+} satisfies Prisma.chat_messagesInclude;
 
-function withSender({ users, ...message }: ChatMessage & {
-  users: { name: string; image_url: string | null } | null;
-}): ChatMessage {
-  return { ...message, sender: users?.name ?? "", avatar: users?.image_url ?? null,
-  };
+function withSender(row: Prisma.chat_messagesGetPayload<{ include: typeof senderProfile }>): ChatMessage {
+  const { outing_participants_ref, text, edited_at, deleted_at, updated_at, ...message } = row;
+  const user = outing_participants_ref.users_via_user_id;
+  if (user.status === "deletion_pending") {
+    return { ...message, sender_id: deletedAccountPlaceholder, text: "", sender: "Deleted account", avatar: null };
+  }
+  return { ...message, text: text ?? "", sender: user.name, avatar: entityImageUrl(user.media_assets_ref) };
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -65,7 +74,7 @@ export class ChatDatasource {
       orderBy: [{ sent_at: page ? "desc" : "asc" }, { id: page ? "desc" : "asc" },
         ],
       ...(page && { take: page.limit }),
-      ...(page?.before && { cursor: { id: page.before, outing_id: outingId }, skip: 1,
+      ...(page?.before && { cursor: { outing_id_id: { id: page.before, outing_id: outingId } }, skip: 1,
         }),
     }).then((rows) => (page ? rows.reverse() : rows).map(withSender));
   }
@@ -82,18 +91,11 @@ export class ChatDatasource {
         const outing = await tx.outings.findUniqueOrThrow({
           where: { id: data.outing_id },
         });
-        if (outing.group_id)
-          await tx.$queryRaw`SELECT group_id FROM group_members WHERE group_id = ${outing.group_id}::uuid AND user_id = ${data.sender_id} FOR KEY SHARE`;
+        await assertCanChat(data.outing_id, data.sender_id, tx);
         const audience = await chatParticipantIds(outing, tx);
-        if (!audience.includes(data.sender_id))
-          throw new ForbiddenError("NOT_A_PARTICIPANT");
-        if (
-          ["cancelled", "past"].includes(outing.status) ||
-          (outing.scheduled_at &&
-            outing.scheduled_at.getTime() + 7_200_000 <= Date.now())
-        )
-          throw new ConflictError("CHAT_CLOSED");
-        const message = withSender(await tx.chat_messages.create({ data, include: senderProfile }),
+        const message = withSender(await tx.chat_messages.create({
+          data: { ...data, client_message_id: data.client_message_id ?? randomUUID() }, include: senderProfile,
+        }),
         );
         const recipients = audience.filter((id) => id !== data.sender_id);
         const mentions = new Set(mentionedUserIds(message.text));
@@ -137,22 +139,33 @@ export class ChatDatasource {
 
   async upsertRead(data: UpsertChatReadInput): Promise<ChatRead> {
     return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT user_id FROM outing_participants
+        WHERE outing_id=${data.outing_id}::uuid AND user_id=${data.user_id} FOR SHARE
+      `;
+      await assertChatParticipant(data.outing_id, data.user_id, tx);
+      const readAt = data.last_read_at ?? new Date();
       const [read] = await tx.$queryRaw<ChatRead[]>`
-      INSERT INTO chat_reads (outing_id, user_id, last_read_at)
-      VALUES (${data.outing_id}::uuid, ${data.user_id}, ${data.last_read_at ?? new Date()})
-      ON CONFLICT (outing_id, user_id) DO UPDATE
-      SET last_read_at = GREATEST(chat_reads.last_read_at, EXCLUDED.last_read_at)
-      RETURNING outing_id, user_id, last_read_at
-    `;
+        INSERT INTO chat_reads (outing_id, user_id, last_read_at, last_read_message_id)
+        VALUES (${data.outing_id}::uuid, ${data.user_id}, ${readAt}, (
+          SELECT id FROM chat_messages WHERE outing_id=${data.outing_id}::uuid AND sent_at<=${readAt}
+          ORDER BY sent_at DESC,id DESC LIMIT 1
+        ))
+        ON CONFLICT (outing_id,user_id) DO UPDATE SET
+          last_read_at=GREATEST(chat_reads.last_read_at, EXCLUDED.last_read_at),
+          last_read_message_id=CASE WHEN EXCLUDED.last_read_at>=chat_reads.last_read_at
+            THEN EXCLUDED.last_read_message_id ELSE chat_reads.last_read_message_id END
+        RETURNING outing_id,user_id,last_read_at
+      `;
       await tx.notifications.updateMany({
         where: {
           user_id: data.user_id,
           outing_id: data.outing_id,
           type: "chat",
-          is_read: false,
+          read_at: null,
           created_at: { lte: read!.last_read_at },
         },
-        data: { is_read: true },
+        data: { read_at: read!.last_read_at },
       });
       await persistNotificationControl(tx, {
         recipients: [data.user_id],
@@ -166,27 +179,28 @@ export class ChatDatasource {
   }
 
   deleteMessage(id: string): Promise<ChatMessage> {
-    return prisma.chat_messages.delete({ where: { id } });
+    return this.updateMessage(id, "");
   }
 
   async updateMessage(id: string, text: string): Promise<ChatMessage> {
     return prisma.$transaction(async (tx) => {
-      const changed = await tx.chat_messages.updateMany({
-      where: { id, ...(text ? { text: { not: "" }, sent_at: { gt: new Date(Date.now() - 60_000) },
-              } : {}),
-        }, data: { text },
-    });
-    if (!changed.count) {
-      const { ConflictError } = await import("../../utils/errors.js");
       const current = await tx.chat_messages.findUnique({ where: { id } });
-      throw new ConflictError(current?.text ? "MESSAGE_EDIT_WINDOW_EXPIRED" : "MESSAGE_DELETED",
-        );
-    }
+      if (!current) throw new NotFoundError("Message");
+      await tx.$queryRaw`SELECT id FROM outings WHERE id=${current.outing_id}::uuid FOR SHARE`;
+      await assertCanChat(current.outing_id, current.sender_id, tx);
+      const changed = await tx.chat_messages.updateMany({
+        where: { id, deleted_at: null, ...(text && { sent_at: { gt: new Date(Date.now() - 60_000) } }) },
+        data: text ? { text } : { text: null, deleted_at: new Date() },
+      });
       const saved = withSender(await tx.chat_messages.findUniqueOrThrow({
           where: { id },
           include: senderProfile,
         }),
       );
+      if (!changed.count) {
+        if (!text && !saved.text) return saved;
+        throw new ConflictError(saved.text ? "MESSAGE_EDIT_WINDOW_EXPIRED" : "MESSAGE_DELETED");
+      }
       const inbox = await tx.notifications.findMany({
         where: { event_key: { startsWith: `chat_message:${id}:` } },
       });
@@ -197,12 +211,12 @@ export class ChatDatasource {
         )
         .slice(0, 500);
       for (const row of inbox) {
-        const metadata = row.data as Record<string, string>;
+        const metadata = row.data && typeof row.data === "object" && !Array.isArray(row.data) ? row.data : {};
         await tx.notifications.update({
           where: { id: row.id },
           data: {
             body: text ? preview : "Message deleted",
-            is_read: text ? row.is_read : true,
+            read_at: text ? row.read_at : row.read_at ?? new Date(),
             data: {
               ...metadata,
               body: text ? preview : "Message deleted",

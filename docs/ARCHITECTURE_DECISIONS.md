@@ -34,7 +34,7 @@
 
 - **Status:** Accepted
 - **Context:** Need relational integrity for votes, membership, lifecycle.
-- **Decision:** Neon PostgreSQL via Prisma; schema in `backend/prisma/schema.prisma`.
+- **Decision:** Database V2 in Neon, defined by `backend/prisma/schema.prisma` and deployed migration SQL. See ADR-027.
 - **Consequences:** Firebase is not the app DB. Schema changes require migrations + `DATABASE_ARCHITECTURE.md` updates.
 
 ## ADR-005: Firebase Authentication only for identity
@@ -67,7 +67,7 @@
 
 ## ADR-009: Notification outbox worker
 
-- **Status:** Accepted
+- **Status:** Accepted, with V2 persistence as defined by ADR-027
 - **Context:** Reliable async delivery for push/WhatsApp.
 - **Decision:** Persist `notification_events`; in-process worker dispatches channels; idempotent `event_key`.
 - **Alternatives considered:** Inline send only (insufficient for retries).
@@ -181,7 +181,7 @@ The existing application password authority is Neon bcrypt, as verified in phone
 - **Status:** Accepted; owner explicitly approved backend/schema work for multiple votes during Phase 3.
 - **Decision:** Expand outing_votes PK to (outing_id, user_id, option_id), preserving rows and existing FKs. PUT /votes replaces a caller’s complete selection under the same outing lock used for lifecycle resolution. Count distinct voters for participation. Keep existing highest-count winner, owner RNG tie-break, zero-vote cancellation and creator-confirmed venue rules.
 - **Compatibility:** Existing POST adds a single idempotent selection; DELETE removes one/all. GET voting-state keeps legacy my_option_id and adds my_option_ids/voted_count. Flutter submits all checkbox edits together, avoiding premature early closure after the first selected option.
-- **Consequences:** Requires a Prisma migration and coordinated API/client release. No dependency, Clean Architecture layer, Provider or realtime protocol is replaced. Unsent local checkbox edits reset if the candidate identity/order changes.
+- **Consequences:** The V2 database ballot model is deployed. A coordinated API/client port is pending. No dependency, Clean Architecture layer, Provider or realtime protocol is replaced. Unsent local checkbox edits reset if the candidate identity/order changes.
 
 
 ## ADR-022: Android data push and authenticated background actions (2026-11-14)
@@ -190,7 +190,7 @@ The existing application password authority is Neon bcrypt, as verified in phone
 - **Decision:** Keep existing inbox/outbox/Provider/Dio/Socket.IO architecture; persist inbox/outbox inside business transactions. Send data-only Android FCM and render through the installed local-notification plugin in both main/background Flutter isolates. Reuse existing authenticated chat/read/invitation endpoints, with a centralized account-bound draft/action dispatcher and stable clientMessageId. Use existing outbox JSON delivery logs for per-device success tracking and existing row leases for bounded recovery. Keep APNs normal alerts and WhatsApp services unchanged.
 - **Consequences:** Android native background execution, force-stop, battery optimization, notification permission, actions, badges and lock-screen behavior need manual device verification. FCM/silent controls remain best effort; resume repairs state from Neon. Lock-screen previews default hidden and stale/offline message content is redacted. Bounded SharedPreferencesAsync drafts are a convenience store, not backend application authority; logout/account switch removes them. Existing architecture is extended without a new queue or state framework.
 
-Notification rollout compatibility: the existing token registration accepts notificationVersion=2 from updated clients; existing Android registrations default to 1 and retain OS-visible delivery. The additive migration includes this token capability field alongside inbox metadata and user preferences.
+Notification rollout compatibility: the existing token registration accepts notificationVersion=2 from updated clients; existing Android registrations default to 1 and retain OS-visible delivery. This was the pre-V2 rollout contract. The port must review token capability handling, metadata projection and V2 user preferences.
 
 
 ## ADR-023: OSM place taxonomy, persistent sync and catalog invalidation (2026-11-14)
@@ -224,3 +224,10 @@ Validated chunks commit through Prisma with source-identity upserts, aliases, di
 ## ADR-026 — Self-hosted Valhalla road routing (2026-11-29)
 
 Use a digest-pinned Valhalla sidecar on a private backend network and the entire Geofabrik Egypt extract. Retain immutable graph releases with an atomic active selection and a rollback target. The existing application profiles select the private backend origin independently. The existing personal route endpoints keep ownership of authorization and destination resolution. The graph stores road-network data and supports cross-governorate routes. The provider keeps road measurements independent of catalog eligibility and ranking. The API batches private participant origins authorized for routing, exposes only the caller’s rows, and retains results in a bounded graph-versioned memory cache. Transit schedules and departure reminder scheduling have separate application requirements. [Valhalla runbook](development/VALHALLA_ROUTING.md)
+
+## ADR-027 — Database V2 persistence and staged application cutover
+
+- **Status:** Accepted and deployed at the database layer on 2026-12-02. Application synchronization is pending.
+- **Decision:** Use the normalized Database V2 schema and PostgreSQL protections as the single persistence contract. Start all forward migrations from the verified single baseline, and preserve its applied checksum. Use the geographic hierarchy, media and provenance relations, scoped outing membership and votes, consent checks, and catalog generation documented in the [database architecture](DATABASE_ARCHITECTURE.md).
+- **Scope:** This decision supersedes legacy storage details in ADR-004, ADR-006, ADR-009, ADR-017, ADR-018, ADR-021, ADR-023 and ADR-025 wherever they conflict with V2. Product decisions for identity, delivery consent, ballots, media, auditing and open-data provenance still apply. The PostgreSQL functions now own V2 voting invariants while the backend must authorize and invoke the appropriate transactions.
+- **Consequence:** Implement the [application cutover](database-v2/application-impact-report.md) in a separate release. Start compatible code only after staging verification with disposable PostgreSQL/PostGIS.

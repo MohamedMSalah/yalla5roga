@@ -42,6 +42,9 @@ export class MediaRepository implements IMediaRepository {
   delete(id: string): Promise<MediaAsset> {
     return this.datasource.delete(id);
   }
+  beginDeletion(id: string, ownerId?: string): Promise<MediaAsset> {
+    return this.datasource.beginDeletion(id, ownerId);
+  }
 
   findExpiredPending(limit: number): Promise<MediaAsset[]> {
     return this.datasource.findExpiredPending(limit);

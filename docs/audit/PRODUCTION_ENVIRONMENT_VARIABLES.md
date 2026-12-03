@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Production variable inventory
 
 Recorded 2026-11-22. Values are deliberately omitted. Set does not establish validity. Dynamic lookups require the environment reference and owning configuration module.

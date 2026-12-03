@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Confirmed fixes implementation and OpenAPI verification
 
 Date: 2026-11-13, Africa/Cairo. Work was performed in the existing local working tree, preserving prior uncommitted changes. No reset, revert, commit, dependency addition, database migration or application-data mutation was performed.

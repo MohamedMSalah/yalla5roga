@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # WhatsApp group invitation templates
 
 Prepared 2026-11-22 for the Yalla 5roga business portfolio. The supplied account is labeled **Test Messaging Account**, asset 2264290257829755. Templates are not evidence of a configured production sender.

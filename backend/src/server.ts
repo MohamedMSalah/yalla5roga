@@ -3,7 +3,7 @@ import os from "node:os";
 import { once } from "node:events";
 import { performance } from "node:perf_hooks";
 import app, { swaggerCoverage } from "./app.js";
-import { prisma } from "./config/database.js";
+import { assertDatabaseV2, prisma } from "./config/database.js";
 import { getMediaConfig } from "./config/media.js";
 import { validateProductionConfig } from "./config/deployment.js";
 import { getValhallaConfig } from "./config/valhalla.js";
@@ -14,7 +14,7 @@ import { BayesianRatingService } from "./services/places/bayesian-rating.service
 import { R2StorageAdapter } from "./services/media/r2-storage.adapter.js";
 import { startOutingCompletionJob } from "./jobs/complete-outings.job.js";
 import { startVotingDeadlineJob } from "./jobs/close-voting-deadline.job.js";
-import { startNotificationWorker } from "./jobs/notification-worker.job.js";
+import { startNotificationRetentionJob, startNotificationWorker } from "./jobs/notification-worker.job.js";
 import { startMediaCleanupJob } from "./jobs/media-cleanup.job.js";
 import { loadDeletedAccounts, startAccountDeletionJob } from "./jobs/account-deletion.job.js";
 import { attachRealtime } from "./realtime/index.js";
@@ -137,6 +137,7 @@ async function start() {
   const connectionMs = performance.now() - dbStarted;
   const probe = await databaseHealth(true);
   if (!probe.available) throw new Error("Database probe failed");
+  await assertDatabaseV2();
   await loadDeletedAccounts();
 
   phase = "firebase";
@@ -178,6 +179,7 @@ async function start() {
     outing_completion: () => startOutingCompletionJob(),
     voting_deadlines: () => startVotingDeadlineJob(),
     notification_worker: () => startNotificationWorker(),
+    notification_retention: () => startNotificationRetentionJob(),
     media_cleanup: () => startMediaCleanupJob(),
     meetup_expiry: () => scheduleJob("meetup_expiry", 15 * 60_000, async () => {
       await new MeetupSessionRepository().cleanupExpired();

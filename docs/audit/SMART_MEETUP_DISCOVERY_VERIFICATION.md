@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Phase 5.4 Smart Meetup discovery verification
 
 Verified on 29 November 2026 with the Express API's served Swagger document, disposable PostgreSQL 18.6, synthetic accounts and places, and the local Valhalla 3.9.3 Egypt road graph. The test process substituted Firebase token verification and sent normal HTTP requests against the operations and response schemas published in Swagger.

@@ -12,6 +12,7 @@ import {
 import { MockStorageAdapter } from "../src/services/media/mock-storage.adapter.js";
 import { R2StorageAdapter } from "../src/services/media/r2-storage.adapter.js";
 import type { MediaAsset } from "../src/types/media/media.types.js";
+import { ConflictError, NotFoundError } from "../src/utils/errors.js";
 import { optionalMediaImageUrlSchema } from "../src/validators/media/image-url.validator.js";
 
 // Place catalog media is curator-gated. This process is isolated per test file,
@@ -82,11 +83,18 @@ function memoryRepository(): IMediaRepository & { rows: Map<string, MediaAsset> 
       rows.delete(id);
       return clone(row);
     },
+    async beginDeletion(id, ownerId) {
+      const row = rows.get(id);
+      if (!row || (ownerId !== undefined && ownerId !== row.owner_id)) throw new NotFoundError("Media asset");
+      if (row.upload_expires_at && row.upload_expires_at > new Date()) throw new ConflictError("Upload is still open");
+      row.status = "archived";
+      return clone(row);
+    },
     async findExpiredPending(limit) {
       return [...rows.values()].filter((r) => r.status === "pending").slice(0, limit).map(clone);
     },
     async findFailed(limit) {
-      return [...rows.values()].filter((r) => r.status === "failed").slice(0, limit).map(clone);
+      return [...rows.values()].filter((r) => r.status === "failed" || r.status === "archived").slice(0, limit).map(clone);
     },
   };
 }
@@ -321,7 +329,7 @@ test("place assets cannot be confirmed or deleted by a non-curator owner", async
   assert.equal(repo.rows.get(id)?.status, "pending");
 });
 
-test("profile delivery URL is signed/short-lived, place media is public", async () => {
+test("profile delivery is signed, short-lived, and limited to authorized viewers", async () => {
   const { repo, adapter, service } = makeService();
 
   const profileIntent = await service.requestUpload({
@@ -356,7 +364,7 @@ test("profile delivery URL is signed/short-lived, place media is public", async 
   assert.ok(otherUserUrl.url.length > 0);
 });
 
-test("public place delivery uses the CDN only when R2 and the CDN domain are configured", async () => {
+test("V2 catalog uploads stay private until publication and approved CDN assets remain resolvable", async () => {
   async function readyPlaceAsset(overrides: Parameters<typeof makeService>[0]) {
     const made = makeService(overrides);
     const intent = await made.service.requestUpload({
@@ -376,7 +384,7 @@ test("public place delivery uses the CDN only when R2 and the CDN domain are con
     uid: "user-1",
     mediaId: mock.asset.id,
   });
-  assert.equal(mockUrl.visibility, "public");
+  assert.equal(mockUrl.visibility, "private");
   assert.match(mockUrl.url, /\/api\/media\/mock-download\//);
   assert.ok(mockUrl.expires_at);
 
@@ -397,15 +405,20 @@ test("public place delivery uses the CDN only when R2 and the CDN domain are con
     publicBaseUrl: "https://cdn.yalla.test",
     publicBaseUrlConfigured: true,
   });
-  const cdnUrl = await r2Cdn.service.getDeliveryUrl({
+  const unpublished = await r2Cdn.service.getDeliveryUrl({
     uid: "user-1",
     mediaId: r2Cdn.asset.id,
   });
+  assert.equal(unpublished.visibility, "private");
+  assert.equal(r2Cdn.asset.bucket, "private");
+  assert.ok(unpublished.expires_at);
+  const approvedAsset = { ...r2Cdn.asset, bucket: "catalog", visibility: "public" as const };
+  const cdnUrl = await r2Cdn.service.deliveryUrlFor(approvedAsset);
   assert.equal(cdnUrl.visibility, "public");
   assert.equal(cdnUrl.expires_at, null);
   assert.equal(cdnUrl.url, `https://cdn.yalla.test/${r2Cdn.asset.object_key}`);
   assert.equal(
-    r2Cdn.service.storageReferenceFor(r2Cdn.asset),
+    r2Cdn.service.storageReferenceFor(approvedAsset),
     `https://cdn.yalla.test/${r2Cdn.asset.object_key}`,
   );
 });

@@ -11,10 +11,11 @@ import type { ISavedLocationRepository } from "./i-saved-location.repository.js"
 
 type Point = { latitude: number | null; longitude: number | null; name: string };
 
-function withDefault({ _count, ...location }: Omit<SavedLocation, "is_default"> & {
-  _count: { defaults: number };
-}): SavedLocation {
-  return { ...location, is_default: _count.defaults > 0 };
+type SavedLocationRow = Awaited<ReturnType<SavedLocationDataSource["create"]>>;
+
+function withDefault({ _count, preferred_transport_mode, ...location }: SavedLocationRow): SavedLocation {
+  return { ...location, preferred_transportation_mode: preferred_transport_mode,
+    is_default: _count.default_starting_locations_via_user_id_saved_location_id > 0 };
 }
 
 function effectivePoint(
@@ -41,12 +42,13 @@ type Sources = NonNullable<Awaited<ReturnType<SavedLocationDataSource["getDefaul
 
 function projectDefault({ saved_location, saved_place }: Sources) {
   if (saved_location) {
-    const { id, approximate_area, location_type, place_id, preferred_transportation_mode } = saved_location;
-    return effectivePoint("saved_location", id, saved_location, approximate_area, location_type, place_id, preferred_transportation_mode);
+    const { id, approximate_area, location_type, place_id, preferred_transport_mode } = saved_location;
+    return effectivePoint("saved_location", id, saved_location, approximate_area, location_type, place_id, preferred_transport_mode);
   }
   if (saved_place) {
-    const { places, place_id } = saved_place;
-    return effectivePoint("saved_place", place_id, places, places.district?.trim() || places.area.trim() || null, "custom", place_id, saved_place.preferred_transportation_mode);
+    const { places_ref, place_id, preferred_transport_mode } = saved_place;
+    const area = places_ref.areas_ref;
+    return effectivePoint("saved_place", place_id, places_ref, area.name_en.trim() || area.name_ar.trim() || null, "custom", place_id, preferred_transport_mode);
   }
   return null;
 }
@@ -96,6 +98,7 @@ export class SavedLocationRepository implements ISavedLocationRepository {
         ? null
         : await this.source.getBookmarkPoint(tx, userId, referenceId);
       if (!saved_location && !saved_place) throw new NotFoundError("Saved location source");
+      if (saved_place?.discoverable === false) throw new ValidationError("Saved place is not available for a starting location");
       const effective = projectDefault({ saved_location, saved_place });
       if (!effective) throw new ValidationError("Saved place has no valid coordinates");
 

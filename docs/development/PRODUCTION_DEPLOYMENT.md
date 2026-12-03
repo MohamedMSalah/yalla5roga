@@ -4,7 +4,9 @@ Use a long-lived Linux service or container with one Node process. The current S
 
 ## Configure and build
 
-1. This project deliberately uses the same existing cloud services in its two primary profiles. Follow the [environment reference](ENVIRONMENT_CONFIGURATION.md); do not create additional Firebase projects, databases or buckets for this configuration. Verify expected targets and native registration before deployment. Destructive rehearsals require a separately authorized disposable test target and must never use the shared live services.
+Before building a release candidate, verify its Git tree excludes database exports and local observability artifacts. Keep private backups in approved encrypted storage outside the checkout. If backup files have been pushed, contain access and remediate the Git history before promoting any affected release.
+
+1. The legacy profiles shared services. Use isolated V2 database targets for development and staging. Follow the [environment reference](ENVIRONMENT_CONFIGURATION.md); do not create additional Firebase projects, databases or buckets for this configuration. Verify expected targets and native registration before deployment. Destructive rehearsals require a separately authorized disposable test target and must never use the shared live services.
 2. Configure a dedicated Neon connection budget. The current Prisma client normalizes Neon pooler URLs to a direct connection and maintains a process-local pool. Set `connection_limit` and `pool_timeout` explicitly for your tier and instance count. Keep a separate migration role and credential. The place catalog listener also opens its own dedicated direct connection.
 3. Configure `R2_BUCKET_NAME` as the private bucket with `r2.dev`, custom domains and anonymous gateways disabled. To serve public place imagery anonymously, configure `R2_PUBLIC_BUCKET_NAME` and `R2_PUBLIC_BASE_URL` on a separate catalog-only bucket. Restrict the R2 service credential to these buckets and give that credential object access only. Audit existing keys, stored image URLs, bucket policies and CDN caches before rollout. Copy verified catalog objects to the catalog bucket before switching any retained public image origin. Preserve referenced paths or update their catalog metadata. Purge any formerly cached private responses.
 4. Configure the host's HTTPS ingress and redirect HTTP there. Restrict direct access to the Node listener. Configure `TRUST_PROXY` with the actual ingress IPs or CIDRs and have the ingress overwrite forwarded client identity headers. `CORS_ORIGINS` contains allowed HTTPS browser origins. Keep health and monitoring credentials separate from Firebase credentials.
@@ -22,46 +24,15 @@ pnpm audit --prod
 
 Pin the same Node major and compatible Linux ABI for build and runtime. Install the release's dependencies for the target Linux distro and architecture so native bcrypt and Prisma binaries match it. Keep `backend/licenses` with the deployment. The API stores durable data in Neon and R2. Local files and optional Grafana/Prometheus volumes have separate retention needs.
 
-## Migrate and start
+## Database migration and application cutover
 
-Confirm the Neon project, branch, role, database and expected pending migration names and checksums. Capture a provider recovery point and a private, encrypted logical backup. Run the catalog audit with an output path outside the repository before backing up. Restore and checksum the backup on an isolated database, then rehearse the exact migration there. Measure locks and wait time on a staging clone. Inspect all pending SQL and schedule large or lock-sensitive migrations independently.
+1. Verify that the backend and Flutter cutover tasks have passed on disposable PostgreSQL/PostGIS. A successful Prisma generation or database probe does not verify application compatibility.
+2. Verify the Neon project, branch, database `yalla5roga_database_v2`, schema, database role and direct TLS connection. Rehearse any new migration and recovery using the exact SQL. Keep PostgreSQL-only objects in reviewed migrations.
+3. Inspect Prisma migration status and checksums. Apply approved pending migrations with Prisma `migrate deploy` using the verified direct connection and `backend/prisma/schema.prisma`. The initial V2 migration is already applied. Check status, drift and relevant DB invariants after deployment, following the [verification report](../database-v2/verification-report.md). Use the baseline-specific V2 helper for verifying that release. Future migration chains need a runner that supports their actual history.
+4. Use a separate login for the application. Rehearse the [runtime grants](../../database/v2-runtime-grants.sql) against the approved target with `psql` variables `expected_database` and `runtime_role`. Run the script as the migration owner. The API checks the required migration history at startup.
+5. Update the compatible release configuration as part of cutover and use distinct development and production targets. Start the compatible backend as one long-lived process after the schema and staging gates pass. Check `/health/ready`, ingress and Socket.IO. Enable notification and routing jobs after checking their V2 authorization, consent and lease behavior. Verify Android and other supported clients before reopening access.
 
-```sh
-# From the repository root. Build before running the target checks.
-pnpm --dir backend build
-node scripts/database-status.mjs production
-pnpm project production prisma migrate status
-pnpm project production tsx scripts/database-catalog-audit.ts /private/neon-catalog.json
-pnpm project production tsx scripts/database-backup.ts backup /private/release-backup /private/neon-catalog.json
-# Set YALLA_TEST_DATABASE_URL for the disposable loopback yalla_test* database.
-pnpm --dir backend exec tsx scripts/database-backup.ts verify /private/release-backup prisma/migrations/20261122000100_coordinated_account_deletion/migration.sql
-# Only after approval, independent target checks, restore and rehearsal.
-pnpm --dir backend db:deploy
-node scripts/database-status.mjs production
-pnpm project production prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code
-pnpm start:production
-```
-
-Use a service manager to restart failed processes and allow at least 25 seconds after SIGTERM. Ingress sends traffic only after `/health/ready` returns 200. `/health/live` is a process probe. A separate bearer credential of at least 24 characters enables metrics and dependency reporting. Protect them at ingress. Production disables Swagger and the development media routes. Use Swagger in an isolated test process for manual contract verification.
-
-Stop the previous notification worker before applying `20261127000200_meetup_realtime`. Start the backend release that recognizes the new outbox channel after the migration succeeds.
-
-To build the hosting-neutral Linux image from the repository root, run `docker build -t yalla5roga-api:candidate .`. Deploy a single replica using the host's secret injection and restart policy. Bind Node to the container interface and place the listener on a private network behind ingress. The image uses Node.js 24, a frozen pnpm install, native Sharp and Prisma, and runs the direct Node process as a non-root user. The image excludes the local profiles and signing assets. Run migration tooling separately from the image startup.
-
-For optional road routing, apply the additive road transportation enum migration through the standard target, backup and rehearsal procedure. Build and verify the Egypt graph, attach the API container to the Valhalla private network, and inject that private origin into the existing production service. [Valhalla runbook](VALHALLA_ROUTING.md)
-
-Apply `20261129000300_meetup_incremental_search` with its pending predecessors before releasing the API that reads and writes incremental search state. The production preflight and disposable restore results are recorded in the [incremental search verification](../audit/SMART_MEETUP_INCREMENTAL_SEARCH_VERIFICATION.md).
-
-```sh
-curl --fail --silent "$API_ORIGIN/health/live"
-curl --fail --silent "$API_ORIGIN/health/ready"
-curl --fail --silent -H "Authorization: Bearer $MONITORING_TOKEN" "$INTERNAL_API_ORIGIN/health/dependencies"
-curl --fail --silent -H "Authorization: Bearer $MONITORING_TOKEN" "$INTERNAL_API_ORIGIN/metrics"
-```
-
-Forward `/socket.io/` with HTTP/1.1 upgrade headers and a proxy read timeout above the sum of Socket.IO's ping interval and timeout. Verify polling and WebSocket through the actual ingress. Confirm room rejoin, REST reconciliation and replay reset after a process restart. [Socket.IO reverse-proxy documentation](https://socket.io/docs/v4/reverse-proxy/)
-
-For a failed migration, halt the rollout and inspect the journal and schema before retrying. If the workaround requires rolling back the app artifact, keep the deletion schema and block both user DELETE routes on the old artifact, which has the previous deletion behavior. Record outstanding deletion jobs and resume them on the fixed artifact. Rehearse data restoration in a parallel branch. Before exposing restored data, reconcile deletions accepted after the recovery point, including their Firebase and R2 state.
+Use a service manager that allows at least 25 seconds after SIGTERM. Keep protected metrics and dependency reports behind ingress authentication. Run Swagger acceptance tests on isolated staging.
 
 ## Staging verification and Android release
 
@@ -109,8 +80,3 @@ cd ..
 pnpm build:apk:device
 pnpm build:apk:production
 ```
-
-
-### Location requests and departure reminder rollout
-
-Apply `20261127000300_location_requests_departure_reminders` through the standard target, backup and rehearsal procedure before deploying the API that writes the new event type. Confirm the status of the preceding Smart Meetup realtime migration before batching them. Deploy the Flutter app with the setup destination handler before verifying notification taps on devices. Personalized scheduling requires a separate routing integration and remains inactive in this release.

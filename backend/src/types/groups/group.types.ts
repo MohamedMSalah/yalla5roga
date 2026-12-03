@@ -1,15 +1,19 @@
-import type { group_members, group_role, groups, invitation_status } from "@prisma/client";
+import type { group_members, groups, group_invitations_status } from "@prisma/client";
 
 /** Persisted group row plus list/detail stats for API responses. */
-export type Group = groups & {
+export type Group = Pick<groups, "id" | "name" | "created_at" | "updated_at"> & {
+  /** Compatibility name for the current V2 owner. */
+  created_by: string;
+  bio: string;
+  image_url: string;
   /** Accepted members in `group_members` (creator included from create). */
   member_count?: number;
   /** Caller's role when listed via `/cuser` or similar scoped queries. */
-  my_role?: group_role;
+  my_role?: GroupRole;
 };
 
-export type GroupMember = group_members;
-export type GroupRole = group_role;
+export type GroupMember = group_members & { role: GroupRole };
+export type GroupRole = "owner" | "member";
 
 /** Membership row enriched with profile fields for list/UI cards. */
 export type GroupMemberView = GroupMember & {
@@ -32,7 +36,7 @@ export type GroupRoster = {
     invited_phone: string;
     invitee_name: string | null;
     inviter_name: string;
-    status: invitation_status;
+    status: group_invitations_status;
     created_at: Date;
   }>;
 };
@@ -40,7 +44,7 @@ export type GroupRoster = {
 export type CreateGroupInput = {
   name: string;
   bio?: string;
-  /** Defaults to "" in the database when omitted. */
+  /** Omit or pass an empty value to use the default cover. */
   image_url?: string;
   created_by: string;
 };

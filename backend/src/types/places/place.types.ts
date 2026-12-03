@@ -1,20 +1,25 @@
 import type {
-  outing_vibe,
-  place_hours,
-  place_images,
-  place_prices,
-  places,
-  price_level,
+  place_budgets_budget_level,
+  place_prices_pricing_unit,
   weekday,
 } from "@prisma/client";
 
-export type Place = places;
-export type OutingVibe = outing_vibe;
-export type PriceLevel = price_level;
+export type Place = { id: string; name: string } & Record<string, unknown>;
+export type OutingVibe = "food" | "activity" | "outdoor" | "movie";
+export type PriceLevel = place_budgets_budget_level;
 export type Weekday = weekday;
-export type PlaceHour = place_hours;
-export type PlaceImage = place_images;
-export type PlacePrice = place_prices;
+export type PlaceHour = {
+  id: string; place_id: string; day: Weekday; opens_at: Date | null; closes_at: Date | null;
+  is_closed: boolean; closes_next_day: boolean;
+};
+export type PlaceImage = {
+  id: string; place_id: string; image_url: string; caption: string | null; sort_order: number;
+  publication_status: "draft" | "published" | "archived"; identity_status: "pending" | "verified" | "rejected";
+};
+export type PlacePrice = {
+  id: string; place_id: string; label: string; amount: string; currency: string; pricing_unit: place_prices_pricing_unit;
+};
+export type PlaceImageRights = { license: string; source_url: string; attribution: string };
 
 export type CreatePlaceInput = {
   brand_id?: string | null;
@@ -24,6 +29,7 @@ export type CreatePlaceInput = {
   source_type?: string;
   source_id?: string;
   category_id?: string;
+  area_id?: string;
   vibes?: string[];
   name_ar?: string;
   name_en?: string;
@@ -43,6 +49,7 @@ export type CreatePlaceInput = {
   vibe?: OutingVibe;
   description?: string;
   cover_image_url?: string;
+  cover_image_rights?: PlaceImageRights;
   price_level?: PriceLevel;
   price_min?: number | null;
   price_max?: number | null;
@@ -64,20 +71,7 @@ export type FindNearbyPlacesInput = {
 };
 
 /** Row returned by the raw nearby query. Decimals arrive as strings. */
-export type NearbyPlace = {
-  id: string;
-  name: string;
-  area: string;
-  vibe: OutingVibe;
-  cover_image_url: string;
-  price_level: PriceLevel | null;
-  price_min: string | null;
-  price_max: string | null;
-  currency: string;
-  latitude: number;
-  longitude: number;
-  distance_km: number;
-};
+export type NearbyPlace = Place & { latitude: number; longitude: number; distance_km: number };
 
 export type UpsertPlaceHourInput = {
   place_id: string;
@@ -85,6 +79,7 @@ export type UpsertPlaceHourInput = {
   opens_at?: Date | null;
   closes_at?: Date | null;
   is_closed?: boolean;
+  closes_next_day?: boolean;
 };
 
 export type CreatePlaceImageInput = {
@@ -92,6 +87,7 @@ export type CreatePlaceImageInput = {
   image_url: string;
   caption?: string | null;
   sort_order?: number;
+  rights?: PlaceImageRights;
 };
 
 export type CreatePlacePriceInput = {
@@ -99,4 +95,5 @@ export type CreatePlacePriceInput = {
   label: string;
   amount: number;
   currency?: string;
+  pricing_unit?: place_prices_pricing_unit;
 };

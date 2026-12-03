@@ -1,5 +1,7 @@
 # Flutter Android development on Windows
 
+> **V2 status.** The Android setup applies to client tooling. End-to-end device acceptance requires the V2-compatible backend and Flutter release. See the [application cutover](../database-v2/application-impact-report.md).
+
 The current dependency constraints require Dart `^3.13.3`. Use the stable Flutter
 channel and Java 21. Flutter can select Android Studio's bundled Java instead of
 the Java on `PATH`; check `flutter doctor -v` and select an installed JDK explicitly:

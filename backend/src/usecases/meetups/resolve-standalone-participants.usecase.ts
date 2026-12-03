@@ -1,7 +1,8 @@
 
 import type { Prisma } from "@prisma/client";
 import { StandaloneMeetupRepository } from "../../repositories/meetups/standalone-meetup.repository.js";
-import { summarizeMeetupReadiness } from "../../services/meetups/meetup-participant-resolver.js";
+import { projectPrivacy } from "../../repositories/users/location-privacy.repository.js";
+import { summarizeMeetupReadiness, syncRegisteredMeetupParticipant } from "../../services/meetups/meetup-participant-resolver.js";
 import { ContextStartingLocationResolver } from "../../services/users/context-starting-location-resolver.js";
 import type { RoutingParticipant } from "../../types/routing/routing-provider.js";
 import type { MeetupSession, StandaloneParticipant } from "../../types/meetups/meetup-session.js";
@@ -12,16 +13,17 @@ export class ResolveStandaloneParticipantsUseCase {
     private readonly locations = new ContextStartingLocationResolver(),
   ) {}
 
-  async execute(tx: Prisma.TransactionClient, session: MeetupSession) {
+  async execute(tx: Prisma.TransactionClient, session: MeetupSession, synchronize = true) {
     const uid = session.created_by_user_id;
     const owner = await tx.users.findUniqueOrThrow({ where: { id: uid },
-      select: { default_transportation_mode: true, location_privacy: true },
+      select: { default_transport_mode: true, user_location_privacy_via_user_id: true },
     });
     const locations = await this.locations.resolveMany(tx, { kind: "meetup", id: session.id }, [{
-      userId: uid, privacy: owner.location_privacy, excluded: false, accountMode: owner.default_transportation_mode,
+      userId: uid, privacy: projectPrivacy(owner.user_location_privacy_via_user_id), excluded: false, accountMode: owner.default_transport_mode,
     }], new Date());
     const location = locations.get(uid)!;
     const point = location.location?.point;
+    if (synchronize) await syncRegisteredMeetupParticipant(tx, session.id, uid, Boolean(point), location.transportation.mode);
     const participants: StandaloneParticipant[] = [{
       id: session.id, participant_type: "OWNER", display_name: null,
       approximate_area: location.location?.district ?? null,

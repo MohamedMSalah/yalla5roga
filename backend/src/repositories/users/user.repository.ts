@@ -17,6 +17,14 @@ export class UserRepository implements IUserRepository {
     return this.datasource.findByPhone(phone);
   }
 
+  findPhoneOwnerId(phone: string): Promise<string | null> {
+    return this.datasource.findPhoneOwnerId(phone);
+  }
+
+  hasRegisteredIdentity(id: string): Promise<boolean> {
+    return this.datasource.hasRegisteredIdentity(id);
+  }
+
   findByPhoneInSharedGroup(phone: string, callerUid: string): Promise<User | null> {
     return this.datasource.findByPhoneInSharedGroup(phone, callerUid);
   }

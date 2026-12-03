@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Observability and performance results
 
 Measured on 2026-11-21 in the Windows checkout using Node 24, loopback HTTP and a disposable PostgreSQL 18 instance with all 25 repository migrations. PostgreSQL fixtures used injected Firebase identity/session verification. The [operator guide](../development/OBSERVABILITY.md) contains commands and the pending device checklist.

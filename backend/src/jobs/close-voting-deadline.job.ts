@@ -13,13 +13,14 @@ const INTERVAL_MS = 30 * 1000;
 export async function closeDueVotingDeadlines(): Promise<string[]> {
   const due = await prisma.$queryRaw<{ id: string }[]>`
     SELECT o.id FROM outings o
-    WHERE o.status = 'voting' AND o.vote_closed_at IS NULL AND o.vote_ends_at <= now()
+    JOIN outing_voting_rounds r ON r.outing_id=o.id AND r.round_number=o.current_round_number
+    WHERE o.status = 'voting' AND r.status='active' AND r.ends_at <= now()
       AND EXISTS (
         SELECT 1 FROM outing_voting_round_options candidate
-        WHERE candidate.outing_id = o.id AND candidate.round_number = o.current_voting_round
+        WHERE candidate.outing_id = o.id AND candidate.round_number = r.round_number
         OFFSET 1
       )
-    ORDER BY o.vote_ends_at, o.id
+    ORDER BY r.ends_at, o.id
     LIMIT 50
   `;
 

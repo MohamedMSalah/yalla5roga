@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # MapLibre implementation — 2026-11-14
 
 Implemented in the current working tree. No deployment, application-data import, migration or commit was performed. Unrelated Home/theme/navigation edits present at entry were preserved.

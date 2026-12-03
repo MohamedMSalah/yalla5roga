@@ -1,5 +1,7 @@
 # Yalla 5roga
 
+Database V2 is deployed on Neon. Start with the [database architecture](docs/DATABASE_ARCHITECTURE.md) and [pending application cutover](docs/database-v2/application-impact-report.md). Run legacy services and fixture scripts only in a compatible isolated environment.
+
 Monorepo for the Yalla 5roga backend and Flutter app. The two projects stay in separate directories, and each keeps the commit history from its original repository.
 
 ## Layout
@@ -7,6 +9,7 @@ Monorepo for the Yalla 5roga backend and Flutter app. The two projects stay in s
 - `backend/` — Node.js, TypeScript, Express, and Prisma API
 - `flutter/` — Flutter app
 - `docs/` — canonical product/architecture docs; `audit/` evidence and `development/` setup
+- `database/` — V2 deployment, seeds, catalog and recovery tools
 - `scripts/` — repository helpers; backend scripts stay under `backend/scripts/`
 
 Read [AGENTS.md](AGENTS.md) before coding and use the
@@ -16,7 +19,7 @@ configuration remain in their existing directories.
 
 Read-only organization verification: `python scripts/audit-project-structure.py`.
 From `backend/`, run `node --import tsx scripts/phase7-openapi-verification.ts`
-for served OpenAPI/auth-boundary checks with an unreachable verification DB target.
+for historical pre-V2 OpenAPI/auth-boundary checks with an unreachable verification DB target.
 See [Phase 7/8 evidence and limits](docs/audit/PHASE_7_8_FINAL_REPORT.md).
 
 ## Commits

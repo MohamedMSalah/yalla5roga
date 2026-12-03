@@ -1,34 +1,84 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
-import type { CatalogQuery } from "../../validators/places/catalog.validator.js";
+import { catalogQuerySchema, type CatalogQuery } from "../../validators/places/catalog.validator.js";
 import { nearbySearchBounds } from "../../services/places/nearby-search-bounds.js";
 import { decodeCatalogCursor, encodeCatalogCursor } from "../../services/places/catalog-cursor.js";
 import { BayesianRatingService } from "../../services/places/bayesian-rating.service.js";
 import { ConflictError } from "../../utils/errors.js";
+import type { ratingStatistics } from "../../repositories/places/place-rating-statistics.repository.js";
+import { catalogSyncRun } from "../../services/places/bulk-sync.js";
 
-const recommendationFields = Prisma.sql`p.id,p.name,p.name_ar,p.name_en,p.area,p.vibe,
-  coalesce(nullif(p.cover_image_url,''), (
-    SELECT i.image_url FROM place_images i
-    WHERE i.place_id=p.id ORDER BY i.sort_order,i.id LIMIT 1
-  ),'') AS cover_image_url`;
+type CatalogPlaceRow = {
+  id: string | null;
+  name: string;
+  name_ar: string | null;
+  name_en: string | null;
+  branch_id: string;
+  branch_name: string | null;
+  brand_id: string | null;
+  brand_name: string | null;
+  branch_count: number;
+  area_id: string;
+  governorate_id: string;
+  country_id: string;
+  category_id: string;
+  category_icon: string;
+  map_pin_asset_key: string;
+  latitude: number;
+  longitude: number;
+  vibes: string[];
+  distance_km: number | null;
+  updated_at: Date;
+  cursor_updated_at: string;
+  cursor_rating_score?: string;
+  ranking_count?: number;
+  ranking_version?: string;
+  rating_ranking_available?: boolean;
+  rating_row?: Parameters<typeof ratingStatistics>[0];
+} & Record<string, unknown>;
+
+const activeVenue = Prisma.sql`p.operational_status IN ('open','unknown')`;
+const classifyVibe = Prisma.sql`CASE
+  WHEN k.category_group_id = 'food_drinks' THEN 'food'
+  WHEN k.category_group_id = 'outdoor' THEN 'outdoor'
+  WHEN k.id IN ('cinema','cinemas','movie_theater') THEN 'movie'
+  ELSE 'activity' END`;
+const approvedImages = Prisma.sql`
+  SELECT coalesce(m.external_url, 'media://' || m.id::text) AS image_url,
+         coalesce(i.caption_en, i.caption_ar) AS caption, i.image_role, i.sort_order, i.id
+  FROM place_images i JOIN media_assets m ON m.id=i.media_asset_id
+  WHERE i.place_id=p.id AND i.publication_status='published' AND i.identity_status='verified'
+    AND m.visibility='public' AND m.status='ready' AND EXISTS (
+      SELECT FROM media_provenance r WHERE r.media_asset_id=m.id
+        AND r.rights_status='approved' AND r.availability_status='available'
+    )`;
+const coverImage = Prisma.sql`LEFT JOIN LATERAL (
+  ${approvedImages} ORDER BY image_role, sort_order, id LIMIT 1
+) image ON true`;
+const recommendationFields = Prisma.sql`p.id,p.name,p.name_ar,p.name_en,a.name_en AS area,
+  ${classifyVibe} AS vibe,coalesce(image.image_url,'') AS cover_image_url`;
+const recommendationJoins = Prisma.sql`
+  JOIN areas a ON a.id=p.area_id JOIN place_categories k ON k.id=p.category_id ${coverImage}`;
 
 /** All predicates run in PostgreSQL; JSON relations are aggregated only for the page. */
 export class CatalogDatasource {
+  constructor(private readonly db: Prisma.TransactionClient = prisma) {}
+
   recommendations(limit: number) {
     const pivot = crypto.randomUUID();
-    return prisma.$queryRaw<Array<Record<string, unknown>>>`
+    return this.db.$queryRaw<Array<Record<string, unknown>>>`
       WITH head AS MATERIALIZED (
-        SELECT id, name, name_ar, name_en, area, vibe, cover_image_url
-        FROM places WHERE is_active AND status='active' AND id >= ${pivot}::uuid
+        SELECT id, name, name_ar, name_en, area_id, category_id
+        FROM discoverable_places p WHERE ${activeVenue} AND id >= ${pivot}::uuid
         ORDER BY id LIMIT ${limit}
       ), sample AS (
         SELECT * FROM head
         UNION ALL
-        (SELECT id, name, name_ar, name_en, area, vibe, cover_image_url
-         FROM places WHERE is_active AND status='active' AND id < ${pivot}::uuid
+        (SELECT id, name, name_ar, name_en, area_id, category_id
+         FROM discoverable_places p WHERE ${activeVenue} AND id < ${pivot}::uuid
          ORDER BY id LIMIT (${limit}::int - (SELECT count(*)::int FROM head)))
       )
-      SELECT ${recommendationFields} FROM sample p ORDER BY (p.id < ${pivot}::uuid),p.id`;
+      SELECT ${recommendationFields} FROM sample p ${recommendationJoins} ORDER BY (p.id < ${pivot}::uuid),p.id`;
   }
 
   nearbyRecommendations(limit: number, lat: number, lng: number) {
@@ -37,10 +87,10 @@ export class CatalogDatasource {
       ? Prisma.sql`AND (${Prisma.join(bounds.longitudes.map(([west, east]) =>
           Prisma.sql`longitude BETWEEN ${west}::float8 AND ${east}::float8`), " OR ")})`
       : Prisma.empty;
-    return prisma.$queryRaw<Array<Record<string, unknown>>>`
+    return this.db.$queryRaw<Array<Record<string, unknown>>>`
       WITH candidates AS MATERIALIZED (
-        SELECT id,name,name_ar,name_en,area,vibe,cover_image_url FROM places
-        WHERE is_active AND status='active'
+        SELECT id,name,name_ar,name_en,area_id,category_id FROM discoverable_places p
+        WHERE ${activeVenue}
           AND latitude BETWEEN ${bounds.latitude[0]}::float8 AND ${bounds.latitude[1]}::float8
           ${longitude}
           AND longitude IS NOT NULL
@@ -52,30 +102,55 @@ export class CatalogDatasource {
         SELECT candidates.*,random() AS sample_order FROM candidates
         ORDER BY sample_order LIMIT ${limit}
       )
-      SELECT ${recommendationFields} FROM sample p ORDER BY p.sample_order`;
+      SELECT ${recommendationFields} FROM sample p ${recommendationJoins} ORDER BY p.sample_order`;
   }
 
-  syncHistory(limit: number, offset: number) {
-    return prisma.place_sync_runs.findMany({
+  async syncHistory(limit: number, offset: number) {
+    const rows = await this.db.place_sync_runs.findMany({
       take: limit,
       skip: offset,
-      orderBy: { started_at: "desc" },
+      orderBy: [{ created_at: "desc" }, { id: "desc" }],
     });
+    return rows.map(catalogSyncRun);
   }
-  brand(id: string) {
-    return prisma.place_brands.findUnique({ where: { id }, include: {
-      aliases: { select: { name: true } },
-      _count: { select: { branches: { where: { is_active: true, status: "active" } } } },
-    } });
+  async brand(id: string) {
+    const [brand] = await this.db.$queryRaw<Array<Record<string, unknown>>>`
+      SELECT b.id,b.name,b.name_en,b.name_ar,b.normalized_name,b.description,b.website,b.created_at,b.updated_at,
+        (SELECT count(*)::int FROM discoverable_places p JOIN areas a ON a.id=p.area_id
+          JOIN governorates g ON g.id=a.governorate_id
+          JOIN brand_markets m ON m.brand_id=b.id AND m.country_id=g.country_id AND m.is_active
+          WHERE p.brand_id=b.id AND ${activeVenue}) AS branch_count,
+        coalesce((SELECT jsonb_agg(jsonb_build_object('name', a.name) ORDER BY a.name)
+          FROM brand_aliases a WHERE a.brand_id=b.id),'[]'::jsonb) AS aliases,
+        (SELECT coalesce(m.external_url, 'media://' || m.id::text)
+          FROM brand_assets x JOIN media_assets m ON m.id=x.media_asset_id
+          WHERE x.brand_id=b.id AND x.country_id IS NULL AND x.asset_type='logo'
+            AND x.is_active AND x.identity_status='verified' AND m.status='ready' AND m.visibility='public'
+            AND EXISTS (SELECT FROM media_provenance r WHERE r.media_asset_id=m.id
+              AND r.rights_status='approved' AND r.availability_status='available')
+          ORDER BY x.locale NULLS FIRST, x.id LIMIT 1) AS logo_url
+      FROM brands b WHERE b.id=${id}::uuid AND b.is_active AND EXISTS (
+        SELECT FROM brand_markets m JOIN countries c ON c.id=m.country_id
+        WHERE m.brand_id=b.id AND m.is_active AND c.is_active
+      )`;
+    return brand ?? null;
   }
-  async list(q: CatalogQuery, markers = false) {
-    const conditions: Prisma.Sql[] = [
-      Prisma.sql`p.is_active=true`,
-      Prisma.sql`p.status=${q.status}`,
-    ];
-    if (q.brand_id) conditions.push(Prisma.sql`p.brand_id=${q.brand_id}::uuid`);
+  async byId(id: string) {
+    return (await this.byIds([id]))[0] ?? null;
+  }
+  async byIds(ids: string[]) {
+    if (!ids.length) return [];
+    const query = catalogQuerySchema.parse({ details: "true", sort: "id" });
+    return (await this.list({ ...query, limit: ids.length }, false, ids)).places;
+  }
+  async list(q: CatalogQuery, markers = false, placeIds?: string[]) {
+    const conditions: Prisma.Sql[] = [placeIds ? Prisma.sql`p.id IN (${Prisma.join(placeIds.map(id => Prisma.sql`${id}::uuid`))})`
+      : q.status === "active" ? activeVenue
+      : q.status === "temporarily_closed" ? Prisma.sql`p.operational_status='temporarily_closed'`
+        : Prisma.sql`false`];
+    if (q.brand_id) conditions.push(Prisma.sql`b.id=${q.brand_id}::uuid`);
     if (q.featured === "true") conditions.push(Prisma.sql`p.featured=true`);
-    if (q.vibe) conditions.push(Prisma.sql`p.vibe=${q.vibe}::outing_vibe`);
+    if (q.vibe) conditions.push(Prisma.sql`${classifyVibe}=${q.vibe}`);
     if (q.categories.length)
       conditions.push(
         Prisma.sql`p.category_id IN (${Prisma.join(q.categories)})`,
@@ -88,7 +163,10 @@ export class CatalogDatasource {
     if (q.search) {
       const term = `%${q.search.replace(/[\\%_]/g, "\\$&")}%`;
       conditions.push(
-        Prisma.sql`(p.name ILIKE ${term} OR p.name_ar ILIKE ${term} OR p.name_en ILIKE ${term} OR p.area ILIKE ${term} OR p.address ILIKE ${term})`,
+        Prisma.sql`(p.name ILIKE ${term} OR p.name_ar ILIKE ${term} OR p.name_en ILIKE ${term}
+          OR a.name_en ILIKE ${term} OR a.name_ar ILIKE ${term} OR g.name_en ILIKE ${term} OR g.name_ar ILIKE ${term}
+          OR p.address ILIKE ${term} OR b.name ILIKE ${term}
+          OR EXISTS (SELECT FROM brand_aliases ba WHERE ba.brand_id=b.id AND ba.name ILIKE ${term}))`,
       );
     }
     if (q.bbox) {
@@ -99,6 +177,8 @@ export class CatalogDatasource {
       conditions.push(
         Prisma.sql`${longitude} AND p.latitude BETWEEN ${south}::float8 AND ${north}::float8`,
       );
+      if (west! < east!) conditions.push(Prisma.sql`
+        p.location && ST_MakeEnvelope(${west}::float8,${south}::float8,${east}::float8,${north}::float8,4326)`);
     }
     let distance = Prisma.sql`NULL::float8`;
     if (q.lat !== undefined && q.lng !== undefined) {
@@ -129,10 +209,10 @@ export class CatalogDatasource {
     const ratingJoin = bayesian || filterRatings
       ? Prisma.sql`LEFT JOIN place_rating_statistics r ON r.place_id=p.id` : Prisma.empty;
     const rankingJoin = bayesian ? Prisma.sql`
-      CROSS JOIN rating_prior g
+      CROSS JOIN rating_prior prior
       CROSS JOIN LATERAL (SELECT coalesce(${bayesian.scoreSql(
         Prisma.sql`r.rating_sum`, Prisma.sql`r.rating_count`,
-        Prisma.sql`g.rating_sum`, Prisma.sql`g.rating_count`,
+        Prisma.sql`prior.rating_sum`, Prisma.sql`prior.rating_count`,
       )}, 0) AS score, coalesce(r.rating_count, 0) AS count) ranking`
       : Prisma.empty;
     if (filterRatings) conditions.push(Prisma.sql`r.rating_count > 0`);
@@ -142,7 +222,7 @@ export class CatalogDatasource {
     const cursor = decodeCatalogCursor(q);
     if (cursor) {
       if (cursor.rating) {
-        conditions.push(Prisma.sql`g.version = ${cursor.rating.version}
+        conditions.push(Prisma.sql`prior.version = ${cursor.rating.version}
           AND (-ranking.score, -ranking.count, p.id) >
             (-${cursor.value}::numeric, -${cursor.rating.count}::int, ${cursor.id}::uuid)`);
       } else if (q.sort === "id") conditions.push(Prisma.sql`p.id > ${cursor.id}::uuid`);
@@ -160,64 +240,85 @@ export class CatalogDatasource {
           : Prisma.sql`p.updated_at DESC,p.id ASC`;
     const markerFields = Prisma.sql`p.id,p.name,p.name_ar,p.name_en,p.latitude,p.longitude,p.category_id,p.updated_at`;
     const compact = !markers && q.compact === "true" && q.details !== "true";
-    const cardFields = Prisma.sql`p.area,p.vibe,p.status,p.address,p.price_level`;
-    const catalogFields = compact ? cardFields : Prisma.sql`${cardFields},p.description,p.price_min,p.price_max,p.currency,
-      p.featured,p.is_active,p.city,p.district,p.phone,p.website,p.opening_hours,
-      p.last_synced_at,p.last_seen_at,p.created_at`;
-    const pageDetails = markers ? Prisma.empty : Prisma.sql`,${catalogFields},p.cover_image_url`;
+    const cardFields = Prisma.sql`p.area,p.vibe,p.status,p.address,budget.budget_level AS price_level`;
+    const catalogFields = compact ? cardFields : Prisma.sql`${cardFields},p.description,
+      budget.min_per_person::text AS price_min,budget.max_per_person::text AS price_max,
+      coalesce(budget.currency,p.default_currency) AS currency,
+      p.featured,true AS is_active,p.city,p.district,p.phone,p.website,NULL::text AS opening_hours,
+      source.updated_at AS last_synced_at,source.last_seen_at,p.created_at`;
+    const pageDetails = markers ? Prisma.empty : Prisma.sql`,
+      a.name_en AS area,${classifyVibe} AS vibe,p.address,coalesce(p.description,'') AS description,p.featured,
+      g.name_en AS city,a.name_en AS district,p.phone,p.website,p.created_at,
+      CASE WHEN p.operational_status='temporarily_closed' THEN 'temporarily_closed' ELSE 'active' END AS status`;
     const fields = markers ? markerFields : Prisma.sql`${markerFields},
       ${catalogFields},
-      coalesce(nullif(p.cover_image_url,''),image.image_url,'') AS cover_image_url
-      ${compact ? Prisma.empty : Prisma.sql`,p.source,p.source_id,p.source_type,
-        coalesce(nullif(p.cover_image_url,''),image.image_url,'') AS image_url`}`;
-    const coverImage = markers ? Prisma.empty : Prisma.sql`
+      coalesce(image.image_url,'') AS cover_image_url
+      ${compact ? Prisma.empty : Prisma.sql`,coalesce(source.source_id,'manual') AS source,
+        source.external_id AS source_id,source.object_type AS source_type,
+        coalesce(image.image_url,'') AS image_url`}`;
+    const sourceJoin = compact || markers ? Prisma.empty : Prisma.sql`
       LEFT JOIN LATERAL (
-        SELECT pi.image_url FROM place_images pi
-        WHERE pi.place_id=p.id AND nullif(p.cover_image_url,'') IS NULL
-        ORDER BY pi.sort_order,pi.id LIMIT 1
-      ) image ON true`;
+        SELECT source_id,object_type,external_id,last_seen_at,updated_at
+        FROM place_sources WHERE place_id=p.id AND source_status='active'
+        ORDER BY (source_id='overture') DESC,source_id,object_type,external_id LIMIT 1
+      ) source ON true`;
     const details = !markers && q.details === "true" ? Prisma.sql`
       ,coalesce((SELECT jsonb_agg(jsonb_build_object('image_url', i.image_url, 'caption', i.caption)
-        ORDER BY i.sort_order, i.id) FROM place_images i WHERE i.place_id=p.id),'[]'::jsonb) AS place_images
-      ,coalesce((SELECT jsonb_agg(jsonb_build_object('day', h.day, 'opens_at', h.opens_at,
-        'closes_at', h.closes_at, 'is_closed', h.is_closed)) FROM place_hours h WHERE h.place_id=p.id),'[]'::jsonb) AS place_hours
-      ,coalesce((SELECT jsonb_agg(jsonb_build_object('label', pr.label, 'amount', pr.amount,
-        'currency', pr.currency)) FROM place_prices pr WHERE pr.place_id=p.id),'[]'::jsonb) AS place_prices
+        ORDER BY i.image_role, i.sort_order, i.id) FROM (${approvedImages}) i),'[]'::jsonb) AS place_images
+      ,coalesce((SELECT jsonb_agg(jsonb_build_object('day', h.weekday, 'opens_at', i.opens_at,
+        'closes_at', i.closes_at, 'is_closed', h.day_status='closed', 'closes_next_day', i.closes_next_day)
+        ORDER BY h.weekday,i.opens_at,i.id)
+        FROM place_opening_days h LEFT JOIN place_opening_intervals i USING(place_id,weekday)
+        WHERE h.place_id=p.id AND (h.day_status='closed' OR i.id IS NOT NULL)),'[]'::jsonb) AS place_hours
+      ,coalesce((SELECT jsonb_agg(jsonb_build_object('label', pr.label, 'amount', pr.amount::text,
+        'currency', pr.currency, 'pricing_unit', pr.pricing_unit) ORDER BY pr.label,pr.id)
+        FROM place_prices pr WHERE pr.place_id=p.id),'[]'::jsonb) AS place_prices
     ` : Prisma.empty;
-    const rows = await prisma.$queryRaw<
-      any[]
-    >`WITH ${bayesian ? Prisma.sql`rating_prior AS MATERIALIZED (${bayesian.globalStatisticsSql()}),` : Prisma.empty}
+    const rows = await this.db.$queryRaw<CatalogPlaceRow[]>
+    `WITH ${bayesian ? Prisma.sql`rating_prior AS MATERIALIZED (${bayesian.globalStatisticsSql()}),` : Prisma.empty}
       page AS MATERIALIZED (
-        SELECT ${markerFields},p.branch_name,p.brand_id,p.source,p.source_id,p.source_type,
+        SELECT ${markerFields},p.branch_name,b.id AS brand_id,b.name AS brand_name,
+          p.area_id,g.id AS governorate_id,g.country_id,c.default_currency,k.icon_key AS category_icon,k.map_pin_asset_key,
           ${distance} AS distance_km${pageDetails}
           ${bayesian ? Prisma.sql`,ranking.score AS ranking_score, ranking.count AS ranking_count` : Prisma.empty}
-        FROM places p ${ratingJoin} ${rankingJoin}
+        FROM discoverable_places p JOIN areas a ON a.id=p.area_id
+        JOIN governorates g ON g.id=a.governorate_id JOIN countries c ON c.id=g.country_id
+        JOIN place_categories k ON k.id=p.category_id
+        LEFT JOIN brand_markets m ON m.brand_id=p.brand_id AND m.country_id=g.country_id AND m.is_active
+        LEFT JOIN brands b ON b.id=m.brand_id AND b.is_active
+        ${ratingJoin} ${rankingJoin}
         WHERE ${where} ORDER BY ${order} LIMIT ${q.limit + 1} OFFSET ${q.offset}
       ), brand_summaries AS MATERIALIZED (
-        SELECT b.id,b.name,
-          (SELECT count(*)::int FROM places branch
-           WHERE branch.brand_id=b.id AND branch.is_active AND branch.status='active') AS branch_count
-        FROM (SELECT DISTINCT brand_id FROM page WHERE brand_id IS NOT NULL) brands
-        JOIN place_brands b ON b.id=brands.brand_id
+        SELECT p.brand_id,count(*)::int AS branch_count
+        FROM discoverable_places p JOIN areas a ON a.id=p.area_id JOIN governorates g ON g.id=a.governorate_id
+        JOIN brand_markets m ON m.brand_id=p.brand_id AND m.country_id=g.country_id AND m.is_active
+        WHERE ${activeVenue} AND p.brand_id IN (SELECT brand_id FROM page)
+        GROUP BY p.brand_id
       )
       SELECT ${fields},p.id AS branch_id,p.branch_name,p.brand_id,
-      b.name AS brand_name,coalesce(b.branch_count,0) AS branch_count,
-      ${compact ? Prisma.empty : Prisma.sql`p.source || ':' || coalesce(p.source_type,'') AS external_source,p.source_id AS external_place_id,`}
+      p.brand_name,coalesce(b.branch_count,0) AS branch_count,p.area_id,p.governorate_id,p.country_id,p.map_pin_asset_key,
+      ${compact || markers ? Prisma.empty : Prisma.sql`coalesce(source.source_id,'manual') || ':' ||
+        coalesce(source.object_type,'') AS external_source,source.external_id AS external_place_id,`}
       to_char(p.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_updated_at,p.distance_km,
       coalesce((SELECT jsonb_agg(pv.vibe_id ORDER BY pv.vibe_id) FROM place_vibes pv JOIN vibes v ON v.id=pv.vibe_id WHERE pv.place_id=p.id AND v.is_active),'[]'::jsonb) AS vibes,
-      ${compact ? Prisma.sql`NULL::jsonb` : Prisma.sql`(SELECT to_jsonb(c) FROM place_categories c WHERE c.id=p.category_id)`} AS category ${details}
+      p.category_icon,
+      ${compact || markers ? Prisma.sql`NULL::jsonb` : Prisma.sql`(SELECT jsonb_build_object(
+        'id',c.id,'name_en',c.name_en,'name_ar',c.name_ar,'icon',c.icon_key,'map_pin_asset_key',c.map_pin_asset_key,
+        'group_id',c.category_group_id,'sort_order',c.sort_order,'is_active',c.is_active)
+        FROM place_categories c WHERE c.id=p.category_id)`} AS category ${details}
       ${markers ? Prisma.empty : Prisma.sql`,to_jsonb(s) AS rating_row`}
       ${bayesian ? Prisma.sql`,p.ranking_score::text AS cursor_rating_score, p.ranking_count,
         g.version AS ranking_version, g.rating_count > 0 AS rating_ranking_available` : Prisma.empty}
-      FROM page p LEFT JOIN brand_summaries b ON b.id=p.brand_id
+      FROM page p LEFT JOIN brand_summaries b ON b.brand_id=p.brand_id
+      ${markers ? Prisma.empty : Prisma.sql`LEFT JOIN place_budgets budget ON budget.place_id=p.id`}
       ${markers ? Prisma.empty : Prisma.sql`LEFT JOIN place_rating_statistics s ON s.place_id=p.id`}
       ${bayesian ? Prisma.sql`RIGHT JOIN rating_prior g ON true` : Prisma.empty}
-      ${coverImage} ORDER BY ${order}`;
+      ${sourceJoin} ${markers ? Prisma.empty : coverImage} ORDER BY ${order}`;
     if (cursor?.rating && cursor.rating.version !== rows[0]?.ranking_version) {
       throw new ConflictError("Place ratings or prior changed. Restart pagination.");
     }
     // The prior still returns one row when the selected area or filters match nothing.
-    const places = rows.filter((row) => row.id !== null);
+    const places = rows.filter((row): row is CatalogPlaceRow & { id: string } => row.id !== null);
     const hasMore = places.length > q.limit;
     return {
       places: places.slice(0, q.limit).map(({
@@ -229,7 +330,7 @@ export class CatalogDatasource {
         offset: q.offset,
         has_more: hasMore,
         next_offset: hasMore ? q.offset + q.limit : null,
-        next_cursor: hasMore ? encodeCatalogCursor(q, places[q.limit - 1]) : null,
+        next_cursor: hasMore && places[q.limit - 1] ? encodeCatalogCursor(q, places[q.limit - 1]!) : null,
         ...(bayesian && { rating_ranking_available: rows[0]?.rating_ranking_available === true }),
       },
     };
@@ -238,25 +339,28 @@ export class CatalogDatasource {
     const result = await this.list(q, true);
     return { collection: { type: "FeatureCollection", features: result.places.filter((p) => Number.isFinite(p.latitude) && Number.isFinite(p.longitude)).map((p) => ({
       type: "Feature", id: p.id, geometry: { type: "Point", coordinates: [p.longitude, p.latitude] },
-      properties: { place_id: p.id, branch_id: p.id, brand_id: p.brand_id, brand_name: p.brand_name, branch_name: p.branch_name, branch_count: p.branch_count, name: p.name, name_ar: p.name_ar, name_en: p.name_en, category: p.category_id, vibes: p.vibes, icon: p.category?.icon ?? "place" },
+      properties: { place_id: p.id, branch_id: p.id, brand_id: p.brand_id, brand_name: p.brand_name,
+        branch_name: p.branch_name, branch_count: p.branch_count, name: p.name, name_ar: p.name_ar,
+        name_en: p.name_en, category: p.category_id, vibes: p.vibes, icon: p.category_icon,
+        map_pin_asset_key: p.map_pin_asset_key, area_id: p.area_id, governorate_id: p.governorate_id, country_id: p.country_id },
     })) }, pagination: result.pagination };
   }
-  categories() {
-    return prisma.place_categories.findMany({
-      where: { is_active: true },
+  async categories() {
+    const rows = await this.db.place_categories.findMany({
+      where: { is_active: true, category_groups_ref: { is_active: true } },
       orderBy: [{ sort_order: "asc" }, { id: "asc" }],
     });
+    return rows.map(({ icon_key, category_group_id, ...row }) => ({ ...row, icon: icon_key, group_id: category_group_id }));
   }
-  vibes() {
-    return prisma.vibes.findMany({
+  async vibes() {
+    const rows = await this.db.vibes.findMany({
       where: { is_active: true },
       orderBy: [{ sort_order: "asc" }, { id: "asc" }],
     });
+    return rows.map(({ icon_key, ...row }) => ({ ...row, icon: icon_key ?? "" }));
   }
   async version() {
-    const [row] = await prisma.$queryRaw<
-      { version: Date | null }[]
-    >`SELECT greatest((SELECT max(updated_at) FROM places),(SELECT max(updated_at) FROM place_categories),(SELECT max(updated_at) FROM vibes),(SELECT max(updated_at) FROM place_brands),(SELECT max(updated_at) FROM place_rating_statistics)) AS version`;
-    return row?.version?.toISOString() ?? "empty";
+    const state = await this.db.catalog_state.findUniqueOrThrow({ where: { catalog_key: "places" } });
+    return { version: `${state.generation_id}:${state.revision}`, generation: state.generation_id, revision: state.revision.toString() };
   }
 }

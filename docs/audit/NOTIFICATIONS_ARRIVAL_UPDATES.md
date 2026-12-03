@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Notifications app-bar action, loading bars and scheduled arrivals — 2026-11-15
 
 The requested implementation was already present in the working tree when this verification pass began. It was checked against the current source without overwriting concurrent places-ingestion work.

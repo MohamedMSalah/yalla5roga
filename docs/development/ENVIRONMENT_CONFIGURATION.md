@@ -1,10 +1,12 @@
 # Environment configuration
 
+> **V2 status.** Operational profile changes belong to the V2 application cutover. Both recorded application profiles still pointed to the retired database at that cutover checkpoint. Configure isolated PostgreSQL/PostGIS for development and tests. Switch the production connection only with the compatible release. See the [application cutover](../database-v2/application-impact-report.md).
+
 The root `.env.example` is a public, credential-free template with the same variable names as both private profiles. Copy it to the required profile only when creating a new setup; never overwrite an existing populated profile. Supply existing service credentials securely and set the mode-specific values described below. Only `.env.example` is exempt from Git ignore; the real profiles and private backups remain ignored.
 
-Updated 2026-11-23. Exactly two primary profiles live at the repository root: ignored `.env.device` and `.env.production`. They have identical variable names and deliberately share existing Neon, Firebase, R2, WhatsApp and monitoring settings. No additional cloud services are required. R2 and WhatsApp sender credentials remain empty because none were available in the local profiles.
+The ignored profiles `.env.device` and `.env.production` supply runtime configuration. At retirement both referenced the old database. Configure development with disposable PostgreSQL/PostGIS and test credentials. A compatible release must target the verified V2 Neon database using an approved runtime role. Keep migration credentials separate.
 
-`SHARED_PRODUCTION_SERVICES=true` explicitly permits credential reuse. The local launcher warns about live resources. Local API actions can change real accounts, application data and media or enqueue real messages. Firebase client telemetry also targets the shared project. Use development only with that risk understood. Local startup disables automatic voting closure, outing completion, notification dispatch, media cleanup and account deletion jobs; the read-only catalog listener remains enabled. User-requested API mutations retain their existing behavior. A deployed production process runs its normal workers. Startup and APK scripts never run migrations, imports or cleanup commands. Device Prisma writes are blocked while sharing services; migration deployment is a separately authorized operation.
+The legacy launcher still recognizes `SHARED_PRODUCTION_SERVICES`. Avoid that mode for V2 development. Start the backend and workers under the V2 staging gates. Keep migration, import and cleanup separate from runtime startup.
 
 Device uses `NODE_ENV=development`, `APP_ENV=development`, `HOST=0.0.0.0`, `PORT=3000` and the current LAN origin `http://192.168.1.6:3000`. Update the origin when the workstation's LAN address changes. Production uses `NODE_ENV=production`, `APP_ENV=production`, `DEPLOYMENT_ENV=production`; its `API_BASE_URL`, ingress `TRUST_PROXY` and `CORS_ORIGINS` remain empty until deployment. Public API and CORS origins must use HTTPS. Production honors host-injected settings before its file; device uses its own file instead of inherited application settings.
 
@@ -25,7 +27,7 @@ Both release flavors use the existing Gradle release signing configuration: igno
 
 Successful builds report each output under `flutter/build/app/outputs/flutter-apk/`: `app-<flavor>-armeabi-v7a-release.apk`, `app-<flavor>-arm64-v8a-release.apk`, `app-<flavor>-x86_64-release.apk`. Device and production filenames are independent. Existing APKs from earlier builds are not evidence of these new builds.
 
-`pnpm check:environments` performs offline profile parity, shared settings, current LAN, Firebase native registration, client filtering and production URL rejection checks, and reports missing service/signing configuration. It does not contact cloud services, start a server or build an APK. Tests continue to require their isolated loopback test database. For authorized operational commands use `pnpm project device|production tsx|prisma <arguments>`; never run data-changing audit scripts against live resources merely to validate configuration.
+`pnpm check:environments` performs offline profile parity, shared settings, current LAN, Firebase native registration, client filtering and production URL rejection checks, and reports missing service/signing configuration. It does not contact cloud services, start a server or build an APK. Tests continue to require their isolated loopback test database. Review legacy wrappers before use. Follow the [V2 release checks](../database-v2/verification-report.md) for deployed database verification.
 
 ## Client-safe variables
 
@@ -55,7 +57,7 @@ Blank entries use a source default or disable an optional service. Configure sec
 | Service | Variables and defaults |
 | --- | --- |
 | Application | `HOST` defaults to `0.0.0.0`. `PORT` defaults to `3000` and accepts a platform-injected port. `NODE_ENV`, `YALLA_ENVIRONMENT` are set by launchers. `DEPLOYMENT_ENV` is `production` or `staging` for hosted startup. |
-| Database | `DATABASE_URL` required. `DIRECT_URL` optional direct migration URL, recommended for Neon. Production requires `EXPECTED_DATABASE_HOST` (direct hostname without `-pooler`) and `EXPECTED_DATABASE_NAME`. Prisma uses a direct session with default `connection_limit=5`, `connect_timeout=10` and `pool_timeout=10`. The catalog listener uses one separate direct connection. Keep `sslmode=verify-full` for hosted drivers where supported. `YALLA_TEST_DATABASE_URL` is device/test-only. |
+| Database | `DATABASE_URL` required. `DIRECT_URL` optional direct migration URL, recommended for Neon. Production requires `EXPECTED_DATABASE_HOST` (direct hostname without `-pooler`) and `EXPECTED_DATABASE_NAME=yalla5roga_database_v2` at cutover. Prisma uses a direct session with default `connection_limit=5`, `connect_timeout=10` and `pool_timeout=10`. The catalog listener uses one separate direct connection. Keep `sslmode=verify-full` for hosted drivers where supported. `YALLA_TEST_DATABASE_URL` is device/test-only. |
 | Firebase Admin and exchange | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, and backend `FIREBASE_API_KEY` are required for hosted startup and authenticated device testing. Hosted startup requires `EXPECTED_FIREBASE_PROJECT_ID`. Development has no ambient service-account discovery. Use a quoted multiline PEM or escaped `\n`; the Admin loader normalizes escaped newlines. Production refuses `FIREBASE_AUTH_EMULATOR_HOST` and a conflicting `GOOGLE_CLOUD_PROJECT`. |
 | Notifications | `NOTIFICATION_WORKER_INTERVAL_MS` defaults to 5000, `NOTIFICATION_WORKER_BATCH_SIZE` to 20, `NOTIFICATION_MAX_ATTEMPTS` to 5. FCM uses Firebase Admin. |
 | Private storage | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` are required in hosted production. Also set `EXPECTED_R2_ACCOUNT_ID` and `EXPECTED_R2_PRIVATE_BUCKET`. Set `R2_ENDPOINT` only to override the account's S3 endpoint. `R2_JURISDICTION` allows a jurisdiction such as `eu` or `fedramp`. Without R2 credentials, device storage falls back to the existing in-memory mock; persistent cloud media is unavailable until real R2 credentials are supplied to both profiles. `MEDIA_MOCK_BASE_URL` defaults to `http://localhost:3000`. |
@@ -72,7 +74,7 @@ Blank entries use a source default or disable an optional service. Configure sec
 
 Use literal assignments such as `R2_SECRET_ACCESS_KEY=`, `CORS_ORIGINS=https://app.example.org` or `GEOCODING_PROVIDER=pelias`. Keep signing in ignored `flutter/android/key.properties` and the keystore outside the checkout where practical. Retain native Firebase configuration files. The flavor overrides are `flutter/android/app/src/device/google-services.json` and `flutter/android/app/src/production/google-services.json`. Match iOS using the appropriate scheme and plist.
 
-If local startup reports `DATABASE_URL`, restore the existing shared connection setting; do not create a new database or run migrations automatically. An invalid or missing Admin key leaves local auth unavailable. For hosted startup, populate the reported key or group and restart. A configured bucket that fails the private S3 health probe keeps hosted readiness at 503. A bucket probe verifies access to the bucket, and live reads, writes and public-access policies require their own checks.
+If local startup reports `DATABASE_URL`, verify the disposable local target and developer profile before retrying. An invalid or missing Admin key leaves local auth unavailable. For hosted startup, populate the reported key or group and restart. A configured bucket that fails the private S3 health probe keeps hosted readiness at 503. A bucket probe verifies access to the bucket, and live reads, writes and public-access policies require their own checks.
 
 The [service setup guide](../SERVICE_SETUP_GUIDE.md) maps existing and missing credentials to provider dashboards. The [deployment runbook](PRODUCTION_DEPLOYMENT.md) covers backup, rehearsal, ingress and rollback.
 
@@ -83,6 +85,10 @@ Set `PLACE_REVIEW_MODERATOR_UIDS` on the backend to authorize specific Firebase 
 ### Smart Meetup discovery limits
 
 The backend reads `SMART_MEETUP_BATCH_SIZE` and `SMART_MEETUP_MAX_RESULTS` for discovery. Their defaults and hard ceilings are 10 and 50. Positive integer values can lower either limit. These controls belong in the backend profile.
+
+V2 derives city discovery from the country, governorate and area hierarchy. The initial catalog includes Cairo, Giza and Alexandria. Before using the filter endpoints, port them to V2 identifiers and verify containment, boundary attribution and filter results on a disposable database.
+
+Keep both routing origins and their controls in the backend environment. The mobile app uses the authenticated API for routing and replay. Candidate page size, the matrix pair budget, routing timeouts and expansion limits govern server work. They add no user-facing travel time or distance filter.
 
 ### Smart Meetup location request limits
 

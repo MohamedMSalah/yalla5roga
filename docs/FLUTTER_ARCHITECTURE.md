@@ -1,5 +1,7 @@
 # Yalla 5roga — Flutter Architecture
 
+> **V2 status.** Flutter consumes versioned API payloads. The V2 port must update DTOs and providers, reconcile area and governorate IDs, invalidate server-derived SQLite entries and reconcile offline chat work. Existing client details below describe pre-V2 code. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
+
 | Metadata | Value |
 |----------|-------|
 | Last verified | 2026-11-08 (API request optimization: diagnostics, dedupe, selective outings hydrate) |
@@ -459,8 +461,7 @@ Discover/map polish (2026-11-15): the carousel base height is reduced from 222dp
 
 ## Multi-branch places — 2026-11-15
 
-Places remain physical branches with stable UUIDs and existing outing/vote, taxonomy, hours, image and price relations. Nullable place_brands association and bilingual aliases identify shared brands. Explicit brand evidence and conservative address/distance matching prevent name-only physical merges; ambiguous matches are logged. Independent places remain supported. Existing source/type/source_id fields provide namespaced external identity, with an additional SQL uniqueness index.
-
+V2 catalog rules and provenance are maintained in the [database architecture](DATABASE_ARCHITECTURE.md). Preserve place identity and provider attribution within V2. Historical place IDs need cache invalidation when the catalog generation changes.
 GET /api/places accepts brand_id; GET /api/place-brands/:id and /:id/branches expose metadata and paginated physical branches. Nearby and detail DTOs carry brand/branch metadata. Flutter reuses catalog Provider/repository/cache queries for explicit branch selection; map pins and outing payloads retain physical IDs and coordinates. No category/vibe defaults are inherited. Existing manual import operation is retained; no weekly scheduler is restored.
 
 Verification: ten requested scenarios passed through served Swagger/HTTP against local PostgreSQL/WASM, migration applied twice, 15 catalog logic tests passed, TypeScript and Prisma validation passed. Targeted Dart analysis has no errors/warnings and three existing style infos. Flutter runtime, themes/locales/sizes/input states and device/realtime behavior were not exercised. See audit/PLACE_BRANCHES_OPENAPI_RESULTS.json and audit/PLACE_BRANCHES_MIGRATION_DEPLOYMENT.json for deployment status.
@@ -525,6 +526,8 @@ Home and Settings compose `core/widgets/app_page_background.dart` around their s
 Group Smart Meetup and Quick Meetup share a preference sheet and search button. The filter-options provider supplies the active governorates and bilingual chip labels. The search button requires an active selection. Catalog results open independently of route readiness, and personal route previews use the existing starting-point and transportation flows.
 
 The discovery map requests road batches once per active search batch. The road replay advances several participant fronts in parallel and coalesces each update into one MapLibre GeoJSON source write. Style layers distinguish explored, active and shared segments and leading points. Origin markers, catalog pins, recent pin highlights and the selected route retain their own layers. The timer uses a 110 ms interval, and the map may skip intermediate frames while a native update is pending. Results reveal independently. Cancellation, account or input changes, route deactivation and Reduce Motion clear pending road work. Stage labels come from the durable search status and authorized Socket.IO hints.
+
+The adapter uses the current search input version for recovery, exact venue validation and personal routes. Older servers can supply the batch version alone. During continuation, existing markers and the selected venue remain available. Travel labels can show unavailable estimates while the venue remains selectable.
 
 Planning and results providers lease Smart Meetup subscriptions through the existing `OutingChatSocketClient`. The visible foreground route owns the lease. Acknowledged joins and reconnects reconcile through REST. Providers debounce versioned hints and reject earlier responses by session version and calculation attempt. Result invalidation disables handoff immediately and displays the existing stale banner. Session expiry, access revocation and account changes clear protected state and release the room.
 

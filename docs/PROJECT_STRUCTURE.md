@@ -1,5 +1,7 @@
 # Yalla 5roga — Project Structure Map
 
+> **V2 status.** Start V2 work in the Prisma schema and its baseline SQL under `backend/prisma/`. Deployment, seeds, recovery and data verification tools live under `database/`. The fully normalized model and application cutover are indexed below. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
+
 | Metadata | Value |
 |----------|-------|
 | Last verified | 2026-11-15 (Phase 7/8 static structure and reference audit) |
@@ -18,6 +20,7 @@ yalla5roga/
   .codex/                   # Codex MCP & hooks configuration
   .cursor/rules/            # One reference to root AGENTS.md; tool skills/hooks retained
   .vscode/                  # Workspace launch configurations
+  database/                 # V2 SQL, deployment and recovery tooling
   scripts/                  # Dev helpers (e.g. physical Android)
   flutter/                  # Mobile app
   backend/                  # Express API + Prisma
@@ -50,7 +53,8 @@ yalla5roga/
 | `USER_SCENARIOS.md` | User journeys + QA matrix |
 | `FLUTTER_ARCHITECTURE.md` | Flutter patterns |
 | `BACKEND_ARCHITECTURE.md` | Express patterns |
-| `DATABASE_ARCHITECTURE.md` | Schema |
+| `DATABASE_ARCHITECTURE.md` | V2 schema authority and links |
+| `database-v2/` | ERD, dictionary, foreign keys, recovery and application cutover |
 | `API_CONTRACTS.md` | Endpoints |
 | `BUSINESS_LOGIC.md` | Rules vs implementation |
 | `AUTHENTICATION_AND_AUTHORIZATION.md` | AuthN/Z |
@@ -229,7 +233,6 @@ Outing feature verification uses `backend/scripts/backend-full-integration.ts`. 
 - `backend/src/usecases/auth/password-recovery.usecase.ts`: recovery orchestration.
 - `backend/src/repositories/auth/password-recovery.repository.ts`: Prisma grants, rate limits and transactional password replacement.
 - `backend/src/routes/auth/index.ts`, auth controller/validator: HTTP/OpenAPI contracts.
-- `backend/prisma/migrations/20261111180000_password_recovery/migration.sql`: additive security-state tables.
 - `backend/tests/password-recovery.api.test.ts`: real HTTP/OpenAPI checks with disposable PostgreSQL schema and controlled Firebase boundary.
 - `docs/audit/PASSWORD_RECOVERY_REPORT.md`: file list, verification and deployment/authentication limitations.
 
@@ -268,7 +271,6 @@ Outing feature verification uses `backend/scripts/backend-full-integration.ts`. 
 - `flutter/lib/core/widgets/place_card.dart`: existing image card plus inline selectable/progress variant.
 - `flutter/lib/features/outings/presentation/widgets/{outing_overview,outing_location_section}.dart`: extracted detail sections; existing RSVP, GPS, voting and management widgets retain feature responsibilities.
 - Existing create step/provider files now place deadlines in Information and expose review edit links/removable selections.
-- `backend/prisma/migrations/20261113180000_multi_location_ballots/migration.sql`: row-preserving vote PK expansion.
 - `backend/scripts/phase3-openapi-{contracts,verification}.ts`: Swagger/HTTP checks; verification uses disposable schemas only.
 - `backend/scripts/phase3-database-{backup,readback}.ts`: private logical backup, rollback-only restore/migration rehearsal and read-only postdeployment checks.
 - `docs/audit/PHASE_3_*.{md,json}`: implementation, API, backup and deployment evidence. Private backup rows remain ignored under `backend/.database-backups/`.
@@ -279,7 +281,6 @@ Outing feature verification uses `backend/scripts/backend-full-integration.ts`. 
 - `flutter/lib/core/widgets/{map_controls,vibe_picker}.dart`: shared map search, markers, preview/selection cards, current-location and vibe controls. Outing's old VibePicker path remains a compatibility export.
 - `flutter/lib/features/discover/presentation/widgets/{discover_map_panel,discover_results}.dart`: feature map and result composition; DiscoverPage retains discovery actions, filters and nearby state.
 - `flutter/lib/features/outings/presentation/pages/special_event_page.dart` and `widgets/special_event_fields.dart`: dedicated event entry and occasion/audience controls over the shared creation wizard.
-- `backend/prisma/migrations/20261114000000_special_event_occasions/migration.sql`: additive occasion enum and optional-group special-event constraint.
 - `backend/scripts/phase4-openapi-verification.ts`: served Swagger/OpenAPI HTTP verification in an automatically removed disposable schema.
 - `docs/audit/PHASE_4_UI_UX.md` and `PHASE_4_OPENAPI_RESULTS.json`: implementation and verification evidence.
 
@@ -290,7 +291,6 @@ Outing feature verification uses `backend/scripts/backend-full-integration.ts`. 
 - flutter/lib/features/outings/presentation/widgets/voting_deadline_selector.dart: feature-local Hours/Days selector.
 - Existing CreateOutingProvider, create/review widgets, Outing entity/datasource and post-create EventPage: state, request-time timestamp and canonical confirmation.
 - backend/src/services/outings/voting-deadline.ts: shared create deadline validation/resolution.
-- backend/prisma/migrations/20261114010000_voting_deadline_durations/migration.sql: existing field/check range expansion.
 - backend/scripts/voting-deadline-{openapi-verification,database}.ts: disposable-schema HTTP coverage and backed-up scoped deployment.
 - flutter/test/voting_deadline_test.dart: focused policy/provider/request tests; no widget tests.
 - docs/audit/VOTING_DEADLINE_*.{md,json}: implementation, API and deployment evidence.
@@ -342,7 +342,6 @@ Outing feature verification uses `backend/scripts/backend-full-integration.ts`. 
 - `flutter/lib/features/notifications/data/services/{notification_action_dispatcher,notification_background_runtime}.dart`: account-bound action drafts/retry and background bootstrap; existing local/FCM services handle native display.
 - `flutter/lib/features/notifications/domain/repositories/notification_preferences_repository.dart`: narrow preference interface implemented by the existing notification repository.
 - Existing chat page/provider/message list/bubble handle exact-message focus, while existing DI/AppSync/notification Provider connect resume and account boundaries.
-- `backend/prisma/migrations/20261114030000_android_system_notifications/migration.sql`: additive JSON fields, token capability and event enum values; deployed to the application schema by the subsequent owner-authorized release task.
 - `backend/scripts/android-push-openapi-verification.ts` and `docs/audit/ANDROID_PUSH_OPENAPI_RESULTS.json`: served OpenAPI/HTTP fixtures in an automatically removed disposable Neon schema, with controlled Firebase/FCM network boundaries.
 - `docs/audit/ANDROID_SYSTEM_PUSH.md`: complete task inventory, verification and Android manual checklist.
 
@@ -357,7 +356,6 @@ Notification rollout compatibility: the existing token registration accepts noti
 
 ## Places management files — 2026-11-14
 
-- `backend/prisma/migrations/20261114040000_places_catalog_sync/migration.sql`: additive catalog/lifecycle/taxonomy/run schema and bilingual definitions.
 - `backend/src/{controllers,datasources,repositories,usecases}/places/catalog.*.ts`, `validators/places/catalog.validator.ts`, existing place CRUD and `routes/places/place.catalog.routes.ts`: one extended catalog API.
 - `backend/src/services/places/{taxonomy,osm,places-sync,place-selection,catalog-notifications}.ts`: source rules, import/lease, selection checks and cross-process invalidations.
 - `backend/src/config/places-openapi.ts`, `backend/src/cli/places-sync.ts`: Swagger augmentation and deployable/manual worker.
@@ -438,8 +436,7 @@ The dated feature entries above preserve historical context; they are not eviden
 
 ## Multi-branch places — 2026-11-15
 
-Places remain physical branches with stable UUIDs and existing outing/vote, taxonomy, hours, image and price relations. Nullable place_brands association and bilingual aliases identify shared brands. Explicit brand evidence and conservative address/distance matching prevent name-only physical merges; ambiguous matches are logged. Independent places remain supported. Existing source/type/source_id fields provide namespaced external identity, with an additional SQL uniqueness index.
-
+V2 catalog rules and provenance are maintained in the [database architecture](DATABASE_ARCHITECTURE.md). Preserve place identity and provider attribution within V2. Historical place IDs need cache invalidation when the catalog generation changes.
 GET /api/places accepts brand_id; GET /api/place-brands/:id and /:id/branches expose metadata and paginated physical branches. Nearby and detail DTOs carry brand/branch metadata. Flutter reuses catalog Provider/repository/cache queries for explicit branch selection; map pins and outing payloads retain physical IDs and coordinates. No category/vibe defaults are inherited. Existing manual import operation is retained; no weekly scheduler is restored.
 
 Verification: ten requested scenarios passed through served Swagger/HTTP against local PostgreSQL/WASM, migration applied twice, 15 catalog logic tests passed, TypeScript and Prisma validation passed. Targeted Dart analysis has no errors/warnings and three existing style infos. Flutter runtime, themes/locales/sizes/input states and device/realtime behavior were not exercised. See audit/PLACE_BRANCHES_OPENAPI_RESULTS.json and audit/PLACE_BRANCHES_MIGRATION_DEPLOYMENT.json for deployment status.
@@ -447,7 +444,6 @@ Verification: ten requested scenarios passed through served Swagger/HTTP against
 
 ## Location voting tie resolution — 2026-11-15
 
-- `backend/prisma/migrations/20261115010000_location_voting_rounds/migration.sql`: additive rounds, eligibility, backfill, guards and initial-round triggers.
 - Existing voting route/controller/usecase/datasource, vote-resolution service, deadline worker, realtime publisher and notification producers contain the backend integration.
 - `backend/scripts/location-tie-openapi-verification.ts`, `deploy-location-tie.ts`: disposable local served HTTP verification and exact-target Neon backup/rehearsal/deployment.
 - `flutter/lib/features/outings/presentation/widgets/{voting_place_list,tie_results_section,revote_bottom_sheet,dice_roll_animation}.dart`: focused existing-widget composition. Existing OutingVoteWidget, OutingLocationSection, Provider/repository/datasource and PlaceVote carry integration.
@@ -494,11 +490,11 @@ Group Smart Meetup lives under `flutter/lib/features/smart_meetup/` and the back
 
 Incremental discovery is implemented in `backend/src/usecases/meetups/meetup-discovery.usecases.ts` and `backend/src/repositories/meetups/meetup-discovery.repository.ts`. Its served Swagger and Socket.IO acceptance checks are in `backend/tests/meetup-incremental-swagger.test.ts`.
 
-Quick Meetup extends those same folders with the standalone participant repository, use cases, validators and map-led Flutter page. Its temporary participant schema is in `backend/prisma/migrations/20261126000400_standalone_meetups/`.
+Quick Meetup extends those same folders with the standalone participant repository, use cases, validators and map-led Flutter page. V2 stores both registered and manual participants in `meetup_participants`.
 
-Meetup preference schema and category links live in migration `20261127000000_meetup_preferences`. The backend's `services/meetups` folder contains catalog filtering, evidence resolution and ranking. The `smart_meetup` Flutter feature shares one preferences sheet and summary across Group and Quick Meetup.
+V2 preference and category links are listed in the [V2 data dictionary](database-v2/data-dictionary.md). The backend's `services/meetups` folder contains catalog filtering, evidence resolution and ranking. The `smart_meetup` Flutter feature shares one preferences sheet and summary across Group and Quick Meetup.
 
-Result storage lives in migration `20261127000100_meetup_results`. Result use cases and the privacy serializer live in the corresponding backend `meetups` folders. The same Flutter feature holds the result models, provider and screen. `backend/tests/meetup-results.test.ts` verifies the served contracts against a disposable database.
+V2 result storage uses scoped calculations, recommendations, estimates and discovery results. Result use cases and the privacy serializer live in the corresponding backend `meetups` folders. The same Flutter feature holds the result models, provider and screen. `backend/tests/meetup-results.test.ts` verifies the served contracts against a disposable database.
 
 ## Temporary starting-location inputs
 

@@ -34,17 +34,12 @@ export async function assertCanUploadPurpose(input: {
       // Without an entity the asset is an unattached private upload: attach
       // permission is enforced when a group create/update persists the ref.
       if (!entityId) return;
-      const membership = await prisma.group_members.findUnique({
-        where: { group_id_user_id: { group_id: entityId, user_id: uid } },
-        select: { role: true },
+      const group = await prisma.groups.findUnique({
+        where: { id: entityId },
+        select: { owner_id: true },
       });
-      if (!membership) {
-        if (!(await prisma.groups.findUnique({ where: { id: entityId }, select: { id: true } }))) {
-          throw new NotFoundError("Group");
-        }
-        throw new ForbiddenError("Only the group owner can upload group media");
-      }
-      if (membership.role !== "owner") {
+      if (!group) throw new NotFoundError("Group");
+      if (group.owner_id !== uid) {
         throw new ForbiddenError("Only the group owner can upload group media");
       }
       return;
@@ -73,10 +68,6 @@ export async function assertCanUploadPurpose(input: {
         throw new ForbiddenError("Place media requires a curator account");
       }
       return;
-    default: {
-      const exhaustive: never = purpose;
-      throw new ForbiddenError(`Unsupported media purpose ${String(exhaustive)}`);
-    }
   }
 }
 
@@ -84,11 +75,28 @@ export async function canViewMedia(
   asset: MediaAsset,
   uid: string | null,
 ): Promise<boolean> {
-  if (asset.owner_id === uid) return true;
-  if (asset.visibility === "public") return asset.purpose === "place" && uid !== null;
   if (!uid) return false;
+  if (asset.owner_id === uid) return true;
+  if (asset.visibility === "public" && asset.purpose === "place") {
+    const [row] = await prisma.$queryRaw<{ allowed: boolean }[]>`
+      SELECT EXISTS (
+        SELECT FROM media_provenance r
+        WHERE r.media_asset_id=${asset.id}::uuid AND r.rights_status='approved' AND r.availability_status='available'
+          AND (EXISTS (
+            SELECT FROM place_images i JOIN discoverable_places p ON p.id=i.place_id
+            WHERE i.media_asset_id=r.media_asset_id AND i.identity_status='verified' AND i.publication_status='published'
+          ) OR EXISTS (
+            SELECT FROM brand_assets a JOIN brands b ON b.id=a.brand_id
+            JOIN brand_markets bm ON bm.brand_id=b.id
+            JOIN countries c ON c.id=bm.country_id
+            WHERE a.media_asset_id=r.media_asset_id AND a.is_active AND a.identity_status='verified'
+              AND b.is_active AND bm.is_active AND c.is_active AND (a.country_id IS NULL OR a.country_id=c.id)
+          ))
+      ) AS allowed`;
+    return row?.allowed ?? false;
+  }
 
-  if (asset.purpose === "profile") return asset.user_id === asset.owner_id;
+  if (asset.purpose === "profile") return asset.user_id !== null && asset.user_id === asset.owner_id;
 
   if (asset.group_id) {
     const membership = await prisma.group_members.findUnique({

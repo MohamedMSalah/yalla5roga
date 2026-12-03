@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # No response RSVP and live voting countdown
 
 Implemented 2026-11-14 (Africa/Cairo), preserving unrelated in-progress work.

@@ -18,8 +18,8 @@ import {
  *     tags: [Places]
  *     summary: List nearby places
  *     description: >
- *       Bounding-box search followed by haversine distance. Only places with
- *       `is_active = true` and coordinates are returned, closest first.
+ *       Bounding-box search followed by haversine distance over V2 discoverable
+ *       venues. The default order is closest first.
  *     operationId: listNearbyPlaces
  *     security: []
  *     parameters:
@@ -111,7 +111,7 @@ import {
  *   get:
  *     tags: [Places]
  *     summary: Get a place
- *     description: Returns a single place by UUID. Public.
+ *     description: Returns a discoverable venue by UUID with approved media, hours and price details. Public.
  *     operationId: getPlace
  *     security: []
  *     parameters:

@@ -1,40 +1,83 @@
-import type { meetup_discovery_batches, meetup_discovery_status, Prisma } from "@prisma/client";
+import type { meetup_discovery_batches as BatchRow, meetup_discovery_searches as SearchRow, Prisma } from "@prisma/client";
 import type { DiscoveryStage } from "../../types/meetups/meetup-discovery.js";
+import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
+import { meetupPreferencesBody } from "../../validators/meetups/meetup-preferences.validator.js";
+
+export type DiscoverySearch = SearchRow;
+export type DiscoveryBatch = BatchRow & { place_ids: string[] };
+type BatchSelection = BatchRow & { meetup_discovery_results_via_search_id_batch_id: Array<{ place_id: string }> };
+
+const batchResults = {
+  meetup_discovery_results_via_search_id_batch_id: { select: { place_id: true }, orderBy: { position: "asc" } },
+} satisfies Prisma.meetup_discovery_batchesInclude;
+
+export function projectDiscoveryBatch({ meetup_discovery_results_via_search_id_batch_id: rows, ...batch }: BatchSelection): DiscoveryBatch {
+  return { ...batch, place_ids: rows.map(row => row.place_id) };
+}
+
+export function discoveryConfiguration(search: DiscoverySearch) {
+  const value = search.configuration_snapshot;
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { command: null, preferences: null };
+  }
+  const result = meetupPreferencesBody.safeParse(value.preferences);
+  return { command: typeof value.command === "string" ? value.command : null,
+    preferences: result.success ? result.data : null };
+}
+
+export function saveDiscoveryConfiguration(command: string, preferences: MeetupPreferences): Prisma.InputJsonObject {
+  return { command, preferences: {
+    ...preferences, plannedMeetupAt: preferences.plannedMeetupAt?.toISOString() ?? null,
+  } };
+}
 
 export class MeetupDiscoveryRepository {
   current(tx: Prisma.TransactionClient, meetup_session_id: string, requester_id: string) {
     return tx.meetup_discovery_searches.findFirst({
-      where: { meetup_session_id, requester_id, superseded_at: null },
+      where: { meetup_session_id, requester_id, status: { not: "superseded" } }, orderBy: { created_at: "desc" },
     });
   }
 
-  latest(tx: Prisma.TransactionClient, search_id: string) {
-    return tx.meetup_discovery_batches.findFirst({ where: { search_id }, orderBy: { sequence: "desc" } });
+  async latest(tx: Prisma.TransactionClient, search_id: string) {
+    const row = await tx.meetup_discovery_batches.findFirst({
+      where: { search_id }, orderBy: { sequence: "desc" }, include: batchResults,
+    });
+    return row && projectDiscoveryBatch(row);
+  }
+
+  async batches(tx: Prisma.TransactionClient, where: Prisma.meetup_discovery_batchesWhereInput) {
+    const rows = await tx.meetup_discovery_batches.findMany({
+      where, orderBy: { sequence: "asc" }, include: { ...batchResults, meetup_calculations_ref: true },
+    });
+    return rows.map(({ meetup_calculations_ref: calculation, ...row }) => ({ batch: projectDiscoveryBatch(row), calculation }));
+  }
+
+  async count(tx: Prisma.TransactionClient, searchId: string) {
+    return tx.meetup_discovery_results.count({ where: { search_id: searchId } });
   }
 
   async supersedeForPreferences(tx: Prisma.TransactionClient, meetup_session_id: string) {
-    const where = { meetup_session_id, superseded_at: null };
+    const where = { meetup_session_id, status: { notIn: ["superseded", "expired"] } } satisfies Prisma.meetup_discovery_searchesWhereInput;
     const now = new Date();
     await tx.meetup_discovery_batches.updateMany({
-      where: { search: where, status: "RUNNING" },
-      data: { status: "CANCELLED", stage: "search_cancelled", finished_at: now },
+      where: { meetup_discovery_searches_ref: { meetup_session_id }, status: { in: ["queued", "running"] } },
+      data: { status: "cancelled", stage: "search_cancelled", finished_at: now, lease_token: null, lease_expires_at: null },
     });
-    await tx.meetup_discovery_searches.updateMany({
-      where, data: { status: "SUPERSEDED", superseded_at: now },
-    });
+    await tx.meetup_discovery_searches.updateMany({ where, data: { status: "superseded" } });
   }
 
-  async finish(tx: Prisma.TransactionClient, batch: meetup_discovery_batches, status: meetup_discovery_status,
+  async finish(tx: Prisma.TransactionClient, batch: DiscoveryBatch, status: BatchRow["status"],
     stage: DiscoveryStage, data: Prisma.meetup_discovery_batchesUncheckedUpdateInput = {}) {
-    return tx.meetup_discovery_batches.update({ where: { id: batch.id }, data: {
-      ...data, status, stage, finished_at: new Date(),
-    } });
+    return projectDiscoveryBatch(await tx.meetup_discovery_batches.update({ where: { id: batch.id }, data: {
+      ...data, status, stage, finished_at: new Date(), lease_token: null, lease_expires_at: null,
+    }, include: batchResults }));
   }
 
-  async discover(tx: Prisma.TransactionClient, search_id: string, priorCount: number, placeIds: string[]) {
-    if (!placeIds.length) return;
-    await tx.meetup_discovery_places.createMany({ data: placeIds.map((place_id, index) => ({
-      search_id, place_id, position: priorCount + index + 1,
+  async discover(tx: Prisma.TransactionClient, search_id: string, batch_id: string, priorCount: number,
+    recommendations: ReadonlyArray<{ id: string; place_id: string }>) {
+    if (!recommendations.length) return;
+    await tx.meetup_discovery_results.createMany({ data: recommendations.map(({ id, place_id }, index) => ({
+      search_id, batch_id, place_id, recommendation_id: id, position: priorCount + index + 1,
     })) });
   }
 }

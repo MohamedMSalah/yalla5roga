@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../../DATABASE_ARCHITECTURE.md) for current work.
+
 # Database schema audit
 
 Live catalog captured 2026-11-10T13:44:28.060Z. The table and column decisions describe the final deployed schema. The reference appendix records the removed fields.

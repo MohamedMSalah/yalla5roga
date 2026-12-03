@@ -41,13 +41,14 @@ const unregister = new UnregisterFcmTokenUseCase();
  *                 maxLength: 512
  *               platform:
  *                 type: string
- *                 maxLength: 20
+ *                 enum: [android, ios, web]
+ *                 default: android
  *                 nullable: true
  *               notificationVersion:
  *                 type: integer
  *                 enum: [1, 2]
  *                 default: 1
- *                 description: "2 advertises the Android data-only action renderer; omitted/1 keeps legacy visible push delivery."
+ *                 description: "2 advertises the data-only Android action renderer. Omitted/1 keeps legacy visible push delivery."
  *     responses:
  *       "201":
  *         description: Token registered

@@ -9,7 +9,7 @@ export async function persistGroupInvitation(
   invitation: group_invitations,
 ) {
   if (
-    !invitation.user_id ||
+    !invitation.invitee_user_id ||
     invitation.status !== "pending" ||
     invitation.expires_at <= new Date()
   )
@@ -21,7 +21,7 @@ export async function persistGroupInvitation(
     where: { id: invitation.invited_by_user_id },
   });
   await persistNotifications(tx, {
-    recipients: [invitation.user_id],
+    recipients: [invitation.invitee_user_id],
     eventKey: `group_invite:${invitation.id}`,
     eventType: "group_invite",
     type: "invitation",
@@ -30,6 +30,7 @@ export async function persistGroupInvitation(
     groupId: group.id,
     invitationId: invitation.id,
     actionRequired: true,
+    expiresAt: invitation.expires_at,
   });
 }
 
@@ -37,16 +38,16 @@ export async function persistInvitationDecision(
   tx: Prisma.TransactionClient,
   invitation: group_invitations,
 ) {
-  if (!invitation.user_id) return;
+  if (!invitation.invitee_user_id) return;
   await tx.notifications.updateMany({
     where: {
-      user_id: invitation.user_id,
-      event_key: `group_invite:${invitation.id}:${invitation.user_id}`,
+      user_id: invitation.invitee_user_id,
+      event_key: `group_invite:${invitation.id}:${invitation.invitee_user_id}`,
     },
-    data: { is_read: true, action_required: false },
+    data: { read_at: new Date(), action_required: false },
   });
   await persistNotificationControl(tx, {
-    recipients: [invitation.user_id],
+    recipients: [invitation.invitee_user_id],
     invitationId: invitation.id,
     type: "invitation_resolved",
     eventKey: `invitation_resolved:${invitation.id}`,
@@ -56,7 +57,7 @@ export async function persistInvitationDecision(
     where: { id: invitation.group_id },
   });
   const user = await tx.users.findUniqueOrThrow({
-    where: { id: invitation.user_id },
+    where: { id: invitation.invitee_user_id },
   });
   const members = await tx.group_members.findMany({
     where: { group_id: group.id },

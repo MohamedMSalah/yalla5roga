@@ -16,7 +16,7 @@ export function extendLocationTravelNotificationOpenApi(spec: { paths: Record<st
     ...preferences,
     status: { ...string, enum: [
       "OUTING_UNAVAILABLE", "RSVP_REQUIRED", "OPT_IN_REQUIRED", "NOTIFICATIONS_DISABLED",
-      "STARTING_LOCATION_REQUIRED", "TRANSPORTATION_MODE_REQUIRED", "ROUTING_UNAVAILABLE",
+      "STARTING_LOCATION_REQUIRED", "TRANSPORTATION_MODE_REQUIRED", "ROUTING_CONSENT_REQUIRED", "ROUTING_UNAVAILABLE",
       "ALREADY_SENT", "ESTIMATE_UNAVAILABLE", "DEPARTURE_PASSED", "AVAILABLE", "SCHEDULED",
     ] },
     starting_location: { ...object({ name: { ...string, nullable: true },

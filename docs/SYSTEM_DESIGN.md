@@ -1,5 +1,23 @@
 # Yalla 5roga — System Design
 
+> **V2 implementation.** The backend uses V2 constraints and normalized records. Backend checks run on isolated PostgreSQL/PostGIS. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
+
+## V2 group ownership and invitation persistence
+
+```mermaid
+flowchart LR
+  Create[Create group] --> TX[One transaction]
+  TX --> Owner[Set groups.owner_id]
+  TX --> Member[Insert owner membership]
+  Owner --> Commit[Check deferred owner membership at commit]
+  Member --> Commit
+  Proof[Verify invited phone] --> Link[Link live pending invitation]
+  Decision[Invitee accepts] --> Trigger[V2 acceptance trigger]
+  Trigger --> Accepted[Persist accepted decision and membership]
+```
+
+Invitation acceptance persists the decision and membership in one transaction. Current group outings enroll eligible new members. After commit, authenticated clients can reconcile changes over Socket.IO and REST.
+
 ## Coordinated account deletion
 
 ```mermaid
@@ -11,7 +29,7 @@ sequenceDiagram
   participant Firebase as Firebase Auth
   participant R2 as Cloudflare R2
   Client->>API: Delete own account
-  API->>DB: Atomically redact history, remove profile, record cleanup
+  API->>DB: Atomically redact history, remove personal profile fields, record cleanup
   DB-->>API: Committed
   API->>API: Deny old UID and disconnect sockets
   API-->>Client: 202 accepted
@@ -21,7 +39,7 @@ sequenceDiagram
   Worker->>DB: Clear provider handles and record completion
 ```
 
-Shared groups pass to the oldest remaining active member. A sole-owner group with outings is retained under a credential-free historical identity. A sole-owner group with no outings is removed. Active outings created by the account are cancelled. Historical outings, message IDs, timestamps and other members' content remain readable under their existing authorization rules. The departing user's message text and copied inbox previews are removed. Incoming invitations and pending invitations sent by the account are removed. Other invitees' decided history remains under the historical identity. Published place assets linked to the catalog remain.
+Shared groups pass to the oldest remaining active member. A sole-owner group with outings is retained under a credential-free historical identity. A sole-owner group with no outings is removed. Active outings created by the account are cancelled. Historical outings, message IDs, timestamps and other members' content remain readable under their existing authorization rules. If a historical foreign key requires the internal UID, V2 retains a scrubbed, inaccessible account row and uses deleted-account attribution in the response. Unreferenced account rows are removed. The departing user's message text and copied inbox previews are removed. Incoming invitations and pending invitations sent by the account are removed. Other invitees' decided history and published catalog assets are retained.
 
 Private object deletion waits for upload capabilities to expire. Firebase is disabled first and deleted after a 65-minute hold for outstanding custom tokens. A transient provider failure leaves that step pending with a five-minute retry delay. After both providers finish, the journal retains the UID digest and timestamps to prevent replay. Provider messages already delivered, third-party URLs, backups and participants' independent copies follow their own retention. [Staging verification](development/PRODUCTION_DEPLOYMENT.md#firebase-deletion-and-media-sign-off)
 
@@ -122,7 +140,7 @@ Type is derived from occasion: `none` requires a group and produces `group`; bir
 
 | Path | Components | Status |
 |------|------------|--------|
-| Group phone invite | Create/Add UI requires explicit WhatsApp consent for non-users → `InviteToGroupUseCase` → pending `group_invitations` + configured WhatsApp only for consented non-users. Verified signup/login/sync links account identity only; explicit acceptance creates `group_members`; deep-link restore via `InviteDeepLinkProvider` | Implemented |
+| Group phone invite | `InviteToGroupUseCase` persists a pending invitation. Verified signup, login or sync can link the account. Explicit acceptance creates membership. Deep-link restore uses `InviteDeepLinkProvider`. | Implemented |
 | Outing invite | `guests.usecase` + accept/decline for registered members. Special-event phone invitations use the notification outbox or click-to-chat and do not create members. | Implemented; Flutter member deep-link UI **Partial** |
 
 Pending ≠ Member. Outing guest responses transition a pending row once. The same response is idempotent and a competing response returns 409. Reissuing an invite preserves an existing pending or accepted row. Group phone associations use verified-phone linking. PostgreSQL permits one pending row per group and E.164 phone. Matching rows are locked while bulk membership insertion and link recording share a transaction. Owners can revoke a pending association and registered member removal prevents a pending row from restoring access. The add flow rechecks the account after persisting a pending row to close the race with signup. Roster reads use a single snapshot for active and pending rows so they reflect one side of a concurrent account link. Signup verifies OTP proof and keeps its UID; password login checks the canonical Firebase phone before claiming. Session restore displays cached state first; the coordinator defers one-time users/sync until after cache hydration and before online group revalidation. Settings verification uses sync (not a profile PATCH), then refreshes groups once. Legacy unused OTP identities can supply recent proof to bind their phone to the signed-in UID; no registered accounts are merged.
@@ -217,7 +235,7 @@ sequenceDiagram
 
 ### Invitation accept (outing API)
 
-Trigger: authenticated user accepts. `POST /api/outings/:id/invitations/accept` → guests use case → `outing_guests.status=accepted`. Deep-link auto-join **must not** happen without this (or equivalent explicit join).
+Trigger: authenticated user accepts. `POST /api/outings/:id/invitations/accept` → guests use case → the accepted V2 participant state after porting. Deep-link auto-join **must not** happen without this (or equivalent explicit join).
 
 ### Attendance update
 
@@ -586,8 +604,7 @@ Socket-only reconnect reconciliation avoids repeating account, catalog, native n
 
 ## Multi-branch places — 2026-11-15
 
-Places remain physical branches with stable UUIDs and existing outing/vote, taxonomy, hours, image and price relations. Nullable place_brands association and bilingual aliases identify shared brands. Explicit brand evidence and conservative address/distance matching prevent name-only physical merges; ambiguous matches are logged. Independent places remain supported. Existing source/type/source_id fields provide namespaced external identity, with an additional SQL uniqueness index.
-
+V2 catalog rules and provenance are maintained in the [database architecture](DATABASE_ARCHITECTURE.md). Preserve place identity and provider attribution within V2. Historical place IDs need cache invalidation when the catalog generation changes.
 GET /api/places accepts brand_id; GET /api/place-brands/:id and /:id/branches expose metadata and paginated physical branches. Nearby and detail DTOs carry brand/branch metadata. Flutter reuses catalog Provider/repository/cache queries for explicit branch selection; map pins and outing payloads retain physical IDs and coordinates. No category/vibe defaults are inherited. Existing manual import operation is retained; no weekly scheduler is restored.
 
 Verification: ten requested scenarios passed through served Swagger/HTTP against local PostgreSQL/WASM, migration applied twice, 15 catalog logic tests passed, TypeScript and Prisma validation passed. Targeted Dart analysis has no errors/warnings and three existing style infos. Flutter runtime, themes/locales/sizes/input states and device/realtime behavior were not exercised. See audit/PLACE_BRANCHES_OPENAPI_RESULTS.json and audit/PLACE_BRANCHES_MIGRATION_DEPLOYMENT.json for deployment status.
@@ -692,7 +709,7 @@ sequenceDiagram
   API-->>Flutter: Updated planning snapshot and routing status
 ```
 
-Version changes make earlier results ineligible and begin a new discovery scope. The separate travel endpoint can refresh estimates for any current batch after authorization.
+City and catalog preference changes begin a new discovery scope. Starting-location or transportation changes advance the input version and can refresh estimates for the same committed venues. The separate travel endpoint can refresh estimates for any current batch after authorization.
 
 ### Read and hand off Smart Meetup results
 
@@ -711,13 +728,15 @@ sequenceDiagram
   par Venue discovery
     API->>PostgreSQL: Select unseen venues and extend the scan when sparse
     API->>Matrix: Estimate journeys with current contextual consent
+    Matrix-->>API: Return measured estimates or unavailable statuses
     API-->>Requester: Publish authorized Socket.IO stage hints
-    API->>PostgreSQL: Revalidate reservation and atomically append results
+    API->>PostgreSQL: Revalidate and append eligible venues even during a routing outage
     Requester->>API: Recover search status and committed results
     API-->>Requester: Durable state and caller-only estimates
   and Optional map exploration
     Requester->>API: Request the current batch's road replay
     API->>PostgreSQL: Check requester, version and visualization consent
+    API->>Roads: Read expansion worker graph identity
     API->>Roads: Send coarse origins with bounded costing requests
     Roads-->>API: Return graph edges and predecessors
     API-->>Requester: Return authorized display batches or empty data

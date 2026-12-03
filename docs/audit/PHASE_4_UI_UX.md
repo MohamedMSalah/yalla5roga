@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Phase 4 — Discover, shared maps and Special Events
 
 Date: 2026-11-14 (Africa/Cairo).

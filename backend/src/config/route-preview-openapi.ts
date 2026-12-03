@@ -13,11 +13,15 @@ export function extendRoutePreviewOpenApi(spec: Spec) {
   };
   const parameter = (name: string, location = "path", schema: object = { type: "string", format: "uuid" }) =>
     ({ name, in: location, required: true, schema });
+  const meetupInputVersion = {
+    ...parameter("input_version", "query", { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
+    description: "Current meetup input version from the outer search or calculation result.",
+  };
   for (const [path, operationId, parameters] of [
     ["/api/outings/{outingId}/my-route", "getMyOutingRoute", [parameter("outingId")]],
     ["/api/smart-meetups/{sessionId}/recommendations/{placeId}/my-route", "getMyMeetupRoute",
       [parameter("sessionId"), parameter("placeId"), parameter("calculation_id", "query"),
-        parameter("input_version", "query", { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER })]],
+        meetupInputVersion]],
   ] as const) {
     spec.paths[path] = { get: {
       operationId, parameters, tags: ["Routing"], security: [{ bearerAuth: [] }],
@@ -57,8 +61,7 @@ export function extendRoutePreviewOpenApi(spec: Spec) {
     summary: "Read your travel estimates for the current Smart Meetup recommendations",
     description: "The backend batches authorized participant inputs. Only the caller's estimates are returned. "
       + "Travel metrics are informational. Absent measurements are null. Metro matrices are unsupported.",
-    parameters: [parameter("sessionId"), parameter("calculation_id", "query"),
-      parameter("input_version", "query", { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER })],
+      parameters: [parameter("sessionId"), parameter("calculation_id", "query"), meetupInputVersion],
     responses: {
       200: {
         description: "Private estimates in recommendation order",

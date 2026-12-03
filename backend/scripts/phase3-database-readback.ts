@@ -1,3 +1,5 @@
+import "./retired-outing-harness.js";
+
 /** Read-only confirmation after normal Prisma Migrate deployment. */
 import {Client} from "pg";
 import {createHash} from "node:crypto";

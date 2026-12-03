@@ -5,9 +5,8 @@ import { errorCode, logger } from "../monitoring/logger.js";
 import { MediaService } from "../services/media/media.service.js";
 import { rememberDeletedAccounts } from "../services/users/account-deletion-access.js";
 
-// Firebase custom tokens can be exchanged for up to one hour. Keep the UID
-// disabled until outstanding custom tokens have expired, with clock skew room.
 const customTokenLifetimeMs = 65 * 60_000;
+const retryMs = 5 * 60_000;
 const firebaseIdentity = {
   disable: (uid: string) => getFirebaseAuth().updateUser(uid, { disabled: true }),
   delete: (uid: string) => getFirebaseAuth().deleteUser(uid),
@@ -20,32 +19,38 @@ export async function loadDeletedAccounts(): Promise<void> {
 
 export async function processAccountDeletions(
   identity: { disable(uid: string): Promise<unknown>; delete(uid: string): Promise<void> } = firebaseIdentity,
-  media = new MediaService(),
+  media: Pick<MediaService, "purgeObject"> = new MediaService(),
 ): Promise<void> {
   const now = new Date();
-  const canDeleteIdentitiesRequestedBy = new Date(now.getTime() - customTokenLifetimeMs);
+  const identityCutoff = new Date(now.getTime() - customTokenLifetimeMs);
+  const available = { OR: [{ retry_after: null }, { retry_after: { lte: now } }] };
   const jobs = await prisma.account_deletions.findMany({
     where: {
       completed_at: null,
-      retry_after: { lte: now },
-      OR: [
-        { firebase_uid: { not: null }, OR: [
-          { firebase_disabled_at: null },
-          { requested_at: { lte: canDeleteIdentitiesRequestedBy } },
-        ] },
-        { media: { some: { purge_after: { lte: now } } } },
-        { firebase_uid: null, media: { none: {} } },
-      ],
+      AND: [available, { OR: [
+        { firebase_uid: { not: null }, OR: [{ firebase_disabled_at: null }, { requested_at: { lte: identityCutoff } }] },
+        { account_deletion_media_via_account_key: { some: { purge_after: { lte: now } } } },
+        { firebase_uid: null, account_deletion_media_via_account_key: { none: {} } },
+      ] }],
     },
     orderBy: { requested_at: "asc" },
     include: {
-      media: { where: { purge_after: { lte: now } }, take: 50, orderBy: { purge_after: "asc" } },
+      account_deletion_media_via_account_key: { where: { purge_after: { lte: now } }, take: 50, orderBy: { purge_after: "asc" } },
     },
     take: 20,
   });
+
   let failed = false;
   for (const job of jobs) {
-    let jobFailed = false;
+    const accountKey = job.account_key;
+    const retryAt = new Date(Date.now() + retryMs);
+    const claimed = await prisma.account_deletions.updateMany({
+      where: { account_key: accountKey, completed_at: null, attempts: job.attempts, ...available },
+      data: { status: "processing", attempts: { increment: 1 }, retry_after: retryAt },
+    });
+    if (!claimed.count) continue;
+    const owned = { account_key: accountKey, attempts: job.attempts + 1 };
+    let failureCode: string | null = null;
     try {
       if (job.firebase_uid) {
         if (!job.firebase_disabled_at) {
@@ -54,48 +59,58 @@ export async function processAccountDeletions(
           } catch (error) {
             if (errorCode(error) !== "auth/user-not-found") throw error;
           }
-          await prisma.account_deletions.update({
-            where: { account_key: job.account_key }, data: { firebase_disabled_at: now },
-          });
+          await prisma.account_deletions.updateMany({ where: owned, data: { firebase_disabled_at: now } });
         }
-        if (job.requested_at <= canDeleteIdentitiesRequestedBy) {
+        if (job.requested_at <= identityCutoff) {
           try {
             await identity.delete(job.firebase_uid);
           } catch (error) {
             if (errorCode(error) !== "auth/user-not-found") throw error;
           }
-          await prisma.account_deletions.update({
-            where: { account_key: job.account_key }, data: { firebase_uid: null },
+          await prisma.account_deletions.updateMany({
+            where: owned, data: { firebase_uid: null, firebase_deleted_at: now },
           });
         }
       }
     } catch (error) {
-      jobFailed = true;
-      logger.warn({ errorCode: errorCode(error) }, "Account deletion identity cleanup failed");
+      failureCode = errorCode(error).slice(0, 64);
+      logger.warn({ errorCode: failureCode }, "Account deletion identity cleanup failed");
     }
-    for (const object of job.media) {
+
+    for (const object of job.account_deletion_media_via_account_key) {
+      const where = { account_key: accountKey, bucket: object.bucket, object_key: object.object_key };
       try {
         await media.purgeObject(object);
-        await prisma.account_deletion_media.deleteMany({
-          where: { account_key: job.account_key, object_key: object.object_key },
-        });
+        await prisma.account_deletion_media.deleteMany({ where });
       } catch (error) {
-        jobFailed = true;
-        logger.warn({ errorCode: errorCode(error) }, "Account deletion media cleanup failed");
+        failureCode = errorCode(error).slice(0, 64);
+        await prisma.account_deletion_media.updateMany({
+          where, data: { status: "failed", attempts: { increment: 1 } },
+        });
+        logger.warn({ errorCode: failureCode }, "Account deletion media cleanup failed");
       }
     }
-    if (jobFailed) {
+
+    await prisma.account_deletions.updateMany({
+      where: { ...owned, media_deleted_at: null, account_deletion_media_via_account_key: { none: {} } },
+      data: { media_deleted_at: now },
+    });
+    if (failureCode) {
       failed = true;
-      await prisma.account_deletions.update({
-        where: { account_key: job.account_key },
-        data: { retry_after: new Date(Date.now() + 5 * 60_000) },
+      await prisma.account_deletions.updateMany({
+        where: owned, data: { status: "partial", last_error_code: failureCode, retry_after: retryAt },
       });
       continue;
     }
-    await prisma.account_deletions.updateMany({
-      where: { account_key: job.account_key, firebase_uid: null, media: { none: {} } },
-      data: { completed_at: now },
+    const complete = await prisma.account_deletions.updateMany({
+      where: { ...owned, firebase_uid: null, account_deletion_media_via_account_key: { none: {} } },
+      data: { status: "completed", completed_at: now, retry_after: null, last_error_code: null },
     });
+    if (!complete.count) {
+      await prisma.account_deletions.updateMany({
+        where: owned, data: { status: "partial", retry_after: null, last_error_code: null },
+      });
+    }
   }
   if (failed) throw new Error("Account deletion cleanup will be retried");
 }

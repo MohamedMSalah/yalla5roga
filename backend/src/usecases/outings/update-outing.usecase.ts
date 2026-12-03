@@ -1,6 +1,5 @@
 import type { IOutingRepository } from "../../repositories/outings/i-outing.repository.js";
 import { OutingRepository } from "../../repositories/outings/outing.repository.js";
-import { MediaService } from "../../services/media/media.service.js";
 import { assertIsOutingCreator } from "../../services/outings/outing-access.js";
 import { assertEndsAfterStart } from "../../services/outings/outing-time-window.js";
 import { assertValidStatusTransition } from "../../services/outings/vote-resolution.js";
@@ -14,7 +13,6 @@ import { ConflictError, NotFoundError, ValidationError,
 export class UpdateOutingUseCase {
   constructor(
     private readonly outings: IOutingRepository = new OutingRepository(),
-    private readonly media = new MediaService(),
   ) {}
 
   async execute(
@@ -67,6 +65,7 @@ export class UpdateOutingUseCase {
       data.scheduled_at !== undefined ? data.scheduled_at : existing.scheduled_at;
     const endsAt = data.ends_at !== undefined ? data.ends_at : existing.ends_at;
     assertEndsAfterStart(scheduledAt, endsAt);
+    if (existing.status === "confirmed" && scheduledAt == null) throw new ValidationError("A confirmed outing requires a schedule");
 
     const groupId =
       data.group_id !== undefined ? data.group_id : existing.group_id;
@@ -79,19 +78,8 @@ export class UpdateOutingUseCase {
       );
     }
 
-    const patch = { ...data };
-    if (data.image_url !== undefined) {
-      patch.image_url =
-        (await this.media.resolveEntityImage({
-        uid: callerUid,
-        imageValue: data.image_url,
-        purpose: "outing",
-        link: { outing_id: id },
-      })) ?? undefined;
-    }
-
     const updated = await this.outings.update(id, {
-      ...patch,
+      ...data,
       type: occasion === "none" ? "group" : "special_event",
     });
 

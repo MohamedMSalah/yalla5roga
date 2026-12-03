@@ -13,6 +13,17 @@ export class CatalogRepository {
   nearbyRecommendations(limit: number, lat: number, lng: number) {
     return this.source.nearbyRecommendations(limit, lat, lng);
   }
+  async byId(id: string) {
+    return (await this.byIds([id]))[0] ?? null;
+  }
+  async byIds(ids: string[]) {
+    const unique = [...new Set(ids)];
+    const rows = [];
+    for (let offset = 0; offset < unique.length; offset += 500) {
+      rows.push(...await this.source.byIds(unique.slice(offset, offset + 500)));
+    }
+    return rows.map(({ rating_row, ...details }) => ({ ...details, rating_statistics: ratingStatistics(rating_row) }));
+  }
   async list(q: CatalogQuery) {
     const result = await this.source.list(q);
     return {
@@ -31,7 +42,7 @@ export class CatalogRepository {
   vibes() {
     return this.source.vibes();
   }
-  changes(cursor: ChangeCursor, limit: number) {
+  changes(cursor: ChangeCursor | "legacy" | null, limit: number) {
     return readCatalogChanges(cursor, limit);
   }
   version() {

@@ -8,6 +8,7 @@ import { LocationUsageAuthorizationService } from "../src/services/users/locatio
 import { ResolveAuthorizedStartingLocationUseCase } from "../src/usecases/users/location-privacy.usecases.js";
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
 import { isolatedDatabase } from "./support/isolated-database.js";
+import { createFixtureGroups, createFixturePlaces } from "./support/meetups-v2-fixtures.js";
 
 const { default: app } = await import("../src/app.js");
 const settings = "/api/users/me/location-privacy";
@@ -60,25 +61,17 @@ test("Swagger enforces ownership, current membership and independent location co
         phone: name === "pending" ? pendingPhone : `+201${i}${randomInt(10000000, 99999999)}`,
       })),
     });
-    await prisma.groups.createMany({
-      data: [groupId, otherGroupId].map((id) => ({ id, name: "Fixture group", created_by: ids.owner })),
-    });
-    await prisma.group_members.createMany({
-      data: [
-        { group_id: groupId, user_id: ids.owner, role: "owner" },
-        { group_id: groupId, user_id: ids.member },
-        { group_id: otherGroupId, user_id: ids.owner, role: "owner" },
-      ],
-    });
+    await createFixtureGroups([
+      { id: groupId, name: "Fixture group", owner: ids.owner, members: [ids.member] },
+      { id: otherGroupId, name: "Other fixture group", owner: ids.owner },
+    ]);
     await prisma.group_invitations.create({
       data: {
-        group_id: groupId, user_id: ids.pending, invited_by_user_id: ids.owner,
+        group_id: groupId, invitee_user_id: ids.pending, invited_by_user_id: ids.owner, status: "pending",
         invited_phone: pendingPhone, expires_at: new Date(Date.now() + 60_000),
       },
     });
-    await prisma.places.create({
-      data: { id: placeId, name: "Public catalog place", district: "Maadi", ...point },
-    });
+    await prisma.$transaction(tx => createFixturePlaces(tx, [{ id: placeId, name: "Public catalog place", district: "Maadi", ...point }]));
 
     await withApi(app, async (url) => {
       const spec = await (await fetch(url + "/api-docs/openapi.json")).json() as OpenApi;
@@ -146,9 +139,10 @@ test("Swagger enforces ownership, current membership and independent location co
       await call("PATCH", saved + "/{id}", 200, "member", { ...point, latitude: 30 }, { id: personal.id });
       assert.deepEqual(await call("GET", shared, 200, "owner"), { status: "UNAVAILABLE", district: null });
       await call("PATCH", saved + "/{id}", 200, "member", point, { id: personal.id });
-      await prisma.places.update({ where: { id: placeId }, data: { district: "Private Street" } });
+      const place = await prisma.places.findUniqueOrThrow({ where: { id: placeId }, select: { area_id: true } });
+      await prisma.areas.update({ where: { id: place.area_id }, data: { name_en: "Private Street" } });
       assert.deepEqual(await call("GET", shared, 200, "owner"), { status: "UNAVAILABLE", district: null });
-      await prisma.places.update({ where: { id: placeId }, data: { district: "Maadi" } });
+      await prisma.areas.update({ where: { id: place.area_id }, data: { name_en: "Maadi" } });
 
       const hidden = await call("PATCH", settings, 200, "member", { location_visibility: "HIDDEN" });
       assert.equal(hidden.automatic_meetup_location_usage_enabled, false);
@@ -208,14 +202,17 @@ test("Swagger enforces ownership, current membership and independent location co
       assert.deepEqual(await call("GET", exclusions, 200, "member"), []);
       await call("DELETE", exclusion, 403, "member");
       await prisma.group_members.create({ data: { group_id: groupId, user_id: ids.member } });
-      assert.equal((await resolveLocation.execute(groupId, ids.owner, ids.member)).status, "GROUP_EXCLUDED");
+      // V2 binds overrides to each membership. Rejoining does not revive old authorization proofs.
+      assert.equal((await resolveLocation.execute(groupId, ids.owner, ids.member)).status, "READY");
       await call("DELETE", exclusion, 200, "member");
       assert.deepEqual(await canUse(beforeRemoval.authorization), { authorized: false });
     });
-    await prisma.user_location_group_exclusions.create({ data: { user_id: ids.member, group_id: groupId } });
+    await prisma.group_location_privacy_overrides.create({ data: {
+      user_id: ids.member, group_id: groupId, visibility_override: "hidden", routing_usage_override: false,
+    } });
     await prisma.users.delete({ where: { id: ids.member } });
     assert.equal(await prisma.user_location_privacy.count({ where: { user_id: ids.member } }), 0);
-    assert.equal(await prisma.user_location_group_exclusions.count({ where: { user_id: ids.member } }), 0);
+    assert.equal(await prisma.group_location_privacy_overrides.count({ where: { user_id: ids.member } }), 0);
   } finally {
     await prisma.notification_events.deleteMany({ where: { group_id: { in: [groupId, otherGroupId] } } });
     await prisma.groups.deleteMany({ where: { id: { in: [groupId, otherGroupId] } } });

@@ -5,7 +5,7 @@ import { classifyOverture } from "./overture-taxonomy.js";
 import { PlaceVibeClassifier } from "./place-vibe-classifier.js";
 
 export const CATALOG_ATTRIBUTION = "Overture Maps Foundation (CDLA Permissive 2.0 / source licenses); © OpenStreetMap contributors (ODbL 1.0)";
-export const OVERTURE_LICENSES = new Set(["CDLA-Permissive-2.0", "CC0-1.0", "Apache-2.0"]);
+export const OVERTURE_LICENSES = new Set(["CDLA-Permissive-2.0", "CC0-1.0", "Apache-2.0", "ODbL-1.0"]);
 export function cleanText(value: unknown, max = 1000): string | null {
   return typeof value === "string" ? value.normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) || null : null;
 }
@@ -60,7 +60,7 @@ export function normalizeSource(source: "osm" | "overture", envelope: any, bound
     delete data.evidence;
     license = "ODbL-1.0";
     attribution = "© OpenStreetMap contributors — https://www.openstreetmap.org/copyright";
-    if (raw.tags?.access === "private") throw new RecordRejected("private_access");
+    if (raw.tags?.access === "private" || raw.tags?.access === "no") throw new RecordRejected("private_access");
   } else {
     if (typeof raw?.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw.id))
       throw new RecordRejected("invalid_source_id");

@@ -5,7 +5,10 @@ import { performance } from "node:perf_hooks";
 import { prisma } from "../src/config/database.js";
 import { requestContext, type RequestContext } from "../src/monitoring/context.js";
 import { hasOutingAccess } from "../src/services/outings/outing-access.js";
+import { readOuting } from "../src/services/outings/outing-v2.js";
+import { CreateOutingUseCase } from "../src/usecases/outings/create-outing.usecase.js";
 import { GetOutingUseCase } from "../src/usecases/outings/get-outing.usecase.js";
+import { futureSchedule, seedOutingGroup } from "../tests/support/outing-v2-fixtures.js";
 
 if (!isolatedDatabase || process.env.OBSERVABILITY_ENABLED === "0") {
   throw new Error("Configure an isolated PostgreSQL test database and enable instrumentation");
@@ -20,19 +23,20 @@ const samples = 200;
 try {
   await prisma.users.createMany({ data: [uid, owner].map((id, i) =>
     ({ id, name: "Benchmark fixture", phone: `+201${i}${randomInt(10000000, 99999999)}` })) });
-  group = (await prisma.groups.create({ data: {
-    name: "Benchmark fixture", created_by: owner,
-    group_members: { create: [{ role: "owner", user_id: owner }, { role: "member", user_id: uid }] },
-  } })).id;
-  outing = (await prisma.outings.create({ data: { title: "Benchmark fixture", group_id: group, created_by: owner } })).id;
+  group = (await seedOutingGroup(prisma, "Benchmark fixture", owner, [uid])).id;
+  outing = (await new CreateOutingUseCase().execute({
+    title: "Benchmark fixture", group_id: group, created_by: owner,
+    scheduled_at: futureSchedule(), vote_deadline_hours: 2,
+  })).id;
   const id = outing;
 
-  // Mirrors the previous HTTP handler: load the row, check membership and
-  // invitation concurrently, then fetch the payload a second time.
+  // Compare refetching a V2 projection after authorization to the current handler.
   const before = async () => {
     const row = await prisma.outings.findUniqueOrThrow({ where: { id } });
     assert.ok(await hasOutingAccess(row, uid));
-    return prisma.outings.findUniqueOrThrow({ where: { id } });
+    const outing = await readOuting(id);
+    assert.ok(outing);
+    return outing;
   };
   const after = () => reads.execute(id, uid);
   const measure = async (read: typeof before) => {
@@ -50,7 +54,8 @@ try {
     await measure(before);
     await measure(after);
   }
-  const sample = [[], []] as [Awaited<ReturnType<typeof measure>>[], Awaited<ReturnType<typeof measure>>[]];
+  type Sample = Awaited<ReturnType<typeof measure>>;
+  const sample: [Sample[],Sample[]] = [[],[]];
   for (let i = 0; i < samples; i++) {
     if (i % 2 === 0) {
       sample[0].push(await measure(before));
@@ -64,7 +69,7 @@ try {
   console.log(JSON.stringify(sample.map((rows, i) => {
     const sorted = rows.map(row => row.elapsedMs).sort((a, b) => a - b);
     return {
-      variant: i === 0 ? "previous access and refetch" : "consolidated",
+      variant: i === 0 ? "V2 access and refetch" : "V2 direct projection",
       samples,
       p50: rounded(sorted[Math.ceil(samples * 0.5) - 1]!),
       p95: rounded(sorted[Math.ceil(samples * 0.95) - 1]!),

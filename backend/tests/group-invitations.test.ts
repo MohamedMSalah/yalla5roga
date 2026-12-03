@@ -17,7 +17,6 @@ import {
   tryNormalizePhoneNumber,
 } from "../src/services/phone/normalize-phone.js";
 import { buildGroupInviteDeepLinks } from "../src/services/notifications/deep-link.js";
-import { NoopNotificationPublisher } from "../src/services/notifications/notification-publisher.js";
 import {
   buildInvitationMessage,
   buildWhatsAppClickToChatUrl,
@@ -185,6 +184,14 @@ class FakeUsers implements IUserRepository {
   findById(id: string) {
     return Promise.resolve(this.users.get(id) ?? null);
   }
+
+  hasRegisteredIdentity(id: string) {
+    return Promise.resolve(this.users.has(id));
+  }
+
+  async findPhoneOwnerId(phone: string) {
+    return (await this.findByPhone(phone))?.id ?? null;
+  }
   findByEmail(email: string) {
     for (const user of this.users.values()) {
       if (user.email === email) return Promise.resolve(user);
@@ -257,28 +264,22 @@ function inviteUseCase(options?: {
   invitations?: FakeInvitations;
   users?: FakeUsers;
   phones?: FakeVerifiedPhones;
-  notifications?: NoopNotificationPublisher;
-  automaticWhatsApp?: boolean;
 }) {
   const groups = options?.groups ?? new FakeGroups();
   const invitations = options?.invitations ?? new FakeInvitations();
   const users = options?.users ?? new FakeUsers();
   const phones = options?.phones ?? new FakeVerifiedPhones();
-  const notifications = options?.notifications ?? new NoopNotificationPublisher();
   return {
     groups,
     invitations,
     users,
     phones,
-    notifications,
     useCase: new InviteToGroupUseCase(
       groups,
       invitations,
       users,
       phones,
       () => NOW,
-      notifications,
-      () => options?.automaticWhatsApp ?? false,
     ),
   };
 }
@@ -292,77 +293,33 @@ type ClaimState = {
 };
 
 class MemoryClaimStore implements InvitationClaimStore {
-  acceptAttempts = 0;
+  linkAttempts = 0;
 
   constructor(
     private readonly state: ClaimState,
-    private readonly failOnAcceptAttempt?: number,
+    private readonly failOnLinkAttempt?: number,
   ) {}
 
   listPendingByPhone(phone: string) {
     return Promise.resolve(
       this.state.invitations.filter(
-        (row) => row.status === "pending" && row.invited_phone === phone,
+        (row) => row.status === "pending" && row.user_id === null &&
+          this.state.groups.includes(row.group_id) && row.invited_phone === phone,
       ),
     );
   }
 
-  getById(id: string) {
-    return Promise.resolve(
-      this.state.invitations.find((row) => row.id === id) ?? null,
-    );
-  }
-
   async activate(pending: InvitationRecord[], userId: string, now: Date) {
-    const accepted: InvitationRecord[] = [];
+    const linked: InvitationRecord[] = [];
     for (const row of pending) {
-      if (!(await this.groupExists(row.group_id))) {
-        await this.markRevoked(row.id, now);
-        continue;
-      }
-      await this.addInvitedMember(row.group_id, userId);
-      accepted.push(await this.markAccepted(row.id, userId, now));
+      if (row.expires_at <= now) continue;
+      this.linkAttempts += 1;
+      if (this.failOnLinkAttempt === this.linkAttempts) throw new Error("database unavailable");
+      row.user_id = userId;
+      row.updated_at = now;
+      linked.push({ ...row });
     }
-    return accepted;
-  }
-
-  async markRevoked(id: string, now: Date) {
-    const row = await this.required(id);
-    row.status = "revoked";
-    row.updated_at = now;
-  }
-
-  async markAccepted(id: string, userId: string, now: Date) {
-    this.acceptAttempts += 1;
-    if (this.failOnAcceptAttempt === this.acceptAttempts) {
-      throw new Error("database unavailable");
-    }
-    const row = await this.required(id);
-    row.status = "accepted";
-    row.user_id = userId;
-    row.updated_at = now;
-    return { ...row };
-  }
-
-  groupExists(groupId: string) {
-    return Promise.resolve(this.state.groups.includes(groupId));
-  }
-
-  addInvitedMember(groupId: string, userId: string) {
-    const existing = this.state.members.find(
-      (item) => item.group_id === groupId && item.user_id === userId,
-    );
-    if (!existing) {
-      this.state.members.push({ group_id: groupId, user_id: userId, role: "member",
-      });
-    }
-    return Promise.resolve();
-  }
-
-  private async required(id: string) {
-    const row = await this.getById(id);
-    if (!row) throw new Error(`missing invitation ${id}`);
-    return row;
+    return linked;
   }
 }
 
@@ -371,21 +328,13 @@ async function claimInTransaction(
   userId: string,
   phone: string,
   now = NOW,
-  failOnAcceptAttempt?: number,
+  failOnLinkAttempt?: number,
 ) {
   const draft: ClaimState = structuredClone(state);
-  const store = new MemoryClaimStore(draft, failOnAcceptAttempt);
-  try {
-    const accepted = await claimPendingInvitations(store, { userId, phone, now,
-    });
-    state.invitations = draft.invitations;
-    state.members = draft.members;
-    state.groups = draft.groups;
-    state.profiles = draft.profiles;
-    return accepted;
-  } catch (error) {
-    throw error;
-  }
+  const store = new MemoryClaimStore(draft, failOnLinkAttempt);
+  const linked = await claimPendingInvitations(store, { userId, phone, now });
+  Object.assign(state, draft);
+  return linked;
 }
 
 describe("phone normalization", () => {
@@ -468,7 +417,7 @@ describe("group invite deep links", () => {
 
 describe("invite to group", () => {
   it("saves a pending invitation when no account has that verified phone", async () => {
-    const { useCase, invitations, groups, notifications } = inviteUseCase();
+    const { useCase, invitations, groups } = inviteUseCase();
 
     const result = await useCase.execute({
       groupId: GROUP_ID,
@@ -489,12 +438,11 @@ describe("invite to group", () => {
     );
     assert.equal(invitations.rows.length, 1);
     assert.equal(groups.added.length, 0);
-    assert.equal(notifications.published.length, 0);
+    assert.equal(result.notificationQueued, false);
   });
 
-  it("queues an automatic WhatsApp message for an opted-in non-user", async () => {
-    const { useCase, notifications } = inviteUseCase({ automaticWhatsApp: true,
-    });
+  it("keeps a phone-only invitation pending when the organizer attests WhatsApp consent", async () => {
+    const { useCase } = inviteUseCase();
     const result = await useCase.execute({
       groupId: GROUP_ID,
       phoneNumber: E164,
@@ -504,11 +452,8 @@ describe("invite to group", () => {
     assert.equal(result.outcome, "invited");
     if (result.outcome !== "invited") return;
     assert.equal(result.whatsappUrl, null);
-    assert.equal(result.notificationQueued, true);
-    assert.equal(notifications.published.length, 1);
-    assert.equal(notifications.published[0]?.channel, "whatsapp");
-    assert.equal(notifications.published[0]?.whatsappOptIn, true);
-    assert.equal(notifications.published[0]?.deepLink, result.deepLink);
+    assert.equal(result.notificationQueued, false);
+    assert.equal(result.invitation.status, "pending");
   });
 
   it("does not queue WhatsApp for an opted-in existing app user", async () => {
@@ -516,10 +461,9 @@ describe("invite to group", () => {
     users.users.set(EXISTING_ID, { id: EXISTING_ID, phone: E164 } as User);
     const phones = new FakeVerifiedPhones();
     phones.ids.set(E164, EXISTING_ID);
-    const { useCase, notifications } = inviteUseCase({
+    const { useCase } = inviteUseCase({
       users,
       phones,
-      automaticWhatsApp: true,
     });
     const result = await useCase.execute({
       groupId: GROUP_ID,
@@ -531,7 +475,6 @@ describe("invite to group", () => {
     if (result.outcome !== "invited") return;
     assert.equal(result.invitation.user_id, EXISTING_ID);
     assert.equal(result.notificationQueued, false);
-    assert.equal(notifications.published.length, 0);
   });
 
   it("links an existing user whose Firebase phone is verified", async () => {
@@ -697,7 +640,7 @@ describe("invite to group", () => {
 });
 
 describe("claim pending invitations", () => {
-  it("creates memberships for every pending invitation and marks them accepted", async () => {
+  it("links live phone matches while keeping invitations pending", async () => {
     const state: ClaimState = {
       invitations: [
         invitation({ id: "a", group_id: GROUP_ID }),
@@ -713,20 +656,15 @@ describe("claim pending invitations", () => {
       profiles: [{ id: EXISTING_ID, phone: E164 }],
     };
 
-    const accepted = await claimInTransaction(state, NEW_USER_ID, E164);
+    const linked = await claimInTransaction(state, NEW_USER_ID, E164);
 
     assert.deepEqual(
-      accepted.map((row) => row.group_id).sort(),
+      linked.map((row) => row.group_id).sort(),
       [GROUP_ID, OTHER_GROUP_ID].sort(),
     );
-    assert.equal(state.members.length, 2);
+    assert.equal(state.members.length, 0);
     assert.equal(
-      state.members.every((item) => item.role === "member" && item.user_id === NEW_USER_ID,
-      ),
-      true,
-    );
-    assert.equal(
-      state.invitations.filter((row) => row.status === "accepted").length,
+      state.invitations.filter((row) => row.status === "pending" && row.user_id === NEW_USER_ID).length,
       2,
     );
     assert.equal(
@@ -744,15 +682,14 @@ describe("claim pending invitations", () => {
       profiles: [],
     };
 
-    await claimInTransaction(state, NEW_USER_ID, E164);
-    await claimInTransaction(state, NEW_USER_ID, E164);
-
-    assert.equal(state.members.length, 1);
-    assert.equal(state.invitations[0]?.status, "accepted");
+    assert.equal((await claimInTransaction(state, NEW_USER_ID, E164)).length, 1);
+    assert.deepEqual(await claimInTransaction(state, NEW_USER_ID, E164), []);
+    assert.equal(state.members.length, 0);
+    assert.equal(state.invitations[0]?.status, "pending");
     assert.equal(state.invitations[0]?.user_id, NEW_USER_ID);
   });
 
-  it("links a pending membership after the legacy expiry timestamp", async () => {
+  it("does not link an expired invitation", async () => {
     const state: ClaimState = {
       invitations: [
         invitation({ expires_at: new Date("2026-10-01T00:00:00.000Z") }),
@@ -762,10 +699,9 @@ describe("claim pending invitations", () => {
       profiles: [],
     };
 
-    const accepted = await claimInTransaction(state, NEW_USER_ID, E164);
-    assert.equal(accepted.length, 1);
-    assert.equal(state.members.length, 1);
-    assert.equal(state.invitations[0]?.status, "accepted");
+    assert.deepEqual(await claimInTransaction(state, NEW_USER_ID, E164), []);
+    assert.equal(state.members.length, 0);
+    assert.equal(state.invitations[0]?.user_id, null);
   });
 
   it("leaves revoked invitations untouched", async () => {
@@ -794,10 +730,10 @@ describe("claim pending invitations", () => {
     const accepted = await claimInTransaction(state, NEW_USER_ID, E164);
     assert.deepEqual(accepted, []);
     assert.equal(state.members.length, 0);
-    assert.equal(state.invitations[0]?.status, "revoked");
+    assert.equal(state.invitations[0]?.user_id, null);
   });
 
-  it("rolls back membership and acceptance when a later write fails", async () => {
+  it("rolls back identity links when a later write fails", async () => {
     const state: ClaimState = {
       invitations: [
         invitation({ id: "a", group_id: GROUP_ID }),
@@ -946,7 +882,7 @@ describe("account sync", () => {
     assert.equal(claimed.length, 0);
   });
 
-  it("repeated sync creates one membership per invited group", async () => {
+  it("repeated sync links once per invited group and preserves existing membership", async () => {
     const state: ClaimState = {
       invitations: [
         invitation({ id: "a", group_id: GROUP_ID }),
@@ -979,8 +915,9 @@ describe("account sync", () => {
 
     assert.equal(
       state.members.filter((item) => item.user_id === NEW_USER_ID).length,
-      2,
+      0,
     );
+    assert.equal(state.invitations.filter((row) => row.user_id === NEW_USER_ID && row.status === "pending").length, 2);
     assert.equal(
       state.members.filter((item) => item.user_id === INVITER_ID && item.role === "owner",
       )
@@ -996,10 +933,7 @@ describe("invitation feature boundaries", () => {
     const root = process.cwd();
     const schema = fs.readFileSync(path.join(root, "prisma", "schema.prisma"), "utf8",
     );
-    const model = schema.slice(
-      schema.indexOf("model group_invitations"),
-      schema.indexOf("model user_fcm_tokens"),
-    );
+    const model = /^model group_invitations \{\r?\n([\s\S]*?)^\}/m.exec(schema)?.[1] ?? "";
     assert.equal(model.includes("email"), false);
     assert.match(model, /invited_phone/);
 

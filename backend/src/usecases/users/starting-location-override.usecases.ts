@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { MeetupSessionAuthorizationPolicy, MeetupSessionRepository } from "../../repositories/meetups/meetup-session.repository.js";
 import { StandaloneMeetupAuthorizationPolicy } from "../../repositories/meetups/standalone-meetup.repository.js";
-import { LocationPrivacyRepository } from "../../repositories/users/location-privacy.repository.js";
+import { LocationPrivacyRepository, projectPrivacy } from "../../repositories/users/location-privacy.repository.js";
 import { StartingLocationOverrideRepository } from "../../repositories/users/starting-location-override.repository.js";
 import { ContextStartingLocationResolver } from "../../services/users/context-starting-location-resolver.js";
 import {
@@ -43,15 +43,15 @@ class StartingLocationOverrideUseCase {
     if (context.kind === "meetup") {
       const session = await this.sessions.get(tx, context.id);
       groupId = session.group_id;
-      if (session.session_type === "STANDALONE") {
+      if (session.session_type === "standalone") {
         this.standalonePolicy.requireOwner(session, userId);
       } else {
-        await this.meetupPolicy.requireMember(tx, groupId!, userId);
+        await this.meetupPolicy.requireAccess(tx, session, userId);
         if (!(await this.privacy.lockMemberships(tx, groupId!, [userId])).length) {
           throw new ForbiddenError("Current group membership required");
         }
       }
-      if (session.status !== "ACTIVE") throw new ConflictError("Meetup is closed");
+      if (session.status !== "active") throw new ConflictError("Meetup is closed");
       expiresAt = session.expires_at;
       if (session.outing_id) {
         const end = this.outingExpiry(await this.outing(tx, session.outing_id));
@@ -60,17 +60,10 @@ class StartingLocationOverrideUseCase {
     } else {
       const outing = await this.outing(tx, context.id);
       groupId = outing.group_id;
-      if (outing.created_by !== userId) {
-        const member = groupId && (await this.privacy.lockMemberships(tx, groupId, [userId])).length;
-        if (!member) {
-          const [guest] = await tx.$queryRaw<Array<{ user_id: string }>>`
-            SELECT user_id FROM outing_guests
-            WHERE outing_id = ${outing.id}::uuid AND user_id = ${userId} AND status = 'accepted'
-            FOR SHARE
-          `;
-          if (!guest) throw new ForbiddenError("Accepted outing participation required");
-        }
-      }
+      const [membership] = await tx.$queryRaw<Array<{ allowed: boolean }>>`
+        SELECT v2_can_participate(${outing.id}::uuid, ${userId}) AS allowed
+      `;
+      if (!membership?.allowed) throw new ForbiddenError("Accepted outing participation required");
       const end = this.outingExpiry(outing);
       if (!end) throw new ConflictError("Outing has no scheduled time");
       expiresAt = end;
@@ -78,11 +71,11 @@ class StartingLocationOverrideUseCase {
     const now = new Date();
     if (expiresAt <= now) throw new ConflictError("Starting location context has expired");
     const owner = await tx.users.findUniqueOrThrow({ where: { id: userId }, select: {
-      location_privacy: true, default_transportation_mode: true,
+      user_location_privacy_via_user_id: true, default_transport_mode: true,
     } });
     const excluded = groupId !== null && Boolean(await this.privacy.getExclusion(tx, userId, groupId));
-    return { now, expiresAt, owner: { userId, excluded, privacy: owner.location_privacy,
-      accountMode: owner.default_transportation_mode } };
+    return { now, expiresAt, owner: { userId, excluded, privacy: projectPrivacy(owner.user_location_privacy_via_user_id),
+      accountMode: owner.default_transport_mode } };
   }
 
   protected async effective(tx: Prisma.TransactionClient, context: StartingLocationContext,
@@ -148,13 +141,15 @@ export class SetStartingLocationOverrideUseCase extends StartingLocationOverride
       if (input.location_source === "SAVED_PLACE") {
         const saved = await this.repository.bookmark(tx, userId, input.saved_place_id);
         if (!saved) throw new NotFoundError("Saved place");
-        if (!saved.places.is_active || saved.places.status !== "active" ||
-            saved.places.latitude === null || saved.places.longitude === null ||
+        if (!saved.places.discoverable ||
             Math.abs(saved.places.latitude) > 90 || Math.abs(saved.places.longitude) > 180) {
           throw new ConflictError("Saved place coordinates are unavailable");
         }
       }
-      await this.repository.set(tx, userId, context, input, scope.expiresAt, scope.now);
+      const changed = await this.repository.set(tx, userId, context, input, scope.expiresAt, scope.now);
+      if (changed && context.kind === "outing") {
+        await tx.outings.update({ where: { id: context.id }, data: { travel_input_version: { increment: 1 } } });
+      }
       return (await this.effective(tx, context, scope)).view;
     });
   }
@@ -164,7 +159,10 @@ export class ClearStartingLocationOverrideUseCase extends StartingLocationOverri
   execute(userId: string, context: StartingLocationContext) {
     return this.repository.transaction(async tx => {
       const scope = await this.scope(tx, userId, context);
-      await this.repository.clear(tx, userId, context);
+      const result = await this.repository.clear(tx, userId, context);
+      if (result.count && context.kind === "outing") {
+        await tx.outings.update({ where: { id: context.id }, data: { travel_input_version: { increment: 1 } } });
+      }
       return (await this.effective(tx, context, scope)).view;
     });
   }

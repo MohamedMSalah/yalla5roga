@@ -18,7 +18,7 @@ export async function assertGroupMember(
 }
 
 /**
- * Requires the caller to hold `owner` role in `group_members`.
+ * Requires the caller to match the V2 group owner and have active membership.
  * Used for group update/delete and direct add/remove member.
  */
 export async function assertGroupOwner(

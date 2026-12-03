@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Discover and notifications polish — 2026-11-15
 
 Implemented: shorter Discover carousel/cards, pointed category-icon map pins, individual places instead of numbered clusters, localized map place names, metre labels below 1 km, centered notification title with trailing mark-all icon, and removal of the duplicate attribution banner while retaining native source attribution. Ordinary pin/name collision placement remains active to bound overlap; selected names remain visible. Explicit custom geographic selections retain their existing numbered annotations and selection list ordering.

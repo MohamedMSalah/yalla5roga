@@ -1,5 +1,7 @@
 # Service setup guide
 
+See the [V2 deployment runbook](development/PRODUCTION_DEPLOYMENT.md) for target, credential, compatibility and cutover gates. Historical service test observations below do not verify the V2 application.
+
 The [environment reference](development/ENVIRONMENT_CONFIGURATION.md) lists every application variable and default. The [deployment runbook](development/PRODUCTION_DEPLOYMENT.md) covers release commands, backup, rehearsal, ingress and rollback.
 
 Current profile policy (2026-11-23): reuse the existing cloud services in both profiles. Do not create extra Firebase projects, databases or buckets. Historical live-test evidence below predates this configuration change; this task performed offline checks only. See the environment reference for shared-service risks and missing release signing.
@@ -8,7 +10,7 @@ Current profile policy (2026-11-23): reuse the existing cloud services in both p
 
 | Integration | Requirement and local configuration | Evidence |
 | --- | --- | --- |
-| Neon and Prisma | Required. Production retains `DATABASE_URL`, `EXPECTED_DATABASE_HOST` and `EXPECTED_DATABASE_NAME`. Device deliberately shares the same existing database credentials. `DIRECT_URL` is optional. | Live read-only Neon check found 25 applied migrations and no checksum mismatches. Migration `20261122000100_coordinated_account_deletion` is pending. All 26 applied to disposable PostgreSQL with zero Prisma drift. |
+| Neon and Prisma | Set up isolated developer PostgreSQL with PostGIS. A compatible production build uses verified `yalla5roga_database_v2` connection settings. | V2 is deployed with one baseline. See the [database verification report](database-v2/verification-report.md). |
 | Firebase Admin, Auth, OTP and Google | Required for authenticated use. Production retains `FIREBASE_PROJECT_ID`, `EXPECTED_FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `FIREBASE_API_KEY` and the registered client identifiers. Device deliberately shares the same existing Firebase project and credentials. | The existing Admin credential obtained an OAuth access token and read its live Auth project configuration. Android/iOS registrations match the configured project and app IDs. Fixtures cover token, recovery, revocation and deletion. Live OTP, Google sign-in and device refresh remain staging checks. |
 | Firebase Cloud Messaging | Required for push delivery. FCM reuses Firebase Admin and the registered mobile apps. The in-app inbox persists in PostgreSQL. | Local outbox, registration and action tests. Android and APNs delivery require device verification. |
 | Firebase Analytics, Crashlytics and Performance | Optional SDKs. They share Firebase project setup. `FIREBASE_TELEMETRY_ENABLED` controls client collection. | Source and host checks. Verify events, traces and symbolicated errors in Firebase. |
@@ -27,8 +29,8 @@ Current profile policy (2026-11-23): reuse the existing cloud services in both p
 
 ## Neon and Prisma
 
-1. Sign in to Neon. Verify the existing production project, branch, role and database. For device or staging, create a branch in **Branches → Create branch** or use local PostgreSQL. Prefer an empty or sanitized branch with a distinct role. [Neon Console](https://console.neon.tech/) · [Branching](https://neon.com/docs/introduction/branching)
-2. In **Connect**, copy the selected branch URL into `DATABASE_URL`. Disable pooling in the dialog to obtain the direct migration URL for `DIRECT_URL`. Use the direct hostname without `-pooler` for `EXPECTED_DATABASE_HOST` and database name for `EXPECTED_DATABASE_NAME`. Use separate runtime and migration roles where possible. The runtime needs application table, sequence and function access. Migration tooling needs schema ownership. Keep TLS verification enabled. [Neon connection guide](https://neon.com/docs/connect/connect-from-any-app) · [Prisma deployment](https://www.prisma.io/docs/orm/prisma-migrate/workflows/development-and-production)
+1. Sign in to Neon. Verify the existing production project, branch, role and database. For device or staging use a disposable local PostgreSQL/PostGIS instance or an authorized isolated Neon database. Prefer an empty or sanitized branch with a distinct role. [Neon Console](https://console.neon.tech/) · [Branching](https://neon.com/docs/introduction/branching)
+2. Once the application compatibility gates pass, use **Connect** to copy the verified target URL into `DATABASE_URL`. Disable pooling in the dialog to obtain the direct migration URL for `DIRECT_URL`. Use the direct hostname without `-pooler` for `EXPECTED_DATABASE_HOST` and database name for `EXPECTED_DATABASE_NAME`. Use separate runtime and migration roles where possible. The runtime needs application table, sequence and function access. Migration tooling needs schema ownership. Keep TLS verification enabled. [Neon connection guide](https://neon.com/docs/connect/connect-from-any-app) · [Prisma deployment](https://www.prisma.io/docs/orm/prisma-migrate/workflows/development-and-production)
 3. Build the backend and run `node scripts/database-status.mjs production`. Take an encrypted backup, verify restore, and rehearse the actual pending SQL before an approved live deployment.
 4. Neon's card-free plan lists 100 CU-hours and 1 GB per project. Branch count, restore window and egress have plan limits. Paid plans meter compute and storage. Prisma runs inside the existing application without a hosted proxy. [Neon pricing](https://neon.com/pricing)
 

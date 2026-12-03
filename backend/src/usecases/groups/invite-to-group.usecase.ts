@@ -1,4 +1,3 @@
-import { errorCode, logger } from "../../monitoring/logger.js";
 import type { IGroupInvitationRepository } from "../../repositories/groups/i-group-invitation.repository.js";
 import { GroupInvitationRepository } from "../../repositories/groups/group-invitation.repository.js";
 import type { IGroupRepository } from "../../repositories/groups/i-group.repository.js";
@@ -6,23 +5,12 @@ import { GroupRepository } from "../../repositories/groups/group.repository.js";
 import type { IUserRepository } from "../../repositories/users/i-user.repository.js";
 import { UserRepository } from "../../repositories/users/user.repository.js";
 import { invitationExpiresAt } from "../../services/groups/invitation-policy.js";
-import { getNotificationConfig, hasAutomaticWhatsApp,
-} from "../../config/notifications.js";
-import {
-  buildGroupInviteDeepLinks,
-  primaryInviteDeepLink,
-} from "../../services/notifications/deep-link.js";
-import {
-  OutboxNotificationPublisher,
-  type NotificationPublisher,
-} from "../../services/notifications/notification-publisher.js";
+import { primaryInviteDeepLink } from "../../services/notifications/deep-link.js";
 import {
   FirebaseVerifiedPhoneLookup,
   type VerifiedPhoneLookup,
 } from "../../services/phone/firebase-verified-phone.js";
 import { normalizePhoneNumber } from "../../services/phone/normalize-phone.js";
-import {
-  buildInvitationMessage } from "../../services/whatsapp/invitation-message.js";
 import type { GroupInvitation } from "../../types/groups/group-invitation.types.js";
 import type { GroupMember } from "../../types/groups/group.types.js";
 import { ForbiddenError, NotFoundError } from "../../utils/errors.js";
@@ -54,14 +42,6 @@ export type InviteToGroupResult =
       deepLink: string;
     };
 
-type BuiltPendingInvite = {
-  invitation: GroupInvitation;
-  deepLink: string;
-  appDeepLink: string;
-  messageBody: string;
-  inviterName: string;
-};
-
 export class InviteToGroupUseCase {
   constructor(
     private readonly groups: IGroupRepository = new GroupRepository(),
@@ -69,8 +49,6 @@ export class InviteToGroupUseCase {
     private readonly users: IUserRepository = new UserRepository(),
     private readonly verifiedPhones: VerifiedPhoneLookup = new FirebaseVerifiedPhoneLookup(),
     private readonly now: () => Date = () => new Date(),
-    private readonly notifications: NotificationPublisher = new OutboxNotificationPublisher(),
-    private readonly automaticWhatsApp = hasAutomaticWhatsApp,
   ) {}
 
   async execute(input: InviteToGroupInput): Promise<InviteToGroupResult> {
@@ -130,71 +108,15 @@ export class InviteToGroupUseCase {
       }
     }
 
-    const built = await this.buildPendingInvite(
-      group.name,
-      result.invitation.invited_by_user_id,
-      result.invitation,
-    );
-    let notificationQueued =
-      !hasAppAccount &&
-      input.whatsappOptIn === true && this.automaticWhatsApp();
-    if (notificationQueued) {
-      await this.notifications.publishGroupInvite({
-        whatsappOptIn: true,
-        invitationId: result.invitation.id,
-        groupId: input.groupId,
-        groupName: group.name,
-        inviterUserId: result.invitation.invited_by_user_id,
-        inviterName: built.inviterName,
-        invitedPhone: phone,
-        deepLink: built.deepLink,
-        appDeepLink: built.appDeepLink,
-        body: built.messageBody,
-        channel: "whatsapp",
-      }).catch((error: unknown) => {
-        notificationQueued = false;
-        logger.warn({ errorCode: errorCode(error) }, "Group invitation notification failed");
-      });
-    }
-
     return {
       outcome: result.created ? "invited" : "already_pending",
       invitation: result.invitation,
       whatsappUrl: null,
-      notificationQueued,
-      deepLink: built.deepLink,
+      notificationQueued: false,
+      deepLink: primaryInviteDeepLink({
+        invitationId: result.invitation.id,
+        groupId: result.invitation.group_id,
+      }),
     };
   }
-
-  private async buildPendingInvite(
-    groupName: string,
-    invitedByUserId: string,
-    invitation: GroupInvitation,
-  ): Promise<BuiltPendingInvite> {
-    const inviterUser = await this.users.findById(invitedByUserId);
-    const inviterName = inviterUser?.name?.trim() || "A friend";
-    const links = buildGroupInviteDeepLinks({
-      invitationId: invitation.id,
-      groupId: invitation.group_id,
-    });
-    const deepLink = primaryInviteDeepLink({
-      invitationId: invitation.id,
-      groupId: invitation.group_id,
-    });
-    const downloadUrl = getNotificationConfig().deepLinkBaseUrl;
-    const messageBody = buildInvitationMessage({
-      groupName,
-      inviterName,
-      deepLink,
-      downloadUrl,
-    });
-    return {
-      invitation,
-      deepLink,
-      appDeepLink: links.app,
-      messageBody,
-      inviterName,
-    };
-  }
-
 }

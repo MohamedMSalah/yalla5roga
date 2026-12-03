@@ -1,3 +1,5 @@
+import "./retired-outing-harness.js";
+
 /** Exact-target backup/restore rehearsal and deployment of voting-round migration. */
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";

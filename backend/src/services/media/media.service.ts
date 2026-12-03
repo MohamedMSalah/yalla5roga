@@ -35,7 +35,7 @@ const PURPOSE_VISIBILITY: Record<MediaPurpose, "public" | "private"> = {
   group: "private",
   outing: "private",
   chat: "private",
-  place: "public",
+  place: "private",
 };
 
 const PURPOSE_KEY_PREFIX: Record<MediaPurpose, string> = {
@@ -47,7 +47,7 @@ const PURPOSE_KEY_PREFIX: Record<MediaPurpose, string> = {
 };
 
 // Rules apply to stored rows too, including older metadata and imports.
-const PLACE_OBJECT_KEY = /^places\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp|gif)$/;
+const PLACE_OBJECT_KEY = /^(?:places|brands)\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp|gif)$/;
 const UPLOAD_PREFIX = "uploads/";
 const verifying = new Map<string, Promise<MediaAsset>>();
 
@@ -203,7 +203,7 @@ export class MediaService {
 
     const presigned = await this.stagingStorage(asset).createPresignedPutUrl({
       key: asset.object_key,
-      contentType: asset.mime_type,
+      contentType: input.mimeType,
       contentLength: input.fileSize,
       ttlSeconds: this.config.uploadUrlTtlSeconds,
     });
@@ -220,7 +220,7 @@ export class MediaService {
     this.assertCatalogWriteAccess(asset, input.uid);
 
     if (asset.status === "ready") return asset;
-    if (asset.status === "failed") {
+    if (asset.status !== "pending") {
       throw new ConflictError("Upload already failed; request a new upload URL");
     }
 
@@ -244,6 +244,9 @@ export class MediaService {
     if (!asset.upload_expires_at || Date.now() >= asset.upload_expires_at.getTime()) {
       throw new ConflictError("Upload window expired; request a new upload URL");
     }
+    if (!asset.mime_type || asset.file_size === null || !Number.isSafeInteger(asset.file_size)) {
+      throw new ConflictError("Upload metadata is incomplete; request a new upload URL");
+    }
     const stat = await staging.stat(asset.object_key);
     if (!stat || stat.size !== asset.file_size || stat.contentType !== asset.mime_type) {
       await this.rejectUpload(asset, staging);
@@ -261,7 +264,8 @@ export class MediaService {
       if (error instanceof ValidationError) await this.rejectUpload(asset, staging);
       throw error;
     }
-    const bucket = (asset.purpose === "place" ? this.config.r2.publicBucket : null) ?? asset.bucket;
+    // Confirmation verifies bytes; catalog publication requires a separate rights and identity decision.
+    const bucket = asset.bucket;
     const object = {
       bucket, object_key: this.buildObjectKey(asset.purpose, optimized.mimeType),
       mime_type: optimized.mimeType, file_size: optimized.bytes.length,
@@ -317,8 +321,9 @@ export class MediaService {
     if (asset.upload_expires_at && asset.upload_expires_at.getTime() > Date.now()) {
       throw new ConflictError("Wait for the upload URL to expire before deleting this media");
     }
-    await this.storageFor(asset).delete(asset.object_key);
-    await this.media.delete(asset.id);
+    const archived = await this.media.beginDeletion(asset.id, input.uid);
+    await this.storageFor(archived).delete(archived.object_key);
+    await this.media.delete(archived.id);
   }
 
   /** Single delivery URL after an access check (private → short-lived signed). */
@@ -453,10 +458,11 @@ export class MediaService {
     let removed = 0;
 
     for (const asset of [...expired, ...failed]) {
-      if (asset.upload_expires_at && asset.upload_expires_at.getTime() > Date.now()) continue;
       try {
-        await this.storageFor(asset).delete(asset.object_key);
+        const archived = await this.media.beginDeletion(asset.id);
+        await this.storageFor(archived).delete(archived.object_key);
       } catch (error) {
+        if (error instanceof ConflictError || error instanceof NotFoundError) continue;
         logger.warn({ errorCode: errorCode(error) }, "Media object cleanup failed");
         continue;
       }
@@ -470,8 +476,11 @@ export class MediaService {
     return { removed };
   }
 
-  async purgeObject(asset: Pick<MediaAsset, "purpose" | "visibility" | "object_key" | "bucket">): Promise<void> {
-    await this.storageFor(asset).delete(asset.object_key);
+  async purgeObject(asset: Pick<MediaAsset, "object_key" | "bucket">): Promise<void> {
+    if (asset.bucket === this.config.r2.publicBucket && !PLACE_OBJECT_KEY.test(asset.object_key)) {
+      throw new NotFoundError("Media asset");
+    }
+    await this.storage(asset.bucket).delete(asset.object_key);
   }
 
   private buildObjectKey(purpose: MediaPurpose, mimeType: string): string {

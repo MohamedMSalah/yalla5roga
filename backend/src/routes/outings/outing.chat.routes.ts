@@ -15,7 +15,7 @@ import {
  *     tags: [Outing Chat]
  *     summary: List outing messages
  *     description: >
- *       Participants can read history after the outing ends. For a bounded page,
+ *       Accepted outing participants can read history after the outing ends. For a bounded page,
  *       send limit and use next_cursor as before to request older messages.
  *     operationId: listOutingMessages
  *     parameters:
@@ -51,7 +51,7 @@ import {
  *     tags: [Outing Chat]
  *     summary: Send an outing message
  *     description: >
- *       The sender is the authenticated Firebase UID and must be the creator, a group member or an outing guest.
+ *       The sender is the authenticated Firebase UID and must have current accepted outing participation.
  *       Sending is allowed in draft, voting and confirmed states until scheduled_at plus two hours; afterwards 409 CHAT_CLOSED is returned.
  *       Pass clientMessageId to make retries idempotent. Stable mention tokens in text are validated against current chat participants and use canonical Neon display names. Mention notifications share one message/recipient event key and never notify the sender.
  *     operationId: sendOutingMessage

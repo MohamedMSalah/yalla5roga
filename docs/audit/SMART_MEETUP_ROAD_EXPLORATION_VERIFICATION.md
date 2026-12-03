@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Smart Meetup road exploration verification
 
 The local Valhalla 3.9.3 expansion worker opened the existing Egypt graph with one service worker, one CPU and a 768 MiB memory limit. The probe requested a one-minute isochrone expansion at a public Cairo test point. The milliseconds below measure the engine HTTP request and response read on the test workstation.

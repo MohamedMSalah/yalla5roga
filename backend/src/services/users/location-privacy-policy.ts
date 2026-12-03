@@ -1,15 +1,15 @@
-import type { user_location_privacy } from "@prisma/client";
+import type { LocationPrivacy } from "../../repositories/users/location-privacy.repository.js";
 import {
   locationUsagePolicyVersion,
   type SharedStartingArea,
   type StartingPoint,
 } from "../../types/users/location-privacy.types.js";
 
-type Privacy = user_location_privacy | null;
+type Privacy = LocationPrivacy | null;
 type Coordinates = { latitude: number | null; longitude: number | null };
 
 export class LocationPrivacyPolicy {
-  hasValidConsent(privacy: Privacy): privacy is user_location_privacy {
+  hasValidConsent(privacy: Privacy): privacy is LocationPrivacy {
     return privacy !== null &&
       privacy.automatic_meetup_location_usage_enabled &&
       privacy.consent_policy_version === locationUsagePolicyVersion &&

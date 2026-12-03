@@ -6,12 +6,10 @@ import { it } from "node:test";
 import express from "express";
 import { prisma } from "../src/config/database.js";
 import { GroupDatasource } from "../src/datasources/groups/group.datasource.js";
-import { PrismaInvitationClaimStore } from "../src/datasources/groups/group-invitation.datasource.js";
+import { GroupInvitationDatasource } from "../src/datasources/groups/group-invitation.datasource.js";
 import { GroupRepository } from "../src/repositories/groups/group.repository.js";
+import { GroupInvitationRepository } from "../src/repositories/groups/group-invitation.repository.js";
 import type { IUserRepository } from "../src/repositories/users/i-user.repository.js";
-import type { IGroupInvitationRepository } from "../src/repositories/groups/i-group-invitation.repository.js";
-import { claimPendingInvitations } from "../src/services/groups/claim-pending-invitations.js";
-import { NoopNotificationPublisher } from "../src/services/notifications/notification-publisher.js";
 import { InviteToGroupUseCase } from "../src/usecases/groups/invite-to-group.usecase.js";
 import { AcceptGroupInvitationUseCase } from "../src/usecases/groups/accept-group-invitation.usecase.js";
 import { ClaimGroupInvitationsUseCase } from "../src/usecases/groups/claim-group-invitations.usecase.js";
@@ -56,20 +54,10 @@ it("HTTP invite -> signup/login -> PostgreSQL membership -> current-user groups"
         findByPhone:(phone:string) => tx.users.findUnique({where:{phone}}),
         create:(data:never) => tx.users.create({data}),
       } as unknown as IUserRepository;
-      const invitations = {
-        findById:(id:string) => tx.group_invitations.findUnique({where:{id}}),
-        accept:async (id:string, userId:string) => {
-          const invitation = await tx.group_invitations.update({where:{id},data:{status:"accepted", user_id:userId}});
-          await tx.group_members.createMany({data:[{group_id:invitation.group_id,user_id:userId,role:"member"}],skipDuplicates:true});
-          return invitation;
-        },
-        findPending:(groupId:string, phone:string) => tx.group_invitations.findFirst({where:{group_id:groupId, invited_phone:phone, status:"pending"}}),
-        createPending:async (data:never) => ({created:true, invitation:await tx.group_invitations.create({data})}),
-        claimForVerifiedPhone:(userId:string, phone:string) => claimPendingInvitations(new PrismaInvitationClaimStore(tx), {userId,phone,now:new Date()}),
-      } as unknown as IGroupInvitationRepository;
+      const invitations = new GroupInvitationRepository(new GroupInvitationDatasource(tx));
       const claims = new ClaimGroupInvitationsUseCase(invitations);
       const lookup = {findUserIdByVerifiedPhone:async (value:string) => value===phone ? registered : null};
-      const invite = new InviteToGroupUseCase(groups,invitations,users,lookup,() => new Date(),new NoopNotificationPublisher(),() => false);
+      const invite = new InviteToGroupUseCase(groups, invitations, users, lookup);
       const gc = new GroupController(undefined,undefined,new ListGroupsUseCase(groups),undefined,undefined,undefined,undefined,invite);
       const issueSession = async (uid:string) => ({uid,idToken:"test-id",customToken:"test-custom",refreshToken:"test-refresh",expiresIn:"3600"});
       const ac = new AuthController(
@@ -111,7 +99,7 @@ it("HTTP invite -> signup/login -> PostgreSQL membership -> current-user groups"
         assert.equal(pending.body.data.outcome,"invited");
         const inviteId = pending.body.data.invitation_id;
         const before = await tx.group_invitations.findUniqueOrThrow({where:{id:inviteId}});
-        assert.equal(before.user_id,null); assert.equal(before.invited_phone,futurePhone); assert.equal(before.group_id,group.id);
+        assert.equal(before.invitee_user_id,null); assert.equal(before.invited_phone,futurePhone); assert.equal(before.group_id,group.id);
         const signup = await request("/api/auth/signup",future,{name:"Future B",phone:futurePhone,password:"secret123",phoneVerificationToken:"injected-verified-proof"});
         assert.equal(signup.status,201); assert.equal(signup.body.data.uid,future);
         const retry = await request("/api/auth/signup",future,{name:"Ignored retry name",phone:futurePhone,password:"secret123",phoneVerificationToken:"injected-verified-proof"});
@@ -120,27 +108,18 @@ it("HTTP invite -> signup/login -> PostgreSQL membership -> current-user groups"
         assert.equal(retry.body.data.user.has_password, true);
         assert.equal("password_hash" in retry.body.data.user, false);
         const after = await tx.group_invitations.findUniqueOrThrow({where:{id:inviteId}});
-        assert.equal(after.status,"pending"); assert.equal(after.user_id,future);
+        assert.equal(after.status,"pending"); assert.equal(after.invitee_user_id,future);
         assert.equal((await request("/api/groups/cuser",future)).body.data.length,0);
         assert.equal((await request(`/api/invitations/${inviteId}/accept`,future,{})).body.data.status,"accepted");
         assert.equal((await request("/api/groups/cuser",future)).body.data[0].id,group.id);
         assert.equal((await request("/api/auth/login",future,{phone:futurePhone,password:"secret123"})).status,200);
         assert.equal(await tx.group_members.count({where:{group_id:group.id,user_id:future}}),1);
         assert.equal(await tx.group_members.count({where:{group_id:group.id}}),3);
-        const outing = await tx.outings.create({
-          data: { title: "Integration plan", group_id: group.id, created_by: owner },
+        const ownerNotification = await tx.notifications.findFirst({
+          where: { user_id: owner, group_id: group.id, event_key: { startsWith: "group_created:" } },
         });
-        const guest = await tx.outing_guests.create({
-          data: { outing_id: outing.id, user_id: future },
-        });
-        assert.equal(guest.status, "pending");
-        const notification = await tx.notifications.create({
-          data: { user_id: future, type: "system", body: "Integration fixture", outing_id: outing.id, group_id: group.id },
-        });
-        const stored = await tx.notifications.findUniqueOrThrow({ where: { id: notification.id } });
-        assert.equal(stored.user_id, future);
-        assert.equal(stored.outing_id, outing.id);
-        console.log("Verified: invite consent, signup linkage, login, isolation, duplicate safety, foreign keys and group list.");
+        assert.ok(ownerNotification);
+        console.log("Verified invite linkage, explicit acceptance, login, group isolation and notification persistence.");
       } finally {server.closeAllConnections(); await new Promise<void>((resolve,reject) => server.close(error => error ? reject(error):resolve()));}
       throw rollback;
     },{timeout:80000,maxWait:10000}), error => error===rollback);

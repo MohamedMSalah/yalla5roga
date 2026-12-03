@@ -1,18 +1,21 @@
 import { getNotificationConfig } from "../../../config/notifications.js";
+import { z } from "zod";
 import type {
   ChannelSendInput,
   ChannelSendResult,
   NotificationChannelSender,
 } from "./notification-channel.js";
 
-type MetaMessageResponse = {
-  messages?: Array<{ id?: string }>;
-  error?: { message?: string; code?: number };
-};
+const metaResponse = z.object({
+  messages: z.array(z.object({ id: z.string().optional() })).optional(),
+  error: z.object({ message: z.string().optional(), code: z.number().optional() }).optional(),
+});
+const specialEvent = z.object({
+  title: z.string(), dateTime: z.string(), location: z.string(), calendarUrl: z.string(), appUrl: z.string(),
+});
 
 /**
- * Primary notification channel for non-user group invites.
- * Uses the configured Meta WhatsApp Cloud API and requires recipient opt-in.
+ * Meta WhatsApp Cloud API delivery for identified recipients with recorded consent.
  */
 export class WhatsAppChannel implements NotificationChannelSender {
   readonly channel = "whatsapp" as const;
@@ -23,11 +26,12 @@ export class WhatsAppChannel implements NotificationChannelSender {
   ) {}
 
   async send(input: ChannelSendInput): Promise<ChannelSendResult> {
-    if (!input.recipientPhone) {
+    if (!input.recipientPhone || !input.recipientUserId) {
       return {
         provider: this.config.whatsapp.provider,
         status: "failed",
-        error: "Missing recipient phone for WhatsApp delivery",
+        error: "Missing authorized WhatsApp recipient",
+        retryable: false,
       };
     }
 
@@ -35,7 +39,7 @@ export class WhatsAppChannel implements NotificationChannelSender {
       if (input.payload.whatsappOptIn !== true) {
         return { provider: "meta", status: "failed", retryable: false, error: "WhatsApp recipient opt-in is required" };
       }
-      return this.sendViaMeta(input);
+      return this.sendViaMeta(input, input.recipientPhone);
     }
 
     return {
@@ -48,6 +52,7 @@ export class WhatsAppChannel implements NotificationChannelSender {
 
   private async sendViaMeta(
     input: ChannelSendInput,
+    phone: string,
   ): Promise<ChannelSendResult> {
     const { accessToken, phoneNumberId, apiVersion, templateName, templateLanguage } =
       this.config.whatsapp;
@@ -62,16 +67,10 @@ export class WhatsAppChannel implements NotificationChannelSender {
       };
     }
 
-    const to = input.recipientPhone!.replace(/^\+/, "");
+    const to = phone.replace(/^\+/, "");
     const url = `https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`;
 
-    const event = (input.payload as Record<string, unknown>).specialEvent as {
-      title: string;
-      dateTime: string;
-      location: string;
-      calendarUrl: string;
-      appUrl: string;
-    } | undefined;
+    const event = specialEvent.safeParse(input.payload.specialEvent).data;
     const template = event
       ? this.config.whatsapp.specialEventTemplateName ?? "special_event_invite"
       : templateName;
@@ -108,20 +107,20 @@ export class WhatsAppChannel implements NotificationChannelSender {
         signal: AbortSignal.timeout(15_000),
       });
 
-      const json = (await response.json()) as MetaMessageResponse;
+      const json = metaResponse.safeParse(await response.json()).data;
       if (!response.ok) {
         return {
           provider: "meta",
           status: "failed",
-          response: json,
+          response: { httpStatus: response.status, ...(json?.error?.code && { providerErrorCode: json.error.code }) },
           retryable: response.status === 429 || response.status >= 500,
           error:
-            json.error?.message ??
+            json?.error?.message ??
             `WhatsApp Cloud API HTTP ${response.status}`,
         };
       }
 
-      const messageId = json.messages?.[0]?.id;
+      const messageId = json?.messages?.[0]?.id;
       if (!messageId) {
         return { provider: "meta", status: "failed", retryable: false,
           error: "WhatsApp did not confirm message acceptance" };
@@ -130,7 +129,7 @@ export class WhatsAppChannel implements NotificationChannelSender {
         provider: "meta",
         providerMessageId: messageId,
         status: "sent",
-        response: json,
+        response: { accepted: true },
       };
     } catch (error) {
       return {

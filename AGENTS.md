@@ -74,7 +74,7 @@ Dependencies point `presentation → domain ← data`; reuse existing interfaces
 - Invitation acceptance/decline is explicit. Verified-phone linking of pending
   identities must never silently accept invitations or create membership.
 - Group editing is group-owner only; outing editing/cancellation is creator only.
-  Owner is resource-scoped (`created_by`), never a global authorization role.
+  Ownership is resource-scoped through `groups.owner_id` or `outings.created_by`.
 - Record arrival for the authenticated eligible participant independently of RSVP;
   invalidate the current roster after commit. Do not store GPS coordinates in
   arrival records. WhatsApp requires consent and configured Business credentials;
@@ -82,18 +82,11 @@ Dependencies point `presentation → domain ← data`; reuse existing interfaces
 
 ## Database & Prisma Rules
 
-- Schema: `backend/prisma/schema.prisma`; migrations/seeds stay under Prisma.
-  Neon is authoritative; Firebase UID is the corresponding `users.id`.
-- Preserve all existing migrations, IDs, foreign keys, indexes and user data.
-  Prefer additive migrations; no silent reset or destructive production migration.
-- Multiple-place ballots use one row per `(outing_id, user_id, option_id, round_number)`;
-  count distinct voters for participation. Do not restore single-choice uniqueness.
-- Winner options must belong to their outing. RSVP (`outing_attendance`) is
-  separate from votes and GPS presence (`outing_arrivals`). Creator remains Going.
-- Preserve deadline/status indexes and current enums; obsolete `upcoming` and
-  `not_voted` are not backend lifecycle/RSVP enum values.
-- No production DB operations for file cleanup. Deployment requires explicit
-  task authorization, target verification and the existing backup/rehearsal flow.
+- Database V2 is the sole application persistence contract. Read the [database guide](docs/DATABASE_ARCHITECTURE.md), then verify fields in `backend/prisma/schema.prisma` and PostgreSQL-only behavior in its migration SQL. The deployed Neon application database is `yalla5roga_database_v2`.
+- Treat `20261202000000_database_v2_initial` and any subsequently applied migrations as immutable. Add a new reviewed Prisma migration for changes. Rehearse on disposable PostgreSQL with PostGIS and verify the target, recovery path, migration status, drift and constraints. Use the [V2 runbook](docs/development/PRODUCTION_DEPLOYMENT.md). Keep resets and `db push` off shared targets.
+- Use the V2 geography hierarchy, asset references, scoped membership, vote and calculation keys, eligibility views, consent checks and catalog generation. Never reintroduce legacy database structures or resurrect retired migrations to satisfy an old caller. Document and port that caller.
+- Preserve Firebase UID as `users.id`. Use `groups.owner_id` with its deferred membership constraint, `outings.created_by` for creator authority, and `outing_participants` for the outing roster. Keep attendance, GPS arrival and voting independent. Use one vote row per `(outing_id, round_number, option_id, user_id)` and count distinct voters.
+- Backend, Flutter and runtime configuration still need the [V2 application cutover](docs/database-v2/application-impact-report.md). Existing routes, payloads and behavior describe the pre-V2 code until ported. Keep legacy entry points away from shared V2. Application release work needs its own authorized task and end-to-end evidence.
 
 ## API Contracts
 
@@ -200,13 +193,9 @@ that an MCP connection or hook is authenticated/enabled.
 
 - Run relevant checks after implementation, subject to the current task's
   explicit restrictions. Historical task restrictions are not permanent policy.
-- **Phase 7/8 scope:** Flutter static analysis only; no Flutter launch, emulator,
-  physical device, runtime/widget/integration tests or UI automation. Verify
-  affected backend APIs through served Swagger/OpenAPI only. No production DB
-  writes or unnecessary database operations. Do not hot reload for this audit.
 - Use read-only/unauthenticated HTTP checks when no authorized disposable session
   exists; report authenticated and realtime/device behavior as unverified.
-- Keep server startup separate from the target-checked `pnpm db:deploy` release step.
+- Keep server startup separate from the target-checked V2 migration release step.
   Import the Express app for isolated HTTP contract checks without starting jobs.
 - Distinguish source evidence, analyzer output, HTTP results and runtime proof.
 
@@ -223,7 +212,7 @@ that an MCP connection or hook is authenticated/enabled.
 6. Before deleting/moving, check references and unique content; update consumers
    in the same task. Do not delete files merely because they look unused.
 7. Preserve env files, secrets, required tool/build configuration, production
-   assets, all migrations/schema/seeds and user data. Inspect exact absolute
+   assets, applied V2 migrations, schema, seeds and user data. Inspect exact absolute
    targets before recursive filesystem operations; prefer nonrecursive cleanup.
 8. Consolidate project rules here. Retain tool-specific loaders/references only
    when useful for the installed setup; do not duplicate policy in them.
@@ -231,6 +220,18 @@ that an MCP connection or hook is authenticated/enabled.
 9. Synchronize all directly affected docs in the same task and run permitted
    verification. Final reports include **Documentation Updates**, files/changes,
    whether diagrams changed, remaining inconsistencies and verification limits.
+
+### Tool selection and approvals
+
+- Discover and use relevant plugins, MCP servers and skills when they improve
+  task accuracy, implementation quality or verification.
+- Choose tools based on the task requirements. Combine tools when useful and
+  invoke each tool only when it serves the task.
+- Respect workspace and service permissions. Verify the target and obtain
+  explicit user approval before destructive operations, production database
+  changes or sensitive deployments.
+- If a required tool is unavailable, report the limitation and use the best
+  permitted alternative.
 
 ### Selective documentation entry points
 

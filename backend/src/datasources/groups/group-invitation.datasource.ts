@@ -1,10 +1,13 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 import { prisma } from "../../config/database.js";
+import { toGroupInvitation } from "../../types/groups/group-invitation.types.js";
 import {
   persistGroupInvitation,
   persistInvitationDecision,
 } from "../../services/notifications/group-notifier.js";
 import { ForbiddenError, NotFoundError } from "../../utils/errors.js";
+import { enrollGroupMemberInOutings } from "../../services/outings/outing-participants.js";
+import { MeetupEventPublisher } from "../../services/meetups/meetup-event-publisher.js";
 import {
   claimPendingInvitations,
   type InvitationClaimStore,
@@ -27,8 +30,9 @@ export class PrismaInvitationClaimStore implements InvitationClaimStore {
 
   listPendingByPhone(phone: string): Promise<InvitationRecord[]> {
     return this.db.$queryRaw<InvitationRecord[]>`
-      SELECT * FROM group_invitations
-      WHERE invited_phone = ${phone} AND status = 'pending' AND user_id IS NULL
+      SELECT id, group_id, invited_by_user_id, invited_phone, invitee_user_id AS user_id,
+             status, expires_at, created_at, updated_at FROM group_invitations
+      WHERE invited_phone = ${phone} AND status = 'pending' AND invitee_user_id IS NULL
       ORDER BY created_at, id
       FOR UPDATE
     `;
@@ -41,59 +45,76 @@ export class PrismaInvitationClaimStore implements InvitationClaimStore {
   ): Promise<InvitationRecord[]> {
     // Verified identity links the inbox only. Membership needs explicit acceptance.
     const linked = await this.db.group_invitations.updateManyAndReturn({
-      where: { id: { in: pending.map((row) => row.id) } },
-      data: { user_id: userId, updated_at: now },
+      where: { id: { in: pending.map((row) => row.id) }, status: "pending", invitee_user_id: null, expires_at: { gt: now } },
+      data: { invitee_user_id: userId },
     });
     for (const invitation of linked)
       await persistGroupInvitation(this.db, invitation);
-    return linked;
+    return linked.map(toGroupInvitation);
   }
 }
 
 export class GroupInvitationDatasource {
-  findById(id: string): Promise<GroupInvitation | null> {
-    return prisma.group_invitations.findUnique({ where: { id } });
+  constructor(private readonly db: PrismaClient | Prisma.TransactionClient = prisma) {}
+
+  private transaction<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return "$transaction" in this.db ? this.db.$transaction(work) : work(this.db);
   }
 
-  findPending(
+  async findById(id: string): Promise<GroupInvitation | null> {
+    const row = await this.db.group_invitations.findUnique({ where: { id } });
+    return row && toGroupInvitation(row);
+  }
+
+  async findPending(
     groupId: string,
-    phone: string): Promise<GroupInvitation | null> {
-    return prisma.group_invitations.findFirst({
+    phone: string,
+    now = new Date(),
+  ): Promise<GroupInvitation | null> {
+    const row = await this.db.group_invitations.findFirst({
       where: {
         group_id: groupId,
         invited_phone: phone,
         status: "pending",
+        expires_at: { gt: now },
       },
     });
+    return row && toGroupInvitation(row);
   }
 
   async createPending(
     input: CreatePendingInvitationInput,
+    now = new Date(),
   ): Promise<{ invitation: GroupInvitation; created: boolean }> {
     try {
-      const invitation = await prisma.$transaction(async (tx) => {
+      const invitation = await this.transaction(async (tx) => {
         const rows = await tx.$queryRaw<Array<{ id: string }>>`
           SELECT id FROM groups WHERE id = ${input.group_id}::uuid FOR UPDATE
         `;
         if (!rows.length) throw new NotFoundError("Group");
         const inviter = await tx.group_members.findUnique({
-          where: { group_id_user_id: { group_id: input.group_id, user_id: input.invited_by_user_id,
-            },
+          where: {
+            group_id_user_id: { group_id: input.group_id, user_id: input.invited_by_user_id },
+            users_ref: { status: "active" },
           },
         });
         if (!inviter) throw new ForbiddenError("Only group members can invite");
-        const saved = await tx.group_invitations.create({ data: { ...input, status: "pending" },
+        const expired = await tx.group_invitations.updateManyAndReturn({
+          where: { group_id: input.group_id, invited_phone: input.invited_phone, status: "pending", expires_at: { lte: now } },
+          data: { status: "expired", resolved_at: now },
         });
+        for (const row of expired) await persistInvitationDecision(tx, row);
+        const saved = await tx.group_invitations.create({ data: { ...input, status: "pending" } });
         await persistGroupInvitation(tx, saved);
-        return saved;
+        return toGroupInvitation(saved);
       });
       return { invitation, created: true };
     } catch (error) {
-      if (!isUniqueViolation(error)) throw error;
+      if (!("$transaction" in this.db) || !isUniqueViolation(error)) throw error;
 
       const invitation = await this.findPending(
         input.group_id,
-        input.invited_phone,
+        input.invited_phone, now,
       );
       if (!invitation) throw error;
       return { invitation, created: false };
@@ -102,11 +123,11 @@ export class GroupInvitationDatasource {
 
   async revokePending(groupId: string, id: string,
   ): Promise<GroupInvitation | null> {
-    const [revoked] = await prisma.group_invitations.updateManyAndReturn({
+    const [revoked] = await this.db.group_invitations.updateManyAndReturn({
       where: { id, group_id: groupId, status: "pending" },
-      data: { status: "revoked" },
+      data: { status: "revoked", resolved_at: new Date() },
     });
-    return revoked ?? null;
+    return revoked ? toGroupInvitation(revoked) : null;
   }
 
   async accept(
@@ -114,41 +135,42 @@ export class GroupInvitationDatasource {
     userId: string,
     now = new Date(),
   ): Promise<GroupInvitation | null> {
-    return prisma.$transaction(async (tx) => {
+    return this.transaction(async (tx) => {
+      // Membership writers acquire the group lock before the invitation lock.
+      await tx.$queryRaw`SELECT g.id FROM groups g JOIN group_invitations i ON i.group_id=g.id
+        WHERE i.id=${invitationId}::uuid FOR UPDATE OF g`;
       // Serialize conflicting decisions before reading status or writing membership.
       await tx.$queryRaw`SELECT id FROM group_invitations WHERE id = ${invitationId}::uuid FOR UPDATE`;
       const invitation = await tx.group_invitations.findUnique({ where: { id: invitationId },
       });
       if (!invitation) return null;
-      if (invitation.user_id !== null && invitation.user_id !== userId) return null;
-      if (invitation.status !== "pending") return invitation;
+      if (invitation.invitee_user_id !== null && invitation.invitee_user_id !== userId) return null;
+      if (invitation.status !== "pending") return toGroupInvitation(invitation);
+      const account = await tx.users.findUnique({
+        where: { id: userId, status: "active", phone: invitation.invited_phone }, select: { id: true },
+      });
+      if (!account) throw new ForbiddenError("This invitation's phone does not match an active account");
 
       if (invitation.expires_at <= now) {
         const expired = await tx.group_invitations.update({
           where: { id: invitationId },
-          data: { status: "expired", user_id: userId },
+          data: { status: "expired", invitee_user_id: userId, resolved_at: now },
         });
         await persistInvitationDecision(tx, expired);
-        return expired;
+        return toGroupInvitation(expired);
       }
 
-      // Create the group membership
-      await tx.group_members.createMany({
-        data: {
-          group_id: invitation.group_id,
-          user_id: userId,
-          role: "member",
-        },
-        skipDuplicates: true,
-      });
-
-      // Update the invitation status
+      // The V2 acceptance trigger verifies the active phone and inserts membership atomically.
       const [updated] = await tx.group_invitations.updateManyAndReturn({
         where: { id: invitationId },
-        data: { status: "accepted", user_id: userId, updated_at: now },
+        data: { status: "accepted", invitee_user_id: userId },
       });
-      if (updated) await persistInvitationDecision(tx, updated);
-      return updated ?? null;
+      if (updated) {
+        await enrollGroupMemberInOutings(tx, updated.group_id, userId);
+        await new MeetupEventPublisher().enqueueGroupReadiness(tx, updated.group_id, userId);
+        await persistInvitationDecision(tx, updated);
+      }
+      return updated ? toGroupInvitation(updated) : null;
     });
   }
 
@@ -157,35 +179,37 @@ export class GroupInvitationDatasource {
     userId: string,
     now = new Date(),
   ): Promise<GroupInvitation | null> {
-    return prisma.$transaction(async (tx) => {
+    return this.transaction(async (tx) => {
       // Serialize conflicting decisions before reading status or writing membership.
       await tx.$queryRaw`SELECT id FROM group_invitations WHERE id = ${invitationId}::uuid FOR UPDATE`;
       const invitation = await tx.group_invitations.findUnique({ where: { id: invitationId },
       });
       if (!invitation) return null;
-      if (invitation.user_id !== null && invitation.user_id !== userId) return null;
-      if (invitation.status !== "pending") return invitation;
+      if (invitation.invitee_user_id !== null && invitation.invitee_user_id !== userId) return null;
+      if (invitation.status !== "pending") return toGroupInvitation(invitation);
 
       const [updated] = await tx.group_invitations.updateManyAndReturn({
         where: { id: invitationId, status: "pending" },
         // Link a phone-only invitation to the caller for history; the status
         // stays `declined`, so this never creates or implies membership.
-        data: { status: "declined", user_id: invitation.user_id ?? userId, updated_at: now,
+        data: { status: "declined", invitee_user_id: userId, resolved_at: now,
         },
       });
       if (updated) await persistInvitationDecision(tx, updated);
-      return updated ?? null;
+      return updated ? toGroupInvitation(updated) : null;
     });
   }
 
-  listPendingForUser(userId: string): Promise<GroupInvitation[]> {
-    return prisma.group_invitations.findMany({
+  async listPendingForUser(userId: string): Promise<GroupInvitation[]> {
+    const rows = await this.db.group_invitations.findMany({
       where: {
-        user_id: userId,
+        invitee_user_id: userId,
         status: "pending",
+        expires_at: { gt: new Date() },
       },
       orderBy: { created_at: "desc" },
     });
+    return rows.map(toGroupInvitation);
   }
 
   async claimForVerifiedPhone(
@@ -193,9 +217,9 @@ export class GroupInvitationDatasource {
     phone: string,
     now = new Date(),
   ): Promise<GroupInvitation[]> {
-    const claim = () => prisma.$transaction(async (tx) => {
+    const claim = () => this.transaction(async (tx) => {
       const users = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT id FROM users WHERE id = ${userId} AND phone = ${phone} FOR UPDATE
+        SELECT id FROM users WHERE id = ${userId} AND phone = ${phone} AND status = 'active' FOR UPDATE
       `;
       if (users.length === 0) return [];
       return claimPendingInvitations(new PrismaInvitationClaimStore(tx), {
@@ -208,7 +232,7 @@ export class GroupInvitationDatasource {
       return await claim();
     } catch (error) {
       // A concurrent group deletion can lock the parent before its cascade.
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError) ||
+      if (!("$transaction" in this.db) || !(error instanceof Prisma.PrismaClientKnownRequestError) ||
           !(error.code === "P2034" ||
             (error.code === "P2010" && error.meta?.code === "40P01"))) throw error;
       return claim();

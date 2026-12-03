@@ -59,7 +59,7 @@ export class SendMessageUseCase {
     }));
 
     // Real-time delivery after durable write (idempotent retries reuse same id).
-    const audience = await outingRealtimeUsers(input.outing_id);
+    const audience = await outingRealtimeUsers(input.outing_id, false);
     await emitOutingMessage(input.outing_id, message, audience);
 
     emitDataChange({ kind: "inbox" }, audience.filter((id) => id !== input.sender_id),

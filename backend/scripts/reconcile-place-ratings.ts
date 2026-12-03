@@ -12,8 +12,8 @@ const counts = [
   "one_star_count", "two_star_count", "three_star_count", "four_star_count", "five_star_count",
 ];
 const calculated = Prisma.sql`
-  SELECT place_id, sum(rating)::integer AS rating_sum, count(*)::integer AS rating_count,
-    count(review_text)::integer AS written_review_count,
+  SELECT place_id, sum(rating)::bigint AS rating_sum, count(*)::integer AS rating_count,
+    count(nullif(btrim(review_text),''))::integer AS written_review_count,
     count(*) FILTER (WHERE rating = 1)::integer AS one_star_count,
     count(*) FILTER (WHERE rating = 2)::integer AS two_star_count,
     count(*) FILTER (WHERE rating = 3)::integer AS three_star_count,

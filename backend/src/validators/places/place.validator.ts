@@ -19,6 +19,11 @@ const weekdaySchema = z.enum([
   "saturday",
   "sunday",
 ]);
+const imageRightsSchema = z.strictObject({
+  license: z.string().trim().min(1).max(128),
+  source_url: z.url({ protocol: /^https?$/ }).max(2048),
+  attribution: z.string().trim().min(1).max(1000),
+});
 
 export const createPlaceBodySchema = z.object({
   brand_id: z.uuid().nullable().optional(),
@@ -28,6 +33,7 @@ export const createPlaceBodySchema = z.object({
   source: z.literal("manual").optional(),
   source_type: z.literal("place").optional(),
   source_id: z.string().trim().min(1).max(128).optional(),
+  area_id: z.uuid().optional(),
   category_id: z
     .string()
     .regex(/^[a-z0-9_]+$/)
@@ -57,11 +63,12 @@ export const createPlaceBodySchema = z.object({
   area: z.string().trim().max(100).optional(),
   vibe: vibeSchema.optional(),
   description: z.string().trim().max(1000).optional(),
-  cover_image_url: mediaImageUrlSchema.optional(),
+  cover_image_url: z.union([mediaImageUrlSchema, z.literal("")]).optional(),
+  cover_image_rights: imageRightsSchema.optional(),
   price_level: priceLevelSchema.optional(),
   price_min: z.number().nonnegative().optional().nullable(),
   price_max: z.number().nonnegative().optional().nullable(),
-  currency: z.string().length(3).optional(),
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional(),
   latitude: z.number().min(-90).max(90).optional().nullable(),
   longitude: z.number().min(-180).max(180).optional().nullable(),
   featured: z.boolean().optional(),
@@ -142,6 +149,7 @@ export const upsertPlaceHourBodySchema = z
     opens_at: timeOfDaySchema,
     closes_at: timeOfDaySchema,
     is_closed: z.boolean().optional(),
+    closes_next_day: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     const closed = data.is_closed === true;
@@ -164,6 +172,7 @@ export const createPlaceImageBodySchema = z.object({
   image_url: mediaImageUrlSchema,
   caption: z.string().trim().max(200).optional().nullable(),
   sort_order: z.number().int().optional(),
+  rights: imageRightsSchema.optional(),
 });
 
 export const placeImageIdParamsSchema = z.object({
@@ -174,7 +183,8 @@ export const placeImageIdParamsSchema = z.object({
 export const createPlacePriceBodySchema = z.object({
   label: z.string().trim().min(1).max(80),
   amount: z.number().nonnegative(),
-  currency: z.string().length(3).optional(),
+  currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/).optional(),
+  pricing_unit: z.enum(["per_person", "per_item", "per_group", "admission", "other"]).optional(),
 });
 
 export const placePriceIdParamsSchema = z.object({

@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Place details reference redesign — 2026-11-15
 
 Implemented the supplied photo-led layout within Modern Social. Affected files: discover_place_details_page.dart, place_branch_picker.dart, save_place_button.dart and manual l10n.dart. Existing repository, catalog, bookmark, Hero and outing creation paths are reused. Added external map launch through the existing AppLauncher and an honest unavailable Reviews tab. No backend/database changes or operations.

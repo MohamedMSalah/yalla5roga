@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Places management delivery — 2026-11-14
 
 The implementation spans Prisma/Neon, the existing places APIs, an external scheduled worker, Discover, Create Outing and its shared map picker. The additive migration is deployed. **The live initial import is blocked by OSM source availability/freshness; this deployment is not yet validated with a populated live catalog.** No place data was fabricated or imported from rejected responses.

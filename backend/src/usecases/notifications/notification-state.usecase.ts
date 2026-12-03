@@ -7,6 +7,7 @@ import {
 import { notificationPreferencesSchema } from "../../services/notifications/notification-preferences.js";
 import { notificationTarget } from "../../services/notifications/notification-target.js";
 import { resolvePush } from "../../services/notifications/resolve-push.js";
+import { notificationData } from "../../types/notifications/notification.types.js";
 
 export class NotificationStateUseCase {
   constructor(private readonly notifications = new NotificationRepository()) {}
@@ -44,7 +45,7 @@ export class NotificationStateUseCase {
         recipientUserId: uid,
         groupId: row.group_id,
         outingId: row.outing_id,
-        ...(row.data as Record<string, string>),
+        ...notificationData(row.data),
       },
       row.event_key,
     );

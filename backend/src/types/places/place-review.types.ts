@@ -1,4 +1,4 @@
-import type { place_review_report_reason, place_review_visibility } from "@prisma/client";
+import type { place_review_reports_reason, place_reviews_moderation_status } from "@prisma/client";
 
 export interface PlaceReview {
   id: string;
@@ -9,7 +9,7 @@ export interface PlaceReview {
   updatedAt: Date;
   isMine: boolean;
   reviewer: { name: string };
-  moderationStatus?: place_review_visibility;
+  moderationStatus?: place_reviews_moderation_status;
 }
 
 export interface PlaceRatingStatistics {
@@ -22,4 +22,4 @@ export interface PlaceRatingStatistics {
 
 export type PlaceRatingInput = { rating: number; reviewText: string | null };
 export type ReviewPageKey = { createdAt: Date; id: string };
-export type ReportReason = place_review_report_reason;
+export type ReportReason = place_review_reports_reason;

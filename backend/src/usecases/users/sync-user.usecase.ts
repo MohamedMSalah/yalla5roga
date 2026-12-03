@@ -14,7 +14,7 @@ import { ConflictError, UnauthorizedError, ValidationError } from "../../utils/e
 const PHONE_ALREADY_LINKED =
   "This phone number is already associated with another account";
 
-/** users.name is VarChar(30); Google and Apple display names can be longer. */
+/** Keep the existing client profile name limit. */
 const MAX_NAME_LENGTH = 30;
 
 const DEFAULT_DISPLAY_NAME = "User";
@@ -49,11 +49,14 @@ export class SyncUserUseCase {
       ? tryNormalizePhoneNumber(input.verifiedPhone)
       : null;
     const existing = await this.users.findById(input.id);
+    if (!existing && await this.users.hasRegisteredIdentity(input.id)) {
+      throw new UnauthorizedError("Account unavailable");
+    }
 
     if (input.phoneVerificationToken) {
       const proof = await this.phones.verifyProof(input.phoneVerificationToken);
       // Never merge registered identities or transfer their phone credentials.
-      if (proof.uid !== input.id && await this.users.findById(proof.uid)) {
+      if (proof.uid !== input.id && await this.users.hasRegisteredIdentity(proof.uid)) {
         throw new ConflictError(PHONE_ALREADY_LINKED);
       }
       await this.assertPhoneAvailable(proof.phone, input.id);
@@ -140,8 +143,8 @@ export class SyncUserUseCase {
   }
 
   private async assertPhoneAvailable(phone: string, userId: string) {
-    const owner = await this.users.findByPhone(phone);
-    if (owner && owner.id !== userId) {
+    const ownerId = await this.users.findPhoneOwnerId(phone);
+    if (ownerId && ownerId !== userId) {
       throw new ConflictError(PHONE_ALREADY_LINKED);
     }
   }

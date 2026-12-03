@@ -6,7 +6,7 @@ import { extendMeetupOpenApi } from "./meetup-openapi.js";
 import { extendLocationTravelNotificationOpenApi } from "./location-travel-notification-openapi.js";
 import { extendPlaceReviewsOpenApi } from "./place-reviews-openapi.js";
 import { extendPlacesOpenApi } from "./places-openapi.js";
-import { notification_event_type } from "@prisma/client";
+import { notificationEventTypes } from "../types/notifications/notification-event.types.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -720,7 +720,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             name: { type: "string", maxLength: 30 },
             bio: { type: "string", maxLength: 160 },
             image_url: { type: "string" },
-            created_by: firebaseUid,
+            created_by: { ...firebaseUid, description: "Current V2 group owner under the existing API key." },
             created_at: dateTime,
             updated_at: dateTime,
             member_count: {
@@ -744,7 +744,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
           properties: {
             group_id: uuid,
             user_id: firebaseUid,
-            role: { type: "string", enum: roleEnum },
+            role: { type: "string", enum: roleEnum, description: "Derived from the group's owner and active membership." },
             joined_at: dateTime,
             name: { type: "string", description: "Profile display name" },
             phone: { type: "string", nullable: true },
@@ -817,7 +817,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
               enum: ["member_added", "invited"],
             },
             invitation_id: { ...uuid, nullable: true },
-            notification_queued: { type: "boolean" },
+            notification_queued: { type: "boolean", description: "Phone-only group invitations return false. Eligible verified accounts receive an in-app invitation." },
             whatsapp_url: {
               type: "string",
               format: "uri",
@@ -1043,9 +1043,9 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             image_url: { type: "string", nullable: true },
             type: {
               type: "string",
-              enum: ["outing", "group", "chat", "vote", "invitation", "system"],
+              enum: ["outing", "group", "chat", "vote", "invitation", "system", "smart_meetup", "departure_reminder"],
             },
-            eventType: { type: "string", enum: [...Object.values(notification_event_type).filter(type => type !== "smart_meetup_changed"), "outing_created", "place_vote", "outing", "group", "chat", "vote", "invitation", "system",
+            eventType: { type: "string", enum: [...notificationEventTypes.filter(type => type !== "smart_meetup_changed"), "place_vote", "outing", "group", "chat", "vote", "invitation", "smart_meetup",
               ], description: "Specific event used by the inbox to select a destination",
             },
             messageId: { ...uuid, description: "Chat message targeted by the notification",
@@ -1058,12 +1058,13 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             invitationId: uuid,
             actionType: { type: "string", enum: ["open", "update"] },
             createdAt: dateTime,
-            title: { type: "string" },
+            title: { type: "string", nullable: true },
             data: { type: "object", additionalProperties: true },
             outing_id: { ...uuid, nullable: true },
             group_id: { ...uuid, nullable: true },
             action_required: { type: "boolean" },
             is_read: { type: "boolean" },
+            read_at: { ...dateTime, nullable: true },
             created_at: dateTime,
           },
         },
@@ -1112,7 +1113,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
           type: "object",
           required: ["title"],
           description:
-            "The server derives the initial status: voting with initial options, confirmed with a fixed venue, otherwise draft. A future vote_ends_at or vote_deadline_hours is required. Group outings require group_id and occasion 'none' (default). Special events use birthday, wedding, celebration or other, with optional group_id. A selected group requires accepted membership. Independent special events retain guest invitations. All special events require a future scheduled_at and a fixed location_name. Type is derived from occasion, not group_id.",
+            "The server derives status from the initial candidates or fixed venue. Voting and confirmed outings require a schedule. A venue must have a catalog ID or a coordinate pair. A selected group requires active membership. Standalone special events require at least one registered invitee before publication. Type is derived from occasion.",
           properties: {
             create_request_key: { type: "string", maxLength: 80, description: "Creator-scoped idempotency key. Required for special-event phone invitations and recommended for group voting.",
             },
@@ -1134,12 +1135,13 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
                 place_ids: { type: "array", minItems: 1, maxItems: 5, uniqueItems: true, items: uuid },
               },
             },
-            guest_phones: { type: "array", maxItems: 50, items: { type: "string" }, description: "Special-event phone guests.",
+            guest_phones: { type: "array", maxItems: 50, items: { type: "string" }, description: "Opted-in special-event phone recipients. Registered recipients receive a pending in-app invitation.",
             },
+            guest_user_ids: { type: "array", maxItems: 50, items: firebaseUid, description: "Registered invitee IDs for pending in-app invitations created with the outing." },
             guest_phones_whatsapp_opt_in: { type: "boolean", description: "Required recipient opt-in confirmation when guest_phones is supplied.",
             },
             title: { type: "string", minLength: 3, maxLength: 20 },
-            image_url: { type: "string", format: "uri", maxLength: 2048 },
+            image_url: { type: "string", format: "uri", maxLength: 2048, deprecated: true, description: "Accepted for older clients. The server derives the cover from approved catalog venue images." },
             group_id: { ...uuid, nullable: true },
             occasion: { type: "string", enum: occasionEnum },
             scheduled_at: { ...dateTime, nullable: true },
@@ -1168,10 +1170,10 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
         UpdateOutingRequest: {
           type: "object",
           description:
-            "When changing group_id or occasion, the same group/special-event pairing rules as create apply.",
+            "The existing group scope is immutable. An occasion change must continue to match the outing scope.",
           properties: {
             title: { type: "string", minLength: 3, maxLength: 20 },
-            image_url: { type: "string", format: "uri", maxLength: 2048 },
+            image_url: { type: "string", format: "uri", maxLength: 2048, deprecated: true, description: "Accepted for older clients. Venue media determines the outing cover." },
             group_id: { ...uuid, nullable: true },
             status: { type: "string", enum: outingStatusEnum },
             occasion: { type: "string", enum: occasionEnum },
@@ -1223,9 +1225,11 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
                 "all_voted",
                 "deadline",
                 "unique_winner",
+                "tie",
                 "tie_break",
                 "owner_confirmed",
                 "zero_votes",
+                "cancelled",
               ],
               nullable: true,
             },
@@ -1302,7 +1306,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
           type: "object",
           required: ["outing_id", "user_id", "invited_at"],
           properties: {
-            users: { type: "object", properties: { name: { type: "string" }, image_url: { type: "string" },
+            users: { type: "object", properties: { name: { type: "string" }, image_url: { type: "string", nullable: true },
               },
             },
             status: { type: "string", enum: invitationStatusEnum },
@@ -1316,13 +1320,14 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
         CreateVoteOptionRequest: {
           type: "object",
           required: ["label"],
+          description: "Supply a discoverable catalog place ID or both valid coordinates. Linked options use a catalog snapshot and approved venue media.",
           properties: {
             place_id: { ...uuid, nullable: true },
             label: { type: "string", minLength: 1, maxLength: 100 },
             category_id: {type:'string',maxLength:64},
             address: {type:'string',maxLength:500},
             area: { type: "string", maxLength: 100 },
-            image_url: { type: "string", format: "uri", maxLength: 2048 },
+            image_url: { type: "string", format: "uri", maxLength: 2048, deprecated: true, description: "Option media is derived from the catalog venue." },
             vibe: { type: "string", enum: vibeEnum },
             latitude: { type: "number", nullable: true },
             longitude: { type: "number", nullable: true },
@@ -1409,7 +1414,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             voting_state: { type: "string", enum: ["active", "tie_pending", "revote_active", "confirmed", "cancelled"] },
             can_resolve_tie: { type: "boolean" },
             resolution_method: { type: "string", nullable: true },
-            current_round: { type: "object", properties: { id: uuid, round_number: { type: "integer" }, starts_at: dateTime, ends_at: { ...dateTime, nullable: true }, status: { type: "string" } } },
+            current_round: { type: "object", nullable: true, description: "Absent for fixed venues without a ballot. The ID is a stable projection of the outing and its round number.", properties: { id: uuid, round_number: { type: "integer" }, starts_at: dateTime, ends_at: dateTime, status: { type: "string" } } },
             confirmed_location: { allOf: [ref("VoteOption")], nullable: true },
             options: { type: "array", items: { allOf: [ref("VoteOption"), {
               type: "object", properties: { vote_count: { type: "integer" } },

@@ -1,3 +1,5 @@
+> **Historical.** Application design for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # 2.1 High-Level System Architecture
 
 Verified against `backend/src/app.ts`, `backend/src/server.ts`, `backend/src/config/*`, `flutter/lib/core/di/app_dependencies.dart`, `flutter/lib/core/config/app_config.dart`.

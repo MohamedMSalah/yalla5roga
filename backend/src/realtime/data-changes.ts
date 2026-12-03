@@ -3,6 +3,7 @@ import { prisma } from "../config/database.js";
 import { getChatIo } from "./chat-emitter.js";
 import { groupRealtimeRoom, userRealtimeRoom } from "./rooms.js";
 import { randomUUID } from "node:crypto";
+import { outingRoundId } from "../services/outings/outing-v2.js";
 
 export type DataChange =
   | { kind: "group" | "membership" | "outing" | "outings"; id: string }
@@ -19,17 +20,17 @@ const journal: { sequence: number; at: number; change: Invalidation; users: Set<
 
 /** Bounded invalidations for this single-process deployment; never domain data. */
 export function reconcileDataChanges(uid: string, cursor: unknown) {
-  const c = cursor as { epoch?: unknown; sequence?: unknown } | null;
-  const valid = c?.epoch === epoch && typeof c.sequence === "number" &&
-    Number.isInteger(c.sequence) && c.sequence >= recoveryFloor && c.sequence <= sequence &&
-    (c.sequence === sequence || (journal.length > 0 && c.sequence >= journal[0]!.sequence - 1 &&
+  const prior = cursor && typeof cursor === "object" && "epoch" in cursor && cursor.epoch === epoch &&
+    "sequence" in cursor && typeof cursor.sequence === "number" ? cursor.sequence : null;
+  const valid = prior !== null && Number.isInteger(prior) && prior >= recoveryFloor && prior <= sequence &&
+    (prior === sequence || (journal.length > 0 && prior >= journal[0]!.sequence - 1 &&
       journal[0]!.at > Date.now() - 600_000));
   return {
     ok: true, reset: !valid, cursor: { epoch, sequence },
     // Replay identifiers only: membership may have been revoked since a write.
     // REST rechecks current access before returning any domain payload.
     changes: valid ? journal.filter(
-            (e) => e.sequence > (c!.sequence as number) && e.users.has(uid),
+            (e) => e.sequence > prior && e.users.has(uid),
           ).map((e) => ({
       ...e.change,
       cursor: { epoch, sequence: e.sequence },
@@ -53,7 +54,7 @@ export async function groupRealtimeUsers(id: string): Promise<string[]> {
   if (!getChatIo()) return [];
   try {
     const rows = await prisma.group_members.findMany({
-      where: { group_id: id },
+      where: { group_id: id, users_ref: { status: "active" } },
       select: { user_id: true },
     });
     return rows.map((row) => row.user_id);
@@ -68,25 +69,17 @@ export async function outingRealtimeUsers(id: string, includePending = true,
 ): Promise<string[]> {
   if (!getChatIo()) return [];
   try {
-    const outing = await prisma.outings.findUnique({
-      where: { id },
-      select: {
-        created_by: true,
-        outing_guests: {
-          where: { status: { in: includePending ? ["pending", "accepted"] : ["accepted"],
-            },
-          },
-          select: { user_id: true },
-        },
-        groups: { select: { group_members: { select: { user_id: true } } } },
-      },
-    });
-    if (!outing) return [];
-    return [
-      outing.created_by,
-      ...outing.outing_guests.map((row) => row.user_id),
-      ...(outing.groups?.group_members.map((row) => row.user_id) ?? []),
-    ];
+    const rows = await prisma.$queryRaw<{ user_id: string }[]>`
+      SELECT p.user_id FROM outing_participants p
+      JOIN users u ON u.id=p.user_id AND u.status='active'
+      WHERE p.outing_id=${id}::uuid AND (
+        v2_can_participate(p.outing_id,p.user_id) OR (
+          ${includePending} AND p.status='pending' AND p.participation_source='explicit_invitation'
+          AND p.expires_at>statement_timestamp()
+        )
+      )
+    `;
+    return rows.map(row => row.user_id);
   } catch (error) {
     recoveryFloor = ++sequence;
     logger.warn({ errorCode: errorCode(error) }, "Outing audience lookup failed");
@@ -123,29 +116,29 @@ export async function publishOutingChange(
   if (!io || !votingEvent || recipients.length === 0) return;
   try {
     const [row] = await prisma.$queryRaw<Array<{
-      round_id: string; round_number: number; round_status: string; outing_status: string;
+      round_number: number; round_status: string; close_reason: string | null; outing_status: string;
       winning_option_id: string | null; updated_at: Date; option_ids: string[]; tied_option_ids: string[];
     }>>`
-      SELECT r.id AS round_id, r.round_number, r.status AS round_status, o.status AS outing_status,
+      SELECT r.round_number, r.status AS round_status, r.close_reason, o.status AS outing_status,
              o.winning_option_id, o.updated_at,
              ARRAY(SELECT option_id FROM outing_voting_round_options
-                   WHERE outing_id = o.id AND round_number = r.round_number) AS option_ids,
-             ARRAY(SELECT option_id FROM outing_voting_round_options
-                   WHERE outing_id = o.id AND round_number = r.round_number AND is_tied) AS tied_option_ids
+                   WHERE outing_id = o.id AND round_number = r.round_number ORDER BY option_id) AS option_ids,
+             CASE WHEN r.close_reason IN ('tie','zero_votes')
+               THEN ARRAY(SELECT v2_tied_options(o.id,r.round_number)) ELSE ARRAY[]::uuid[] END AS tied_option_ids
       FROM outings o JOIN outing_voting_rounds r
-        ON r.outing_id = o.id AND r.round_number = o.current_voting_round
+        ON r.outing_id = o.id AND r.round_number = o.current_round_number
       WHERE o.id = ${id}::uuid
     `;
     if (!row || (expectedRound !== undefined && row.round_number !== expectedRound)) return;
     const votingState = row.outing_status === "cancelled" ? "cancelled" :
-      row.outing_status === "confirmed" || row.round_status === "confirmed" || row.winning_option_id ? "confirmed" :
-      row.outing_status === "voting" && row.round_status === "tie_pending" && row.tied_option_ids.length >= 2 ? "tie_pending" :
+      row.outing_status === "confirmed" || row.winning_option_id ? "confirmed" :
+      row.outing_status === "voting" && row.round_status === "closed" && row.tied_option_ids.length >= 2 ? "tie_pending" :
       row.round_number > 1 ? "revote_active" : "active";
     if (votingEvent === "outing:voting_tie_detected" && votingState !== "tie_pending") return;
     if (votingEvent === "outing:voting_revote_started" && votingState !== "revote_active") return;
     if (votingEvent === "outing:location_confirmed" && votingState !== "confirmed") return;
     io.to([...new Set(recipients)].map(userRealtimeRoom)).emit(votingEvent, {
-      outingId: id, roundId: row.round_id, roundNumber: row.round_number, votingState,
+      outingId: id, roundId: outingRoundId(id, row.round_number), roundNumber: row.round_number, votingState,
       optionIds: row.option_ids, tiedOptionIds: votingState === "tie_pending" ? row.tied_option_ids : [],
       confirmedOptionId: row.winning_option_id, updatedAt: row.updated_at.toISOString(),
     });

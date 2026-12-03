@@ -1,3 +1,5 @@
+import "./retired-outing-harness.js";
+
 /**
  * Outing chat real-time audit probe (hybrid REST + Socket.IO).
  * Marks realtime PASS only when B receives A's message over the socket

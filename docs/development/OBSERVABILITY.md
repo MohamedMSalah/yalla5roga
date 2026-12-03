@@ -1,5 +1,7 @@
 # Observability and API verification
 
+> **V2 status.** The monitoring commands below describe pre-V2 application tooling. Port database fixture builders and queries before running the relevant checks on isolated V2. A passing SQL probe does not establish app compatibility. See the [application cutover](../database-v2/application-impact-report.md).
+
 ## Backend and dashboards
 
 Configure the isolated [device profile](ENVIRONMENT_CONFIGURATION.md) and run `pnpm dev:device` from the repository root or backend. The startup report includes the actual listener, LAN addresses, routes, initialization, database probing and memory. Prometheus and Grafana are optional. Private metrics remain disabled without their own token.

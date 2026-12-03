@@ -1,4 +1,5 @@
 import { NotificationDatasource } from "../../datasources/notifications/notification.datasource.js";
+import type { NotificationPreferences } from "../../services/notifications/notification-preferences.js";
 import type {
   CreateNotificationInput,
   Notification,
@@ -15,7 +16,7 @@ export class NotificationRepository implements INotificationRepository {
   summary(uid: string) {
     return this.datasource.summary(uid);
   }
-  updatePreferences(uid: string, patch: Record<string, boolean>) {
+  updatePreferences(uid: string, patch: Partial<NotificationPreferences>) {
     return this.datasource.updatePreferences(uid, patch);
   }
 

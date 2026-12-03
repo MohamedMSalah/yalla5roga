@@ -1,5 +1,7 @@
 # Yalla 5roga — Product Scenarios (Source of Truth)
 
+> **V2 status.** Product requirements in this document govern the application cutover. V2 implements the persistence contract. Recorded implementation status refers to pre-V2 clients unless indicated. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
+
 **Status:** Approved product behavior. Any conflicting implementation is a compliance issue until the product owner updates this document.
 
 This file distinguishes:
@@ -41,7 +43,7 @@ flowchart LR
   Create[Create outing] --> Owner
 ```
 
-**Current implementation:** Group roles are `owner|member`. Outing participation historically used `outing_guests` (Guest wording). Compliance work migrates Guest semantics to Member/invitation states. Group members of `outing.group_id` remain eligible participants for group outings (documented membership path).
+**V2 persistence:** Group ownership is scoped by `groups.owner_id`. An owner must be a member. Outing participation uses the `outing_participants` roster, including eligible group members after the application port.
 
 ---
 
@@ -373,8 +375,7 @@ The owner requests Socket.IO only while an active feature needs realtime. Curren
 
 ## Multi-branch places — 2026-11-15
 
-Places remain physical branches with stable UUIDs and existing outing/vote, taxonomy, hours, image and price relations. Nullable place_brands association and bilingual aliases identify shared brands. Explicit brand evidence and conservative address/distance matching prevent name-only physical merges; ambiguous matches are logged. Independent places remain supported. Existing source/type/source_id fields provide namespaced external identity, with an additional SQL uniqueness index.
-
+V2 catalog rules and provenance are maintained in the [database architecture](DATABASE_ARCHITECTURE.md). Preserve place identity and provider attribution within V2. Historical place IDs need cache invalidation when the catalog generation changes.
 GET /api/places accepts brand_id; GET /api/place-brands/:id and /:id/branches expose metadata and paginated physical branches. Nearby and detail DTOs carry brand/branch metadata. Flutter reuses catalog Provider/repository/cache queries for explicit branch selection; map pins and outing payloads retain physical IDs and coordinates. No category/vibe defaults are inherited. Existing manual import operation is retained; no weekly scheduler is restored.
 
 Verification: ten requested scenarios passed through served Swagger/HTTP against local PostgreSQL/WASM, migration applied twice, 15 catalog logic tests passed, TypeScript and Prisma validation passed. Targeted Dart analysis has no errors/warnings and three existing style infos. Flutter runtime, themes/locales/sizes/input states and device/realtime behavior were not exercised. See audit/PLACE_BRANCHES_OPENAPI_RESULTS.json and audit/PLACE_BRANCHES_MIGRATION_DEPLOYMENT.json for deployment status.

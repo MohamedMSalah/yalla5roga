@@ -11,18 +11,17 @@ export class LocationRequestCooldownService {
   private readonly cooldownMs = positiveInteger("LOCATION_REQUEST_COOLDOWN_MINUTES", 360, 1440) * 60_000;
   private readonly dailyLimit = positiveInteger("LOCATION_REQUEST_DAILY_LIMIT", 5, 100);
 
-  /** The sender and recipient user locks must be held before reading the outbox. */
+  /** The sender and recipient user locks must be held before reading prior requests. */
   async retryAt(tx: Prisma.TransactionClient, sender: string, target: string, now: Date) {
     const [received, sent] = await Promise.all([
       tx.$queryRaw<{ created_at: Date }[]>`
-        SELECT created_at FROM notification_events
-        WHERE payload->>'notificationType' = 'meetup_location_requested' AND recipient_user_id = ${target}
-          AND created_at > ${new Date(now.getTime() - this.cooldownMs)}
-        ORDER BY created_at DESC LIMIT 1
+        SELECT r.created_at FROM meetup_location_requests r JOIN meetup_participants p ON p.id=r.participant_id
+        WHERE p.user_id=${target} AND r.created_at > ${new Date(now.getTime() - this.cooldownMs)}
+        ORDER BY r.created_at DESC LIMIT 1
       `,
       tx.$queryRaw<{ created_at: Date }[]>`
-        SELECT created_at FROM notification_events
-        WHERE payload->>'notificationType' = 'meetup_location_requested' AND payload->>'requesterId' = ${sender}
+        SELECT created_at FROM meetup_location_requests
+        WHERE requested_by = ${sender}
           AND created_at > ${new Date(now.getTime() - dayMs)}
         ORDER BY created_at DESC OFFSET ${this.dailyLimit - 1} LIMIT 1
       `,

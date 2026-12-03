@@ -7,13 +7,10 @@ export async function assertSelectablePlaces(
 ) {
   const selected = [...new Set(ids.filter((id): id is string => !!id))];
   if (!selected.length) return;
-  const rows = await tx.$queryRaw<
-    { id: string; status: string; is_active: boolean }[]
-  >`
-    SELECT id,status,is_active FROM places WHERE id IN (${Prisma.join(selected.map((id) => Prisma.sql`${id}::uuid`))}) FOR SHARE`;
-  if (
-    rows.length !== selected.length ||
-    rows.some((p) => p.status === "permanently_closed" || !p.is_active)
-  )
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT p.id FROM places p JOIN discoverable_places d ON d.id=p.id
+    WHERE p.id IN (${Prisma.join(selected.map((id) => Prisma.sql`${id}::uuid`))})
+      AND d.operational_status IN ('open','unknown') FOR SHARE OF p`;
+  if (rows.length !== selected.length)
     throw new ValidationError("A selected place is unavailable");
 }

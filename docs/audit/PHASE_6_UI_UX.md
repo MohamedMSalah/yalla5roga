@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Phase 6 — Settings, saved/history and authentication
 
 Implemented 2026-11-14 using the established design system. Firebase verification, backend session/user synchronization, Provider architecture, imperative GetX routing and API contracts are preserved. No backend application source, database schema or dependency changes were needed.

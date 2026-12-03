@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { z } from "zod";
 import type { CatalogQuery } from "../../validators/places/catalog.validator.js";
 import { ValidationError } from "../../utils/errors.js";
 function scope(q: CatalogQuery) {
@@ -18,7 +19,7 @@ export function decodeCatalogCursor(q: CatalogQuery): CatalogCursor | null {
     const parsed = JSON.parse(Buffer.from(q.cursor, "base64url").toString("utf8"));
     if (parsed.scope !== scope(q) || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parsed.id) ||
       (q.sort === "distance" ? typeof parsed.value !== "number" || !Number.isFinite(parsed.value) :
-        typeof parsed.value !== "string" || parsed.value.length > 100) ||
+        typeof parsed.value !== "string" || parsed.value.length > 400) ||
       q.sort === "updated" && !Number.isFinite(Date.parse(parsed.value))) throw new Error("Invalid cursor");
     if (q.sort === "top_rated" && (!/^[0-5](?:\.\d+)?$/.test(parsed.value) ||
       !Number.isInteger(parsed.rating?.count) || parsed.rating.count < 0 ||
@@ -27,32 +28,38 @@ export function decodeCatalogCursor(q: CatalogQuery): CatalogCursor | null {
     return { id: parsed.id, value: parsed.value, ...(q.sort === "top_rated" && { rating: parsed.rating }) };
   } catch { throw new ValidationError("Invalid cursor or changed query filters"); }
 }
-export function encodeCatalogCursor(q: CatalogQuery, row: any): string {
+export function encodeCatalogCursor(q: CatalogQuery, row: {
+  id: string; name?: string; updated_at?: Date | string; distance_km?: number | null;
+  cursor_updated_at?: string; cursor_rating_score?: string; ranking_count?: number; ranking_version?: string;
+}): string {
   const rating = q.sort === "top_rated"
     ? { count: row.ranking_count, version: row.ranking_version }
     : undefined;
   const value = rating ? row.cursor_rating_score : q.sort === "id" ? row.id :
     q.sort === "distance" ? Number(row.distance_km) : q.sort === "name" ? row.name :
-    row.cursor_updated_at ?? new Date(row.updated_at).toISOString();
+    row.cursor_updated_at ?? (row.updated_at ? new Date(row.updated_at).toISOString() : undefined);
   return Buffer.from(JSON.stringify({ scope: scope(q), id: row.id, value, rating })).toString("base64url");
 }
 
-export type ChangeCursor = { revision: string; kind: string; id: string };
-const start: ChangeCursor = { revision: "0", kind: "", id: "" };
+export const catalogChangeKinds = ["", "brand", "category", "place", "vibe"] as const;
+const position = { kind: z.enum(catalogChangeKinds), id: z.string().regex(/^[a-zA-Z0-9_-]{0,64}$/) };
+const revision = z.string().regex(/^\d{1,19}$/).refine(value => BigInt(value) <= 9223372036854775807n);
+const bootstrap = z.strictObject({ generation: z.uuid(), revision, ...position });
+const delta = z.strictObject({ generation: z.uuid(), revision });
+const changeCursor = z.union([bootstrap, delta]);
+const legacy = z.strictObject({ revision: z.string().regex(/^\d{1,20}$/), ...position });
+export type ChangeCursor = z.infer<typeof changeCursor>;
 
 export function encodeChangeCursor(cursor: ChangeCursor) {
   return Buffer.from(JSON.stringify(cursor)).toString("base64url");
 }
 
-export function decodeChangeCursor(token: string | undefined): ChangeCursor {
-  if (!token) return start;
-  const value = JSON.parse(Buffer.from(token, "base64url").toString("utf8"));
-  if (!value || typeof value.revision !== "string" ||
-      !/^\d{1,20}$/.test(value.revision) ||
-      BigInt(value.revision) > 18446744073709551615n ||
-      !["", "place", "brand", "category", "vibe"].includes(value.kind) ||
-      typeof value.id !== "string" || !/^[a-zA-Z0-9_-]{0,64}$/.test(value.id)) {
-    throw new Error("Invalid catalog cursor");
-  }
-  return value;
+export function decodeChangeCursor(token: string | undefined): ChangeCursor | "legacy" | null {
+  if (!token) return null;
+  if (!/^[a-zA-Z0-9_-]+$/.test(token)) throw new Error("Invalid catalog cursor");
+  const value: unknown = JSON.parse(Buffer.from(token, "base64url").toString("utf8"));
+  const parsed = changeCursor.safeParse(value);
+  if (parsed.success) return parsed.data;
+  if (legacy.safeParse(value).success) return "legacy";
+  throw new Error("Invalid catalog cursor");
 }

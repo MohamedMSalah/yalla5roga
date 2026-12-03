@@ -28,7 +28,7 @@ function envInt(name: string, fallback: number): number {
   const raw = process.env[name];
   if (!raw) return fallback;
   const value = Number(raw);
-  return Number.isFinite(value) && value > 0 ? value : fallback;
+  return Number.isSafeInteger(value) && value > 0 ? value : fallback;
 }
 
 /**
@@ -58,7 +58,7 @@ export function getNotificationConfig(): NotificationConfig {
     worker: {
       intervalMs: envInt("NOTIFICATION_WORKER_INTERVAL_MS", 5_000),
       batchSize: envInt("NOTIFICATION_WORKER_BATCH_SIZE", 20),
-      maxAttempts: envInt("NOTIFICATION_MAX_ATTEMPTS", 5),
+      maxAttempts: Math.min(32767, envInt("NOTIFICATION_MAX_ATTEMPTS", 5)),
     },
   };
 }

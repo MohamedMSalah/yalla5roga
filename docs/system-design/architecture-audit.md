@@ -1,3 +1,5 @@
+> **Historical.** Application design for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Phase 4–6 — Architecture, Security, Performance & Scalability Audit
 
 **Scope:** Backend primary; Flutter called out where it affects system risk.  

@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Phase 7 & 8 — Final polish, integration audit and organization
 
 Date: 2026-11-15. Scope: existing Flutter app, backend verification tooling, canonical project instructions and file organization. All evidence is from the working-tree snapshot at execution time. The checkout already contained substantial uncommitted places/map/arrival/notification changes; those were preserved. No commit, deployment or application database operation was performed.

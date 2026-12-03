@@ -18,14 +18,14 @@ export class GroupInvitationRepository implements IGroupInvitationRepository {
   }
 
   findPending(groupId: string, phone: string, now?: Date): Promise<GroupInvitation | null> {
-    return this.datasource.findPending(groupId, phone);
+    return this.datasource.findPending(groupId, phone, now);
   }
 
   createPending(
     input: CreatePendingInvitationInput,
     now?: Date,
   ): Promise<CreatePendingInvitationResult> {
-    return this.datasource.createPending(input);
+    return this.datasource.createPending(input, now);
   }
 
   claimForVerifiedPhone(

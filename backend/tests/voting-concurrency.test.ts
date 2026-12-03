@@ -1,8 +1,10 @@
 import { isolatedDatabase } from "./support/isolated-database.js";
 import assert from "node:assert/strict";
 import { randomInt, randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { PrismaClient } from "@prisma/client";
+import { endVotingRound, futureSchedule, manualCandidate, seedOutingGroup } from "./support/outing-v2-fixtures.js";
 import { CreateOutingUseCase } from "../src/usecases/outings/create-outing.usecase.js";
 import {
   CastVoteUseCase,
@@ -29,24 +31,14 @@ test("concurrent votes deduplicate each option within the current round", { skip
   let groupId = "";
 
   try {
-    const group = await prisma.groups.create({
-      data: {
-        name: "Conc Group",
-        created_by: owner,
-        group_members: {
-          create: [
-            { user_id: owner, role: "owner" },
-            { user_id: voter, role: "member" },
-          ],
-        },
-      },
-    });
+    const group = await seedOutingGroup(prisma, "Conc Group", owner, [voter]);
     groupId = group.id;
 
     const outing = await new CreateOutingUseCase().execute({
       title: "Race Vote",
       created_by: owner,
       group_id: group.id,
+      scheduled_at: futureSchedule(),
       vote_deadline_hours: 6,
     });
     outingId = outing.id;
@@ -54,11 +46,11 @@ test("concurrent votes deduplicate each option within the current round", { skip
     const options = new CreateVoteOptionUseCase();
     const a = await options.execute(owner, {
       outing_id: outing.id,
-      label: "A",
+      ...manualCandidate, label: "A",
     });
     const b = await options.execute(owner, {
       outing_id: outing.id,
-      label: "B",
+      ...manualCandidate, label: "B",
     });
 
     const cast = new CastVoteUseCase();
@@ -89,25 +81,14 @@ test("parallel deadline close and dual tie-break are idempotent", { skip: !isola
   let groupId = "";
 
   try {
-    const group = await prisma.groups.create({
-      data: {
-        name: "Tie Conc",
-        created_by: owner,
-        group_members: {
-          create: [
-            { user_id: owner, role: "owner" },
-            { user_id: m1, role: "member" },
-            { user_id: m2, role: "member" },
-          ],
-        },
-      },
-    });
+    const group = await seedOutingGroup(prisma, "Tie Conc", owner, [m1, m2]);
     groupId = group.id;
 
     const outing = await new CreateOutingUseCase().execute({
       title: "Tie Race",
       created_by: owner,
       group_id: group.id,
+      scheduled_at: futureSchedule(),
       vote_deadline_hours: 6,
     });
     outingId = outing.id;
@@ -115,21 +96,18 @@ test("parallel deadline close and dual tie-break are idempotent", { skip: !isola
     const options = new CreateVoteOptionUseCase();
     const a = await options.execute(owner, {
       outing_id: outing.id,
-      label: "A",
+      ...manualCandidate, label: "A",
     });
     const b = await options.execute(owner, {
       outing_id: outing.id,
-      label: "B",
+      ...manualCandidate, label: "B",
     });
 
     const cast = new CastVoteUseCase();
     await cast.execute(outing.id, owner, a.id);
     await cast.execute(outing.id, m1, b.id);
 
-    await prisma.outings.update({
-      where: { id: outing.id },
-      data: { vote_ends_at: new Date(Date.now() - 1000), status: "voting" },
-    });
+    await endVotingRound(prisma, outing.id);
 
     const [c1, c2] = await Promise.all([
       closeVotingByDeadline(outing.id),
@@ -162,24 +140,14 @@ test("replace vote options clears prior votes atomically", { skip: !isolatedData
   let groupId = "";
 
   try {
-    const group = await prisma.groups.create({
-      data: {
-        name: "Replace",
-        created_by: owner,
-        group_members: {
-          create: [
-            { user_id: owner, role: "owner" },
-            { user_id: voter, role: "member" },
-          ],
-        },
-      },
-    });
+    const group = await seedOutingGroup(prisma, "Replace", owner, [voter]);
     groupId = group.id;
 
     const outing = await new CreateOutingUseCase().execute({
       title: "Replace Ops",
       created_by: owner,
       group_id: group.id,
+      scheduled_at: futureSchedule(),
       vote_deadline_hours: 12,
     });
     outingId = outing.id;
@@ -188,14 +156,14 @@ test("replace vote options clears prior votes atomically", { skip: !isolatedData
     const createOpt = new CreateVoteOptionUseCase();
     const old = await createOpt.execute(owner, {
       outing_id: outing.id,
-      label: "Old",
+      ...manualCandidate, label: "Old",
     });
     await new CastVoteUseCase().execute(outing.id, voter, old.id);
 
     const replaced = await new ReplaceVoteOptionsUseCase().execute(
       outing.id,
       owner,
-      [{ label: "New1" }, { label: "New2" }],
+      [{ ...manualCandidate, label: "New1" }, { ...manualCandidate, label: "New2" }],
     );
     assert.equal(replaced.length, 2);
 
@@ -204,16 +172,133 @@ test("replace vote options clears prior votes atomically", { skip: !isolatedData
     });
     assert.equal(votes, 0);
 
-    const refreshed = await prisma.outings.findUnique({
-      where: { id: outing.id },
+    const refreshed = await prisma.outing_voting_rounds.findUnique({
+      where: { outing_id_round_number: { outing_id: outing.id, round_number: 1 } },
     });
     assert.equal(
-      refreshed?.vote_ends_at?.toISOString(),
+      refreshed?.ends_at.toISOString(),
       deadline?.toISOString(),
     );
   } finally {
     if (outingId) await prisma.outings.deleteMany({ where: { id: outingId } });
     if (groupId) await prisma.groups.deleteMany({ where: { id: groupId } });
     await prisma.users.deleteMany({ where: { id: { in: [owner, voter] } } });
+  }
+});
+
+test("participant and account revocation remove open selections and preserve selections after deadline", {
+  skip: !isolatedDatabase,
+}, async () => {
+  const owner = await seedUser("elig-owner");
+  const voter = await seedUser("elig-voter");
+  const disabled = await seedUser("elig-disabled");
+  const groups: string[] = [];
+  const outings: string[] = [];
+  try {
+    const group = await seedOutingGroup(prisma, "Eligibility boundary", owner,[voter,disabled]);
+    groups.push(group.id);
+    const create = new CreateOutingUseCase();
+    const cast = new CastVoteUseCase();
+    async function withBallots(title: string) {
+      const outing = await create.execute({
+        title, created_by: owner, group_id: group.id, scheduled_at: futureSchedule(), vote_deadline_hours: 2,
+        initial_vote_options: [
+          { ...manualCandidate,label:"First" }, { ...manualCandidate,longitude:31.1,label:"Second" },
+        ],
+      });
+      outings.push(outing.id);
+      const [first,second] = await prisma.outing_vote_options.findMany({
+        where:{outing_id:outing.id},orderBy:{sort_order:"asc"},
+      });
+      await cast.execute(outing.id,owner,first.id);
+      await cast.execute(outing.id,voter,second.id);
+      await cast.execute(outing.id,disabled,second.id);
+      return { id:outing.id, first:first.id };
+    }
+    const open = await withBallots("Open selections");
+    const expired = await withBallots("Expired selections");
+    await endVotingRound(prisma,expired.id);
+
+    await prisma.group_members.delete({where:{group_id_user_id:{group_id:group.id,user_id:voter}}});
+    await prisma.users.update({where:{id:disabled},data:{status:"disabled"}});
+    assert.equal(await prisma.outing_votes.count({where:{outing_id:open.id}}),1);
+    assert.equal(await prisma.outing_votes.count({where:{outing_id:expired.id}}),3);
+    assert.equal((await closeVotingByDeadline(expired.id))?.outcome,"confirmed");
+
+    await endVotingRound(prisma,open.id);
+    const result = await closeVotingByDeadline(open.id);
+    assert.equal(result?.outcome,"confirmed");
+    assert.equal(result?.winningOptionId,open.first);
+    assert.equal(await prisma.outing_votes.count({where:{outing_id:expired.id}}),3);
+  } finally {
+    await prisma.outings.deleteMany({where:{id:{in:outings}}});
+    await prisma.groups.deleteMany({where:{id:{in:groups}}});
+    await prisma.users.deleteMany({where:{id:{in:[owner,voter,disabled]}}});
+  }
+});
+
+test("revoking participation finishes when the vote deletion lock spans the deadline", {
+  skip: !isolatedDatabase, timeout: 15_000,
+}, async () => {
+  const owner = await seedUser("cutoff-owner");
+  const voter = await seedUser("cutoff-voter");
+  let groupId = "";
+  let outingId = "";
+  try {
+    const group = await seedOutingGroup(prisma,"Cutoff lock fixture",owner,[voter]);
+    groupId = group.id;
+    const outing = await new CreateOutingUseCase().execute({
+      title:"Cutoff lock fixture",created_by:owner,group_id:group.id,scheduled_at:futureSchedule(),vote_deadline_hours:2,
+      initial_vote_options:[
+        { ...manualCandidate,label:"Before" }, { ...manualCandidate,longitude:31.1,label:"After" },
+      ],
+    });
+    outingId = outing.id;
+    const first = await prisma.outing_vote_options.findFirstOrThrow({where:{outing_id:outing.id}});
+    await new CastVoteUseCase().execute(outing.id,voter,first.id);
+
+    const locked = Promise.withResolvers<void>();
+    const unlock = Promise.withResolvers<void>();
+    const hold = prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT user_id FROM outing_votes WHERE outing_id=${outing.id}::uuid AND user_id=${voter} FOR UPDATE`;
+      locked.resolve();
+      await unlock.promise;
+    });
+    let revocation: Promise<unknown> | undefined;
+    try {
+      await Promise.race([locked.promise,hold]);
+      const deadline = new Date(Date.now()+1_500);
+      await prisma.outing_voting_rounds.update({
+        where:{outing_id_round_number:{outing_id:outing.id,round_number:1}},data:{ends_at:deadline},
+      });
+      const application = `v2-cutoff-${randomUUID()}`;
+      revocation = prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT set_config('application_name',${application},true)`;
+        await tx.group_members.delete({where:{group_id_user_id:{group_id:group.id,user_id:voter}}});
+      });
+      let waiting = false;
+      while (!waiting && Date.now()<deadline.getTime()) {
+        const rows = await prisma.$queryRaw<{ waiting: boolean }[]>`
+          SELECT EXISTS(SELECT FROM pg_stat_activity WHERE application_name=${application} AND wait_event_type='Lock') AS waiting
+        `;
+        waiting = rows[0]?.waiting ?? false;
+        if (!waiting) await delay(10);
+      }
+      assert.equal(waiting,true,"revocation must reach the vote row lock before the deadline");
+      await delay(Math.max(0,deadline.getTime()-Date.now()+50));
+    } finally {
+      unlock.resolve();
+      await hold;
+      await revocation;
+    }
+    const participant = await prisma.outing_participants.findUniqueOrThrow({
+      where:{outing_id_user_id:{outing_id:outing.id,user_id:voter}},
+    });
+    assert.equal(participant.status,"revoked");
+    assert.equal(await prisma.outing_votes.count({where:{outing_id:outing.id,user_id:voter}}),1);
+  } finally {
+    if (outingId) await prisma.outings.deleteMany({where:{id:outingId}});
+    if (groupId) await prisma.groups.deleteMany({where:{id:groupId}});
+    await prisma.users.deleteMany({where:{id:{in:[owner,voter]}}});
   }
 });

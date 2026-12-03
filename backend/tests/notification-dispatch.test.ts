@@ -8,9 +8,7 @@ import type {
   NotificationChannelSender,
 } from "../src/services/notifications/channels/notification-channel.js";
 import type {
-  EnqueueGroupInviteInput,
   GroupInvitePayload,
-  NotificationDeliveryLog,
   NotificationEvent,
 } from "../src/types/notifications/notification-event.types.js";
 
@@ -35,23 +33,28 @@ function invitePayload(
 function event(overrides: Partial<NotificationEvent> = {}): NotificationEvent {
   return {
     id: "event-1",
-    type: "group_invite",
+    event_type: "group_invite",
+    event_key: "whatsapp:group_invite:invite-1",
     channel: "whatsapp",
     status: "processing",
     recipient_phone: "+201001234567",
-    recipient_user_id: null,
+    recipient_user_id: "identified-fixture",
     group_id: "group-1",
-    invitation_id: "invite-1",
+    group_invitation_id: "invite-1",
+    outing_id: null,
     payload: invitePayload(),
     attempts: 0,
     max_attempts: 5,
     next_attempt_at: NOW,
+    lease_token: "90daaa5c-315e-4d02-9b5f-4432b7faac89",
+    lease_expires_at: new Date(NOW.getTime() + 300_000),
+    expires_at: null,
     last_error: null,
     sent_at: null,
     created_at: NOW,
     updated_at: NOW,
     ...overrides,
-  } as NotificationEvent;
+  };
 }
 
 class FakeEvents implements INotificationEventRepository {
@@ -60,58 +63,32 @@ class FakeEvents implements INotificationEventRepository {
   failed: Array<{ id: string; error: string; dead: boolean }> = [];
   logs: Array<{ eventId: string; status: string; provider: string }> = [];
 
-  enqueueGroupInvite(_input: EnqueueGroupInviteInput): Promise<NotificationEvent> {
-    throw new Error("not used");
-  }
-
   claimDue(): Promise<NotificationEvent[]> {
     return Promise.resolve(this.claimed);
   }
 
-  markSent(eventId: string): Promise<NotificationEvent> {
+  async markSent(eventId: string, _sentAt: Date, leaseToken: string): Promise<void> {
+    assert.equal(leaseToken, this.claimed.find(item => item.id === eventId)?.lease_token);
     this.sent.push(eventId);
-    return Promise.resolve(event({ id: eventId, status: "sent" }));
   }
 
-  markAttemptFailed(
+  async markAttemptFailed(
     eventId: string,
     error: string,
     _nextAttemptAt: Date,
     dead: boolean,
-  ): Promise<NotificationEvent> {
+    leaseToken: string,
+  ): Promise<void> {
+    assert.equal(leaseToken, this.claimed.find(item => item.id === eventId)?.lease_token);
     this.failed.push({ id: eventId, error, dead });
-    return Promise.resolve(
-      event({ id: eventId, status: dead ? "dead" : "failed" }),
-    );
   }
 
-  addDeliveryLog(input: {
-    eventId: string;
-    channel: NotificationEvent["channel"];
-    provider: string;
-    providerMessageId?: string;
-    status: string;
-    response?: unknown;
-  }): Promise<NotificationDeliveryLog> {
+  async addDeliveryLog(input: Parameters<INotificationEventRepository["addDeliveryLog"]>[0]): Promise<void> {
     this.logs.push({
       eventId: input.eventId,
       status: input.status,
       provider: input.provider,
     });
-    return Promise.resolve({
-      id: "log-1",
-      event_id: input.eventId,
-      channel: input.channel,
-      provider: input.provider,
-      provider_message_id: input.providerMessageId ?? null,
-      status: input.status,
-      response: null,
-      created_at: NOW,
-    });
-  }
-
-  parsePayload(item: NotificationEvent): GroupInvitePayload {
-    return item.payload as unknown as GroupInvitePayload;
   }
 }
 
@@ -155,14 +132,14 @@ describe("notification dispatcher", () => {
     assert.deepEqual(events.sent, ["event-1"]);
     assert.equal(events.failed.length, 0);
     assert.equal(events.logs[0]?.status, "sent");
-    assert.equal(whatsapp.calls[0]?.payload.deepLink.includes("/invite/"), true);
+    assert.match(String(whatsapp.calls[0]?.payload.deepLink), /\/invite\//);
   });
 
   it("normalizes queued chat events and keeps their inbox identity", async () => {
     const events = new FakeEvents();
     const push = new FakeChannel("push");
     events.claimed = [event({
-      type: "chat_message",
+      event_type: "chat_message",
       channel: "push",
       recipient_user_id: "recipient",
       outing_id: "outing-1",

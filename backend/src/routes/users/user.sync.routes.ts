@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { provisioningAuthMiddleware } from "../../middleware/auth.middleware.js";
 import { UserController } from "../../controllers/users/user.controller.js";
 import { validate } from "../../middleware/validate.middleware.js";
 import { syncUserBodySchema } from "../../validators/users/user.validator.js";
@@ -49,6 +50,7 @@ const controller = new UserController();
 // Static `/sync` must register before `/:id`.
 router.post(
   "/sync",
+  provisioningAuthMiddleware,
   validate({ body: syncUserBodySchema }),
   controller.sync,
 );

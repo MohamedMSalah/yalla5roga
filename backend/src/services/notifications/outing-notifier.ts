@@ -1,8 +1,6 @@
-import type {
-  Prisma,
-  notification_event_type,
-  notification_type,
-} from "@prisma/client";
+import type { Prisma } from "@prisma/client";
+import type { NotificationEventType } from "../../types/notifications/notification-event.types.js";
+import type { NotificationType } from "../../types/notifications/notification.types.js";
 import { prisma } from "../../config/database.js";
 import type { Outing } from "../../types/outings/outing.types.js";
 import { listEligibleVoterIds } from "../outings/outing-participants.js";
@@ -11,8 +9,8 @@ import { persistNotifications } from "./persist-notification.js";
 
 type NotifyInput = {
   outing: Outing;
-  type: notification_type;
-  eventType: notification_event_type;
+  type: NotificationType;
+  eventType: NotificationEventType;
   body: string;
   eventKey: string;
   actionRequired?: boolean;

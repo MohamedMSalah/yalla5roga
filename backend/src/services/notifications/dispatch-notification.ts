@@ -8,6 +8,7 @@ import { WhatsAppChannel } from "./channels/whatsapp.channel.js";
 import { notificationTarget } from "./notification-target.js";
 import { isDeletedAccount } from "../users/account-deletion-access.js";
 import { MeetupEventPublisher } from "../meetups/meetup-event-publisher.js";
+import { notificationData } from "../../types/notifications/notification.types.js";
 
 function backoffMs(attempt: number): number {
   // 10s, 30s, 90s, 270s, ... capped at 15 minutes
@@ -42,12 +43,17 @@ export class NotificationDispatcher {
   private async processOne(
     event: NotificationEvent,
     now: Date): Promise<void> {
-    if (event.recipient_user_id && isDeletedAccount(event.recipient_user_id)) return;
+    if (!event.lease_token) return;
+    if (!event.recipient_user_id || isDeletedAccount(event.recipient_user_id)) {
+      await this.fail(event, event.lease_token, "Recipient unavailable", now, true);
+      return;
+    }
     const channel = this.channels.find((item) => item.channel === event.channel,
     );
     if (!channel) {
       await this.fail(
         event,
+        event.lease_token,
         `No sender registered for channel ${event.channel}`,
         now,
         true,
@@ -55,7 +61,7 @@ export class NotificationDispatcher {
       return;
     }
 
-    const payload = event.channel === "realtime" ? event.payload as Record<string, unknown> : this.events.parsePayload(event);
+    const payload = notificationData(event.payload);
     const inboxEventKey = event.event_key?.startsWith("outbox:")
       ? event.event_key.slice("outbox:".length)
       : null;
@@ -67,15 +73,15 @@ export class NotificationDispatcher {
       recipientPhone: event.recipient_phone,
       recipientUserId: event.recipient_user_id,
       payload: event.channel === "push" ? {
-        ...notificationTarget(inboxEventKey, event.type),
+        ...notificationTarget(inboxEventKey, event.event_type),
                 ...payload,
-        groupId: event.group_id,
-        outingId: event.outing_id,
+        groupId: event.group_id ?? payload.groupId,
+        outingId: event.outing_id ?? payload.outingId,
                 invitationId:
-                  event.invitation_id ??
-                  (payload as unknown as Record<string, unknown>).invitationId,
+                  event.group_invitation_id ?? payload.invitationId,
                 eventId: event.id,
-                notificationType: event.type,
+                notificationType: event.event_type,
+                type: event.event_type,
                 createdAt: event.created_at.toISOString(),
                 actionType: "open",
               } : payload,
@@ -92,21 +98,21 @@ export class NotificationDispatcher {
     if (event.channel !== "realtime") {
       await this.events.addDeliveryLog({
         eventId: event.id,
-        channel: event.channel,
         provider: result.provider,
         providerMessageId: result.providerMessageId,
         status: result.status,
-        response: result.response ?? { error: result.error },
+        response: result.response ?? (result.error ? { error: result.error } : undefined),
       });
     }
 
     if (result.status === "sent") {
-      await this.events.markSent(event.id, now);
+      await this.events.markSent(event.id, now, event.lease_token);
       return;
     }
 
     await this.fail(
       event,
+      event.lease_token,
       result.error ?? "Channel send failed",
       now,
       result.retryable === false,
@@ -115,6 +121,7 @@ export class NotificationDispatcher {
 
   private async fail(
     event: NotificationEvent,
+    leaseToken: string,
     error: string,
     now: Date,
     forceDead: boolean,
@@ -130,6 +137,6 @@ export class NotificationDispatcher {
       event.id,
       error,
       nextAttemptAt,
-      dead);
+      dead, leaseToken);
   }
 }

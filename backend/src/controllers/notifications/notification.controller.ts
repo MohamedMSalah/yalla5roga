@@ -6,7 +6,7 @@ import { UnauthorizedError, ValidationError } from "../../utils/errors.js";
 import { notificationTarget } from "../../services/notifications/notification-target.js";
 import { emitDataChange } from "../../realtime/data-changes.js";
 import { listNotificationsQuerySchema } from "../../validators/notifications/notification.validator.js";
-import type { Notification } from "../../types/notifications/notification.types.js";
+import { notificationData, type Notification } from "../../types/notifications/notification.types.js";
 import { NotificationStateUseCase } from "../../usecases/notifications/notification-state.usecase.js";
 
 export class NotificationController {
@@ -33,11 +33,10 @@ export class NotificationController {
       const { limit, cursor } = parsed.data;
       const toResponse = (row: Notification) => {
         const target = notificationTarget(row.event_key, row.type);
-        const data = row.data as Record<string, string>;
-        return { ...row,
-          ...data,
-          type: row.type,
-          eventType: data.notificationType ?? target.type, messageId: data.messageId ?? target.messageId,
+        const data = notificationData(row.data);
+        return { ...data, ...row,
+          eventType: typeof data.notificationType === "string" ? data.notificationType : target.type,
+          messageId: typeof data.messageId === "string" ? data.messageId : target.messageId,
         };
       };
 

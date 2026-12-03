@@ -25,7 +25,7 @@ type Schema = {
   allOf?: Schema[]; oneOf?: Schema[]; anyOf?: Schema[];
 };
 type ResponseDoc = { $ref?: string; content?: Record<string, { schema?: Schema }> };
-export type Operation = { security?: unknown[]; responses: Record<string, ResponseDoc> };
+export type Operation = { operationId?: string; security?: unknown[]; responses: Record<string, ResponseDoc> };
 export type OpenApi = { paths: Record<string, Record<string, Operation>> };
 
 export function responseAssertion(spec: OpenApi, operation: Operation, status: number, contentType: string, payload: unknown) {

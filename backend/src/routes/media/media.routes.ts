@@ -53,8 +53,8 @@ import {
  *     tags: [Media]
  *     summary: Resolve delivery URLs for up to 50 media assets
  *     description: >
- *       Returns a CDN URL for public assets and a short-lived signed GET URL for
- *       private assets. Every asset is access-checked; assets the caller cannot
+ *       Returns a CDN URL for approved assets in the catalog bucket or a short-lived
+ *       signed GET URL for authorized objects in private storage. Every asset is access-checked; assets the caller cannot
  *       view (or that do not exist) are omitted instead of failing the batch.
  *       Clients should cache images by `media_id`, never by the signing URL.
  *     operationId: getMediaDeliveryUrls
@@ -79,9 +79,10 @@ import {
  *     summary: Confirm a direct upload
  *     description: >
  *       Checks the actual bytes, image format, dimensions and size, then
- *       publishes the validated image to a new server-owned delivery key.
+ *       stores the validated image at a new server-owned private key.
  *       Invalid uploads are rejected and discarded. Only the owner may confirm.
  *       Place-purpose assets additionally require a curator account (403).
+ *       Place publication requires a separate curator rights and identity decision.
  *     operationId: confirmMediaUpload
  *     parameters:
  *       - $ref: "#/components/parameters/UuidId"
@@ -115,9 +116,9 @@ import {
  *     tags: [Media]
  *     summary: Get a delivery URL for one media asset
  *     description: >
- *       Public assets return the permanent CDN URL. Private profile/group/outing
- *       and chat assets return a short-lived signed GET URL after the access
- *       check (group membership, outing participation, or ownership). Unauthorized
+ *       Approved catalog-bucket assets return the CDN URL. Other authorized assets
+ *       use short-lived signed GET URLs. Authorization uses V2 provenance and
+ *       discoverability, entity membership, or ownership. Unauthorized
  *       callers receive 403; missing or not-ready assets receive 404.
  *     operationId: getMediaDeliveryUrl
  *     parameters:
@@ -144,8 +145,9 @@ import {
  *     description: >
  *       Deletes the R2 object and its metadata row. Owner only; other users
  *       receive 404 so asset existence is not leaked. Place-purpose assets
- *       additionally require a curator account (403). Entity image fields that
- *       still reference the asset fall back to their default images on clients.
+ *       additionally require a curator account (403). Profile and group references
+ *       are detached in the database. Published attachments and historical covers
+ *       must be resolved before deletion (409).
  *     operationId: deleteMediaAsset
  *     parameters:
  *       - $ref: "#/components/parameters/UuidId"
@@ -162,6 +164,8 @@ import {
  *         $ref: "#/components/responses/Forbidden"
  *       "404":
  *         $ref: "#/components/responses/NotFound"
+ *       "409":
+ *         $ref: "#/components/responses/Conflict"
  *       "500":
  *         $ref: "#/components/responses/InternalServerError"
  */

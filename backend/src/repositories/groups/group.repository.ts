@@ -29,16 +29,16 @@ export class GroupRepository implements IGroupRepository {
     return this.datasource.create(data);
   }
 
-  update(id: string, data: UpdateGroupInput): Promise<Group> {
-    return this.datasource.update(id, data);
+  update(id: string, data: UpdateGroupInput, callerUid: string): Promise<Group> {
+    return this.datasource.update(id, data, callerUid);
   }
 
   delete(id: string, callerUid: string): Promise<Group> {
     return this.datasource.delete(id, callerUid);
   }
 
-  addMember(data: AddGroupMemberInput): Promise<GroupMember> {
-    return this.datasource.addMember(data);
+  addMember(data: AddGroupMemberInput, callerUid: string): Promise<GroupMember> {
+    return this.datasource.addMember(data, callerUid);
   }
 
   addInvitedMember(

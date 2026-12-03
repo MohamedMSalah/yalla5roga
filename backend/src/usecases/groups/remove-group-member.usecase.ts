@@ -23,15 +23,9 @@ export class RemoveGroupMemberUseCase {
     const target = await this.groups.findMember(groupId, userId);
     if (!target) throw new NotFoundError("Group member");
 
-    // Forbid removing the last remaining owner (including self-remove).
+    // The single owner must transfer ownership before leaving.
     if (target.role === "owner") {
-      const members = await this.groups.listMembers(groupId);
-      const ownerCount = members.filter((m) => m.role === "owner").length;
-      if (ownerCount <= 1) {
-        throw new ForbiddenError(
-          "Cannot remove the last owner from the group",
-        );
-      }
+      throw new ForbiddenError("Cannot remove the last owner from the group");
     }
 
     return this.groups.removeMember(groupId, userId, callerUid);

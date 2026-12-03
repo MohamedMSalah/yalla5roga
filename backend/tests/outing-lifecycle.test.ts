@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomInt, randomUUID } from "node:crypto";
 import test from "node:test";
 import { PrismaClient } from "@prisma/client";
+import { endVotingRound, futureSchedule, manualCandidate, seedOutingGroup } from "./support/outing-v2-fixtures.js";
 import { CreateOutingUseCase } from "../src/usecases/outings/create-outing.usecase.js";
 import { UpsertAttendanceUseCase } from "../src/usecases/outings/attendance.usecase.js";
 import { UpdateOutingUseCase } from "../src/usecases/outings/update-outing.usecase.js";
@@ -49,18 +50,7 @@ test("outing lifecycle: create, vote upsert, unique winner, attendance independe
   const userIds = [owner, member];
 
   try {
-    const group = await prisma.groups.create({
-      data: {
-        name: "Test Group",
-        created_by: owner,
-        group_members: {
-          create: [
-            { user_id: owner, role: "owner" },
-            { user_id: member, role: "member" },
-          ],
-        },
-      },
-    });
+    const group = await seedOutingGroup(prisma, "Test Group", owner, [member]);
     groupIds.push(group.id);
 
     const create = new CreateOutingUseCase();
@@ -68,6 +58,7 @@ test("outing lifecycle: create, vote upsert, unique winner, attendance independe
       title: "Friday Hang",
       created_by: owner,
       group_id: group.id,
+      scheduled_at: futureSchedule(),
       vote_deadline_hours: 2,
     });
     outingIds.push(outing.id);
@@ -85,12 +76,12 @@ test("outing lifecycle: create, vote upsert, unique winner, attendance independe
     const options = new CreateVoteOptionUseCase();
     const a = await options.execute(owner, {
       outing_id: outing.id,
-      label: "Cafe A",
+      ...manualCandidate, label: "Cafe A",
       sort_order: 0,
     });
     const b = await options.execute(owner, {
       outing_id: outing.id,
-      label: "Cafe B",
+      ...manualCandidate, label: "Cafe B",
       sort_order: 1,
     });
 
@@ -98,7 +89,7 @@ test("outing lifecycle: create, vote upsert, unique winner, attendance independe
       () =>
         options.execute(member, {
           outing_id: outing.id,
-          label: "Hacker Cafe",
+          ...manualCandidate, label: "Hacker Cafe",
         }),
       ForbiddenError,
     );
@@ -115,7 +106,7 @@ test("outing lifecycle: create, vote upsert, unique winner, attendance independe
     await new ReplaceBallotUseCase().execute(outing.id, owner, [b.id]);
     const ownerVote = await prisma.outing_votes.findUnique({
       where: {
-        outing_id_user_id_option_id_round_number: { outing_id: outing.id, user_id: owner, option_id: b.id, round_number: 1 },
+        outing_id_round_number_option_id_user_id: { outing_id: outing.id, user_id: owner, option_id: b.id, round_number: 1 },
       },
     });
     assert.equal(ownerVote?.option_id, b.id);
@@ -154,19 +145,7 @@ test("unique winner confirms; tie-break selects server winner; member rejected",
   const userIds = [owner, m1, m2];
 
   try {
-    const group = await prisma.groups.create({
-      data: {
-        name: "Vote Group",
-        created_by: owner,
-        group_members: {
-          create: [
-            { user_id: owner, role: "owner" },
-            { user_id: m1, role: "member" },
-            { user_id: m2, role: "member" },
-          ],
-        },
-      },
-    });
+    const group = await seedOutingGroup(prisma, "Vote Group", owner, [m1, m2]);
     groupIds.push(group.id);
 
     const create = new CreateOutingUseCase();
@@ -174,6 +153,7 @@ test("unique winner confirms; tie-break selects server winner; member rejected",
       title: "Unique Win",
       created_by: owner,
       group_id: group.id,
+      scheduled_at: futureSchedule(),
       vote_deadline_hours: 2,
     });
     outingIds.push(outing.id);
@@ -181,11 +161,11 @@ test("unique winner confirms; tie-break selects server winner; member rejected",
     const options = new CreateVoteOptionUseCase();
     const a = await options.execute(owner, {
       outing_id: outing.id,
-      label: "Place A",
+      ...manualCandidate, label: "Place A",
     });
     const b = await options.execute(owner, {
       outing_id: outing.id,
-      label: "Place B",
+      ...manualCandidate, label: "Place B",
     });
 
     const cast = new CastVoteUseCase();
@@ -193,7 +173,7 @@ test("unique winner confirms; tie-break selects server winner; member rejected",
     await cast.execute(outing.id, m1, a.id);
     await cast.execute(outing.id, m2, a.id);
     assert.equal((await prisma.outings.findUnique({ where: { id: outing.id } }))?.status, "voting");
-    await prisma.outings.update({ where: { id: outing.id }, data: { vote_ends_at: new Date(Date.now() - 1000) } });
+    await endVotingRound(prisma, outing.id);
     assert.equal((await closeVotingByDeadline(outing.id))?.outcome, "confirmed");
     const confirmed = await prisma.outings.findUnique({ where: { id: outing.id } });
     assert.equal(confirmed?.status, "confirmed");
@@ -204,24 +184,22 @@ test("unique winner confirms; tie-break selects server winner; member rejected",
       title: "Tie Event",
       created_by: owner,
       group_id: group.id,
+      scheduled_at: futureSchedule(),
       vote_deadline_hours: 2,
     });
     outingIds.push(tied.id);
     const t1 = await options.execute(owner, {
       outing_id: tied.id,
-      label: "X",
+      ...manualCandidate, label: "X",
     });
     const t2 = await options.execute(owner, {
       outing_id: tied.id,
-      label: "Y",
+      ...manualCandidate, label: "Y",
     });
     await cast.execute(tied.id, owner, t1.id);
     await cast.execute(tied.id, m1, t2.id);
     // Force close by deadline path after setting vote_ends_at in past
-    await prisma.outings.update({
-      where: { id: tied.id },
-      data: { vote_ends_at: new Date(Date.now() - 1000), status: "voting" },
-    });
+    await endVotingRound(prisma, tied.id);
     const closed = await closeVotingByDeadline(tied.id);
     assert.equal(closed?.outcome, "tie");
 
@@ -242,20 +220,18 @@ test("unique winner confirms; tie-break selects server winner; member rejected",
       title: "No Votes",
       created_by: owner,
       group_id: group.id,
+      scheduled_at: futureSchedule(),
       vote_deadline_hours: 2,
     });
     outingIds.push(empty.id);
-    await options.execute(owner, { outing_id: empty.id, label: "Z" });
-    await options.execute(owner, { outing_id: empty.id, label: "W" });
-    await prisma.outings.update({
-      where: { id: empty.id },
-      data: { vote_ends_at: new Date(Date.now() - 1000), status: "voting" },
-    });
+    await options.execute(owner, { outing_id: empty.id, ...manualCandidate, label: "Z" });
+    await options.execute(owner, { outing_id: empty.id, ...manualCandidate, label: "W" });
+    await endVotingRound(prisma, empty.id);
     const noVotes = await closeVotingByDeadline(empty.id);
     assert.equal(noVotes?.outcome, "tie");
     const row = await prisma.outings.findUnique({ where: { id: empty.id } });
     assert.equal(row?.status, "voting");
-    assert.equal(row?.vote_close_reason, "zero_votes");
+    assert.equal(noVotes?.outing.vote_close_reason, "zero_votes");
   } finally {
     await cleanup(userIds, outingIds, groupIds);
   }
@@ -263,6 +239,8 @@ test("unique winner confirms; tie-break selects server winner; member rejected",
 
 test("fixed-venue special events can start with chat", { skip: !isolatedDatabase }, async () => {
   const owner = await seedUser("spec");
+  const invitee = await seedUser("invitee");
+  let outingId: string | undefined;
   try {
     const outing = await new CreateOutingUseCase().execute({
       title: "Birthday",
@@ -271,7 +249,9 @@ test("fixed-venue special events can start with chat", { skip: !isolatedDatabase
       scheduled_at: new Date(Date.now() + 86400000),
       vote_deadline_hours: 2,
       location_name: "Birthday venue",
+      location_latitude: 30, location_longitude: 31, guest_user_ids: [invitee],
     });
+    outingId = outing.id;
     assert.equal(outing.type, "special_event");
     assert.equal(outing.status, "confirmed");
 
@@ -279,14 +259,15 @@ test("fixed-venue special events can start with chat", { skip: !isolatedDatabase
       data: {
         outing_id: outing.id,
         sender_id: owner,
+        client_message_id: randomUUID(),
         text: "hello special event chat",
       },
     });
     assert.ok(message.id);
 
-    await prisma.outings.delete({ where: { id: outing.id } });
   } finally {
-    await prisma.users.deleteMany({ where: { id: owner } });
+    if (outingId) await prisma.outings.delete({ where: { id: outingId } });
+    await prisma.users.deleteMany({ where: { id: { in: [owner, invitee] } } });
     await prisma.$disconnect();
   }
 });

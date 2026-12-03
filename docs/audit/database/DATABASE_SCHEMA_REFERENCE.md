@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../../DATABASE_ARCHITECTURE.md) for current work.
+
 # Database schema reference
 
 This catalog records live definitions as of the snapshot used to generate it. The appendix records the removed fields. See DATABASE_MIGRATION_REPORT.md for deployment state.

@@ -1,16 +1,24 @@
 import type {
-  notification_channel,
+  notification_events_channel,
   notification_delivery_logs,
-  notification_event_status,
-  notification_event_type,
+  notification_events_status,
   notification_events,
 } from "@prisma/client";
 
 export type NotificationEvent = notification_events;
 export type NotificationDeliveryLog = notification_delivery_logs;
-export type NotificationChannel = notification_channel;
-export type NotificationEventStatus = notification_event_status;
-export type NotificationEventType = notification_event_type;
+export type NotificationChannel = notification_events_channel;
+export type NotificationEventStatus = notification_events_status;
+export const notificationEventTypes = [
+  "group_created", "member_joined", "member_left", "membership_activated",
+  "outing_created", "outing_reminder", "voting_started", "voting_deadline_approaching",
+  "voting_closed", "rsvp_opened", "venue_reminder", "arrival_reminder", "arrival_changed",
+  "chat_updated", "chat_deleted", "conversation_read", "invitation_resolved",
+  "group_invite", "outing_invite", "outing_updated", "attendance_changed", "chat_message",
+  "voting_closed_early", "voting_deadline_reached", "winner_selected", "tie_break_selected",
+  "outing_confirmed", "outing_cancelled", "smart_meetup_changed", "meetup_location_requested", "departure_reminder", "system",
+] as const;
+export type NotificationEventType = typeof notificationEventTypes[number];
 
 export type GroupInvitePayload = {
   whatsappOptIn?: boolean;
@@ -24,21 +32,3 @@ export type GroupInvitePayload = {
   body: string;
 };
 
-export type EnqueueGroupInviteInput = {
-  whatsappOptIn?: boolean;
-  invitationId: string;
-  groupId: string;
-  groupName: string;
-  inviterUserId: string;
-  inviterName: string;
-  invitedPhone: string;
-  deepLink: string;
-  appDeepLink: string;
-  body: string;
-  channel?: NotificationChannel;
-  maxAttempts?: number;
-};
-
-export type ClaimedNotificationEvent = NotificationEvent & {
-  payload: GroupInvitePayload;
-};

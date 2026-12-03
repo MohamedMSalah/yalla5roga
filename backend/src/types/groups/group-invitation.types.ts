@@ -1,6 +1,10 @@
 import type { group_invitations } from "@prisma/client";
 
-export type GroupInvitation = group_invitations;
+export type GroupInvitation = Omit<group_invitations, "invitee_user_id" | "resolved_at"> & { user_id: string | null };
+
+export function toGroupInvitation({ invitee_user_id, resolved_at: _resolved, ...invitation }: group_invitations): GroupInvitation {
+  return { ...invitation, user_id: invitee_user_id };
+}
 
 export type CreatePendingInvitationInput = {
   group_id: string;

@@ -3,6 +3,7 @@
 .env.*
 !/.env.example
 /.configuration-backups/
+/observability-local/
 /flutter/android/app/src/device/google-services.json
 /flutter/android/app/src/production/google-services.json
 /flutter/android/app/src/debug/google-services.json

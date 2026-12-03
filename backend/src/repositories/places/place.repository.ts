@@ -25,11 +25,11 @@ export class PlaceRepository implements IPlaceRepository {
   findNearby(opts: FindNearbyPlacesInput) {
     return this.datasource.findNearby(opts);
   }
-  create(data: CreatePlaceInput) {
-    return this.datasource.create(data);
+  create(data: CreatePlaceInput, curatorId?: string) {
+    return this.datasource.create(data, curatorId);
   }
-  update(id: string, data: UpdatePlaceInput) {
-    return this.datasource.update(id, data);
+  update(id: string, data: UpdatePlaceInput, curatorId?: string) {
+    return this.datasource.update(id, data, curatorId);
   }
   delete(id: string) {
     return this.datasource.delete(id);
@@ -48,8 +48,8 @@ export class PlaceRepository implements IPlaceRepository {
   listImages(placeId: string) {
     return this.datasource.listImages(placeId);
   }
-  createImage(data: CreatePlaceImageInput) {
-    return this.datasource.createImage(data);
+  createImage(data: CreatePlaceImageInput, curatorId?: string) {
+    return this.datasource.createImage(data, curatorId);
   }
   deleteImage(placeId: string, id: string) {
     return this.datasource.deleteImage(placeId, id);

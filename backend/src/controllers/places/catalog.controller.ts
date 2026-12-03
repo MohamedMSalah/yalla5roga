@@ -33,8 +33,7 @@ export class CatalogController {
       const id = z.uuid().parse(req.params.id);
       const row = await this.catalog.brand(id);
       if (!row) throw new NotFoundError("Place brand");
-      const { _count, identity_key, ...brand } = row;
-      res.json({ success: true, data: { ...brand, branch_count: _count.branches } });
+      res.json({ success: true, data: row });
     } catch (error) { next(error); }
   };
   branches = async (req: Request, res: Response, next: NextFunction) => {
@@ -123,7 +122,7 @@ export class CatalogController {
     try {
       res.json({
         success: true,
-        data: { version: await this.catalog.version() },
+        data: await this.catalog.version(),
       });
     } catch (e) {
       next(e);

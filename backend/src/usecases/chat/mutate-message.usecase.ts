@@ -30,7 +30,7 @@ export class MutateMessageUseCase {
     // Recheck closure after mention resolution, before persistence.
     await assertCanChat(outingId, uid);
     const saved = await this.chat.updateMessage(messageId, canonical);
-    const audience = await outingRealtimeUsers(outingId);
+    const audience = await outingRealtimeUsers(outingId, false);
     await emitOutingMessage(outingId, saved, audience);
     emitDataChange({ kind: "inbox" }, audience);
     return saved;

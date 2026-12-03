@@ -15,6 +15,12 @@ const noPredecessor = 0x3fffffffffff; // Valhalla 3.9.3's invalid GraphId.
 const distanceSquared = (a: Position, b: Position) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
 const same = (a: Position, b: Position) => a[0] === b[0] && a[1] === b[1];
 
+async function expansionGraph(engine: ExpansionEngine, signal: AbortSignal) {
+  const { version, tileset_last_modified, available_actions } = await engine.status(signal);
+  return available_actions.some(action => action === "expansion" || action === "/expansion")
+    ? `${version}:${tileset_last_modified}` : null;
+}
+
 // The old readiness consent exposes at most a district to other members. There
 // is no consent to show a road near their routing point. Quick Meetup guests
 // are explicit entries managed by the sole reader of the session.
@@ -140,15 +146,16 @@ export class RoadNetworkExpansionService {
     const ids = new Map<string, number>();
     let bytes = 32;
     try {
-      const { version, tileset_last_modified, available_actions } = await engine.status(signal);
-      if (!available_actions.some(action => action === "expansion" || action === "/expansion")) return { networks };
-      const graph = `${version}:${tileset_last_modified}`;
+      const graph = await expansionGraph(engine, signal);
+      if (!graph) return { networks };
       for (const { slot, point, profile } of origins) {
         if (signal.aborted) break;
         const key = routingKey("expansion", scopeKey, graph, profile, point, point);
-        const cached = await this.cache.resolve([key], async (_, shared) => new Map([
-          [key, connectedRoadReplay(await engine.expandOrigin(point, profile, shared), point)],
-        ]), signal).catch(() => null);
+        const cached = await this.cache.resolve([key], async (_, shared) => {
+          const features = await engine.expandOrigin(point, profile, shared);
+          const currentGraph = await expansionGraph(engine, shared);
+          return new Map([[key, currentGraph === graph ? connectedRoadReplay(features, point) : []]]);
+        }, signal).catch(() => null);
         const edges = cached?.get(key) ?? [];
         const batches: DisplayEdge[][] = [];
         bytes += 32;

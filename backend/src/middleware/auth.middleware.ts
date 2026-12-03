@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { getFirebaseAuth } from "../config/firebase.js";
 import { AppError, UnauthorizedError } from "../utils/errors.js";
 import { measure } from "../monitoring/context.js";
-import { isDeletedAccount } from "../services/users/account-deletion-access.js";
+import { requireSessionAccount } from "../services/users/account-deletion-access.js";
 
 type FirebaseDecodedToken = {
   uid: string;
@@ -59,12 +59,13 @@ export function extractBearerToken(
 export async function verifyAppSession(
   token: string,
   checkRevoked = process.env.NODE_ENV === "production",
+  allowUnprovisioned = false,
 ): Promise<FirebaseDecodedToken> {
   const decoded = await getFirebaseAuth().verifyIdToken(token, checkRevoked);
   if (!["custom", "phone"].includes(decoded.firebase.sign_in_provider)) {
     throw new UnauthorizedError("Sign in with your verified phone");
   }
-  if (isDeletedAccount(decoded.uid)) throw new UnauthorizedError("Account deleted");
+  await requireSessionAccount(decoded.uid, allowUnprovisioned);
   return decoded;
 }
 
@@ -145,4 +146,5 @@ export function createOptionalAuthMiddleware(
 }
 
 export const authMiddleware = createAuthMiddleware();
+export const provisioningAuthMiddleware = createAuthMiddleware(token => verifyAppSession(token, undefined, true));
 export const optionalAuthMiddleware = createOptionalAuthMiddleware();

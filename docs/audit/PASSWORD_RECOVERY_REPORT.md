@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Forgot password implementation and verification
 
 Date: 2026-11-11. Scope: Flutter presentation/data/domain, Express auth, Firebase proof validation, and additive Neon security state. Existing uncommitted repository changes were preserved.

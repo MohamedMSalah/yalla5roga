@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Phase 5.3 routing verification
 
 Verification ran on 29 November 2026. The backend served its actual OpenAPI document and ran its normal Express routing, authorization, validation, use cases and Prisma queries. PostgreSQL 18.6 was disposable and bound to loopback. Test identities and places were synthetic. The Firebase token verifier was stubbed with those identities.

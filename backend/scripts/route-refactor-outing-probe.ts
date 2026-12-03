@@ -1,3 +1,5 @@
+import "./retired-outing-harness.js";
+
 import { prisma } from "../src/config/database.js";
 import { getFirebaseAuth } from "../src/config/firebase.js";
 

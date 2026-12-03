@@ -1,15 +1,13 @@
-import type { IPlaceRepository } from "../../repositories/places/i-place.repository.js";
-import { PlaceRepository } from "../../repositories/places/place.repository.js";
-import type { Place } from "../../types/places/place.types.js";
+import { CatalogRepository } from "../../repositories/places/catalog.repository.js";
 import { NotFoundError } from "../../utils/errors.js";
 
 export class GetPlaceUseCase {
   constructor(
-    private readonly places: IPlaceRepository = new PlaceRepository(),
+    private readonly places: Pick<CatalogRepository, "byId"> = new CatalogRepository(),
   ) {}
 
-  async execute(id: string): Promise<Place> {
-    const place = await this.places.findById(id);
+  async execute(id: string) {
+    const place = await this.places.byId(id);
     if (!place) throw new NotFoundError("Place");
     return place;
   }

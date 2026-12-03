@@ -1,5 +1,15 @@
 # Yalla 5roga — API Contracts
 
+> **V2 status.** Served Swagger documents the backend port and its compatibility fields. Local authenticated contract tests use the V2 account, invitation and participant scopes. Flutter cutover and hosted staging acceptance remain separate. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
+
+## Initial V2 mappings
+
+- Group `created_by` exposes the current V2 owner. Group `my_role` and member `role` are derived from ownership and accepted membership. Group covers and profile avatars keep `image_url` while reading the linked asset. Invitation listing preserves its existing keys and returns only live, unlinked invitations for the verified phone, plus history linked to the caller.
+- Public catalog list, place detail, nearby, GeoJSON and brand branch reads use the V2 discoverability rules. Venue results expose `area_id`, `governorate_id`, `country_id` and `map_pin_asset_key` alongside the existing presentation fields. The active filter includes open venues and venues of unknown operational status. Public place detail returns 404 for an undiscoverable venue. Categories retain `icon` and expose their pin asset key.
+- `GET /api/places/version` keeps the opaque `version` string and adds `generation` and `revision`. The committed revision is a decimal string. `GET /api/places/changes` reports `reset_required` and a bootstrap cursor for an obsolete generation or a change that requires rebuilding server-derived cache rows.
+- V2 group outings materialize accepted participants. A published standalone special event needs at least one registered invitee through `guest_user_ids` or a phone that resolves to an active registered user. A fixed venue needs its schedule and catalog place or coordinates. A fixed-venue outing has no voting round, so the API can return `current_round: null`.
+- Inbox `is_read` is derived from `read_at`. FCM registration retains `notificationVersion`, and the V2 row stores the renderer version. Supported platforms are `android`, `ios` and `web`. Departure reminders require current outing access, a Going RSVP and consent for the authorized starting location.
+
 ## Account deletion
 
 `DELETE /api/users/cuser` and self-scoped `DELETE /api/users/:id` return HTTP 202 with `{"success":true,"data":{"status":"accepted"}}` after the database transaction commits. The path UID must match the Bearer UID. After acceptance, old credentials receive 401 and overlapping valid requests cannot create a second job. An unknown profile returns 404. The app signs out on acceptance while the server finishes Firebase and R2 cleanup independently. [Retention and retry details](SYSTEM_DESIGN.md#coordinated-account-deletion)
@@ -79,7 +89,7 @@ Entities: `user_fcm_tokens`.
 | GET | `/api/groups/:id/members` | Yes | Active member only. `data` contains active profiles, including the creator. `pending_members` contains `{ invitation_id, phone, status: "pending" }` pending invitations awaiting an explicit decision. |
 | POST | `/api/groups/:id/members` | Yes | Owner-only direct add for a verified, registered phone. A duplicate returns 409. |
 | DELETE | `/api/groups/:id/members/:userId` | Yes | Remove member |
-| POST | `/api/groups/:id/invitations` | Yes | Invite by phone. Optional `whatsappOptIn: true` attests recipient agreement; Flutter Create Group/Add people require this explicit checkbox. `notification_queued` is true after successful outbox persistence for a consented non-user with a configured provider. Existing verified app users retain pending in-app invitations without a WhatsApp send. The compatibility field `whatsapp_url` is null. Pending membership persists independently. |
+| POST | `/api/groups/:id/invitations` | Yes | Invite by phone. `whatsappOptIn` carries organizer attestation. A phone-only group invitation returns `notification_queued: false` and `whatsapp_url: null`. Verified accounts can receive pending in-app invitations. Membership begins only after acceptance. |
 | DELETE | `/api/groups/:id/pending-memberships/:invitationId` | Yes | Owner-only revocation of the pending association returned by the phone-add API. Returns 404 once revoked or linked. |
 
 Flutter: `ApiConstants.groups*`. Entities: `groups`, `group_members`, `group_invitations`. Create/details reload members so the owner card and count ≥ 1 appear immediately. `image_url` accepts http(s) or `media://<uuid>`; a cover may be uploaded before the group exists and is linked when the create/update succeeds.
@@ -134,7 +144,7 @@ Flutter consumes these via `OutingsRemoteDataSource` / `ApiConstants.outing*`.
 
 Special-event create accepts up to 50 `guest_phones`, requires `guest_phones_whatsapp_opt_in: true`, a `create_request_key`, a future schedule and a fixed named venue. Phone numbers are normalized and deduplicated. With a configured WhatsApp sender, messages are queued atomically with the event. Otherwise the owner receives `manual_whatsapp_urls` in the create response. Reuse the same request key for retries.
 
-Entities: `outings`, `outing_guests`, `outing_attendance`, `outing_arrivals`, `outing_vote_options`, `outing_votes`, `outing_drafts`.
+V2 storage targets: `outings`, `outing_participants`, `outing_attendance`, `outing_arrivals`, `outing_vote_options`, `outing_votes`, `outing_drafts`.
 
 Possible errors: 400 validation, 401, 403 forbidden, 404, 409 conflict (closed voting, attendance closed, etc.).
 
@@ -312,7 +322,7 @@ No route, request body, invitation decision behavior or Socket.IO event changed.
 
 Existing POST/PATCH `/api/outings` and draft schemas now accept `occasion: none|birthday|wedding|celebration|other`. Type remains server-derived: `none` requires a group and means `group`; every other occasion means `special_event` regardless of group_id. For a special event, group_id may be omitted/null or an accepted-member group. A supplied group receives the existing group authorization checks (403 for nonmembers or pending invitations; 404 for a missing group). Creator-only update rules still apply. Group association gives current accepted group members the existing outing access; removing the association removes that route to access.
 
-Creation of any special event requires a future scheduled_at and a fixed location_name; initial_vote_options remain the regular group-outing flow. Image references, idempotency, RSVP, app guest invitations and opted-in phone guests retain their contracts, including for group-associated events. No new outing_type, endpoint, event field or Socket.IO wire event was introduced. Draft and entity enum decoders round-trip the new occasions. Existing map/geocoding HTTP contracts are unchanged. Deploy the additive database migration before the new backend/client; verification does not deploy it to the application schema.
+Creation of any special event requires a future scheduled_at and a fixed location_name; initial_vote_options remain the regular group-outing flow. Image references, idempotency, RSVP, app guest invitations and opted-in phone guests retain their contracts, including for group-associated events. No new outing_type, endpoint, event field or Socket.IO wire event was introduced. Draft and entity enum decoders round-trip the new occasions. Existing map/geocoding HTTP contracts are unchanged. Port the compatible backend and client to V2 and verify this behavior against the updated API before release.
 
 
 ## Create voting deadline selection — 2026-11-14
@@ -408,8 +418,7 @@ No REST or Socket.IO wire contract changes. Clients now acquire the shared authe
 
 ## Multi-branch places — 2026-11-15
 
-Places remain physical branches with stable UUIDs and existing outing/vote, taxonomy, hours, image and price relations. Nullable place_brands association and bilingual aliases identify shared brands. Explicit brand evidence and conservative address/distance matching prevent name-only physical merges; ambiguous matches are logged. Independent places remain supported. Existing source/type/source_id fields provide namespaced external identity, with an additional SQL uniqueness index.
-
+V2 catalog rules and provenance are maintained in the [database architecture](DATABASE_ARCHITECTURE.md). Preserve place identity and provider attribution within V2. Historical place IDs need cache invalidation when the catalog generation changes.
 GET /api/places accepts brand_id; GET /api/place-brands/:id and /:id/branches expose metadata and paginated physical branches. Nearby and detail DTOs carry brand/branch metadata. Flutter reuses catalog Provider/repository/cache queries for explicit branch selection; map pins and outing payloads retain physical IDs and coordinates. No category/vibe defaults are inherited. Existing manual import operation is retained; no weekly scheduler is restored.
 
 Verification: ten requested scenarios passed through served Swagger/HTTP against local PostgreSQL/WASM, migration applied twice, 15 catalog logic tests passed, TypeScript and Prisma validation passed. Targeted Dart analysis has no errors/warnings and three existing style infos. Flutter runtime, themes/locales/sizes/input states and device/realtime behavior were not exercised. See audit/PLACE_BRANCHES_OPENAPI_RESULTS.json and audit/PLACE_BRANCHES_MIGRATION_DEPLOYMENT.json for deployment status.
@@ -462,7 +471,7 @@ PUT takes `{ "source": "saved_place", "referenceId": "<catalog place UUID>" }` f
 
 | Method | Path | Result |
 | --- | --- | --- |
-| GET, PATCH | `/api/users/me/transportation-preferences` | Read, set or clear the caller's `default_transportation_mode` |
+| GET, PATCH | `/api/users/me/transportation-preferences` | Read, set or clear the caller’s transportation preference. The V2 storage field is `users.default_transport_mode` |
 | POST | `/api/users/me/saved-locations` | Create a personal location with an optional `preferred_transportation_mode` |
 | PATCH | `/api/users/me/saved-locations/{id}` | Update the caller's location, including `preferred_transportation_mode` |
 | PATCH | `/api/places/{id}/save` | Set or clear `preferred_transportation_mode` on the caller's existing bookmark |
@@ -502,7 +511,7 @@ The private, non-cacheable result endpoints use the normal success envelope. Cur
 | --- | --- |
 | `GET /api/smart-meetups/:sessionId/results` | Reads the latest attempt and recomputes current readiness and input version. An active session without an attempt returns deferred or insufficient-data status. |
 | `POST /api/smart-meetups/:sessionId/calculate` | With an empty body, starts discovery or reads the latest current batch. Send `{"after_batch_id":"<current calculation ID>"}` for the next batch. Replaying a cursor returns its current successor. Missing or invalid city selections return 400. A closed session, stale cursor, exhausted pool or reached limit returns 409. |
-| `GET /api/smart-meetups/:sessionId/calculations/:calculationId` | Revalidates an exact batch before handoff. Earlier batches remain accessible while their inputs, venues and expiry are current. A calculation in another session returns 404. A stale or expired calculation returns `STALE` with an empty list. |
+| `GET /api/smart-meetups/:sessionId/calculations/:calculationId` | Revalidates an exact batch before handoff. A committed incremental batch remains usable while its search is current and the chosen venues remain eligible. Legacy batches still follow calculation validity. Another requester's incremental calculation or a calculation in another session returns 404. |
 
 Result reads include `sessionStatus`. A calculation includes its positive `attempt` within the input version. A candidate change can invalidate that attempt without changing the session input version.
 
@@ -510,7 +519,7 @@ Results include `status`, `inputVersion`, the intended, included and unavailable
 
 Each ready or partial batch contains up to 10 canonical venues. The public venue summary includes coordinates, category, cover image and the validated governorate in `place.city`. The recommendation includes actual branch rating and count, budget level, catalog explanations and `discoveryBatchId`, which equals `calculation.id`. It includes the caller’s own estimate in `travelEstimates`, with `myTravelTimeSeconds`, `myRoadDistanceMeters` and `estimateStatus` for direct display. Unavailable and confirmed unreachable routes have null measurements. All journey details use the existing caller-only policy.
 
-`discovery.discoveredPlaceCount` counts unique venues across batches for the current input version, up to 50. `LIMIT_REACHED` means 50 venues have been discovered. `EXHAUSTED` means the remaining matching pool was checked. `MORE_POSSIBLE` means another batch can be requested, including after a short or empty bounded sample. Each calculation has its own expiry. Changes to session inputs start a new discovery scope.
+`discovery.discoveredPlaceCount` counts unique venues across the legacy calculation input version or the named incremental search. `LIMIT_REACHED` means the configured ceiling has been reached. `EXHAUSTED` means the remaining matching pool was checked. `MORE_POSSIBLE` means another batch can be requested. Legacy calculations have individual expiry. For a committed incremental batch, `calculation.inputVersion` identifies its original inputs and `calculation.expiresAt` is the search expiry. The outer result returns the current input version and omits stale estimate snapshots.
 
 Group Smart Meetup requires current accepted membership and returns a private, non-cacheable response. The session manager is its creator while still a member.
 
@@ -529,7 +538,9 @@ These requester-scoped operations use `/api/smart-meetups/{sessionId}/searches` 
 | POST | `/{searchId}/cancel` | Supply `batch_id` to cancel that batch and preserve completed results. Repeating a cancellation leaves newer batches running. |
 | POST | `/restart` | Supersede the caller's previous search and reserve a new first batch with an `idempotency_key`. A session manager may include a full `preferences` object to change the shared configuration atomically. |
 
-`COMPLETED` means the requested batch filled. `PARTIAL` means a bounded scan returned a short or empty batch and can continue. `EXHAUSTED` means all remaining catalog ranges were checked, while `LIMIT_REACHED` means the cap was reached. `TEMPORARY_ROUTING_FAILURE`, `FAILED` and `CANCELLED` consume no slots for uncommitted work and support a new attempt with a fresh key. `SUPERSEDED` and `EXPIRED` end the search. Result counts represent committed place IDs. Listing results rechecks catalog eligibility and may omit a venue that is no longer available.
+`COMPLETED` means the requested batch filled. `PARTIAL` means a bounded scan returned a short or empty batch and can continue. `EXHAUSTED` means all remaining catalog ranges were checked, while `LIMIT_REACHED` means the cap was reached. An uncommitted `FAILED` or `CANCELLED` batch supports another attempt with a fresh key. `TEMPORARY_ROUTING_FAILURE` remains readable for older batches. New batches publish eligible venues during an engine outage, with unavailable estimates and null measurements. `SUPERSEDED` and `EXPIRED` end the search.
+
+Selected governorate IDs constrain venue assignment only. Origins may be in another governorate. Catalog filters and priorities determine selection and order. Travel distance, duration and route availability are informational. The outer `inputVersion` describes the current session. `batch.inputVersion` identifies the inputs at reservation. Origin or mode changes can refresh personal estimates on existing recommendations. Result counts represent committed IDs, and readback can omit venues that are no longer eligible.
 
 After `meetup:join`, the requester receives `smart_meetup:` events suffixed with `search_started`, `candidates_selected`, `routing_started`, `routing_progress`, `expansion_started`, `expansion_geometry_ready`, `batch_results_ready`, `search_completed`, `search_failed`, `search_cancelled`, `search_exhausted` or `search_limit_reached`. The events carry `sessionId`, `searchId`, `batchId`, `inputVersion`, `stage`, `candidateCount` and `routedCount`. Expansion geometry carries available public governorate boundaries for the remaining catalog scan. Routing progress counts evaluated destinations. Match the current search and batch IDs before applying a hint. Reconcile by REST after reconnecting or when an event is missed.
 

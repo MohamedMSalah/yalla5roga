@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Phase 2 — Dashboard, groups and invitations
 
 Implemented 2026-11-13 on top of the uncommitted Phase 1 foundation. The existing dirty working tree was preserved; this inventory describes Phase 2 additions/edits, not every pre-existing change shown by git status.

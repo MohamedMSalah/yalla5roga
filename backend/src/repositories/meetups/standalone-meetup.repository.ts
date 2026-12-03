@@ -12,48 +12,64 @@ export type ManualParticipantInput = {
 
 export class StandaloneMeetupAuthorizationPolicy {
   requireOwner(session: MeetupSession, uid: string) {
-    if (session.session_type !== "STANDALONE" || session.group_id !== null ||
+    if (session.session_type !== "standalone" || session.group_id !== null ||
         session.outing_id !== null || session.created_by_user_id !== uid) {
       throw new NotFoundError("Quick Meetup");
     }
   }
 }
 
-const participantFields = {
-  id: true, display_name: true, approximate_area: true,
-  latitude: true, longitude: true, transportation_mode: true,
-} as const;
-
 export class StandaloneMeetupRepository {
-  list(tx: Prisma.TransactionClient, sessionId: string) {
-    return tx.meetup_manual_participants.findMany({
-      where: { meetup_session_id: sessionId },
+  async list(tx: Prisma.TransactionClient, sessionId: string) {
+    const rows = await tx.meetup_participants.findMany({
+      where: { meetup_session_id: sessionId, participant_type: "manual", participation_status: "accepted" },
       orderBy: [{ created_at: "asc" }, { id: "asc" }],
-      select: participantFields,
+      select: { id: true, display_name: true, manual_latitude: true, manual_longitude: true, transport_mode: true,
+        location_status: true, location_expires_at: true },
+    });
+    const now = new Date();
+    return rows.map(row => {
+      const usable = row.location_status === "available" && row.location_expires_at !== null && row.location_expires_at > now;
+      return { id: row.id, display_name: row.display_name, approximate_area: null,
+        latitude: usable ? row.manual_latitude : null, longitude: usable ? row.manual_longitude : null,
+        transportation_mode: row.transport_mode };
     });
   }
 
   count(tx: Prisma.TransactionClient, sessionId: string) {
-    return tx.meetup_manual_participants.count({ where: { meetup_session_id: sessionId } });
+    return tx.meetup_participants.count({ where: { meetup_session_id: sessionId, participant_type: "manual", participation_status: "accepted" } });
   }
 
   async add(tx: Prisma.TransactionClient, sessionId: string, input: ManualParticipantInput) {
-    await tx.meetup_manual_participants.create({ data: { ...input, meetup_session_id: sessionId } });
+    const session = await tx.meetup_sessions.findUniqueOrThrow({ where: { id: sessionId }, select: { expires_at: true } });
+    await tx.meetup_participants.create({ data: { meetup_session_id: sessionId,
+      participant_type: "manual", participation_status: "accepted", location_status: "available",
+      display_name: input.display_name, manual_latitude: input.latitude, manual_longitude: input.longitude,
+      transport_mode: input.transportation_mode, location_expires_at: session.expires_at,
+    } });
   }
 
   async update(tx: Prisma.TransactionClient, sessionId: string, id: string, input: Partial<ManualParticipantInput>) {
-    const { count } = await tx.meetup_manual_participants.updateMany({
-      where: { id, meetup_session_id: sessionId }, data: input,
+    const { count } = await tx.meetup_participants.updateMany({
+      where: { id, meetup_session_id: sessionId, participant_type: "manual", participation_status: "accepted" },
+      data: { display_name: input.display_name, manual_latitude: input.latitude,
+        manual_longitude: input.longitude, transport_mode: input.transportation_mode },
     });
     if (!count) throw new NotFoundError("Manual participant");
   }
 
   async remove(tx: Prisma.TransactionClient, sessionId: string, id: string) {
-    const { count } = await tx.meetup_manual_participants.deleteMany({ where: { id, meetup_session_id: sessionId } });
+    const { count } = await tx.meetup_participants.updateMany({
+      where: { id, meetup_session_id: sessionId, participant_type: "manual", participation_status: "accepted" },
+      data: { participation_status: "removed", location_status: "unavailable", manual_latitude: null, manual_longitude: null },
+    });
     if (!count) throw new NotFoundError("Manual participant");
   }
 
   async clear(tx: Prisma.TransactionClient, sessionId: string) {
-    await tx.meetup_manual_participants.deleteMany({ where: { meetup_session_id: sessionId } });
+    await tx.meetup_participants.updateMany({
+      where: { meetup_session_id: sessionId, participant_type: "manual", participation_status: "accepted" },
+      data: { participation_status: "removed", location_status: "expired", manual_latitude: null, manual_longitude: null },
+    });
   }
 }

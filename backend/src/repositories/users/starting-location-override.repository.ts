@@ -1,16 +1,46 @@
-
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
-import type {
-  StartingLocationContext, StartingLocationOverrideInput,
+import {
+  overrideSource, privateRoutingConsentVersion, startingLocationContextConsentVersion,
+  type StartingLocationContext, type StartingLocationOverride, type StartingLocationOverrideInput,
 } from "../../types/users/starting-location-override.js";
-import { privateRoutingConsentVersion, startingLocationContextConsentVersion } from "../../types/users/starting-location-override.js";
+import { discoverableCatalogIds } from "./location-privacy.repository.js";
 
 const point = { latitude: true, longitude: true } as const;
-const catalog = { ...point, name: true, name_ar: true, district: true, is_active: true, status: true, updated_at: true } as const;
-const personal = { ...point, name: true, updated_at: true, preferred_transportation_mode: true,
-  place: { select: catalog } } as const;
-const bookmark = { preferred_transportation_mode: true, places: { select: catalog } } as const;
+const catalog = { ...point, id: true, name: true, name_ar: true, areas_ref: { select: { name_en: true } }, updated_at: true } as const;
+const personal = { ...point, name: true, updated_at: true, preferred_transport_mode: true,
+  places_ref: { select: catalog } } as const;
+const bookmark = { preferred_transport_mode: true, places_ref: { select: catalog } } as const;
+
+type Personal = Prisma.saved_locationsGetPayload<{ select: typeof personal }>;
+type Bookmark = Prisma.saved_placesGetPayload<{ select: typeof bookmark }>;
+
+function catalogPoint(row: Bookmark["places_ref"], publicIds: ReadonlySet<string>) {
+  const { areas_ref, ...place } = row;
+  return { ...place, district: publicIds.has(place.id) ? areas_ref.name_en : null, discoverable: publicIds.has(place.id) };
+}
+
+function personalPoint(row: Personal | null, ids: ReadonlySet<string>) {
+  if (!row) return null;
+  const { places_ref, preferred_transport_mode, ...point } = row;
+  return { ...point, preferred_transportation_mode: preferred_transport_mode, place: places_ref && catalogPoint(places_ref, ids) };
+}
+
+function bookmarkPoint(row: Bookmark | null, ids: ReadonlySet<string>) {
+  return row && { preferred_transportation_mode: row.preferred_transport_mode, places: catalogPoint(row.places_ref, ids) };
+}
+
+async function publicCatalog(tx: Prisma.TransactionClient, rows: ReadonlyArray<{ saved_locations_ref: Personal | null; saved_places_ref: Bookmark | null }>) {
+  return discoverableCatalogIds(tx, rows.flatMap(row => {
+    const id = row.saved_locations_ref?.places_ref?.id ?? row.saved_places_ref?.places_ref.id;
+    return id ? [id] : [];
+  }));
+}
+
+const wireSource = {
+  default_location: "DEFAULT", personal_location: "PERSONAL_LOCATION",
+  saved_place: "SAVED_PLACE", manual_point: "MANUAL_POINT",
+} as const satisfies Record<(typeof overrideSource)[keyof typeof overrideSource], StartingLocationOverride["location_source"]>;
 
 const contextFields = (context: StartingLocationContext) => context.kind === "meetup"
   ? { meetup_session_id: context.id } : { outing_id: context.id };
@@ -31,58 +61,72 @@ export class StartingLocationOverrideRepository {
     }
   }
 
-  list(tx: Prisma.TransactionClient, context: StartingLocationContext, userIds: string[], now: Date) {
+  async list(tx: Prisma.TransactionClient, context: StartingLocationContext, userIds: string[], now: Date) {
     if (!userIds.length) return [];
-    return tx.starting_location_overrides.findMany({
+    const rows = await tx.starting_location_overrides.findMany({
       where: {
         ...contextFields(context), user_id: { in: userIds }, expires_at: { gt: now },
         OR: [
-          { location_source: "DEFAULT", consent_policy_version: null },
+          { source_type: "default_location", consent_policy_version: null },
           { consent_policy_version: { in: [startingLocationContextConsentVersion, privateRoutingConsentVersion] } },
         ],
       },
-      include: { personal_location: { select: personal }, saved_place: { select: bookmark } },
+      include: { saved_locations_ref: { select: personal }, saved_places_ref: { select: bookmark } },
     });
+    const ids = await publicCatalog(tx, rows);
+    return rows.map(({ source_type, saved_location_id, transport_mode, saved_locations_ref, saved_places_ref, ...row }) => ({
+      ...row, location_source: wireSource[source_type], personal_location_id: saved_location_id, transportation_mode: transport_mode,
+      personal_location: personalPoint(saved_locations_ref, ids), saved_place: bookmarkPoint(saved_places_ref, ids),
+    }));
   }
 
-  defaults(tx: Prisma.TransactionClient, userIds: string[]) {
+  async defaults(tx: Prisma.TransactionClient, userIds: string[]) {
     if (!userIds.length) return [];
-    return tx.default_starting_locations.findMany({
+    const rows = await tx.default_starting_locations.findMany({
       where: { user_id: { in: userIds } },
-      include: { saved_location: { select: personal }, saved_place: { select: bookmark } },
+      include: { saved_locations_ref: { select: personal }, saved_places_ref: { select: bookmark } },
     });
+    const ids = await publicCatalog(tx, rows);
+    return rows.map(({ saved_locations_ref, saved_places_ref, ...row }) => ({
+      ...row, saved_location: personalPoint(saved_locations_ref, ids), saved_place: bookmarkPoint(saved_places_ref, ids),
+    }));
   }
 
-  personal(tx: Prisma.TransactionClient, userId: string, id: string) {
-    return tx.saved_locations.findUnique({ where: { user_id_id: { user_id: userId, id } }, select: personal });
+  async personal(tx: Prisma.TransactionClient, userId: string, id: string) {
+    const row = await tx.saved_locations.findUnique({ where: { user_id_id: { user_id: userId, id } }, select: personal });
+    return personalPoint(row, await discoverableCatalogIds(tx, row?.places_ref ? [row.places_ref.id] : []));
   }
 
-  bookmark(tx: Prisma.TransactionClient, userId: string, id: string) {
-    return tx.saved_places.findUnique({ where: { user_id_place_id: { user_id: userId, place_id: id } }, select: bookmark });
+  async bookmark(tx: Prisma.TransactionClient, userId: string, id: string) {
+    const row = await tx.saved_places.findUnique({ where: { user_id_place_id: { user_id: userId, place_id: id } }, select: bookmark });
+    return bookmarkPoint(row, await discoverableCatalogIds(tx, row ? [row.places_ref.id] : []));
   }
 
   async set(tx: Prisma.TransactionClient, userId: string, context: StartingLocationContext,
     input: StartingLocationOverrideInput, expiresAt: Date, now: Date) {
-    const fields = contextFields(context);
-    const where = context.kind === "meetup"
-      ? { user_id_meetup_session_id: { user_id: userId, meetup_session_id: context.id } }
-      : { user_id_outing_id: { user_id: userId, outing_id: context.id } };
+    const where = { user_id: userId, ...contextFields(context) };
     const values = {
-      location_source: input.location_source,
-      transportation_mode: input.transportation_mode ?? null,
-      personal_location_id: input.location_source === "PERSONAL_LOCATION" ? input.personal_location_id : null,
+      source_type: overrideSource[input.location_source],
+      transport_mode: input.transportation_mode ?? null,
+      saved_location_id: input.location_source === "PERSONAL_LOCATION" ? input.personal_location_id : null,
       saved_place_id: input.location_source === "SAVED_PLACE" ? input.saved_place_id : null,
       latitude: input.location_source === "MANUAL_POINT" ? input.latitude : null,
       longitude: input.location_source === "MANUAL_POINT" ? input.longitude : null,
       consent_policy_version: input.routing_consent_policy_version ?? input.consent_policy_version ?? null,
     };
-    const previous = await tx.starting_location_overrides.findUnique({ where });
+    const previous = await tx.starting_location_overrides.findFirst({ where });
     if (previous && previous.expires_at > now && previous.expires_at.getTime() === expiresAt.getTime() &&
-        Object.entries(values).every(([key, value]) => previous[key as keyof typeof values] === value)) return;
-    await tx.starting_location_overrides.upsert({
-      where, create: { ...values, ...fields, user_id: userId, created_at: now, expires_at: expiresAt },
-      update: { ...values, expires_at: expiresAt, ...(previous && previous.expires_at <= now && { created_at: now }) },
-    });
+        previous.source_type === values.source_type && previous.transport_mode === values.transport_mode &&
+        previous.saved_location_id === values.saved_location_id && previous.saved_place_id === values.saved_place_id &&
+        previous.latitude === values.latitude && previous.longitude === values.longitude &&
+        previous.consent_policy_version === values.consent_policy_version) return false;
+    if (previous) {
+      await tx.starting_location_overrides.update({ where: { id: previous.id },
+        data: { ...values, expires_at: expiresAt, ...(previous.expires_at <= now && { created_at: now }) } });
+    } else {
+      await tx.starting_location_overrides.create({ data: { ...values, ...where, created_at: now, expires_at: expiresAt } });
+    }
+    return true;
   }
 
   clear(tx: Prisma.TransactionClient, userId: string, context: StartingLocationContext) {

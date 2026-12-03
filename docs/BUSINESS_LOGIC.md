@@ -1,5 +1,7 @@
 # Yalla 5roga â€” Business Logic
 
+> **V2 implementation.** Outing access uses the accepted participant roster and current group membership where applicable. Removing an eligible participant before the voting deadline revokes that participant's active ballot. Closed rounds retain the ballot history used to resolve them. RSVP persists separately and cannot change a ballot. [Application cutover](database-v2/application-impact-report.md).
+
 | Metadata | Value |
 |----------|-------|
 | Last verified | 2026-11-07 |
@@ -29,8 +31,8 @@ Legend: **Approved** Â· **Implemented** Â· **Partial** Â· **Missing** Â·
 | Role | Definition | Implemented |
 |------|------------|-------------|
 | Owner | `outings.created_by` | Yes |
-| Member | Accepted membership (`outing_guests.status=accepted`) and/or group member of `outing.group_id` | Yes |
-| Guest role | **Does not exist** | Table name `outing_guests` is historical naming only |
+| Member | Accepted outing membership. Port to `outing_participants` and reconcile eligible group members. | Yes |
+| Guest role | **Does not exist** | Use the V2 participant roster |
 
 Pending invitation â‰  role. Owner auto Going; Owner cannot leave Going.
 
@@ -124,7 +126,7 @@ The Groups tab invitation banner selects from the account's accepted memberships
 |------|--------|
 | Create group â†’ creator is first member | Implemented â€” the group and its first `group_members` owner commit atomically; `member_count` starts at 1; members list includes the creator card (`name`/`phone`/`image_url` from `users`) |
 | Group phone invite + deep link + claim | Invitation creation records pending for every invitee. Current Firebase-verified identity discovers/links pending rows; only explicit acceptance creates membership transactionally with duplicate protection. Decline preserves history without membership. Existing members remain active. Pending rows are excluded from counts and eligibility. |
-| Non-user â†’ `outing_guests` by phone | Outing membership requires a registered `user_id`. Special-event phone messages carry event details and links without creating a member. |
+| Non-user â†’ outing membership by phone | Outing membership requires a registered `user_id`. Special-event phone messages carry event details and links without creating a member. |
 | Outing invite accept/decline APIs | Implemented (`â€¦/invitations/accept|decline`) |
 | Outing deep-link accept UI restore | **Partial** |
 
@@ -214,7 +216,7 @@ Authenticated drafts use PostgreSQL as canonical storage. Local pending edits/de
 
 ## Phase 2 membership display consistency â€” 2026-11-13
 
-Verified identity linking is not acceptance. Group roster pending display now includes identity-linked pending invitations as well as phone-only pending rows; neither contributes to active member count. Group creation no longer constructs temporary member objects for invitees. All invitations still use the pending invitation API; only explicit acceptance creates membership. Group-scoped invitation history displays persisted decisions without changing them. Dashboard vote/upcoming/history sections reuse existing OutingsProvider classification and never infer attendance or vote eligibility from presentation state.
+V2 group creation writes one owner and the corresponding membership in a single transaction. The owner role derives from `groups.owner_id`. Live pending invitations can be linked to a verified identity and shown in the roster without adding to the member count. Explicit invitation acceptance creates membership. Group-scoped invitation history displays persisted decisions. Dashboard vote/upcoming/history sections reuse existing OutingsProvider classification and never infer attendance or vote eligibility from presentation state.
 
 
 ## Phase 3 ballots and presentation â€” 2026-11-14
@@ -270,8 +272,7 @@ Flutter defers arrival roster reads and device GPS/permission work until schedul
 
 ## Multi-branch places â€” 2026-11-15
 
-Places remain physical branches with stable UUIDs and existing outing/vote, taxonomy, hours, image and price relations. Nullable place_brands association and bilingual aliases identify shared brands. Explicit brand evidence and conservative address/distance matching prevent name-only physical merges; ambiguous matches are logged. Independent places remain supported. Existing source/type/source_id fields provide namespaced external identity, with an additional SQL uniqueness index.
-
+V2 catalog rules and provenance are maintained in the [database architecture](DATABASE_ARCHITECTURE.md). Preserve place identity and provider attribution within V2. Historical place IDs need cache invalidation when the catalog generation changes.
 GET /api/places accepts brand_id; GET /api/place-brands/:id and /:id/branches expose metadata and paginated physical branches. Nearby and detail DTOs carry brand/branch metadata. Flutter reuses catalog Provider/repository/cache queries for explicit branch selection; map pins and outing payloads retain physical IDs and coordinates. No category/vibe defaults are inherited. Existing manual import operation is retained; no weekly scheduler is restored.
 
 Verification: ten requested scenarios passed through served Swagger/HTTP against local PostgreSQL/WASM, migration applied twice, 15 catalog logic tests passed, TypeScript and Prisma validation passed. Targeted Dart analysis has no errors/warnings and three existing style infos. Flutter runtime, themes/locales/sizes/input states and device/realtime behavior were not exercised. See audit/PLACE_BRANCHES_OPENAPI_RESULTS.json and audit/PLACE_BRANCHES_MIGRATION_DEPLOYMENT.json for deployment status.
@@ -305,13 +306,13 @@ Only the owner can grant or withdraw consent to the current policy or exclude an
 
 ## Group Smart Meetup
 
-Incremental discovery appends at most 10 previously unseen venues per batch, up to 50 per requester search. Partial batches keep the remaining slots available and advance a seeded catalog scan. The search confirms exhaustion only after the scan reaches the end of the remaining governorate ranges. Cancellation and routing failure preserve prior committed venues. City and filter changes supersede discovery. Participant starting-location or transportation changes keep the catalog selections and re-evaluate affected travel estimates.
+Incremental discovery appends at most 10 previously unseen venues per batch, up to 50 per requester search. Partial batches keep the remaining slots available and advance a seeded catalog scan. The search confirms exhaustion after walking the remaining selected governorate ranges. Cancellation preserves prior committed venues. An unavailable matrix still permits a new eligible batch and leaves its missing travel measurements empty. City and filter changes supersede discovery. Starting-location or transportation changes preserve committed eligible venues and refresh affected estimates.
 
 Current group membership determines the roster automatically. Changes to a member's effective starting point, transportation or consent refresh the affected planning views. Group exclusions apply to that group. Input changes advance the session version, and changes to evaluated candidate facts can invalidate an individual calculation at its current version.
 
 ### Recommendation eligibility and privacy
 
-Only an authorized session viewer can read outcomes. The server recomputes the input version from the current roster, location authorization, effective starting points, transportation and preferences before returning a result. Results expire at most 30 minutes after future publication and never outlive the session. Stale or expired attempts suppress recommendations entirely. Catalog eligibility is rechecked before handoff.
+Only an authorized session viewer can read outcomes. The server recomputes the input version from the current roster, location authorization, starting points, transportation and preferences. Legacy attempts and stored estimate snapshots expire within 30 minutes of publication and no later than session expiry. Committed incremental venues remain available within their current search. Handoff always rechecks current catalog eligibility.
 
 The shared response permits readiness counts, current catalog facts, ranks and catalog explanations. Each authenticated participant can see their own road-network duration, distance and estimate status. Group aggregates and other participant rows stay private, including measurements for temporary guests. The batch stores only normalized estimate fields until invalidation or expiry.
 
@@ -319,7 +320,7 @@ Any accepted member opens a shared session with all current members. General pla
 
 ## Quick Meetup
 
-Opening Quick Meetup resumes the owner's active standalone session or starts a 24-hour session. The owner can add guest points independently of their own starting-point setup. Guest labels are optional and never matched to accounts. `MEETUP_MANUAL_PARTICIPANT_LIMIT` sets the guest limit from 1 to 30 and defaults to 12. Each successful guest increase, edit or removal advances the input version and invalidates earlier results. Expiry and cancellation remove the guest records.
+Opening Quick Meetup resumes the owner's active standalone session or starts a 24-hour session. The owner can add guest points independently of their own starting-point setup. Guest labels are optional and never matched to accounts. `MEETUP_MANUAL_PARTICIPANT_LIMIT` sets the guest limit from 1 to 30 and defaults to 12. Adding, editing or removing guests advances the input version and invalidates measurements based on the previous roster. Expiry and cancellation remove the guest records.
 
 ## Temporary planning inputs
 
@@ -338,13 +339,13 @@ A current result can supply a fixed outing venue or two to five distinct candida
 
 An active catalog venue must belong to one of the selected active governorates. At least one governorate is required. Category, budget, actual average rating and strict opening hours are optional filters. Unknown budgets, unrated venues and unknown hours fail their respective explicit filters. The strict hours check uses the proposed instant, or the evaluation instant when no planned time was supplied, in Egypt's local time zone. It handles previous-day overnight intervals and daylight saving time.
 
-Discovery samples undiscovered venues in a seeded order, with up to 10 per batch and 50 across the current input version. Without a category filter, discovery takes turns across categories present in the eligible sample. Top Rated can favor places in that sample using existing Bayesian review scores. Budget Friendly can favor lower verified EGP prices within a comparable category and price basis. Ties retain sample order. Absolute minimum rating and selected budget levels still apply as eligibility checks.
+Discovery samples undiscovered venues in a seeded order, with up to 10 per batch and 50 per incremental search. Without a category filter, discovery takes turns across categories present in the eligible sample. Top Rated can favor places in that sample using existing Bayesian review scores. Budget Friendly can favor lower verified EGP prices within a comparable category and price basis. Ties retain sample order. Absolute minimum rating and selected budget levels apply as eligibility checks.
 
 Travel estimates are calculated after selection and remain informational, including very long trips. A confirmed unreachable venue remains eligible and carries `UNREACHABLE` for the affected participant. Temporary failures carry an unavailable or error status with null measurements. Participants can start anywhere the routing graph supports. Departure points and road-network measurements have no role in catalog filtering or ranking.
 
 ## Personal route preview rules
 
-A meetup route belongs to the caller and a venue from a current published meetup calculation. Starting-location edits can invalidate that calculation, so the caller must refresh recommendations before reopening the preview. An outing route uses the currently confirmed venue and the caller's resolved point and mode. Contextual consent, exclusions and expiry govern origin use. Route metrics and geometry require genuine routing evidence and explicit permission for the private router in that context. Each member can read their own estimates. A routing timeout, missing GTFS data, unsupported operation or malformed engine response carries its own status and leaves measurements empty.
+A meetup route belongs to the caller and a venue from a current published meetup calculation. A committed venue in a current incremental search can be revalidated and routed from the caller's latest authorized origin. Legacy calculation previews still follow the calculation's input version and expiry. An outing route uses the confirmed venue and the caller's resolved point and mode. Contextual consent, exclusions and expiry govern origin use. Route metrics and geometry require a real routing result and explicit permission for the private router in that context. Each member can read their own estimates. A routing timeout, missing GTFS data, unsupported operation or malformed response leaves measurements empty.
 
 
 ## Personalized departure reminder timing

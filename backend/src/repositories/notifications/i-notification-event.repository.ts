@@ -1,27 +1,21 @@
-import type {
-  EnqueueGroupInviteInput,
-  GroupInvitePayload,
-  NotificationDeliveryLog,
-  NotificationEvent,
-} from "../../types/notifications/notification-event.types.js";
+import type { notification_delivery_logs_status, Prisma } from "@prisma/client";
+import type { NotificationEvent } from "../../types/notifications/notification-event.types.js";
 
 export interface INotificationEventRepository {
-  enqueueGroupInvite(input: EnqueueGroupInviteInput): Promise<NotificationEvent>;
   claimDue(batchSize: number, now?: Date): Promise<NotificationEvent[]>;
-  markSent(eventId: string, sentAt?: Date): Promise<NotificationEvent>;
+  markSent(eventId: string, sentAt: Date, leaseToken: string): Promise<void>;
   markAttemptFailed(
     eventId: string,
     error: string,
     nextAttemptAt: Date,
     dead: boolean,
-  ): Promise<NotificationEvent>;
+    leaseToken: string,
+  ): Promise<void>;
   addDeliveryLog(input: {
     eventId: string;
-    channel: NotificationEvent["channel"];
     provider: string;
     providerMessageId?: string;
-    status: string;
-    response?: unknown;
-  }): Promise<NotificationDeliveryLog>;
-  parsePayload(event: NotificationEvent): GroupInvitePayload;
+    status: notification_delivery_logs_status;
+    response?: Prisma.InputJsonValue;
+  }): Promise<void>;
 }

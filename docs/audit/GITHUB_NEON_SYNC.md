@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # GitHub and Neon synchronization — 2026-11-14
 
 Scope: commit and push the complete current working tree to the existing origin/main, including Phase 4 discovery/special events, voting-deadline refinements, RSVP/countdown work, Phase 5 chat/notifications and the reference chat refinement, with their documentation and verification artifacts. Private environment files and database backups stay ignored.
