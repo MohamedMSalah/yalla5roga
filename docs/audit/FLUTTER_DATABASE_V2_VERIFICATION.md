@@ -1,6 +1,6 @@
 # Flutter and Database V2 integration verification
 
-**NO-GO on 2026-12-03.** Step 9 device and emulator testing was excluded at the user's request. Hosted integration acceptance is outstanding. The configured production build needs its public API origin. The source checkout includes a pending catalog taxonomy migration from concurrent work.
+**Production application rollout remains NO-GO.** Step 9 device and emulator testing was excluded at the user's request. Hosted integration acceptance is outstanding. The configured production build needs its public API origin. The code and additive Neon taxonomy migration were published separately as recorded below.
 
 [API operation coverage](FLUTTER_DATABASE_V2_API_COVERAGE.md) · [Database-to-client coverage](../database-v2/flutter-data-coverage.md) · [Release runbook](../development/PRODUCTION_DEPLOYMENT.md)
 
@@ -8,7 +8,7 @@
 
 - Windows checkout based on `fc95a2a` on `main`, with concurrent catalog work already present when verification started. Changes from that work are preserved.
 - Backend compiled with the generated Prisma Client and no TypeScript diagnostics. Prisma validated the schema.
-- The configured Neon target is `yalla5roga_database_v2`. The compute does not contain a database named `yalla_v2_final`. Read-only inspection confirmed seven applied, unrolled-back migrations with matching checksums. The checkout's eighth migration, `20261203010000_catalog_outdoor_and_learning_categories`, is a pending reference-data change.
+- The configured Neon target is `yalla5roga_database_v2`. The compute does not contain a database named `yalla_v2_final`. At the start of verification, read-only inspection confirmed seven applied, unrolled-back migrations with matching checksums. The eighth migration, `20261203010000_catalog_outdoor_and_learning_categories`, was pending at that point.
 - Disposable loopback PostgreSQL 18.7 replayed all eight migrations with PostGIS. A separate rehearsal reproduced the seven-migration baseline and its original reference seed, then applied the exact eighth migration. Prisma status was current, the database-to-Prisma diff was empty, and the active Egyptian policy allowed all six new categories. The SQL metadata fingerprints matched hosted Neon across relations, column definitions, indexes, constraints, triggers, views, application routines and enums.
 - Neon reads accessed schema and aggregate public catalog counts. All fixture writes used isolated loopback databases. Hosted Firebase accounts and Cloudflare R2 objects were outside the fixture environment.
 - The baseline needed `database/03_seed_reference_data.sql` after migration replay. An initial unseeded suite could not resolve fixture geography. The seeded test databases used the repository reference seed.
@@ -100,7 +100,14 @@ Flutter startup, frames, map rendering, image caching, app memory, Socket.IO sta
 
 ## Release gates
 
-The release requires a validated public origin and production build, native handset/emulator evidence, staging acceptance for Firebase, FCM, R2 and Valhalla, and confirmation that the intended database and its migration approvals match the deploy target. Use the release runbook for exact fixtures and acceptance commands. No schema migration was deployed as part of this verification.
+The application rollout requires a validated public origin and production build, native acceptance, and staging evidence for Firebase, FCM, R2 and Valhalla. Use the release runbook for exact fixtures and acceptance commands.
+
+## GitHub and Neon rollout on 2026-12-04
+
+- Published the implementation, catalog synchronization work and verification documents to GitHub main at `226d5267e934afc127dfedd8721115fb77580a64` before updating Neon.
+- Took a read-only backup of the affected reference rows and migration ledger outside the checkout, then used the target-checked production Prisma workflow to apply `20261203010000_catalog_outdoor_and_learning_categories` to `yalla5roga_database_v2`.
+- Post-deployment verification matched all eight migration checksums to the checkout. Prisma reported zero pending migrations and no schema difference. The ledger had no unfinished migrations. All six new category rows and their parent groups were active, and Egypt's active eligibility policy allowed each category.
+- Stopped the disposable PostgreSQL server and removed its data directory and the temporary Python dependencies. Shared user and venue records stayed outside the fixture writes.
 
 ## Modified files
 
