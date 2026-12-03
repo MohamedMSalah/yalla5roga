@@ -13,8 +13,7 @@ Firebase. Verify implemented behavior in source before claiming it works.
 - Application: `flutter/`, package `yalla_5roga`, entry `lib/main.dart` →
   `AppDependencies.create()` → `lib/app.dart`.
 - API: `backend/`, entry `src/server.ts` → `src/app.ts`.
-- Canonical docs: `docs/*.md`; evidence: `docs/audit/`; historical deep dives:
-  `docs/system-design/`; tool setup: `docs/development/`.
+- Start with the [documentation index](docs/README.md). Current runbooks are in `docs/development/` and audit evidence is in `docs/audit/`.
 - Locate code through [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md).
 
 ## Technology Stack
@@ -82,11 +81,11 @@ Dependencies point `presentation → domain ← data`; reuse existing interfaces
 
 ## Database & Prisma Rules
 
-- Database V2 is the sole application persistence contract. Read the [database guide](docs/DATABASE_ARCHITECTURE.md), then verify fields in `backend/prisma/schema.prisma` and PostgreSQL-only behavior in its migration SQL. The deployed Neon application database is `yalla5roga_database_v2`.
+- Database V2 is the main backend persistence contract. Read the [database guide](docs/DATABASE_ARCHITECTURE.md), then verify fields in `backend/prisma/schema.prisma` and PostgreSQL-only behavior in the migration SQL. Review the current target and release evidence before using Neon.
 - Treat `20261202000000_database_v2_initial` and any subsequently applied migrations as immutable. Add a new reviewed Prisma migration for changes. Rehearse on disposable PostgreSQL with PostGIS and verify the target, recovery path, migration status, drift and constraints. Use the [V2 runbook](docs/development/PRODUCTION_DEPLOYMENT.md). Keep resets and `db push` off shared targets.
 - Use the V2 geography hierarchy, asset references, scoped membership, vote and calculation keys, eligibility views, consent checks and catalog generation. Never reintroduce legacy database structures or resurrect retired migrations to satisfy an old caller. Document and port that caller.
 - Preserve Firebase UID as `users.id`. Use `groups.owner_id` with its deferred membership constraint, `outings.created_by` for creator authority, and `outing_participants` for the outing roster. Keep attendance, GPS arrival and voting independent. Use one vote row per `(outing_id, round_number, option_id, user_id)` and count distinct voters.
-- Backend, Flutter and runtime configuration still need the [V2 application cutover](docs/database-v2/application-impact-report.md). Existing routes, payloads and behavior describe the pre-V2 code until ported. Keep legacy entry points away from shared V2. Application release work needs its own authorized task and end-to-end evidence.
+- The backend requires the V2 baseline and forward migrations. Use the [V2 cutover report](docs/database-v2/application-impact-report.md) for isolated verification, client compatibility and hosted acceptance. Keep retired database tooling away from shared V2.
 
 ## API Contracts
 
@@ -251,7 +250,7 @@ that an MCP connection or hook is authenticated/enabled.
 | Change | Update under docs/ |
 |---|---|
 | System components / technical workflows | SYSTEM_ARCHITECTURE / SYSTEM_DESIGN |
-| Journeys / business rules | USER_SCENARIOS / BUSINESS_LOGIC and USER_SCENARIOS |
+| Journeys / business rules | USER_SCENARIOS / BUSINESS_LOGIC |
 | Flutter / backend patterns | FLUTTER_ARCHITECTURE / BACKEND_ARCHITECTURE |
 | Schema / API | DATABASE_ARCHITECTURE / API_CONTRACTS |
 | Auth / notifications | AUTHENTICATION_AND_AUTHORIZATION / NOTIFICATIONS |

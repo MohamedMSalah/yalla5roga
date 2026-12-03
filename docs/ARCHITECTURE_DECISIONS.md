@@ -225,6 +225,8 @@ Validated chunks commit through Prisma with source-identity upserts, aliases, di
 
 Use a digest-pinned Valhalla sidecar on a private backend network and the entire Geofabrik Egypt extract. Retain immutable graph releases with an atomic active selection and a rollback target. The existing application profiles select the private backend origin independently. The existing personal route endpoints keep ownership of authorization and destination resolution. The graph stores road-network data and supports cross-governorate routes. The provider keeps road measurements independent of catalog eligibility and ranking. The API batches private participant origins authorized for routing, exposes only the caller’s rows, and retains results in a bounded graph-versioned memory cache. Transit schedules and departure reminder scheduling have separate application requirements. [Valhalla runbook](development/VALHALLA_ROUTING.md)
 
+Smart Meetup uses Valhalla for individual isochrones and matrix cells. Database V2 already provides PostGIS, a spatial place index, and versioned calculation geometry. The backend uses those primitives to intersect regions, check exact place coverage, and rank eligible branches. Administrative filters constrain catalog eligibility. [Smart Meetup search](development/SMART_MEETUP_SEARCH.md)
+
 ## ADR-027 — Database V2 persistence and staged application cutover
 
 - **Status:** Accepted and deployed at the database layer on 2026-12-02. Application synchronization is pending.

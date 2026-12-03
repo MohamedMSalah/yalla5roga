@@ -1,6 +1,6 @@
 # Yalla 5roga — Project Overview
 
-> **V2 status.** Neon Database V2 is deployed. Backend and Flutter compatibility are pending, and the app remains offline following retirement of the previous database. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
+> The main backend requires Database V2. Hosted and client acceptance are tracked in the [application cutover report](database-v2/application-impact-report.md).
 
 | Metadata | Value |
 |----------|-------|
@@ -122,4 +122,4 @@ Group Smart Meetup, Quick Meetup and active Outing Details support a starting po
 
 ## Place ratings and reviews
 
-Catalog branches support 1–5 ratings, optional written reviews, review reporting, reader controls and moderation. Home, Discover, Saved Places and current outing cards display server-derived compact ratings. See [API contracts](API_CONTRACTS.md#place-ratings-and-reviews) and [database architecture](DATABASE_ARCHITECTURE.md#branch-ratings-and-reviews).
+Catalog branches support 1–5 ratings, optional written reviews, review reporting, reader controls and moderation. Home, Discover, Saved Places and current outing cards display server-derived compact ratings. See [API contracts](API_CONTRACTS.md#place-ratings-and-reviews) and [database architecture](development/PLACE_CATALOG.md#venue-identity-and-metadata).

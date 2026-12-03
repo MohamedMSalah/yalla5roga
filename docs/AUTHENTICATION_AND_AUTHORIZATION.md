@@ -1,13 +1,11 @@
 # Yalla 5roga — Authentication and Authorization
 
-> **V2 status.** V2 retains the Firebase UID in `users.id`, and PostgreSQL owns account status and settings. The backend port must enforce account status in REST and Socket.IO and read authorization from V2 membership. Existing auth flows below describe pre-V2 code. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
+The backend uses Firebase for identity and the Database V2 account, membership and participant records for application access. Firebase UID remains the stable key in `users.id`. [Database architecture](DATABASE_ARCHITECTURE.md)
 
 The V2 profile directory and login use active accounts. OTP identity repair checks all registrations and deletion journals before moving a phone credential, so a disabled or retired identity cannot be treated as an unused identity. The isolated integration suite exercises account provisioning, recovery, revocation, and account erasure with synthetic Firebase responses. Hosted Firebase acceptance still requires an approved staging environment.
 
 | Metadata | Value |
 |----------|-------|
-| Last verified | 2026-11-10 |
-| Documentation version | 1.0.0 |
 | Needs verification | Recovery for historical accounts without a usable phone and password |
 
 ## Authentication vs authorization
@@ -39,14 +37,14 @@ New passwords are limited to 72 UTF-8 bytes to avoid bcrypt truncation.
 
 ## ID token verification
 
-Socket.IO chat connections (`backend/src/realtime/socket-auth.ts`) verify the same Firebase ID token from handshake `auth.token` (or `Authorization` / `?token=`). Socket identity is always `decoded.uid`; `outing:join` still runs `assertChatParticipant`.
+Socket.IO connections verify the Firebase token from handshake `auth.token`, `auth.idToken` or the Bearer header. The connection uses the verified UID, rechecks revocation and account state every 30 seconds by default, and closes at expiry. Room admission performs separate resource checks. [Socket authentication](../backend/src/realtime/socket-auth.ts)
 
 `authMiddleware` (`backend/src/middleware/auth.middleware.ts`):
 
 1. Parse `Authorization: Bearer …`
 2. Verify the Firebase ID token and require the `phone` or `custom` sign-in provider for application REST and Socket.IO sessions.
-3. Attach `req.user.uid` (and claim fields)
-4. Reject missing/invalid → 401
+3. Check active account status and the deletion journal. Designated provisioning routes can accept an identity awaiting a local account.
+4. Attach the verified UID and claim fields. Missing or invalid sessions return 401. The production REST verifier checks Firebase revocation.
 
 Does not create Neon rows by itself.
 
@@ -70,12 +68,13 @@ For legacy signup identities, Settings OTP can return an optional `phoneVerifica
 | Add/replace/delete vote options | Owner + voting open + deadline not passed | `voting.usecase` |
 | Cast/change vote | Eligible voter + voting open | `assertEligibleVoter`, `assertVotingOpen` |
 | Tie-break | Owner only + unresolved tie | `breakTieRandomly` |
-| Attendance upsert | Participant; Owner forced Going | `attendance.usecase` |
-| Arrival list / self check-in | Owner, accepted outing members, or group members. Check-in identity comes from Firebase UID. | `arrivals.usecase` |
-| Special-event phone invitation | Authenticated event creator attests WhatsApp recipient agreement. Phone recipients receive event details without membership. | `CreateOutingUseCase` |
+| Attendance upsert | Accepted participant. The creator is always Going. | `attendance.usecase` |
+| Arrival list / self check-in | Accepted participant with current entitlement. The server takes the check-in UID from Firebase. | `arrivals.usecase` |
+| Special-event phone invitation | The event creator attests recipient opt-in. Supplied numbers generate manual WhatsApp links. Registered guest invitations are separate participant records. | `CreateOutingUseCase` |
 | Accept/decline outing invite | Invitee | guests use cases |
 | Remove member from outing | Owner; member self-remove forbidden | RemoveGuest |
-| Chat send/list | Participant + open status | `chat-access` |
+| Chat history and read receipts | Accepted participant with current entitlement, including closed outings | `chat-access` |
+| Chat send/edit/delete | Accepted participant and open chat. Edits and deletes apply to the caller's own messages. | `chat-access` |
 | Group mutate | Group owner/member rules | `group-access` |
 | Place catalog mutate (place, hours, images, prices) | Firebase UID listed in server-only `PLACES_CURATOR_UIDS`; fails closed when unset | `place-curator.middleware.ts` |
 | User directory lookup | Authenticated; requires explicit `ids` (max 100) or exact `phone`; response omits phone/credential fields | `listUsersQuerySchema`, `toUserSummary` |
@@ -85,7 +84,7 @@ For legacy signup identities, Settings OTP can return an optional `phoneVerifica
 
 ## Eligible voters
 
-For the V2 port, resolve access from the authorized `outing_participants` roster and enforce scoped group membership rules. Exclude pending participants. RSVP remains independent.
+Voter eligibility uses the accepted `outing_participants` roster and checks current group membership for group-derived participants. RSVP does not determine voting eligibility.
 
 ## Security boundaries
 

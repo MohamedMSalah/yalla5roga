@@ -21,15 +21,16 @@ export class RouteService implements RoutePreviewService {
     const routes = graph?.supportsRoutes === true && (!transit || graph.transitTiles === true);
     const matrixRestriction = this.provider.matrixRestriction({ mode });
     const matrices = graph?.supportsMatrices === true && matrixRestriction === null;
+    const isochrones = graph?.supportsIsochrones === true && !transit;
     return {
       mode, can_store_preference: true, supports_routes: routes, supports_matrices: matrices,
       supports_distance: routes || matrices, supports_duration: routes || matrices,
-      supports_alternatives: false, supports_isochrones: false, supports_departure_time: false,
+      supports_alternatives: false, supports_isochrones: isochrones, supports_departure_time: false,
       unavailability_reason_code: graph === null ? "ROUTING_TEMPORARILY_UNAVAILABLE" :
         transit && graph?.transitTiles === false ? "TRANSIT_DATA_UNAVAILABLE" :
         transit && graph?.transitTiles == null ? "TRANSIT_DATA_UNVERIFIED" :
         transit ? matrixRestriction :
-        routes || matrices ? null : "ROUTING_OPERATION_UNAVAILABLE",
+        routes || matrices || isochrones ? null : "ROUTING_OPERATION_UNAVAILABLE",
     };
   }
 

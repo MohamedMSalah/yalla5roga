@@ -1,5 +1,6 @@
 import type { RoutingDestination, RoutingHealth, RoutingMeasurement, RoutingOutcome, RoutingParticipant,
   RoutingPoint, RoutingProfile, RoutingProvider, TravelEstimate } from "../../types/routing/routing-provider.js";
+import { validRoutingPoint } from "../../types/routing/routing-provider.js";
 import { profileKey, RoutingCacheService, routingKey } from "./routing-cache.service.js";
 import type { RoutingHealthService } from "./routing-health.service.js";
 
@@ -18,13 +19,14 @@ export class TravelMatrixService {
   }
 
   canEstimate({ routingAuthorized, origin, profile }: RoutingParticipant) {
-    return Boolean(this.provider && routingAuthorized && origin && profile && !this.provider.matrixRestriction(profile));
+    return Boolean(this.provider && routingAuthorized && validRoutingPoint(origin) && profile &&
+      !this.provider.matrixRestriction(profile));
   }
 
   async estimate(participants: readonly RoutingParticipant[], destinations: readonly RoutingDestination[],
     signal?: AbortSignal): Promise<TravelEstimate[]> {
     signal?.throwIfAborted();
-    const needsGraph = destinations.some(destination => destination.point) &&
+    const needsGraph = destinations.some(destination => validRoutingPoint(destination.point)) &&
       participants.some(participant => this.canEstimate(participant));
     const deadline = AbortSignal.timeout(15_000);
     const workSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
@@ -55,8 +57,8 @@ export class TravelMatrixService {
         positions.set(key, indices);
       }
     }
-    for (const pairs of groups.values()) {
-      if (deadline.aborted) break;
+    await Promise.all([...groups.values()].map(async pairs => {
+      if (deadline.aborted) return;
       const unique = new Map(pairs.map(pair => [pair.key, pair]));
       const results = await this.cache.resolve([...unique.keys()], (keys, shared) =>
         this.load(keys.map(key => unique.get(key)!), graphVersion!, shared), workSignal).catch(error => {
@@ -70,19 +72,19 @@ export class TravelMatrixService {
             ...this.measurementFields(result, graphVersion) };
         }
       }
-    }
+    }));
     signal?.throwIfAborted();
     return estimates;
   }
 
   private unavailable(participant: RoutingParticipant, destination: RoutingDestination, graph?: RoutingHealth | null):
     Exclude<RoutingOutcome<never>, { status: "REACHABLE" }> | null {
-    if (!participant.origin) return { status: "STARTING_LOCATION_REQUIRED" };
+    if (!validRoutingPoint(participant.origin)) return { status: "STARTING_LOCATION_REQUIRED" };
     if (!participant.routingAuthorized) return { status: "ROUTING_CONSENT_REQUIRED" };
     if (!participant.profile) return { status: "TRANSPORTATION_MODE_REQUIRED" };
     const restriction = this.provider?.matrixRestriction(participant.profile);
     if (restriction) return { status: "UNSUPPORTED_TRANSPORTATION", reason: restriction };
-    if (!destination.point) return { status: "ROUTING_ERROR", reason: "DESTINATION_COORDINATES_UNAVAILABLE" };
+    if (!validRoutingPoint(destination.point)) return { status: "ROUTING_ERROR", reason: "DESTINATION_COORDINATES_UNAVAILABLE" };
     if (!this.provider || !graph) return { status: "TEMPORARILY_UNAVAILABLE" };
     if (!graph.supportsMatrices) return { status: "TEMPORARILY_UNAVAILABLE", reason: "MATRIX_OPERATION_UNAVAILABLE" };
     return null;

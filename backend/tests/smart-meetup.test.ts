@@ -118,7 +118,8 @@ test("Swagger verifies Quick Meetup owner scope, temporary inputs and cleanup",
       const defaults = defaultMeetupPreferences();
       await fixtureRegion(prisma, "EG-C");
       await fixtureRegion(prisma, "EG-GZ");
-      assert.deepEqual(await call("GET", preferencesPath, { sessionId }), defaults);
+      const defaultResponse = { ...defaults, countryId: created[0].preferences.countryId, governorateIds: [], optimization: "BALANCED" };
+      assert.deepEqual(await call("GET", preferencesPath, { sessionId }), defaultResponse);
       await call("GET", preferencesPath, { sessionId, who: "other", status: 404 });
       await call("PUT", preferencesPath, { sessionId, who: "other", status: 404, body: { ...defaults, cityIds: ["EG-C"] } });
       const filterOptions = await call("GET", filterOptionsPath);
@@ -133,7 +134,7 @@ test("Swagger verifies Quick Meetup owner scope, temporary inputs and cleanup",
         { categoryIds: ["absent-category"] }, { categoryIds: [selectedCategory, selectedCategory] },
         { budgetLevels: ["UNKNOWN"] }, { budgetLevels: ["AFFORDABLE", "AFFORDABLE"] },
         { minimumRating: 3.5 }, { maximumTravelDurationSeconds: 45 },
-        { cityIds: [] }, { cityIds: ["EG-UNSUPPORTED"] }, { cityIds: ["Cairo"] }, { cityIds: ["EG-C", "EG-C"] },
+        { cityIds: ["EG-UNSUPPORTED"] }, { cityIds: ["Cairo"] }, { cityIds: ["EG-C", "EG-C"] },
         { travelFairnessMode: "SHORTEST_TOTAL_TIME" }, { additionalPriorities: ["ANYTHING"] },
         { plannedMeetupAt: "2026-11-28T19:00:00" }, { requireOpenAtMeetupTime: 1 }, { weight: 50 },
       ]) {
@@ -149,10 +150,10 @@ test("Swagger verifies Quick Meetup owner scope, temporary inputs and cleanup",
       const reordered = await call("PUT", preferencesPath, { sessionId: second.id, who: "other",
         body: { ...extraPreference, cityIds: ["EG-GZ", "EG-C"], budgetLevels: ["AFFORDABLE", "MODERATE"] } });
       assert.equal(reordered.input_version, stored.input_version);
-      assert.deepEqual(await call("GET", preferencesPath, { sessionId }), defaults);
+      assert.deepEqual(await call("GET", preferencesPath, { sessionId }), defaultResponse);
       const reset = await call("POST", resetPath, { sessionId: second.id, who: "other" });
       assert.ok(reset.input_version > stored.input_version);
-      assert.deepEqual(reset.preferences, { ...defaults, cityIds: ["EG-C", "EG-GZ"] });
+      assert.deepEqual(reset.preferences, { ...defaultResponse, cityIds: ["EG-C", "EG-GZ"], governorateIds: stored.preferences.governorateIds });
       await call("POST", participantsPath, { sessionId, who: "other", status: 404, body: point });
       await call("POST", participantsPath, { sessionId, status: 400, body: { ...point, latitude: 91 } });
       await call("POST", participantsPath, { sessionId, status: 400, body: { ...point, display_name: "x".repeat(61) } });
@@ -296,7 +297,9 @@ test("Swagger verifies roster, privacy, concurrent initialization, scope, expiry
       assert.ok(concurrent.every(value => value.id === general.id && value.input_version === general.input_version));
       assert.equal(general.can_manage, true);
       assert.equal(general.calculation_status, "ROUTING_UNAVAILABLE");
-      assert.deepEqual(general.preferences, defaultMeetupPreferences());
+      assert.deepEqual(general.preferences, {
+        ...defaultMeetupPreferences(), countryId: general.preferences.countryId, governorateIds: [], optimization: "BALANCED",
+      });
       assert.deepEqual(general.readiness, {
         intended: 2, usable: 1, requiring_setup: 1, status: "PARTIAL",
         participants: [...general.readiness.participants].map(({ display_name }: { display_name: string }) =>
@@ -342,7 +345,8 @@ test("Swagger verifies roster, privacy, concurrent initialization, scope, expiry
         { optimization: "SHORTEST_TOTAL_TIME" }, general.id);
       assert.ok(settings.input_version >= general.input_version);
       assert.equal(settings.optimization, "SHORTEST_TOTAL_TIME");
-      assert.deepEqual(await call("GET", preferencesPath, "owner", 200, undefined, general.id), general.preferences);
+      assert.deepEqual(await call("GET", preferencesPath, "owner", 200, undefined, general.id),
+        { ...general.preferences, optimization: "SHORTEST_TOTAL_TIME" });
 
       await prisma.user_location_privacy.update({ where: { user_id: ids.member }, data: { default_visibility: "hidden" } });
       const hidden = await call("GET", sessionPath + "/readiness", "owner", 200, undefined, general.id);

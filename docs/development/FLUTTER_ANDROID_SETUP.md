@@ -1,59 +1,55 @@
-# Flutter Android development on Windows
+# Flutter Android development
 
-> **V2 status.** The Android setup applies to client tooling. End-to-end device acceptance requires the V2-compatible backend and Flutter release. See the [application cutover](../database-v2/application-impact-report.md).
+Use a Flutter SDK that supplies Dart `^3.13.3` as required by `flutter/pubspec.yaml`. Install the Android SDK, Android Studio or command-line tools, and a JDK supported by the Android toolchain. JDK 21 is the documented local toolchain. Gradle compiles source to Java 17. Check which JVM Flutter selects with `flutter doctor -v`.
 
-The current dependency constraints require Dart `^3.13.3`. Use the stable Flutter
-channel and Java 21. Flutter can select Android Studio's bundled Java instead of
-the Java on `PATH`; check `flutter doctor -v` and select an installed JDK explicitly:
+```powershell
+flutter --version
+flutter doctor -v
+flutter doctor --android-licenses
+cd flutter
+flutter pub get
+flutter devices
+```
+
+If Flutter picks a different JVM on Windows, configure the local JDK path explicitly.
 
 ```powershell
 flutter config --jdk-dir="C:\Program Files\Java\jdk-21"
-flutter upgrade
-flutter pub get
 flutter doctor -v
-flutter devices
-# From the repository root after configuring the isolated profile.
-pnpm run:android:device <android-device-id>
 ```
 
-Replace the JDK path and device ID with local values. Configure the repository-root
-`.env.device` and the matching Android debug Firebase registration. From the root,
-build a debug APK or a signed production release after its target is confirmed:
+## Develop on an Android device
+
+1. Set the repository-root `.env.device` with the bare API origin reachable by your device and the matching Firebase Android options and registration. For a physical device, use the development machine's private IPv4 address and the configured port. Verify reachability on the same network. Use a dedicated development backend and resources. [Environment profiles](ENVIRONMENT_CONFIGURATION.md)
+2. Start the compatible backend following the [repository quick start](../../README.md). Check its readiness from a device-reachable client before opening the Flutter app.
+3. Enable Android developer options and authorize the device. Run `flutter devices` and use its Android device ID in the command below, from the repository root.
+
+```powershell
+pnpm run:android:device <device-id>
+```
+
+This launches a debug build of the `device` flavor with allowlisted Dart defines. Android and iOS are the current Firebase-supported startup platforms. Hosted and device end-to-end acceptance are tracked in the [V2 cutover](../database-v2/application-impact-report.md).
+
+## Build APKs
+
+Run the relevant command from the repository root.
 
 ```powershell
 pnpm build:apk:device
 pnpm build:apk:production
 ```
 
-If Gradle reports `No such host is known (dl.google.com)`, restore DNS/network
-access before rebuilding. Subsequent repository-disabled, Kotlin-plugin and
-project-evaluation errors can be consequences of that failed download. Check
-the actual artifact endpoint, not just general internet access:
+Both commands build Release APKs split by ABI under `flutter/build/app/outputs/flutter-apk/`. The `device` flavor uses Android debug signing and can reach the configured development API. The `production` flavor validates the configured release keystore and requires a public HTTPS API origin. Register the signing certificate fingerprints for the Firebase Android registration in use. The build commands do not install or run the artifacts. [Release runbook](PRODUCTION_DEPLOYMENT.md)
 
-```powershell
-Resolve-DnsName dl.google.com
-Invoke-WebRequest -Method Head -TimeoutSec 30 -Uri "https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/9.1.0/gradle-9.1.0.pom"
-```
+## Troubleshooting
 
-Flutter upgrades also require working GitHub Git transfers. An RPC connection
-reset, timeout or `early EOF` means the upgrade has not completed; confirm the
-installed version with `flutter --version`. Preserve SDK edits and retry once
-connectivity recovers. Do not use `flutter upgrade --force` or delete dependency
-caches to repair a DNS/download failure.
+| Symptom | Check |
+| --- | --- |
+| No devices listed | Confirm the SDK in `flutter doctor -v`. Check USB debugging, device authorization, cable and driver. Restart the emulator if you are using one. |
+| Device can launch but the API is unreachable | Check the selected profile, Android flavor, LAN address, workstation firewall and API listener. Use the bare origin so `/api` is appended once by the client. Production requires HTTPS. |
+| Firebase startup or phone sign-in fails | Match native registration and allowlisted defines to the same Firebase project, package and signing certificate. Check Phone Auth and the backend's Firebase configuration for that profile. |
+| Gradle reports `No such host is known (dl.google.com)` or dependency download errors | Check DNS and access to the reported Google Maven artifact before retrying. A disabled repository or subsequent Kotlin plugin error can follow the first failed download. |
+| Flutter SDK upgrade ends with RPC reset, timeout or `early EOF` | Check `flutter --version` to confirm the installed version. Restore GitHub Git connectivity before retrying. Preserve local SDK edits and dependency caches. |
+| AGP 9 reports plugin compatibility errors | Retain the existing legacy Kotlin and DSL flags in Android Gradle properties until the app and plugins support the replacement settings. Confirm which plugin failed before changing tooling. |
 
-The existing `android.builtInKotlin=false` and `android.newDsl=false` flags
-support legacy Android plugins under AGP 9. Keep them until the application and
-all plugins have been verified with built-in Kotlin and the new Android DSL.
-
-
-See the [environment reference](ENVIRONMENT_CONFIGURATION.md) for release signing, profile selection and the Dart define allowlist.
-
-## Previous SDK and Gradle verification on 2026-11-22
-
-Flutter remains at 3.47.4 (Dart 3.13.3). Upgrade attempts failed with GitHub
-connection resets/timeouts and early EOF. Flutter's local JDK selection was
-changed to the installed Java 21. Dart analysis passed with 37 informational
-lints and no errors or warnings. No Android device was connected. Android
-release builds stalled on dependency downloads; an offline configuration check
-confirmed missing Kotlin 2.4.10 artifacts required by MapLibre. A fresh APK build
-and Android launch remain unverified. No application flows or diagrams changed.
+For analyzer, widget and device verification, use the [testing guide](TESTING.md).

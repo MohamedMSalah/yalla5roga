@@ -1,4 +1,4 @@
-import type { RoutingMeasurement, RoutingOutcome, RoutingPoint, RoutingProfile, RoutingProvider, RoutingUnavailable }
+import type { ReachableRegion, RoutingMeasurement, RoutingOutcome, RoutingPoint, RoutingProfile, RoutingProvider, RoutingUnavailable }
   from "../../types/routing/routing-provider.js";
 import { ValhallaClient, ValhallaError, valhallaCosting } from "./valhalla-client.js";
 
@@ -24,7 +24,8 @@ export class ValhallaRoutingProvider implements RoutingProvider {
     const { version, tileset_last_modified, available_actions } = await this.client.status(signal);
     const supports = (action: string) => available_actions.some(value => value.replace(/^\//, "") === action);
     return { graphVersion: `valhalla:${version}:${tileset_last_modified}`,
-      supportsRoutes: supports("route"), supportsMatrices: supports("sources_to_targets") };
+      supportsRoutes: supports("route"), supportsMatrices: supports("sources_to_targets"),
+      supportsIsochrones: supports("isochrone") };
   }
 
   async transitTiles(signal: AbortSignal) {
@@ -47,6 +48,25 @@ export class ValhallaRoutingProvider implements RoutingProvider {
     return null;
   }
 
+  async isochrone(profile: RoutingProfile, origin: RoutingPoint, contourMinutes: number,
+    signal: AbortSignal): Promise<RoutingOutcome<ReachableRegion>> {
+    const costing = valhallaCosting[profile.mode];
+    const restriction = this.matrixRestriction(profile);
+    if (costing === "multimodal" || restriction) {
+      return { status: "UNSUPPORTED_TRANSPORTATION", reason: restriction ?? "OPERATION_UNSUPPORTED" };
+    }
+    try {
+      const geometries = await this.client.isochrone(costing, origin, contourMinutes, signal, profile);
+      return { status: "REACHABLE", value: { geometries } };
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof ValhallaError && error.kind === "no_route") {
+        return { status: "UNREACHABLE", reason: "OUTSIDE_ROUTING_COVERAGE" };
+      }
+      return failure(error);
+    }
+  }
+
   async matrix(profile: RoutingProfile, origins: readonly RoutingPoint[], destinations: readonly RoutingPoint[],
     signal: AbortSignal): Promise<RoutingOutcome<RoutingMeasurement>[][]> {
     const output: RoutingOutcome<RoutingMeasurement>[][] = origins.map(() => []);
@@ -63,7 +83,8 @@ export class ValhallaRoutingProvider implements RoutingProvider {
         const result = await this.client.matrixBatch(costing, origins.slice(from, from + rows),
           destinations.slice(to, to + cols), signal, profile);
         result.forEach((row, i) => row.forEach((value, j) => {
-          output[from + i][to + j] = value === null ? unreachable : { status: "REACHABLE", value };
+          output[from + i][to + j] = value === null ? unreachable : value === undefined ?
+            { status: "ROUTING_ERROR", reason: "INCOMPLETE_MATRIX_CELL" } : { status: "REACHABLE", value };
         }));
       } catch (error) {
         signal.throwIfAborted();
@@ -81,7 +102,10 @@ export class ValhallaRoutingProvider implements RoutingProvider {
           }
           return;
         }
-        const outcome = split && rows * cols > 1 ? { status: "ROUTING_ERROR" } as const : failure(error);
+        let outcome = split && rows * cols > 1 ? { status: "ROUTING_ERROR" } as const : failure(error);
+        if (rows * cols === 1 && error instanceof ValhallaError && error.engineCode === 171) {
+          outcome = { status: "UNREACHABLE", reason: "OUTSIDE_ROUTING_COVERAGE" };
+        }
         for (let i = from; i < from + rows; i++) for (let j = to; j < to + cols; j++) output[i][j] = outcome;
       }
     };

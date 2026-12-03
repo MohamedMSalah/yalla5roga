@@ -43,7 +43,7 @@ flowchart LR
 | Request permission / getToken | `FcmMessagingService` |
 | Register with API | `FcmTokenRemoteDataSource` → `POST /api/users/cuser/fcm-token` |
 | Unregister | `DELETE /api/users/cuser/fcm-token` |
-| Persist | `user_fcm_tokens` unique per user+token and per token |
+| Persist | `user_fcm_tokens.token` globally unique, associated with the account from the Bearer session |
 
 Definitive unregistered-token errors invalidate the still-owned token row. The retention task purges invalidated rows. A later registration can reactivate the token and update its renderer version.
 
@@ -51,17 +51,15 @@ Definitive unregistered-token errors invalidate the still-owned token row. The r
 
 1. Domain code calls `notifyOutingParticipants` / publisher with `eventType` + `eventKey`.
 2. Writes in-app `notifications` row (idempotent on `event_key`).
-3. Enqueues `notification_events` (status `pending`, channel `push` or `whatsapp`).
-
-The worker also consumes the internal `realtime` channel for Smart Meetup. Those rows carry only a session ID and version metadata. They are delivered on the authenticated socket and do not create inbox entries, push messages, WhatsApp messages or delivery-log rows.
+3. Enqueues due `push` or `whatsapp` events in `notification_events`. The internal `realtime` channel also uses the outbox for Smart Meetup session and version metadata. Its socket-only delivery bypasses the inbox and provider delivery logs.
 4. The worker claims due rows with a lease. Completion and retries require the same lease token. Expired rows become `cancelled` and exhausted rows become `dead`.
 5. Delivery attempts logged in `notification_delivery_logs`.
 
 In-process interval worker (`startNotificationWorker`) — not a separate Redis queue.
 
-## Implemented event types (schema enum)
+## Event types
 
-From Prisma `notification_event_type`:
+Database V2 persists string event identifiers in `notifications.type` and `notification_events.event_type`. The [event producers](../backend/src/services/notifications) and [push payload resolver](../backend/src/services/notifications/resolve-push.ts) define current behavior.
 
 | Event | Typical trigger | Status |
 |-------|-----------------|--------|
@@ -129,8 +127,8 @@ Without a configured Meta sender, group associations remain pending and the grou
 ## Failure handling
 
 - `attempts` / `max_attempts` / `next_attempt_at` / `last_error`
-- Status progression: pending → processing → sent | failed → dead
-- Zero FCM tokens: treat as skip/sent to avoid infinite retry (per compliance notes)
+- A claim moves an event to `processing`. Success records `sent`. Retryable errors record `failed` and reschedule the event. Exhausted or permanent failures become `dead`, and expired events can become `cancelled`.
+- Push dispatch records a skip when there are zero registered device tokens or the event has become irrelevant. A skip finalizes the outbox event without asserting device delivery.
 
 ## Preferences
 

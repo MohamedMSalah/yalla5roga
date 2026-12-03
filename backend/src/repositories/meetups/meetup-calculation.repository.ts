@@ -1,24 +1,31 @@
 import type { Prisma } from "@prisma/client";
 import { meetupOptimizationPolicyVersion } from "../../types/meetups/meetup-result.js";
 import type { MeetupReadinessSummary } from "../../types/meetups/meetup-session.js";
+import type { ReachableGeometry } from "./meetup-spatial.repository.js";
 
 export class MeetupCalculationRepository {
   async isAvailable(tx: Prisma.TransactionClient, id: string) {
     const [result] = await tx.$queryRaw<Array<{ available: boolean }>>`
-      SELECT EXISTS(SELECT FROM current_meetup_calculations WHERE id=${id}::uuid) OR EXISTS(
-        SELECT FROM meetup_calculations c JOIN meetup_sessions s ON s.id=c.meetup_session_id
-        WHERE c.id=${id}::uuid AND c.status='routing_unavailable' AND c.candidate_count>0 AND c.completed_at IS NOT NULL
-          AND s.status='active' AND s.input_version=c.input_version
-          AND least(s.expires_at,c.expires_at)>statement_timestamp()
-          AND NOT EXISTS (
-            SELECT FROM meetup_calculation_participants p
-            WHERE p.calculation_id=c.id AND p.routing_status='included' AND NOT v2_routing_allowed(p.participant_id)
-          )
-      ) AS available
+      SELECT EXISTS(SELECT FROM current_meetup_calculations WHERE id=${id}::uuid) AS available
     `;
     return result?.available === true;
   }
 
+  async sharedGeometry(tx: Prisma.TransactionClient, id: string) {
+    const [row] = await tx.$queryRaw<Array<{ geometry: ReachableGeometry | null }>>`
+      SELECT ST_AsGeoJSON(shared_area,17,0)::jsonb AS geometry
+      FROM meetup_calculations WHERE id=${id}::uuid AND status NOT IN ('stale','failed')
+        AND expires_at>statement_timestamp()
+    `;
+    return row?.geometry ?? null;
+  }
+
+  async saveSharedGeometry(tx: Prisma.TransactionClient, id: string, geometry: ReachableGeometry) {
+    await tx.$executeRaw`
+      UPDATE meetup_calculations SET shared_area=ST_Multi(ST_GeomFromGeoJSON(${JSON.stringify(geometry)}))
+      WHERE id=${id}::uuid AND status='calculating'
+    `;
+  }
   latest(tx: Prisma.TransactionClient, meetupSessionId: string) {
     return tx.meetup_calculations.findFirst({
       where: { meetup_session_id: meetupSessionId, meetup_discovery_batches_via_calculation_id: { none: {} } },

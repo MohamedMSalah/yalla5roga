@@ -2,12 +2,6 @@
 
 > **V2 status.** Start V2 work in the Prisma schema and its baseline SQL under `backend/prisma/`. Deployment, seeds, recovery and data verification tools live under `database/`. The fully normalized model and application cutover are indexed below. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
 
-| Metadata | Value |
-|----------|-------|
-| Last verified | 2026-11-15 (Phase 7/8 static structure and reference audit) |
-| Documentation version | 1.1.0 |
-| Purpose | Help agents locate files without full-repo scans |
-
 ## Repository root
 
 ```
@@ -19,7 +13,7 @@ yalla5roga/
   .agents/                  # Installed agent skills (Flutter + Impeccable)
   .codex/                   # Codex MCP & hooks configuration
   .cursor/rules/            # One reference to root AGENTS.md; tool skills/hooks retained
-  .vscode/                  # Workspace launch configurations
+  .github/                  # Issue and pull request templates
   database/                 # V2 SQL, deployment and recovery tooling
   scripts/                  # Dev helpers (e.g. physical Android)
   flutter/                  # Mobile app
@@ -37,7 +31,7 @@ yalla5roga/
 | Schema | DATABASE_ARCHITECTURE | `backend/prisma/schema.prisma` |
 | Auth | AUTHENTICATION_AND_AUTHORIZATION | `auth.middleware.ts`, Flutter `features/auth/` |
 | Notifications | NOTIFICATIONS | `jobs/notification-worker.job.ts`, `services/notifications/` |
-| Media storage | BACKEND_ARCHITECTURE §14, FLUTTER_ARCHITECTURE §14 | `backend/src/services/media/`, `flutter/lib/core/media/` |
+| Media storage | BACKEND_ARCHITECTURE and FLUTTER_ARCHITECTURE | `backend/src/services/media/`, `flutter/lib/core/media/` |
 | Product behavior | PRODUCT_SCENARIOS | — |
 
 ---
@@ -63,11 +57,14 @@ yalla5roga/
 | `PROJECT_STRUCTURE.md` | This map |
 | `audit/` | Compliance & verification reports (e.g. `SWAGGER_INTEGRATION_TEST_REPORT.md`, `PASSWORD_RECOVERY_REPORT.md`, `MEDIA_STORAGE_REPORT.md`) |
 | `audit/database/` | Database schema refactoring plans, migration reports, audit catalogs (`DATABASE_SCHEMA_AUDIT.md`, `DATABASE_SCHEMA_REFERENCE.md`, `DATABASE_MIGRATION_REPORT.md`, `DATABASE_REFACTORING_PLAN.md`) |
-| `system-design/` | Historical deep dives (prefer canonical docs above when conflict) |
+| `system-design/` and `geographical-restructuring/` | Historical designs and retained planning requirements |
 
 ---
 
 ## `flutter/`
+
+Brand reference images live in `flutter/assets/logos/` and are registered in
+`flutter/pubspec.yaml` under `flutter.assets` as `assets/logos/`.
 
 ```
 flutter/lib/
@@ -486,7 +483,7 @@ The backend Meetup event publisher and subscription authorization live under `ba
 
 Group Smart Meetup lives under `flutter/lib/features/smart_meetup/` and the backend `meetups` route, controller, use case, service, repository and type folders. The dedicated discovery map entry is `presentation/pages/smart_meetup_map_page.dart`. Its route-local providers and map widgets are under the same feature. The served contract is in `backend/src/config/meetup-openapi.ts` and the isolated acceptance checks are in `backend/tests/smart-meetup.test.ts`.
 
-`backend/src/services/routing/road-network-expansion.service.ts` prepares display road batches. Flutter's route-local `meetup_road_exploration.dart` replays those batches through `core/maps/road_exploration_map_layer.dart`. The private Valhalla expansion worker is defined alongside the core router in `backend/routing/compose.yml`.
+`backend/src/services/meetups/meetup-network-search.service.ts` coordinates adaptive search, matrix evaluation and ranking. `backend/src/repositories/meetups/meetup-spatial.repository.ts` handles polygon intersection and exact candidate queries. `backend/src/services/routing/reachable-region.service.ts` requests Valhalla contours. The existing Flutter road replay adapter is awaiting the contour-based integration.
 
 Incremental discovery is implemented in `backend/src/usecases/meetups/meetup-discovery.usecases.ts` and `backend/src/repositories/meetups/meetup-discovery.repository.ts`. Its served Swagger and Socket.IO acceptance checks are in `backend/tests/meetup-incremental-swagger.test.ts`.
 

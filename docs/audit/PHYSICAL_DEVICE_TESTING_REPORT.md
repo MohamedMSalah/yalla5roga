@@ -15,11 +15,11 @@
 | Change | Detail |
 |--------|--------|
 | Backend bind | [`backend/src/server.ts`](../../backend/src/server.ts) listens on `HOST` (default `0.0.0.0`) and logs localhost + detected LAN IPv4 URLs |
-| Backend env example | [`backend/.env.example`](../../backend/.env.example) documents `HOST=0.0.0.0`; local `backend/.env` received `HOST=0.0.0.0` (gitignored) |
+| Backend env example | `backend/.env.example` (historical path) documents `HOST=0.0.0.0`; local `backend/.env` received `HOST=0.0.0.0` (gitignored) |
 | Flutter device env | Gitignored `flutter/.env.device` generated from `.env` with `API_BASE_URL=http://192.168.1.6:3000` |
-| Device env example | [`flutter/.env.device.example`](../../flutter/.env.device.example) |
+| Device env example | `flutter/.env.device.example` (historical path) |
 | Helper script | [`scripts/dev-physical-android.ps1`](../../scripts/dev-physical-android.ps1) (`-PrepareOnly` or full run) |
-| VS Code launch | [`flutter/.vscode/launch.json`](../../flutter/.vscode/launch.json) — added **Yalla 5roga (physical device)** → `.env.device` |
+| VS Code launch | `flutter/.vscode/launch.json` (historical path) — added **Yalla 5roga (physical device)** → `.env.device` |
 | Emulator launch | **Unchanged** — **Yalla 5roga (dev)** still uses `.env` / `10.0.2.2` |
 | Production | **Unchanged** |
 | Gitignore | `!.env.device.example` allowed under `flutter/.gitignore` |

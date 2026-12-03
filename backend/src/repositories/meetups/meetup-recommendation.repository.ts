@@ -1,12 +1,14 @@
 import { Prisma } from "@prisma/client";
-import type { TravelEstimate } from "../../types/routing/routing-provider.js";
-import type { MeetupCalculation } from "../../types/meetups/meetup-result.js";
+import type { RoutingPoint, TravelEstimate } from "../../types/routing/routing-provider.js";
+import type { MeetupCalculation, MeetupRoutingMetrics } from "../../types/meetups/meetup-result.js";
 import { discoverableCatalogIds } from "../users/location-privacy.repository.js";
 
 const cardFields = {
   id: true, name: true, name_ar: true, name_en: true, address: true,
-  category_id: true, latitude: true, longitude: true, branch_name: true, brand_id: true,
-  areas_ref: { select: { name_en: true, governorates_ref: { select: { administrative_code: true, name_en: true, name_ar: true } } } },
+  category_id: true, latitude: true, longitude: true, branch_name: true, brand_id: true, area_id: true,
+  areas_ref: { select: { name_en: true, governorates_ref: { select: {
+    id: true, country_id: true, administrative_code: true, name_en: true, name_ar: true,
+  } } } },
   place_categories_ref: { select: { category_group_id: true } },
   place_images_via_place_id: {
     where: { publication_status: "published", identity_status: "verified", media_assets_ref: {
@@ -48,22 +50,23 @@ export class MeetupRecommendationRepository {
     });
     const publicIds = await discoverableCatalogIds(tx, rows.map(row => row.place_id));
     const brandIds = rows.flatMap(row => row.places_ref.brand_id ?? []);
-    const counts = brandIds.length ? await tx.$queryRaw<Array<{ brand_id: string; count: number }>>`
-      SELECT p.brand_id,count(*)::integer AS count FROM discoverable_places p
+    const counts = brandIds.length ? await tx.$queryRaw<Array<{ brand_id: string; country_id: string; count: number }>>`
+      SELECT p.brand_id,g.country_id,count(*)::integer AS count FROM discoverable_places p
       JOIN areas a ON a.id=p.area_id JOIN governorates g ON g.id=a.governorate_id
       JOIN brand_markets m ON m.brand_id=p.brand_id AND m.country_id=g.country_id AND m.is_active
-      WHERE p.brand_id=ANY(${brandIds}::uuid[]) AND p.operational_status IN ('open','unknown') GROUP BY p.brand_id
+      WHERE p.brand_id=ANY(${brandIds}::uuid[]) AND p.operational_status IN ('open','unknown')
+      GROUP BY p.brand_id,g.country_id
     ` : [];
-    const brands = new Map(counts.map(row => [row.brand_id,row.count]));
+    const brands = new Map(counts.map(row => [`${row.brand_id}:${row.country_id}`,row.count]));
     return rows.flatMap(({ places_ref: row, meetup_calculations_ref: calculation,
       meetup_travel_estimates_via_recommendation_id: travel, ...recommendation }) => {
       if (!publicIds.has(row.id)) return [];
       const region = row.areas_ref.governorates_ref;
-      if (!region.administrative_code) return [];
-      const city = { id: region.administrative_code, name_en: region.name_en, name_ar: region.name_ar };
+      const city = { id: region.administrative_code ?? region.id, name_en: region.name_en, name_ar: region.name_ar };
       const group = row.place_categories_ref.category_group_id;
       const image = row.place_images_via_place_id[0]?.media_assets_ref;
-      const brandId = row.brand_id && row.brands_ref?.is_active && brands.has(row.brand_id) ? row.brand_id : null;
+      const branchCount = row.brand_id && row.brands_ref?.is_active ? brands.get(`${row.brand_id}:${region.country_id}`) ?? 0 : 0;
+      const brandId = branchCount > 0 ? row.brand_id : null;
       const estimates: TravelEstimate[] = travel.flatMap(estimate => {
         const participant = estimate.meetup_participants_ref.user_id;
         if (!participant || !calculation.completed_at) return [];
@@ -80,7 +83,8 @@ export class MeetupRecommendationRepository {
         category_id: row.category_id, status: "active", latitude: row.latitude, longitude: row.longitude,
         price_level: row.place_budgets_via_place_id?.budget_level ?? null, cover_image_url: image?.external_url ?? (image ? `media://${image.id}` : ""),
         source: row.place_sources_via_place_id[0]?.source_id ?? "manual", branch_name: row.branch_name,
-        brand_id: brandId, brand_name: brandId ? row.brands_ref!.name : null, branch_count: brandId ? brands.get(brandId) ?? 0 : 0,
+        area_id: row.area_id, governorate_id: region.id, country_id: region.country_id,
+        brand_id: brandId, brand_name: brandId ? row.brands_ref!.name : null, branch_count: branchCount,
         branch_id: row.id, vibes: row.place_vibes_via_place_id.map(vibe => vibe.vibe_id),
       };
       return [{ recommendation, place, rating: row.place_rating_statistics_via_place_id, city, estimates }];
@@ -94,6 +98,7 @@ export class MeetupRecommendationRepository {
 
   async create(tx: Prisma.TransactionClient, calculation: MeetupCalculation, rows: ReadonlyArray<{
     placeId: string; explanationCodes: string[]; estimates: TravelEstimate[]; catalogExhausted?: boolean;
+    metrics?: MeetupRoutingMetrics; publishedPoint?: RoutingPoint;
   }>) {
     if (!rows.length) return { recommendations: [], allVenuesRouted: false, routingGraphVersion: null };
     const participants = await tx.$queryRaw<Array<{ id: string; user_id: string | null; authorization_revision: string | null }>>`
@@ -127,7 +132,7 @@ export class MeetupRecommendationRepository {
       });
       const durations = available.flatMap(estimate => estimate.duration_seconds === null ? [] : [Math.round(estimate.duration_seconds)]);
       for (const estimate of available) routingGraphVersions.add(estimate.routing_graph_version);
-      if (!durations.length) allVenuesRouted = false;
+      if (!durations.length || available.length !== row.estimates.length) allVenuesRouted = false;
       const total = durations.reduce((sum, item) => sum + item, 0);
       const minimum = durations.length ? Math.min(...durations) : 0;
       const maximum = durations.length ? Math.max(...durations) : 0;
@@ -136,8 +141,13 @@ export class MeetupRecommendationRepository {
           average_duration_seconds: durations.length ? total / durations.length : 0, minimum_duration_seconds: minimum,
           maximum_duration_seconds: maximum, total_duration_seconds: BigInt(total),
           total_distance_meters: available.reduce((sum, estimate) => sum + (estimate.distance_meters ?? 0), 0),
-          duration_spread_seconds: maximum - minimum, fairness_score: 0, match_score: 0,
-          ranking_details: row.catalogExhausted === undefined ? undefined : { catalogExhausted: row.catalogExhausted },
+          duration_spread_seconds: maximum - minimum, fairness_score: row.metrics?.fairnessScore ?? 0,
+          match_score: row.metrics?.matchScore ?? 0, bayesian_rating: row.metrics?.bayesianRating,
+          ranking_details: row.metrics || row.publishedPoint || row.catalogExhausted !== undefined ? {
+            ...(row.catalogExhausted !== undefined && { catalogExhausted: row.catalogExhausted }),
+            ...(row.metrics && { routingMetrics: row.metrics }),
+            ...(row.publishedPoint && { publishedPoint: row.publishedPoint }),
+          } : undefined,
         },
       });
       await tx.meetup_calculation_candidates.create({ data: {

@@ -6,8 +6,6 @@ The single process loads account deletion digests before listening and runs the 
 
 | Metadata | Value |
 |----------|-------|
-| Last verified | 2026-11-08 |
-| Documentation version | 1.0.0 |
 | Entry | `backend/src/server.ts` → `app.ts` |
 | Needs verification | Hosted observability retention and load; WhatsApp provider credentials per env |
 
@@ -52,7 +50,7 @@ backend/tests/           # lifecycle, authz, concurrency, etc.
 4. `httpServer.listen(PORT, HOST)` (default `0.0.0.0:3000`)
 5. `startOutingCompletionJob()`, `startVotingDeadlineJob()`, `startNotificationWorker()`
 
-`app.ts` middleware stack: allowlisted CORS → `/api` rate limiter → `express.json()` → `/` + `/health` → `/api-docs` → mounted routes → `errorMiddleware`. Browser origins come from `CORS_ORIGINS`; native clients without an `Origin` header remain supported.
+`app.ts` installs request monitoring and security headers before allowlisted CORS → `/api` rate limiter → `express.json()` → `/` + `/health` → `/api-docs` → mounted routes → `errorMiddleware`. Browser origins come from `CORS_ORIGINS`; native clients without an `Origin` header remain supported.
 
 Realtime modules: `src/realtime/` (`socket-server`, `socket-auth`, `chat.gateway`, `chat-emitter`, `rooms`). In-memory Socket.IO adapter only (single Node process; no Redis).
 
@@ -94,7 +92,10 @@ Mounted from `routes/index.ts`. Feature folders compose responsibility routers; 
 | `/api/groups` | `groups/` — crud, members, invitations |
 | `/api/outings` | `outings/` — crud, drafts, saved, participants, voting, chat |
 | `/api/places` | `places/` — crud, meta (hours/images/prices), saved |
-| `/api/notifications` | `notifications/` — inbox |
+| `/api/invitations` | `invitations/` |
+| `/api/notifications` | `notifications/` (inbox, preferences and travel notifications) |
+| `/api/smart-meetups` | `meetups/meetup.routes.ts` (sessions, preferences, search and results) |
+| `/api/routing` | `routing.routes.ts` (capabilities and personal routing endpoints) |
 | `/api/media` | `media/` — presigned upload, confirm, signed delivery, delete |
 
 Chat lives under `/api/outings/:outingId/messages` and `/read` (not a separate `/api/chat` mount).
@@ -108,20 +109,20 @@ Controllers are thin HTTP adapters (e.g. `OutingController`). Business logic liv
 - `CreateOutingUseCase`, `UpdateOutingUseCase`, `DeleteOutingUseCase`
 - Voting: classes in `usecases/outings/voting.usecase.ts`
 - `UpsertAttendanceUseCase`, guests invite/accept/decline, and `OutingArrivalsUseCase` for participant-scoped check-ins
-- Special-event create writes phone invitation outbox rows with the outing in the same Prisma transaction when the WhatsApp sender is configured
+- Special-event create writes registered guest invitations in the outing transaction and returns manual WhatsApp links for supplied, opted-in phone numbers. Group invitation fan-out has a separate consent-gated automatic channel.
 - Chat send / mark read
 - Auth login/signup; user sync
 - FCM register/unregister
 - Group invite / members
 
-Phone membership binding uses `services/phone/phone-identity.ts`. Signup verifies recent Firebase OTP proof and retains its UID. Login links pending associations for the canonical identity’s verified phone. Authenticated sync can repair an unused legacy OTP identity after fresh proof without changing Neon IDs. Pending membership linking uses locked rows, a bulk insert and a bulk status update in one transaction. Nested group creation writes its first owner atomically. The roster reads active profiles and pending associations from one repeatable-read snapshot. REST and Socket.IO accept Firebase phone and custom-session ID tokens. `GroupDatasource` accepts an optional Prisma transaction client so HTTP/database regression tests can exercise production membership queries in a rolled-back fixture transaction.
+Phone membership binding uses `services/phone/phone-identity.ts`. Signup verifies recent Firebase OTP proof and retains its UID. Login links pending associations for the canonical identity’s verified phone. Authenticated sync can repair an unused legacy OTP identity after fresh proof without changing Neon IDs. Pending membership linking uses locked rows, a bulk insert and a bulk status update in one transaction. Group creation inserts the owner and their membership in one transaction. The roster reads active profiles and pending associations from one repeatable-read snapshot. REST and Socket.IO accept Firebase phone and custom-session ID tokens. `GroupDatasource` accepts an optional Prisma transaction client so HTTP/database regression tests can exercise production membership queries in a rolled-back fixture transaction.
 
 ## 7. Authentication middleware
 
 `middleware/auth.middleware.ts`:
 
 - Extracts Bearer token (tolerates Swagger paste quirks).
-- Verifies Firebase ID token via Admin SDK.
+- Verifies Firebase ID tokens through the Admin SDK and checks the active V2 account and deletion journal. The designated provisioning middleware allows an unprovisioned Firebase identity.
 - Sets `req.user = { uid, email, name, phone, signInProvider }`.
 - Does **not** upsert Neon users — that is `POST /api/users/sync`.
 
@@ -158,9 +159,13 @@ Custom errors in `utils/errors.ts` (`ValidationError`, `UnauthorizedError`, `For
 | Voting deadline | `close-voting-deadline.job.ts` | ~30s; closes `status=voting` with `vote_ends_at <= now` |
 | Outing completion | `complete-outings.job.ts` | Moves due confirmed outings to `past` |
 | Notification worker | `notification-worker.job.ts` | Claims `notification_events`, delivers via channels |
-| Media cleanup | `media-cleanup.job.ts` | Removes expired pending upload intents and failed assets (storage object + row) |
+| Media cleanup | `media-cleanup.job.ts` | Removes expired pending upload intents and failed assets (storage object and row) |
+| Notification retention | `notification-worker.job.ts` | Purges invalid FCM registrations |
+| Meetup expiry | `MeetupSessionRepository.cleanupExpired()` | Periodic expiry and cleanup |
+| Account deletion | `account-deletion.job.ts` | Retries deferred provider cleanup |
+| Catalog listener | `catalog-notifications.ts` | Listens for catalog changes and refreshes process state |
 
-These are in-process `setInterval` workers (not Redis/Bull unless added later).
+The API process owns these background components. Keep application startup and migration rollout separate.
 
 ## 13. Notifications
 
@@ -175,19 +180,19 @@ Object storage is Cloudflare R2 behind the `MediaStorageAdapter` interface in `s
 
 - `config/media.ts` resolves the provider from env: valid `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME` → `r2`; otherwise `mock` for local development. Switching providers is env-only.
 - `r2-storage.adapter.ts` uses `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` (R2 S3-compatible endpoint). `mock-storage.adapter.ts` keeps bytes in memory and backs the dev-only upload/download routes.
-- `media.service.ts` owns the lifecycle: `requestUpload` → presigned PUT (short TTL), `confirmUpload` (HEAD verification before `ready`), `deleteAsset`, `getDeliveryUrl(s)`, `resolveEntityImage`/`linkReference`, and `cleanupExpired`.
+- `media.service.ts` issues a short-lived PUT for the private staging object. On confirm, the backend reads and validates the image, transforms it, writes a server-owned delivery key and marks the asset ready.
 - `media-access.ts` holds upload and view policy. Public `place` media may resolve through `R2_PUBLIC_BASE_URL`; private media always uses signed GET URLs.
-- Only object keys and metadata are persisted in `media_assets`. Binaries never pass through Express or Neon.
+- PostgreSQL stores object references and metadata. Clients upload directly to R2 in R2 mode. The confirmation worker reads the staged bytes for image validation and processing. The development mock transports bytes through Express.
 - Entity use cases accept `media://<uuid>` alongside legacy http(s) URLs and link the asset after create/update. Existing default covers remain untouched.
 - `jobs/media-cleanup.job.ts` reaps abandoned pending intents and failed assets.
 
-Required production env: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_BASE_URL` (custom CDN domain). Optional limits/TTLs follow `config/media.ts`. Until credentials and the CDN domain are supplied, the mock provider is used and public place assets stay as `media://` references.
+Production startup requires R2 credentials, the private bucket and matching expected resource identifiers. Serving public catalog assets over a CDN additionally requires a separate public bucket and an HTTPS `R2_PUBLIC_BASE_URL`. Refer to the [environment guide](development/ENVIRONMENT_CONFIGURATION.md) for settings and [API contracts](API_CONTRACTS.md#media--apimedia) for client delivery.
 
 ## 15. Logging / env
 
-- `console.log` / `console.error` with tagged prefixes (`[Firebase Auth]`, `[notifications]`, …).
+- HTTP, startup, job and dependency diagnostics use the shared structured logger in [monitoring/logger.ts](../backend/src/monitoring/logger.ts). Monitor liveness, readiness and optional protected metrics separately.
 - [Root environment profiles](development/ENVIRONMENT_CONFIGURATION.md) select the API, database, Firebase and R2 settings. Production validates its resource targets and keeps readiness unavailable when the private bucket is unreachable.
-- OpenAPI at `/api-docs` from `config/swagger.ts`.
+- OpenAPI at `/api-docs` and JSON at `/api-docs/openapi.json` in development and test, generated by `config/swagger.ts`.
 
 ## 16. Response conventions
 
@@ -346,13 +351,11 @@ Calculation code uses `ResolveAuthorizedStartingLocationUseCase` or the service'
 
 `SmartMeetupRealtimeService` registers an authorized session room on the existing transport. `MeetupEventPublisher` delivers its event type through an internal channel of the existing notification outbox worker. It checks the current audience and version before delivery and skips superseded input versions. The existing calculation invalidation service, session mutations and database triggers share the same outbox transaction boundary.
 
-The Smart Meetup router delegates to lifecycle and result use cases. Discovery validates the current session and filters in a repeatable-read snapshot. For each selected governorate, a seeded UUID range query uses the active place index. A bounded merge and refill scans up to four pages of 64 candidate rows. Opening hours and optional catalog priorities apply to that sample. When no category is selected, the result distributes slots across sampled categories.
+The Smart Meetup router delegates to the existing session and discovery workflow. Group and Quick Meetup resolve effective starting points and travel modes with the same consent rules. Each authorized origin gets a Valhalla isochrone. PostGIS repairs polygonal input where possible, unites each participant's features and intersects all participant regions. Travel-time contours increase within a configured deadline when the overlap is empty or the eligible routed result is sparse.
 
-The incremental discovery use cases reserve a batch under the meetup row lock and hand the committed reservation to the existing API process. Catalog scanning and routing run outside the reservation transaction. Publication takes the same lock and rechecks the job, requester, configuration, participant input version and venue coordinates. A cancelled, expired or superseded reservation cannot publish. An interrupted process leaves a durable reservation that status recovery marks failed when its lease expires. Stage metadata is durable, and Socket.IO sends authorized hints for work that occurred.
+The candidate filter uses the V2 catalog eligibility view, administrative joins and the GiST-indexed place point. It checks exact coverage before sending a destination to Valhalla. The matrix measures each included participant against each shortlisted venue with compatible costing profiles. Ranking combines time, distance, worst journeys and fairness. Optional catalog priorities use Bayesian ratings and comparable budget levels. Each distinct place ID is a candidate, including multiple branches of one brand.
 
-`RoadNetworkExpansionService` answers an optional, requester-only visualization request outside the result worker. It checks the current input version and authorized coarse origin set before returning geometry. The isolated Valhalla worker takes a one-minute single-source isochrone expansion for each supported road mode. The backend reconstructs a connected prefix from graph predecessors and settled costs, preserves road endpoints while simplifying, and deduplicates reversed shapes and shared segments. Response bounds, one active visualization, cancellation, a time budget and an account/session/version-scoped memory cache limit the work. The catalog and matrix use their own existing paths and budgets.
-
-The discovery use case calls `TravelMatrixService` outside database transactions after selecting the next batch. Publication verifies authorization, session version, reservation ownership and selected coordinates, then commits the calculation, recommendations, caller-only estimates and exclusion ledger together. A matrix outage leaves measurements unavailable and the catalog batch still commits. Exact batch reads recheck the eligible venues and current search, with estimate freshness evaluated separately. The personal route and travel endpoints use the caller's current authorized origin and input version. The session expiry job closes expired searches, cancels their pending batches and clears expired estimate snapshots while retaining the discovery ledger.
+Incremental discovery reserves and publishes each batch under the session row lock. Routing and spatial search run outside that transaction. Publication revalidates requester access, input version, lease, and venue eligibility and coordinates. A cancelled, expired or superseded reservation cannot publish. An expired lease allows recovery after interruption. Only fully routed venues are published. The authenticated expansion endpoint returns permitted GeoJSON contours captured during that same calculation. Socket.IO delivers stage metadata, and REST recovers current results.
 
 The standalone use cases check creator ownership before reading or mutating guest rows. Mutations reserve the next input version on the session before touching participants. This serializes competing guest edits and keeps the count limit and returned snapshot consistent. Both session types resolve through the shared workflow and coordinator.
 
@@ -362,7 +365,7 @@ The standalone use cases check creator ownership before reading or mutating gues
 
 The starting-location override controller delegates to set, get-effective and clear use cases. The use cases bind authorization and writes to one owner and context in a database transaction. `ContextStartingLocationResolver` resolves consent-scoped references for Group Smart Meetup readiness, Quick Meetup and the owner endpoint. It uses `EffectiveTransportationResolver` to apply the same precedence across contexts. The existing meetup expiry job removes expired overrides. Database triggers invalidate versions and handle lifecycle and access revocation across write paths. The routing use cases resolve current effective inputs and require explicit contextual routing consent before sending exact starting points to Valhalla.
 
-Meetup preference read, update and reset use cases reuse the session workflow and authorization. A change locks and increments the session's input version before replacing preference rows, clears the old calculation state and prepares the current version in the same transaction. The catalog candidate service takes a shortlist of place IDs and returns hard-filtered candidates with rating and price evidence. The ranking service consumes filtered catalog matches. The travel matrix takes the published shortlist as input.
+Meetup preference read, update and reset use cases reuse the session workflow and authorization. A change locks and increments the session's input version before replacing preference rows, clears the old calculation state and prepares the current version in the same transaction. The catalog candidate service takes a shortlist of place IDs and returns hard-filtered candidates with rating and price evidence. The ranking service consumes filtered candidates and validated matrix cells before publication.
 
 
 ## Place ratings and reviews

@@ -166,9 +166,14 @@ def smoke():
     if any(edge["geometry"]["type"] != "LineString" or
            not {"distance", "duration"} <= edge["properties"].keys() for edge in expansion["features"]):
         raise ValueError("Expansion returned an unexpected edge contract")
-    isochrone = request("isochrone", {"locations": [CAIRO], "costing": "pedestrian", "contours": [{"time": 1}]})
-    if isochrone["type"] != "FeatureCollection" or not isochrone["features"]:
-        raise ValueError("Isochrone returned no features")
+    isochrone = request("isochrone", {"locations": [CAIRO], "costing": "pedestrian", "contours": [{"time": 15}],
+                                     "polygons": True, "denoise": 0, "generalize": 0, "show_locations": False},
+                        max_bytes=2 * 1024 * 1024)
+    if (isochrone["type"] != "FeatureCollection" or not isochrone["features"] or
+            any(feature["geometry"]["type"] not in {"Polygon", "MultiPolygon"} or
+                feature["properties"].get("contour") != 15 or feature["properties"].get("metric") != "time"
+                for feature in isochrone["features"])):
+        raise ValueError("Isochrone returned invalid polygon features")
     return {"status": status, "has_transit_tiles": detailed.get("has_transit_tiles"),
             "routes": routes, "cairo_to_giza_matrix": matrices,
             "expansion_edges": len(expansion["features"]), "isochrone_features": len(isochrone["features"])}

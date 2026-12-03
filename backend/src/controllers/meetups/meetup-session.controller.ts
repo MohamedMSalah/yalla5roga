@@ -1,5 +1,5 @@
 import { ownerResponse } from "../users/saved-location.controller.js";
-import type { Request } from "express";
+import type { Request, Response } from "express";
 import { MeetupDiscoveryUseCases } from "../../usecases/meetups/meetup-discovery.usecases.js";
 import { GetMeetupResultsUseCase, RefreshMeetupResultsUseCase } from "../../usecases/meetups/meetup-result.usecases.js";
 import {
@@ -22,6 +22,18 @@ import {
 
 const scope = (uid: string, req: Request) => ({ uid, sessionId: String(req.params.sessionId).toLowerCase() });
 const searchId = (req: Request) => String(req.params.searchId).toLowerCase();
+
+async function whileConnected<T>(res: Response, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const disconnect = new AbortController();
+  const closed = () => disconnect.abort();
+  res.once("close", closed);
+  if (res.destroyed) closed();
+  try {
+    return await run(disconnect.signal);
+  } finally {
+    res.off("close", closed);
+  }
+}
 
 export class MeetupSessionController {
   constructor(flow = new MeetupSessionWorkflow()) {
@@ -46,24 +58,16 @@ export class MeetupSessionController {
     this.results = ownerResponse((uid, req) => results.execute(uid, req.params.sessionId as string));
     this.calculation = ownerResponse((uid, req) =>
       results.execute(uid, req.params.sessionId as string, req.params.calculationId as string));
-    this.calculate = ownerResponse((uid, req) => refreshResults.execute(uid, req.params.sessionId as string,
-      req.body?.after_batch_id?.toLowerCase()));
-    this.startSearch = ownerResponse((uid, req) => discovery.start(scope(uid, req), req.body.idempotency_key), 202);
+    this.calculate = ownerResponse((uid, req, res) => whileConnected(res, signal =>
+      refreshResults.execute(uid, req.params.sessionId as string, req.body?.after_batch_id?.toLowerCase(), signal)));
+    this.startSearch = ownerResponse((uid, req) => discovery.start(scope(uid, req), req.body.idempotency_key,
+      false, undefined, req.body.area_ids), 202);
     this.restartSearch = ownerResponse((uid, req) => discovery.start(scope(uid, req), req.body.idempotency_key,
-      true, req.body.preferences), 202);
+      true, req.body.preferences, req.body.area_ids), 202);
     this.currentSearch = ownerResponse((uid, req) => discovery.status(scope(uid, req)));
     this.searchStatus = ownerResponse((uid, req) => discovery.status(scope(uid, req), searchId(req)));
-    this.searchExpansion = ownerResponse(async (uid, req, res) => {
-      const disconnect = new AbortController();
-      const closed = () => disconnect.abort();
-      res.once("close", closed);
-      try {
-        return await discovery.expansion(scope(uid, req), searchId(req),
-          String(req.query.batch_id).toLowerCase(), disconnect.signal);
-      } finally {
-        res.off("close", closed);
-      }
-    });
+    this.searchExpansion = ownerResponse((uid, req, res) => whileConnected(res, signal =>
+      discovery.expansion(scope(uid, req), searchId(req), String(req.query.batch_id).toLowerCase(), signal)));
     this.searchResults = ownerResponse((uid, req) => discovery.accumulated(scope(uid, req), searchId(req),
       typeof req.query.batch_id === "string" ? req.query.batch_id.toLowerCase() : undefined));
     this.searchMore = ownerResponse((uid, req) => discovery.more(scope(uid, req), searchId(req),

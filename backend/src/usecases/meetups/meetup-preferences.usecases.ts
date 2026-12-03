@@ -5,8 +5,9 @@ import {
   defaultMeetupPreferences, minimumRatings, OptimizationPriority, selectableBudgetLevels, type MeetupPreferences,
 } from "../../types/meetups/meetup-preferences.js";
 import type { MeetupSessionWorkflow } from "./meetup-session.usecases.js";
-import type { MeetupOptimization, MeetupSession } from "../../types/meetups/meetup-session.js";
+import { meetupOptimizations, type MeetupOptimization, type MeetupSession } from "../../types/meetups/meetup-session.js";
 import { MeetupDiscoveryRepository } from "../../repositories/meetups/meetup-discovery.repository.js";
+import { discoveryPreferenceKey } from "../../services/meetups/meetup-discovery-fingerprint.js";
 
 export class GetMeetupPreferencesUseCase {
   constructor(private readonly flow: MeetupSessionWorkflow) {}
@@ -17,14 +18,16 @@ export class GetMeetupPreferencesUseCase {
   }
 
   async filterOptions() {
-    const [categories, cities] = await Promise.all([
+    const [categories, cities, geography] = await Promise.all([
       this.flow.preferences.filterOptions(prisma),
       this.flow.preferences.searchRegions(prisma),
+      this.flow.preferences.geographyOptions(prisma),
     ]);
     return {
-      categories, cities,
+      categories, cities, ...geography,
       budgetLevels: selectableBudgetLevels,
       minimumRatings,
+      optimizations: meetupOptimizations,
       additionalPriorities: Object.values(OptimizationPriority),
       defaults: defaultMeetupPreferences(),
     };
@@ -49,7 +52,8 @@ export class UpdateMeetupPreferencesUseCase {
 
   reset(uid: string, sessionId: string) {
     return this.replace(uid, sessionId, current => ({
-      ...defaultMeetupPreferences(), cityIds: current.cityIds,
+      ...defaultMeetupPreferences(), countryId: current.countryId, governorateIds: current.governorateIds,
+      cityIds: current.cityIds, optimization: "BALANCED",
     }), false);
   }
 
@@ -64,19 +68,24 @@ export class UpdateMeetupPreferencesUseCase {
     edit: (current: MeetupPreferences) => MeetupPreferences, validateSelection: boolean) {
     const current = await this.flow.preferences.get(tx, session);
     const requested = edit(current);
-    const next = {
+    const geography = await this.flow.preferences.validateGeography(tx, requested);
+    const next: MeetupPreferences = {
       ...defaultMeetupPreferences(),
       ...requested,
-      cityIds: [...requested.cityIds].sort(),
+      optimization: requested.optimization ?? current.optimization,
+      countryId: geography.countryId,
+      governorateIds: geography.regions.map(region => region.id).sort(),
+      cityIds: geography.regions.flatMap(region => region.administrative_code ?? []).sort(),
       categoryIds: [...requested.categoryIds].sort(),
       budgetLevels: [...requested.budgetLevels].sort(),
       additionalPriorities: [...requested.additionalPriorities].sort(),
     };
     if (validateSelection) {
-      await this.flow.preferences.validateCities(tx, next.cityIds);
       await this.flow.preferences.validateCategories(tx, next.categoryIds);
     }
-    if (JSON.stringify(current) === JSON.stringify(next)) return this.flow.resolve(tx, session, uid, current);
+    if (JSON.stringify(discoveryPreferenceKey(current)) === JSON.stringify(discoveryPreferenceKey(next))) {
+      return this.flow.resolve(tx, session, uid, current);
+    }
 
     await this.flow.preferences.replace(tx, session.id, next);
     const latest = await this.flow.repository.get(tx, session.id);
@@ -84,7 +93,7 @@ export class UpdateMeetupPreferencesUseCase {
       ? await this.flow.repository.invalidateInputs(tx, session.id) : latest;
     await this.discovery.supersedeForPreferences(tx, session.id);
     await this.events.enqueuePreferencesChanged(tx, invalidated.id, invalidated.input_version);
-    return this.flow.resolve(tx, invalidated, uid, next);
+    return this.flow.resolve(tx, invalidated, uid);
   }
 }
 

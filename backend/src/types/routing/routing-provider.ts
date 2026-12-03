@@ -2,6 +2,17 @@ import type { RouteAlternative } from "./route-preview.js";
 import type { TransportationMode } from "../users/transportation.types.js";
 
 export type RoutingPoint = { latitude: number; longitude: number };
+export type RoutingPosition = [longitude: number, latitude: number];
+export type RoutingPolygon =
+  | { type: "Polygon"; coordinates: RoutingPosition[][] }
+  | { type: "MultiPolygon"; coordinates: RoutingPosition[][][] };
+
+export type ReachableRegion = { geometries: RoutingPolygon[]; graphVersion?: string };
+
+export function validRoutingPoint(point: RoutingPoint | null): point is RoutingPoint {
+  return point !== null && Number.isFinite(point.latitude) && Math.abs(point.latitude) <= 90 &&
+    Number.isFinite(point.longitude) && Math.abs(point.longitude) <= 180;
+}
 export type RoutingProfile = {
   mode: TransportationMode;
   // Options are selected by trusted backend callers. Valhalla's envelope stays in its adapter.
@@ -22,6 +33,7 @@ export type RoutingHealth = {
   transitTiles: boolean | null;
   supportsRoutes: boolean;
   supportsMatrices: boolean;
+  supportsIsochrones: boolean;
 };
 
 export interface RoutingProvider {
@@ -30,6 +42,8 @@ export interface RoutingProvider {
   matrixRestriction(profile: RoutingProfile): string | null;
   route(profile: RoutingProfile, origin: RoutingPoint, destination: RoutingPoint,
     signal: AbortSignal): Promise<RoutingOutcome<RouteAlternative>>;
+  isochrone(profile: RoutingProfile, origin: RoutingPoint, contourMinutes: number,
+    signal: AbortSignal): Promise<RoutingOutcome<ReachableRegion>>;
   matrix(profile: RoutingProfile, origins: readonly RoutingPoint[], destinations: readonly RoutingPoint[],
     signal: AbortSignal): Promise<RoutingOutcome<RoutingMeasurement>[][]>;
 }

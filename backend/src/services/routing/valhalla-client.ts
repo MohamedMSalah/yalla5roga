@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { setTimeout as delay } from "node:timers/promises";
-import type { ValhallaConfig } from "../../config/valhalla.js";
+import { valhallaMaxIsochroneMinutes, type ValhallaConfig } from "../../config/valhalla.js";
 import { routeGeometrySchema, type RouteAlternative } from "../../types/routing/route-preview.js";
-import type { RoutingProfile, RoutingPoint as Point } from "../../types/routing/routing-provider.js";
+import type { RoutingPolygon, RoutingProfile, RoutingPoint as Point } from "../../types/routing/routing-provider.js";
 import type { TransportationMode } from "../../types/users/transportation.types.js";
 
 export const valhallaCosting = {
@@ -19,7 +19,7 @@ type Costing = (typeof valhallaCosting)[TransportationMode];
 type RoadCosting = Exclude<Costing, "multimodal">;
 type Settings = Omit<RoutingProfile, "mode">;
 type Journey = Pick<RouteAlternative, "distance_meters" | "duration_seconds">;
-type Action = "route" | "sources_to_targets" | "expansion" | "status";
+type Action = "route" | "sources_to_targets" | "expansion" | "isochrone" | "status";
 type ErrorKind = "limit" | "unavailable" | "invalid_response" | "no_route" | "batch_error" | "unsupported" | "no_transit";
 
 export class ValhallaError extends Error {
@@ -37,9 +37,25 @@ const tripResponse = z.object({ trip: z.object({
 const matrixResponse = z.object({
   units: z.literal("kilometers"),
   sources_to_targets: z.object({
-    distances: z.array(z.array(kilometers.nullable())),
-    durations: z.array(z.array(measurement.nullable())),
+    distances: z.array(z.unknown()),
+    durations: z.array(z.unknown()),
   }),
+});
+const contourPosition = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
+const contourRing = z.array(contourPosition).min(4).refine(ring => {
+  const [first, last] = [ring[0], ring.at(-1)!];
+  return first[0] === last[0] && first[1] === last[1];
+});
+const contourPolygon = z.array(contourRing).min(1);
+const contourGeometry = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("Polygon"), coordinates: contourPolygon }),
+  z.object({ type: z.literal("MultiPolygon"), coordinates: z.array(contourPolygon).min(1) }),
+]);
+const isochroneResponse = z.object({
+  type: z.literal("FeatureCollection"),
+  features: z.array(z.object({ type: z.literal("Feature"), geometry: contourGeometry,
+    properties: z.object({ metric: z.literal("time"), contour: z.int().positive() }),
+  })),
 });
 const failureResponse = z.object({ error_code: z.number() });
 const expansionResponse = z.object({
@@ -71,6 +87,7 @@ const toSettings = (costing: Costing, settings?: Settings) => ({
   ...(settings?.departure && { date_time: { type: 1, value: settings.departure.localDateTime } }),
 });
 const normalPayloadMaxBytes = 2 * 1024 * 1024;
+const isochronePayloadMaxBytes = 4 * 1024 * 1024;
 
 function decodeShape(shape: string) {
   let offset = 0;
@@ -97,6 +114,7 @@ function decodeShape(shape: string) {
 
 export class ValhallaClient {
   private running = 0;
+  private readonly waiting = new Set<() => void>();
 
   constructor(private readonly config: ValhallaConfig, private readonly fetcher = fetch) {}
 
@@ -124,20 +142,43 @@ export class ValhallaClient {
   }
 
   async matrixBatch(costing: RoadCosting, sources: readonly Point[], targets: readonly Point[],
-    signal?: AbortSignal, settings?: Settings): Promise<(Journey | null)[][]> {
+    signal?: AbortSignal, settings?: Settings): Promise<(Journey | null | undefined)[][]> {
     const payload = await this.request("sources_to_targets", {
       sources: sources.map(locate), targets: targets.map(locate), costing, units: "kilometers", verbose: false,
       ...toSettings(costing, settings),
     }, signal);
     const { sources_to_targets: { distances, durations } } = matrixResponse.parse(payload);
-    if ([distances, durations].some(grid => grid.length !== sources.length ||
-        grid.some(row => row.length !== targets.length))) throw new ValhallaError("invalid_response");
-    return distances.map((row, sourceIndex) => row.map((distance, targetIndex) => {
-      const duration = durations[sourceIndex][targetIndex];
-      if (distance === null && duration === null) return null;
-      if (distance === null || duration === null) throw new ValhallaError("invalid_response");
-      return { distance_meters: Math.round(distance * 1000), duration_seconds: duration };
-    }));
+    if ([distances, durations].some(grid => grid.length > sources.length ||
+        grid.some(row => Array.isArray(row) && row.length > targets.length))) throw new ValhallaError("invalid_response");
+    return sources.map((_, sourceIndex) => {
+      const distanceRow = distances[sourceIndex];
+      const durationRow = durations[sourceIndex];
+      return targets.map((_, targetIndex) => {
+        const distance = Array.isArray(distanceRow) ? distanceRow[targetIndex] : undefined;
+        const duration = Array.isArray(durationRow) ? durationRow[targetIndex] : undefined;
+        if (distance === null && duration === null) return null;
+        const parsedDistance = kilometers.safeParse(distance);
+        const parsedDuration = measurement.safeParse(duration);
+        if (!parsedDistance.success || !parsedDuration.success) return undefined;
+        return { distance_meters: Math.round(parsedDistance.data * 1000), duration_seconds: parsedDuration.data };
+      });
+    });
+  }
+
+  async isochrone(costing: RoadCosting, origin: Point, minutes: number, signal: AbortSignal,
+    settings?: Settings): Promise<RoutingPolygon[]> {
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > valhallaMaxIsochroneMinutes) {
+      throw new ValhallaError("limit");
+    }
+    const payload = await this.request("isochrone", {
+      locations: [locate(origin)], costing, contours: [{ time: minutes }], polygons: true,
+      denoise: 0, generalize: 0, show_locations: false, ...toSettings(costing, settings),
+    }, signal, isochronePayloadMaxBytes);
+    const parsed = isochroneResponse.safeParse(payload);
+    if (!parsed.success || parsed.data.features.some(feature => feature.properties.contour !== minutes)) {
+      throw new ValhallaError("invalid_response");
+    }
+    return parsed.data.features.map(feature => feature.geometry);
   }
 
   async expandRoute(costing: RoadCosting, origin: Point, destination: Point) {
@@ -168,13 +209,18 @@ export class ValhallaClient {
   private async request(action: Action, payload?: object, signal?: AbortSignal,
     maxBytes = normalPayloadMaxBytes, maxAttempts = 2): Promise<unknown> {
     signal?.throwIfAborted();
-    if (this.running >= this.config.maxConcurrentRequests) throw new ValhallaError("limit");
-    this.running++;
-    const timeout = AbortSignal.timeout(this.config.timeoutMs);
+    const timeout = AbortSignal.timeout(action === "isochrone" ? this.config.isochroneTimeoutMs ?? this.config.timeoutMs :
+      this.config.timeoutMs);
     const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    await this.acquire(requestSignal).catch(error => {
+      signal?.throwIfAborted();
+      if (error instanceof ValhallaError) throw error;
+      throw new ValhallaError("unavailable");
+    });
     try {
       for (let attempt = 0; ; attempt++) {
         try {
+          requestSignal.throwIfAborted();
           return await this.fetchResponse(action, payload, requestSignal, maxBytes);
         } catch (error) {
           signal?.throwIfAborted();
@@ -190,8 +236,32 @@ export class ValhallaClient {
         }
       }
     } finally {
-      this.running--;
+      const next = this.waiting.values().next().value;
+      if (next) next();
+      else this.running--;
     }
+  }
+
+  private async acquire(signal: AbortSignal): Promise<void> {
+    if (this.running < this.config.maxConcurrentRequests) {
+      this.running++;
+      return;
+    }
+    if (this.waiting.size >= this.config.maxConcurrentRequests * 4) throw new ValhallaError("limit");
+    await new Promise<void>((resolve, reject) => {
+      const enter = () => {
+        this.waiting.delete(enter);
+        signal.removeEventListener("abort", cancel);
+        resolve();
+      };
+      const cancel = () => {
+        this.waiting.delete(enter);
+        reject(signal.reason);
+      };
+      this.waiting.add(enter);
+      signal.addEventListener("abort", cancel, { once: true });
+      if (signal.aborted) cancel();
+    });
   }
 
   private async fetchResponse(action: Action, payload: object | undefined, signal: AbortSignal, maxBytes: number) {
@@ -222,6 +292,8 @@ export class ValhallaClient {
       const code = failureResponse.safeParse(data).data?.error_code;
       if (code === 125 || code === 140) throw new ValhallaError("unsupported", code);
       if (code === 170 || code === 442) throw new ValhallaError("no_route", code);
+      if (action === "isochrone" && code === 171) throw new ValhallaError("no_route", code);
+      if ([150, 151, 152].includes(code ?? 0) && action === "isochrone") throw new ValhallaError("limit", code);
       if (code === 150 || code === 154 || code === 171) throw new ValhallaError("batch_error", code);
       throw new ValhallaError("invalid_response", code);
     } finally {

@@ -122,7 +122,7 @@ The group owner can open Group Info and use **Edit bio** in the About card. Save
 ### INV-01 Owner invites existing user (outing)
 
 - **API:** `POST /api/outings/:id/guests`  
-- **DB:** `outing_participants` pending/accepted after the V2 port
+- **DB:** `outing_participants` pending/accepted in V2
 - **Notify:** outing invite event  
 - **Status:** Implemented API; Flutter share UX varies  
 
@@ -594,7 +594,7 @@ Open **Group Details → Smart Meetup**. The page lists the current group member
 
 Readiness updates while the planning screen is open. When the session's inputs or an evaluated venue changes, open recommendations show a stale notice and disable venue selection until current results are available.
 
-In Group or Quick Meetup, tap **View recommendations** to open the Smart Meetup map. The header shows participants, selected governorates and the count of discovered places. Tap the count to browse the same venues in a list, or tap a map pin to open its card. **Search for more places** adds venues to the current search up to 50. A running batch can be cancelled without losing committed venues. Open venue details, request your estimated road route, or select a venue for Create Outing while another batch is running. The travel section shows estimates authorized for your own trip. **Select places for voting** lets you choose two to five venues from one discovery batch and continue to the existing group and deadline setup. Special events use one fixed venue and the existing schedule and invitations. From the outing's Location step, you can open **Smart Meetup** and return with a selection or tap **Choose manually**. If recommendations become stale, the refresh dialog keeps your outing draft while you review current results.
+In Group or Quick Meetup, tap **View recommendations** to open the Smart Meetup map. The header shows participants, selected governorates and the count of discovered places. Tap the count to browse the same venues in a list, or tap a map pin to open its card. **Search for more places** adds venues to the current search up to 50. A running batch can be cancelled without losing committed venues. Open venue details, request your estimated road route, or select a venue for Create Outing while another batch is running. The travel section shows estimates authorized for your own trip. The backend can return permitted reachable contours, consent setup counts and explicit empty or unavailable states for the next Flutter integration. **Select places for voting** lets you choose two to five venues from one discovery batch and continue to the existing group and deadline setup. Special events use one fixed venue and the existing schedule and invitations. From the outing's Location step, you can open **Smart Meetup** and return with a selection or tap **Choose manually**. If recommendations become stale, the refresh dialog keeps your outing draft while you review current results.
 
 A search batch can return up to 10 venues. A venue can match even if a participant starts outside the selected governorates or the routing service has no estimate.
 

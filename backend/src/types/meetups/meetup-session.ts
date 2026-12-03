@@ -2,7 +2,8 @@ import type { meetup_sessions, meetup_calculations_status, Prisma, transportatio
 import type { MeetupPreferences } from "./meetup-preferences.js";
 
 export type MeetupSession = meetup_sessions;
-export type MeetupOptimization = "BALANCED" | "SHORTEST_TOTAL_TIME";
+export const meetupOptimizations = ["BALANCED", "SHORTEST_TOTAL_TIME", "SHORTEST_DISTANCE", "MAXIMUM_FAIRNESS"] as const;
+export type MeetupOptimization = typeof meetupOptimizations[number];
 export const wireSessionStatus = {
   active: "ACTIVE", completed: "COMPLETED", cancelled: "CANCELLED", expired: "EXPIRED",
 } as const satisfies Record<MeetupSession["status"], string>;

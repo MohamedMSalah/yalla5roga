@@ -1,8 +1,12 @@
 import { isIP } from "node:net";
 
+export const valhallaMaxIsochroneMinutes = 120;
+export const valhallaMaxRoundPositions = 200_000;
+
 export interface ValhallaConfig {
   baseUrl: string;
   timeoutMs: number;
+  isochroneTimeoutMs?: number;
   maxConcurrentRequests: number;
   matrixBatchSize: number;
   cacheTtlSeconds: number;
@@ -50,9 +54,11 @@ export function getValhallaConfig(env: NodeJS.ProcessEnv = process.env): Valhall
   const expansionBaseUrl = expansionEnabled && env.ROUTING_EXPANSION_BASE_URL?.trim()
     ? privateOrigin(env.ROUTING_EXPANSION_BASE_URL, "ROUTING_EXPANSION_BASE_URL") : undefined;
   if (expansionBaseUrl === baseUrl) throw new Error("ROUTING_EXPANSION_BASE_URL");
+  const timeoutMs = integer(env, "VALHALLA_TIMEOUT_MS", 4000, 100, 20_000);
   return {
     baseUrl,
-    timeoutMs: integer(env, "VALHALLA_TIMEOUT_MS", 4000, 100, 20_000),
+    timeoutMs,
+    isochroneTimeoutMs: integer(env, "VALHALLA_ISOCHRONE_TIMEOUT_MS", Math.max(timeoutMs, 12_000), 100, 20_000),
     maxConcurrentRequests: integer(env, "VALHALLA_MAX_CONCURRENT_REQUESTS", 4, 1, 16),
     matrixBatchSize: integer(env, "ROUTING_MATRIX_BATCH_SIZE", 100, 1, 2500),
     cacheTtlSeconds: integer(env, "ROUTING_CACHE_TTL_SECONDS", 60, 0, 600),

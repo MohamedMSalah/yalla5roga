@@ -1,15 +1,9 @@
 # Yalla 5roga Flutter client
 
-Database V2 is deployed on Neon. Start with the [database architecture](../docs/DATABASE_ARCHITECTURE.md) and [pending application cutover](../docs/database-v2/application-impact-report.md). Run legacy services and fixture scripts only in a compatible isolated environment.
+Flutter uses Provider and ChangeNotifier, the Express API, Firebase, and a shared MapLibre map. The [Flutter architecture](../docs/FLUTTER_ARCHITECTURE.md) covers feature boundaries, offline storage, and Smart Meetup compatibility.
 
-Provider / Clean Architecture client over the existing Node.js API and Neon catalog.
+From this directory, run `flutter pub get`, then `flutter analyze` and `flutter test`. Run the Android commands from the repository root with the matching environment profile. See [Android setup](../docs/development/FLUTTER_ANDROID_SETUP.md), the [environment reference](../docs/development/ENVIRONMENT_CONFIGURATION.md), and the [testing guide](../docs/development/TESTING.md).
 
-[Android setup, SDK upgrades and download troubleshooting](../docs/development/FLUTTER_ANDROID_SETUP.md).
+The default OpenFreeMap basemap requires no API key. Android and iOS support explicit region downloads under the configured provider's limits. [Map and offline architecture](../docs/FLUTTER_ARCHITECTURE.md#maps-and-offline-storage)
 
-## Maps
-
-Map rendering uses free, open-source `maplibre_gl` and OpenFreeMap vector tiles. No map account, key or paid subscription is required. Discover and Create Outing share `YallaMapView`; styles live in `lib/core/maps/yalla_map_style.dart`.
-
-Use the repository [environment reference](../docs/development/ENVIRONMENT_CONFIGURATION.md) and run `pnpm build:apk:device` or `pnpm build:apk:production` from the repository root. Both commands build signed Release splits using Android flavors and a temporary allowlisted `--dart-define-from-file` JSON. The shorter aliases are `pnpm build:device` and `pnpm build:production`. Production map settings can override the TileJSON, glyphs, attribution and hosted light/dark styles. Keep the OpenMapTiles schema. Hosted styles can use `{language}`.
-
-[Map setup, free-provider limits, offline behavior and verification](../docs/audit/MAPLIBRE_MAP.md). Do not assume viewed vector tiles are downloaded for offline use. Android/iOS expose bounded explicit region downloads; web does not.
+For development and release gates, see the [database and application cutover](../docs/database-v2/application-impact-report.md).

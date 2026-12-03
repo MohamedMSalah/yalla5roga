@@ -1,6 +1,6 @@
 # Database V2 entity relationships
 
-Each diagram shows a domain’s tables and their referenced parents. A circle marks an optional relationship and a crow’s foot allows multiple records. The [relationship matrix](relationship-matrix.md) lists each foreign key in column order and the [deletion policies](deletion-policies.md) explain its lifecycle. The [data dictionary](data-dictionary.md) lists the physical storage types.
+Each diagram shows a domain’s tables and their referenced parents. A circle marks an optional relationship and a crow’s foot allows multiple records. See the [database architecture](../DATABASE_ARCHITECTURE.md) for migration and deployment context, the [relationship matrix](relationship-matrix.md) for foreign key columns, and the [data dictionary](data-dictionary.md) for physical types.
 
 Text-only chat has two tables. The current send-message handler accepts text and an optional client message UUID. The conditional attachment table is omitted. Catalog changes use a generation and revision pair and may describe deleted entities, so their entity identifiers have no foreign keys.
 
@@ -18,7 +18,9 @@ erDiagram
   }
 ```
 
-## Geographical architecture
+## Administrative geography and branches
+
+Every place is a physical venue. Its required area leads to one governorate and one country. A place may also belong to a brand with a market in that country. The database enforces the market requirement through a trigger.
 
 ```mermaid
 erDiagram
@@ -27,6 +29,9 @@ erDiagram
   }
   countries ||--o{ governorates : "country_id"
   governorates ||--o{ areas : "governorate_id"
+  areas ||--o{ places : "area_id"
+  brands |o--o{ places : "brand_id"
+  place_categories ||--o{ places : "category_id"
   governorates ||--o{ governorate_aliases : "governorate_id"
   areas ||--o{ area_aliases : "area_id"
   governorates ||--o{ governorate_sources : "governorate_id"
@@ -48,7 +53,7 @@ erDiagram
   vibes ||--o{ place_vibes : "vibe_id"
 ```
 
-## Brands and physical places
+## Brand metadata and markets
 
 ```mermaid
 erDiagram
@@ -61,9 +66,6 @@ erDiagram
   countries ||--o{ brand_markets : "country_id"
   brands ||--o{ brand_category_defaults : "brand_id"
   place_categories ||--o{ brand_category_defaults : "category_id"
-  areas ||--o{ places : "area_id"
-  brands |o--o{ places : "brand_id"
-  place_categories ||--o{ places : "category_id"
 ```
 
 ## Multi-source place import
@@ -255,8 +257,15 @@ erDiagram
 
 ## Routing and recommendations
 
+`shared_area` stores the calculated reachable region as a PostGIS multipolygon scoped to the calculation. Administrative area rows classify venue locations independently.
+
 ```mermaid
 erDiagram
+  meetup_calculations {
+    uuid id PK
+    int input_version
+    geometry shared_area
+  }
   meetup_sessions ||--o{ meetup_calculations : "meetup_session_id"
   meetup_calculations ||--o{ meetup_calculation_participants : "calculation_id"
   meetup_participants ||--o{ meetup_calculation_participants : "participant_id"

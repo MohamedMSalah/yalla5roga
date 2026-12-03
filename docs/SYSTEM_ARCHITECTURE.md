@@ -1,16 +1,6 @@
 # Yalla 5roga — System Architecture
 
-> **V2 status.** The V2 database is deployed. Backend, Flutter, workers and hosted configuration still need the application cutover. Deployment and workflow diagrams below describe the intended topology and pre-V2 consumers. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
-
-| Metadata | Value |
-|----------|-------|
-| Last verified | 2026-11-07 |
-| Documentation version | 1.0.0 |
-| Needs verification | Production deployment topology; distributed rate limiting; CDN/image hosting |
-
-## Environment and Android release workflow (2026-11-23)
-
-The two primary root profiles, `.env.device` and `.env.production`, deliberately share cloud-service credentials and monitoring settings. Device selects the LAN API and production requires its deployed HTTPS API for APK builds. The launchers warn on shared development and suppress automatic mutation/cleanup workers there. Explicit API actions can still change live data. Production retains its normal workers. Startup never deploys migrations. Android device and production flavors share the existing Firebase application ID, and only device permits HTTP. Build scripts pass a temporary allowlisted client JSON and generate independent Release ABI splits. [Environment configuration](development/ENVIRONMENT_CONFIGURATION.md)
+The main backend requires V2 migrations and hosts HTTP, realtime and jobs in one process. See the [database architecture](DATABASE_ARCHITECTURE.md) and [cutover report](database-v2/application-impact-report.md) for schema and release evidence. Use the [environment guide](development/ENVIRONMENT_CONFIGURATION.md) for isolated local and hosted setup.
 
 ## 1. Major components
 
@@ -28,7 +18,7 @@ The two primary root profiles, `.env.device` and `.env.production`, deliberately
 | Media storage | `backend/src/services/media/` | Presigned uploads, signed delivery, cleanup |
 | Cloudflare R2 / CDN | External | Image binaries + public place media |
 | Prometheus and Grafana | `backend/monitoring/` | Optional local metrics collection and dashboards |
-| Valhalla | `backend/routing/` | Optional backend-only routing and bounded map exploration with persistent Egypt OSM graph releases |
+| Valhalla | `backend/routing/` | Private isochrones, matrices and routes using graph releases built from Egypt OSM data |
 
 ## 2. Overall system architecture
 
@@ -41,6 +31,7 @@ flowchart TB
     Dio[ApiClient / Dio]
     FA[Firebase Auth SDK]
     FM[FCM SDK]
+    Map["MapLibre and offline map packs"]
   end
 
   subgraph Backend
@@ -61,7 +52,6 @@ flowchart TB
 
   subgraph Routing
     Valhalla[Private Valhalla sidecar]
-    RoadReplay[Dedicated Valhalla expansion worker]
     RoadGraph[(Persistent Egypt graph releases)]
     GraphJob[Operator graph build and smoke checks]
   end
@@ -70,10 +60,12 @@ flowchart TB
     FAuth[Firebase Auth]
     FCM[FCM]
     WA[WhatsApp API]
+    Tiles["Vector tiles and glyphs"]
     R2[Private media and public catalog R2 buckets]
   end
 
   UI --> Providers --> Repos --> Dio --> Express
+  UI --> Map --> Tiles
   Providers --> Transport[One session Socket.IO client]
   Transport --> IO
   Providers --> Sync[AppSyncProvider]
@@ -95,8 +87,6 @@ flowchart TB
   Svc -->|Presign object operations| R2
   Svc -->|Private routing| Valhalla
   RoadGraph -->|Read-only mount| Valhalla
-  Svc -->|Authorized coarse display origins| RoadReplay
-  RoadGraph -->|Read-only mount| RoadReplay
   GraphJob -->|Verified Graph Release| RoadGraph
   Express --> Observability
   DS --> Observability
@@ -166,7 +156,7 @@ sequenceDiagram
   end
   API-->>F: idToken + customToken + user
   F->>FB: signInWithCustomToken
-  Note over F,API: Cached shell renders first; deferred users/sync precedes online group revalidation
+  Note over F,API: Cached shell renders first, deferred users/sync precedes online group revalidation
   F->>API: subsequent calls with Bearer ID token
   API->>API: verify a Firebase phone or custom-session ID token
   opt First OTP profile sync
@@ -305,7 +295,7 @@ NOTIFY is a public catalog invalidation signal, not a second domain datastore/re
 
 ## Vector map rendering — 2026-11-14
 
-MapLibre is the free/open-source Flutter map engine. Free OpenFreeMap OpenMapTiles vector tiles/glyphs are the default basemap; production may supply self-hosted TileJSON/glyph/style/attribution URLs. This external geographic rendering service has no application-place authority. Real active places still flow Neon → existing Express/Prisma places API → Dio datasource → DiscoverRepository → PlaceCatalogProvider → shared YallaMapView. The public catalog change feed supplies a transaction-safe delta cursor. Flutter stores the public catalog in SQLite and reads it before fetching missing data. Bounded offline packs use the native map database and pin referenced public photos through the existing image-cache path.
+MapLibre is the free/open-source Flutter map engine. Free OpenFreeMap OpenMapTiles vector tiles/glyphs are the default basemap; production may supply self-hosted TileJSON/glyph/style/attribution URLs. This external geographic rendering service has no application-place authority. Real active places still flow Neon → existing Express/Prisma places API → Dio datasource → DiscoverRepository → PlaceCatalogProvider → shared YallaMapView. The API exposes a transaction-safe change cursor. Flutter currently uses version and socket invalidation to refetch coverage. It stores the public catalog in SQLite and reads it before fetching missing data. Bounded offline packs use the native map database and pin referenced public photos through the existing image-cache path.
 
 ```mermaid
 flowchart LR
@@ -368,11 +358,27 @@ Authenticated owner APIs hold exact saved starting points. The group-area API pr
 
 The existing notification worker delivers versioned Meetup hints on the shared Socket.IO server. The projection remains in authenticated REST, and reconnecting clients reconcile by reading current state. Session rooms authorize current group membership or Quick Meetup ownership without inheriting the broader outing chat audience.
 
-Smart Meetup discovery reuses session authorization and the canonical governorate catalog. PostgreSQL stores up to 10 venues per batch and a version-scoped ledger for up to 50 unique venues. The backend selects a seeded catalog sample and calls the private travel matrix provider before atomic publication. Result reads revalidate inputs and the catalog, then expose the caller’s own travel fields alongside shared place facts.
+In this working tree, the backend supports adaptive road-network search for both session types. Flutter uses the existing search and calculation routes with compatibility fields. Adding contour rendering remains a client task. [Client handoff](development/SMART_MEETUP_SEARCH.md#flutter-handoff)
 
-A requester-scoped endpoint fetches road geometry from a separate, opt-in Valhalla worker. Flutter replays the connected road batches on the map while catalog search proceeds independently. The worker reads the same graph release as routing and has its own capacity and deadline.
+The API resolves consented routing inputs, asks Valhalla for individual contours, intersects the contours in PostGIS and retrieves place points covered by the shared geometry. Country, governorate and administrative area filters apply to venues. The matrix supplies measured time and distance for ranking. PostgreSQL stores up to ten new venues per batch, 50 unique venues per search, and the shared geometry for the calculation's input version.
 
-Incremental discovery adds a requester-scoped search and a durable batch reservation. The existing API process runs the job and sends stage hints over the existing Socket.IO room to the requester. PostgreSQL provides the reconnect state and the source of truth for accumulated results.
+```mermaid
+flowchart LR
+  Client[Authorized client] --> API[Smart Meetup API]
+  API --> Auth[Session access, consent and effective inputs]
+  Auth --> Search[Adaptive meetup search]
+  Search -->|One origin per isochrone| Valhalla[Private Valhalla]
+  Valhalla -->|Participant polygons| Search
+  Search -->|Intersection and indexed point coverage| PostGIS[(Neon Database V2 and PostGIS)]
+  PostGIS -->|Eligible place branches| Search
+  Search -->|Batched costing profiles| Valhalla
+  Valhalla -->|Time and distance cells| Rank[Backend ranking]
+  Rank -->|Versioned calculation and discovery ledger| PostGIS
+  Search --> Socket[Requester stage hints over Socket.IO]
+  API -->|Ranked venues and permitted contours| Client
+```
+
+The API process runs the job after it reserves a requester-scoped batch. PostgreSQL is authoritative for the ledger and reconnect status. The authenticated expansion endpoint projects permissible contour history from a bounded process cache. Group members receive their own travel estimates. Group shared geometry and metrics are withheld when another member contributed a route origin.
 
 The outing API accepts an optional Smart Meetup selection on the existing create command. The command checks the current result and saves canonical venues in the regular outing and vote-option records. The normal voting lifecycle owns venue resolution.
 
@@ -380,7 +386,7 @@ The Express planning API scopes meetup sessions to their group and optional outi
 
 Quick Meetup extends the same API, session table, versioning and routing coordinator with an owner-only standalone flow. Neon holds temporary guest inputs under the session FK. The existing scheduler expires sessions and removes guest rows. Flutter keeps the owner projection and guest points in route memory.
 
-Both session types use the same preference API and session-owned rows. A preference update and its calculation input version advance together. The private routing service takes published catalog place IDs and resolved participant inputs, groups compatible costing profiles and calculates metrics with the sidecar.
+Both session types use the same preference API and session-owned rows. A preference update and its calculation input version advance together. The private routing service groups resolved participant inputs by costing profile and measures shortlisted destinations before publication.
 
 ## Temporary planning inputs
 

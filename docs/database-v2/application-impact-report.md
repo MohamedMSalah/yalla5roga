@@ -1,6 +1,17 @@
 # Application impact of Database V2
 
-The backend now uses Database V2 and has been verified on disposable PostgreSQL/PostGIS. Flutter compatibility, hosted staging acceptance and deployment configuration are separate cutover phases. The first table records the dependencies found before synchronization. [Database architecture](../DATABASE_ARCHITECTURE.md)
+The backend in this checkout uses Database V2 and has recorded verification on disposable PostgreSQL/PostGIS. The historical findings below describe the initial port. Use the [database architecture](../DATABASE_ARCHITECTURE.md) for the current data model and the [production runbook](../development/PRODUCTION_DEPLOYMENT.md) for release procedures.
+
+## Current cutover status
+
+| Surface | Status |
+| --- | --- |
+| Backend | The current server checks for the V2 baseline and required forward migrations. Public catalog reads, curator ingestion and the catalog changes endpoint use V2. Separate hosted acceptance is pending. |
+| Flutter catalog | The repository watches the catalog version and Socket.IO invalidation and refreshes viewport coverage and caches. The remote data source exposes the changes feed, but the repository has no call site for incremental replay or the server's `reset_required` response. |
+| Flutter Smart Meetup | Current Flutter reads the governorate compatibility fields and the legacy expansion payload. Adopt the canonical filter IDs and contour response, then verify upgrade, recommendation, and routing flows on devices. [Client handoff](../development/SMART_MEETUP_SEARCH.md#flutter-handoff) |
+| Hosted environment | Verify the migration status of the intended target, the restricted runtime role, and the connected Firebase, R2, FCM, WhatsApp and Valhalla services as applicable before a release. The isolated verification used local substitutes. |
+
+## Historical dependencies before the port
 
 | Surface reviewed | Observed dependency | Work for the compatibility release |
 | --- | --- | --- |
@@ -19,7 +30,7 @@ The backend now uses Database V2 and has been verified on disposable PostgreSQL/
 Paths in the last two rows are relative to `flutter/lib`. Other abbreviated backend paths are relative to `backend/src`. This was a source audit. Application compilation, endpoint operation against V2 and device acceptance belong to the synchronization release.
 
 
-## Implementation order and acceptance
+## Original implementation and acceptance plan
 
 | Phase | Required work | Evidence before advancing |
 | --- | --- | --- |
@@ -28,7 +39,7 @@ Paths in the last two rows are relative to `flutter/lib`. Other abbreviated back
 | 3. Flutter compatibility | Port repositories, DTOs and providers to the agreed contract. Reconcile geography IDs and meetup result versions. Rebuild server-derived SQLite catalog caches on generation changes, preserve device-only content and revalidate queued chat sends. | Run analyzer and focused tests. Verify authenticated, offline and account-switching flows in English and Arabic on supported devices. Test upgrades with a populated legacy catalog cache. |
 | 4. Cutover | Verify target, migration status and recovery. Configure the compatible API and workers for V2 and distribute the compatible client. | Check health, realtime, worker and device behavior in staging. Run production smoke checks before reopening access. See the [production runbook](../development/PRODUCTION_DEPLOYMENT.md). |
 
-## Initial read-only rehearsal
+## Historical initial read-only rehearsal
 
 The first pass generated Prisma Client against V2 and restored Express and Swagger import with API-owned notification and meetup enum values. Those enum changes keep the existing Swagger values available while the corresponding domain code is ported.
 
@@ -38,11 +49,11 @@ The first pass generated Prisma Client against V2 and restored Express and Swagg
 | Groups and invitations | Group creation writes the owner and membership in one transaction. Reads derive roles from `groups.owner_id`; owner-only writes recheck ownership under a group row lock. The invitation inbox maps the V2 invitee and media references. Phone claims link live rows while acceptance remains explicit. Verified unauthenticated denial and empty membership and roster queries. Group writes and realtime join/revocation still require fixtures. |
 | Public catalog | List, place detail, nearby, GeoJSON, recommendations, brand and branch reads use `discoverable_places` and V2 geography, source, budget and approved media. Version reports the current catalog generation and committed revision. Verified populated public reads, page cursors and published images through the served API. The incremental `/api/places/changes` feed, curator ingestion and writes still need porting. |
 
-The backend build remains blocked by legacy consumers. The V2 Client typecheck went from 681 errors to 633, with no diagnostics in the changed application modules. Outstanding work includes account deletion and settings, the media upload and delivery lifecycle, reviews and saved places, outings and voting, chat, Smart Meetup, and delivery workers.
+At that point, legacy consumers blocked the backend build. The V2 Client typecheck went from 681 errors to 633, with no diagnostics in the changed application modules. Remaining port work at that point included account deletion and settings, media, reviews and saved places, outings and voting, chat, Smart Meetup, and workers.
 
-The isolated target was `yalla_v2_final` on loopback with read-only transactions, the reviewed V2 baseline and 8,028 discoverable venues. Prisma migration status was current and the database-to-schema diff was empty. The Express app served the checks without jobs or external delivery. All 117 focused tests passed with the test database disconnected. The V2 group integration fixture is ready for a disposable test target and awaits approval to write fixture data. Phase 1 remains open, including least-privilege runtime grants and authenticated mutation checks.
+The isolated loopback target used read-only transactions, the reviewed V2 baseline and 8,028 discoverable venues. Prisma migration status was current and the database-to-schema diff was empty. The Express app served the checks without jobs or external delivery. All 117 focused tests passed with the test database disconnected. Authenticated mutation fixtures and least-privilege runtime grants were still open during this rehearsal.
 
-## Backend synchronization on disposable PostgreSQL
+## Completed backend port on disposable PostgreSQL
 
 The follow-up ports the backend and its runtime checks to V2. The first-pass limits above describe the earlier read-only verification. The application starts only after it finds the V2 baseline and all required forward migrations. The [runtime role grants](../../database/v2-runtime-grants.sql) keep database ownership, catalog generation reset and reference taxonomies with the operator.
 

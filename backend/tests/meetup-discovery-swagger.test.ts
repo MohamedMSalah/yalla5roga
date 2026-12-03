@@ -10,13 +10,14 @@ import { defaultMeetupPreferences } from "../src/types/meetups/meetup-preference
 import type { MeetupResult } from "../src/types/meetups/meetup-result.js";
 import { isolatedDatabase } from "./support/isolated-database.js";
 import { clearFixtureAccounts, createFixturePlaces } from "./support/meetups-v2-fixtures.js";
+import { allowMeetupFixtureCategories, mockMeetupFixtureRouting, removeMeetupFixtureCategories } from "./support/meetup-routing-fixture.js";
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
 
 const startPath = "/api/smart-meetups/standalone";
 const sessionPath = "/api/smart-meetups/{sessionId}";
 const calculatePath = sessionPath + "/calculate";
 
-test("served Swagger discovery enforces eligibility, diversity, continuation and the 50-place cap",
+test("served Swagger discovery enforces shared coverage, geographic filters, continuation and the 50-place cap",
   { skip: !isolatedDatabase, timeout: 120_000 }, async t => {
   const uid = "discovery-" + randomUUID();
   const categories = Array.from({ length: 4 }, () => "discovery-" + randomUUID());
@@ -25,6 +26,7 @@ test("served Swagger discovery enforces eligibility, diversity, continuation and
   t.mock.method(getAuth(firebase), "verifyIdToken", async () => ({
     uid, firebase: { sign_in_provider: "custom" },
   }));
+  mockMeetupFixtureRouting(t);
   const cairo = { latitude: 30.0459, longitude: 31.236 };
   const giza = { latitude: 29.9753, longitude: 31.1376 };
   const place = {
@@ -43,6 +45,7 @@ test("served Swagger discovery enforces eligibility, diversity, continuation and
     { ...place, status: "temporarily_closed" },
     { ...place, is_active: false },
     { ...place, city: "Cairo", latitude: 31.2001, longitude: 29.9187 },
+    { ...place, name: "Outside contour in selected district", latitude: 30.18, search_region_id: "EG-C" },
     { ...place, name: "Low rating" },
     { ...place, name: "Unrated" },
   ].map(row => ({ id: randomUUID(), ...row }));
@@ -52,6 +55,7 @@ test("served Swagger discovery enforces eligibility, diversity, continuation and
     await prisma.place_categories.createMany({ data: categories.map(id => ({
       id, name_en: "Discovery fixture", name_ar: "اختبار", category_group_id: "activities", icon_key: "test", map_pin_asset_key: "test",
     })) });
+    await allowMeetupFixtureCategories(categories);
     await prisma.$transaction(tx => createFixturePlaces(tx, fixtures));
     await prisma.place_rating_statistics.createMany({
       data: fixtures.filter(row => row.name !== "Unrated").map(({ id, name }) => ({
@@ -78,15 +82,33 @@ test("served Swagger discovery enforces eligibility, diversity, continuation and
         return res.ok ? payload.data : payload;
       }
       sessionId = (await call<{ id: string }>("POST", startPath)).id;
+      const locationPath = sessionPath + "/my-starting-location";
+      const consent = await call<{ consent_policy_version: string; routing_consent_policy_version: string }>("GET", locationPath);
+      const location = await call<{ routing_consent_granted: boolean }>("PUT", locationPath, {
+        location_source: "MANUAL_POINT", ...cairo, transportation_mode: "CAR",
+        consent_policy_version: consent.consent_policy_version, routing_consent_policy_version: consent.routing_consent_policy_version,
+      });
+      assert.equal(location.routing_consent_granted, true);
       const calculate = (after?: string) => call<MeetupResult>("POST", calculatePath, after && { after_batch_id: after });
-      const preferences = { ...defaultMeetupPreferences(), cityIds: ["EG-C", "EG-GZ"], budgetLevels: ["AFFORDABLE"],
+      const geography = await call<{ countries: { id: string; iso2: string }[];
+        governorates: { id: string; administrative_code: string | null }[];
+        areas: { id: string; governorate_id: string; name_en: string }[] }>("GET", "/api/smart-meetups/filter-options");
+      const countryId = geography.countries.find(country => country.iso2 === "EG")!.id;
+      const governorateIds = geography.governorates.filter(region => ["EG-C", "EG-GZ"].includes(region.administrative_code ?? ""))
+        .map(region => region.id);
+      assert.equal(governorateIds.length, 2);
+      const gizaId = geography.governorates.find(region => region.administrative_code === "EG-GZ")!.id;
+      const gizaArea = geography.areas.find(area => area.governorate_id === gizaId && area.name_en === "Test District")!.id;
+      const preferences = { ...defaultMeetupPreferences(), countryId, governorateIds, budgetLevels: ["AFFORDABLE"],
         minimumRating: 4.5, requireOpenAtMeetupTime: true, plannedMeetupAt: "2026-12-03T18:00:00Z" };
       const setCategories = (categoryIds: string[]) => call("PUT", sessionPath + "/preferences", { ...preferences, categoryIds });
 
       await setCategories([]);
-      const diverse = await calculate();
-      assert.equal(diverse.recommendations.length, 10);
-      assert.deepEqual(new Set(diverse.recommendations.map(row => row.place.category_id)), new Set([common, small, rare]));
+      const unfilteredCategory = await calculate();
+      assert.equal(unfilteredCategory.recommendations.length, 10, JSON.stringify(unfilteredCategory));
+      assert.ok(unfilteredCategory.recommendations.every(row =>
+        row.place.name !== "Outside contour in selected district" &&
+        [common, small, rare].includes(row.place.category_id ?? "") && row.routingMetrics?.participantCount === 1));
 
       await setCategories([common]);
       let batch = await calculate();
@@ -150,14 +172,14 @@ test("served Swagger discovery enforces eligibility, diversity, continuation and
       });
       const bounded = await calculate();
       assert.deepEqual(bounded.recommendations, []);
-      assert.deepEqual(bounded.discovery, { discoveredPlaceCount: 0, status: "MORE_POSSIBLE" });
-      assert.notEqual((await calculate(bounded.calculation!.id)).calculation!.id, bounded.calculation!.id);
+      assert.deepEqual(bounded.discovery, { discoveredPlaceCount: 0, status: "EXHAUSTED" });
+      await call("POST", calculatePath, { after_batch_id: bounded.calculation!.id }, 409);
 
       const searches = sessionPath + "/searches";
       const exact = searches + "/{searchId}";
       for (const categoryIds of [[], [common]]) {
         const started = await call<{ searchId: string }>("POST", searches + "/restart", {
-          idempotency_key: randomUUID(), preferences: { ...preferences, categoryIds },
+          idempotency_key: randomUUID(), preferences: { ...preferences, categoryIds }, area_ids: [gizaArea],
         }, 202);
         searchId = started.searchId;
         let status = "RUNNING";
@@ -166,11 +188,14 @@ test("served Swagger discovery enforces eligibility, diversity, continuation and
           status = (await call<{ status: string }>("GET", exact)).status;
         }
         assert.equal(status, "COMPLETED");
-        const { recommendations } = await call<Pick<MeetupResult, "recommendations">>("GET", exact + "/results");
+        const { recommendations, areaIds, sharedGeometry } =
+          await call<Pick<MeetupResult, "recommendations"> & { areaIds: string[]; sharedGeometry: unknown }>("GET", exact + "/results");
         assert.equal(recommendations.length, 10);
+        assert.deepEqual(areaIds, [gizaArea]);
+        assert.ok(sharedGeometry);
         const foundCategories = new Set(recommendations.map(row => row.place.category_id));
-        assert.deepEqual(foundCategories, new Set(categoryIds.length ? categoryIds : [common, small, rare]));
-        assert.ok(recommendations.every(row => preferences.cityIds.includes(row.place.city.id) &&
+        assert.ok([...foundCategories].every(category => (categoryIds.length ? categoryIds : [common, small]).includes(category ?? "")));
+        assert.ok(recommendations.every(row => row.place.area_id === gizaArea && row.place.governorate_id === gizaId &&
           row.budgetLevel === "AFFORDABLE" && row.averageRating === 5 &&
           !["Low rating", "Unrated"].includes(row.place.name)));
       }
@@ -178,6 +203,7 @@ test("served Swagger discovery enforces eligibility, diversity, continuation and
   } finally {
     await clearFixtureAccounts([uid]);
     await prisma.places.deleteMany({ where: { id: { in: fixtures.map(row => row.id) } } });
+    await removeMeetupFixtureCategories(categories);
     await prisma.place_categories.deleteMany({ where: { id: { in: categories } } });
     await prisma.$disconnect();
     await deleteApp(firebase);

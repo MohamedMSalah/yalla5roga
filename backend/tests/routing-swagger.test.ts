@@ -74,6 +74,16 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
           durations: payload.sources.map(() => payload.targets.map((_: Point, i: number) => 50_000 - i * 7000)),
         } });
       }
+      if (req.url === "/isochrone") {
+        assert.equal(payload.locations.length, 1);
+        assert.equal(payload.polygons, true);
+        assert.notEqual(payload.costing, "multimodal");
+        return respond({ type: "FeatureCollection", features: [{ type: "Feature",
+          geometry: { type: "Polygon", coordinates: [[[31.08, 29.9], [31.3, 29.9], [31.3, 30.13],
+            [31.08, 30.13], [31.08, 29.9]]] },
+          properties: { metric: "time", contour: payload.contours[0].time },
+        }] });
+      }
       if (req.url === "/route") routes++;
       if (live) {
         const upstream = await fetch(live + req.url, {
@@ -85,7 +95,7 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
         return respond(response, upstream.status);
       }
       if (req.url === "/status") return respond({ version: "3.9.3", tileset_last_modified: graphEpoch,
-        available_actions: ["route", "sources_to_targets"], ...(payload?.verbose && { has_transit_tiles: false }) });
+        available_actions: ["route", "sources_to_targets", "isochrone"], ...(payload?.verbose && { has_transit_tiles: false }) });
       if (req.url === "/route") return respond({ trip: {
         status: 0, units: "kilometers", summary: { length: 3.781, time: 276.131 },
         legs: [{ shape: "_nwhx@gfnqz@fcc@fgf@" }],
@@ -111,7 +121,8 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
     return { uid: ids[token], firebase: { sign_in_provider: "custom" } };
   });
   const groupId = randomUUID();
-  const category = "routing-" + randomUUID();
+  const district = "Routing fixture " + randomUUID();
+  const regionCode = `EG-RS-${groupId.slice(0, 8).toUpperCase()}`;
   const venueIds = [randomUUID(), randomUUID(), randomUUID(), randomUUID()].sort();
   engine.listen(0, "127.0.0.1");
   try {
@@ -125,11 +136,12 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
     })) });
     await createFixtureGroups([{ id: groupId, name: "Routing fixture", owner: ids.car, members:
       Object.keys(choices).filter(name => name !== "car").map(name => ids[name]) }]);
-    await prisma.place_categories.create({ data: { id: category, name_en: "Routing fixture", name_ar: "اختبار",
-      category_group_id: "activities", icon_key: "test", map_pin_asset_key: "test" } });
     await prisma.$transaction(tx => createFixturePlaces(tx, [firstTarget, secondTarget, thirdTarget, fourthTarget]
       .map((point, i) => ({ id: venueIds[i], name: "Routing venue " + i, price_level: "budget",
-        search_region_id: "EG-GZ", category_id: category, latitude: point.lat, longitude: point.lon }))));
+        search_region_id: regionCode, district, category_id: "cafes", latitude: point.lat, longitude: point.lon }))));
+    const { areas_ref: { governorate_id: governorateId } } = await prisma.places.findUniqueOrThrow({
+      where: { id: venueIds[0] }, select: { areas_ref: { select: { governorate_id: true } } },
+    });
     await withApi(app, async base => {
       const spec = await (await fetch(base + "/api-docs/openapi.json")).json() as OpenApi;
       let sessionId = randomUUID();
@@ -160,7 +172,7 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
 
       const session = await call("POST", "/api/groups/{groupId}/smart-meetup");
       sessionId = session.id;
-      const prefs = { ...session.preferences, cityIds: ["EG-GZ"], categoryIds: [category] };
+      const prefs = { ...session.preferences, governorateIds: [governorateId], categoryIds: ["cafes"] };
       await call("PUT", meetupPath + "/preferences", { body: prefs });
       const versions = await call("GET", startingPath);
       const setOrigin = (token: keyof typeof choices, source: Point, allow = true,
@@ -173,13 +185,15 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
       for (const name of Object.keys(choices) as (keyof typeof choices)[]) {
         const point = name === "car2" ? { lat: 31.2001, lon: 29.9187 } :
           name === "unconsented" ? { lat: 30.11112, lon: 31.22223 } : origin;
-        const effective = await setOrigin(name, point, name !== "unconsented");
-        assert.equal(effective.routing_consent_granted, name !== "unconsented");
+        const allow = name !== "unconsented" && name !== "metro";
+        const effective = await setOrigin(name, point, allow);
+        assert.equal(effective.routing_consent_granted, allow);
       }
       const refresh = async () => {
         const result = await call("POST", meetupPath + "/calculate");
-        assert.deepEqual(result.recommendations.map((row: { placeId: string }) => row.placeId).sort(), venueIds);
-        assert.ok(result.recommendations.every((row: { place: { city: { id: string } } }) => row.place.city.id === "EG-GZ"));
+        assert.deepEqual(result.recommendations.map((row: { placeId: string }) => row.placeId).sort(), venueIds,
+          JSON.stringify({ status: result.status, calculation: result.calculation }));
+        assert.ok(result.recommendations.every((row: { place: { city: { id: string } } }) => row.place.city.id === regionCode));
         query = `?calculation_id=${result.calculation.id}&input_version=${result.inputVersion}`;
         return result;
       };
@@ -198,13 +212,13 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
       const beforeConsent = await call("GET", matrixPath, { token: "unconsented" });
       assert.equal(beforeConsent.estimates[0].status, "ROUTING_CONSENT_REQUIRED");
       const metro = await call("GET", matrixPath, { token: "metro" });
-      assert.equal(metro.estimates[0].status, "UNSUPPORTED_TRANSPORTATION");
-      assert.equal(metro.estimates[0].reason_code, "TRANSIT_MATRIX_UNSUPPORTED");
+      assert.equal(metro.estimates[0].status, "ROUTING_CONSENT_REQUIRED");
       assert.equal(metro.estimates[0].duration_seconds, null);
       assert.equal(matrixCalls.length, 6);
 
       const first = await call("GET", matrixPath);
-      assert.equal(matrixCalls.length, 6);
+      assert.equal(matrixCalls.length, 7);
+      assert.deepEqual(matrixCalls.at(-1)?.sources, [origin]);
       const carRequest = matrixCalls.find(call => call.costing === "auto")!;
       assert.deepEqual(carRequest.sources.map(point => point.lat).sort(), [30.0444, 31.2001]);
       assert.equal(carRequest.targets.length, 4);
@@ -225,11 +239,11 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
         measured[token] = [row.duration_seconds, row.distance_meters];
       }
       if (live) t.diagnostic("Cairo–Giza matrix seconds/meters " + JSON.stringify(measured));
-      assert.equal(matrixCalls.length, 6);
+      assert.equal(matrixCalls.length, 12);
       assert.deepEqual(await call("GET", matrixPath), first);
       const acrossRegion = await call("GET", matrixPath, { token: "car2" });
       if (live) assert.ok(acrossRegion.estimates[0].distance_meters > 200_000);
-      assert.equal(matrixCalls.length, 6);
+      assert.equal(matrixCalls.length, 13);
 
       const oldQuery = query;
       await call("PUT", meetupPath + "/preferences", { body: { ...prefs, budgetLevels: ["AFFORDABLE"] } });
@@ -238,7 +252,7 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
       assert.deepEqual(samePlaces.recommendations.map((row: { placeId: string }) => row.placeId), discoveredOrder);
       assert.notEqual(query, oldQuery);
       assert.deepEqual((await call("GET", matrixPath)).estimates, first.estimates);
-      assert.equal(matrixCalls.length, 6);
+      assert.equal(matrixCalls.length, 19);
 
       const preview = await call("GET", routePath);
       assert.equal(preview.routing.status, "AVAILABLE");
@@ -247,7 +261,6 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
       if (live) t.diagnostic("Cairo–Giza preview seconds/meters/points " + JSON.stringify(
         [preview.routing.duration_seconds, preview.routing.distance_meters, preview.routing.geometry.coordinates.length]));
       assert.deepEqual(await call("GET", routePath), preview);
-      assert.equal((await call("GET", routePath, { token: "metro" })).routing.status, "MODE_UNSUPPORTED");
       assert.equal((await call("GET", routePath, { token: "unconsented" })).routing.status, "ROUTING_CONSENT_REQUIRED");
       assert.equal(routes, 1);
       await call("GET", routePath, { token: "outsider", status: 403 });
@@ -258,7 +271,7 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
       const beforeOrigin = matrixCalls.length;
       await refresh();
       await call("GET", matrixPath);
-      assert.equal(matrixCalls.length, beforeOrigin + 1);
+      assert.equal(matrixCalls.length, beforeOrigin + 7);
       assert.deepEqual(matrixCalls.at(-1)?.sources, [{ lat: 30.0432, lon: 31.2385 }]);
 
       await setOrigin("car", firstTarget, true, "WALKING");
@@ -269,7 +282,7 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
       assert.equal(changedMode.status, "REACHABLE");
       assert.equal(changedMode.distance_meters, 0);
       assert.equal(changedMode.duration_seconds, 0);
-      assert.equal(matrixCalls.length, beforeMode + 1);
+      assert.equal(matrixCalls.length, beforeMode + 7);
       assert.equal(matrixCalls.at(-1)?.costing, "pedestrian");
 
       // Simulate replacement of the active graph. The fault injector runs at the HTTP edge.
@@ -285,7 +298,7 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
         }
         assert.notEqual(data.estimates[0].routing_graph_version, first.estimates[0].routing_graph_version);
       }
-      assert.equal(failureRequests, 12, "each costing group retries at most once");
+      assert.equal(failureRequests, 2, "the caller's costing profile retries at most once");
       await refresh();
       graphEpoch++; graphBump++; fault = "retry"; failureRequests = 0;
       assert.equal((await call("GET", matrixPath)).estimates[0].status, "REACHABLE");
@@ -293,35 +306,40 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
       if (!live) {
         graphEpoch++; fault = "stall";
         assert.equal((await call("GET", matrixPath)).estimates[0].status, "TEMPORARILY_UNAVAILABLE");
-        assert.equal(stalls, 6);
+        assert.equal(stalls, 1);
       }
 
-      for (const [failure, expected] of [
-        ["long", "REACHABLE"], ["unreachable", "TEMPORARILY_UNAVAILABLE"], ["transient", "TEMPORARILY_UNAVAILABLE"],
-      ] as const) {
+      for (const failure of ["long", "unreachable", "transient"] as const) {
         graphEpoch++; graphBump++; fault = failure;
         await call("PUT", meetupPath + "/preferences", { body: {
           ...prefs, plannedMeetupAt: new Date(Date.UTC(2026, 11, 3, 12, graphBump)).toISOString(),
         } });
-        const result = await refresh();
-        assert.deepEqual(result.recommendations.map((row: { placeId: string }) => row.placeId), discoveredOrder);
-        for (const row of result.recommendations) {
-          assert.equal(row.estimateStatus, expected);
-          if (failure === "long") {
+        if (failure === "long") {
+          const result = await refresh();
+          for (const row of result.recommendations) {
+            assert.equal(row.estimateStatus, "REACHABLE");
             assert.ok(row.myTravelTimeSeconds >= 29_000 && row.myRoadDistanceMeters >= 250_000);
-          } else {
-            assert.equal(row.myTravelTimeSeconds, null);
-            assert.equal(row.myRoadDistanceMeters, null);
           }
+        } else {
+          const result = await call("POST", meetupPath + "/calculate");
+          assert.deepEqual(result.recommendations, []);
+          assert.equal(result.status, failure === "unreachable" ? "NO_MATCHING_VENUES" : "ROUTING_UNAVAILABLE");
         }
       }
+      fault = null;
+      await setOrigin("metro", origin);
+      const metroBlocked = await call("POST", meetupPath + "/calculate");
+      assert.equal(metroBlocked.status, "ROUTING_UNAVAILABLE");
+      assert.equal(metroBlocked.calculation.safeFailureCode, "UNSUPPORTED_TRANSPORTATION");
+      assert.deepEqual(metroBlocked.recommendations, []);
     });
   } finally {
     engine.closeAllConnections();
     if (engine.listening) await new Promise<void>(resolve => engine.close(() => resolve()));
     await prisma.groups.deleteMany({ where: { id: groupId } });
     await prisma.places.deleteMany({ where: { id: { in: venueIds } } });
-    await prisma.place_categories.deleteMany({ where: { id: category } });
+    await prisma.areas.deleteMany({ where: { normalized_name: district.toLowerCase() } });
+    await prisma.governorates.deleteMany({ where: { administrative_code: regionCode } });
     await prisma.users.deleteMany({ where: { id: { in: Object.values(ids) } } });
     await prisma.$disconnect();
     await deleteApp(firebase);

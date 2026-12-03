@@ -1,6 +1,6 @@
 # Yalla 5roga — System Design
 
-> **V2 implementation.** The backend uses V2 constraints and normalized records. Backend checks run on isolated PostgreSQL/PostGIS. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
+> **V2 implementation.** The backend uses V2 constraints and normalized records. The backend search and persistence evidence comes from isolated fixtures. See [Smart Meetup search](development/SMART_MEETUP_SEARCH.md) for the Flutter compatibility boundary. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
 
 ## V2 group ownership and invitation persistence
 
@@ -207,7 +207,7 @@ sequenceDiagram
 
   UI->>P: submit complete selection
   P->>API: { option_ids, round_number }
-  API->>UC: lock outing; assert eligible + open
+  API->>UC: lock outing, assert eligible + open
   UC->>DB: replace caller selections atomically
   UC-->>API: current-round votes, resolution null
   Note over VR,DB: At deadline, independently lock outing and freeze results
@@ -228,7 +228,7 @@ sequenceDiagram
 
   Owner->>API: request
   API->>BR: assert owner + tied leaders
-  BR->>DB: crypto random among leaders; set winner confirmed
+  BR->>DB: crypto random among leaders, set winner confirmed
   API-->>Owner: winning_option_id
   Note over Owner: Flutter animates server winner only
 ```
@@ -462,7 +462,7 @@ sequenceDiagram
   UI->>API: Reset secret + new password/confirmation
   API->>FA: Recheck UID phone
   API->>DB: Transaction: consume grant + conditional bcrypt update
-  API-->>UI: Updated; return to Login
+  API-->>UI: Updated, return to Login
 ```
 
 Phone/password login continues to verify the same Neon hash and issue a Firebase session under the same UID. Recovery does not create/merge identities or revoke established sessions. PostgreSQL owns grant concurrency, proof replay and shared limits. Secrets remain in memory on the client; database stores only digests. External Firebase SMS quotas and abuse protection remain necessary because a modified client can bypass app/preflight sending controls. See authentication docs and [verification report](audit/PASSWORD_RECOVERY_REPORT.md).
@@ -545,14 +545,14 @@ sequenceDiagram
   participant FCM
   participant Android
   API->>Neon: Business write + inbox + outbox (one transaction)
-  Worker->>Neon: Claim lease; validate current state
+  Worker->>Neon: Claim lease, validate current state
   Worker->>FCM: Android data event
   FCM->>Android: Stable event + navigation IDs
-  Android->>Android: Deduplicate; native message/actions
+  Android->>Android: Deduplicate, native message/actions
   Android->>API: Authenticated action + clientMessageId
   API->>Neon: Authorize and commit
   API-->>Android: Canonical acknowledgement
-  Android->>Android: Complete action; dismiss/update
+  Android->>Android: Complete action, dismiss/update
 ```
 
 
@@ -709,74 +709,36 @@ sequenceDiagram
   API-->>Flutter: Updated planning snapshot and routing status
 ```
 
-City and catalog preference changes begin a new discovery scope. Starting-location or transportation changes advance the input version and can refresh estimates for the same committed venues. The separate travel endpoint can refresh estimates for any current batch after authorization.
+A change to the roster, effective starting point, transportation, consent or shared preferences advances the input version and supersedes the current search. Continuing a search preserves its original options and appends new venues.
 
-### Read and hand off Smart Meetup results
-
-The incremental API uses the following reservation and publication sequence. The calculation API below continues to support the existing Flutter handoff.
+### Calculate and publish Smart Meetup results
 
 ```mermaid
 sequenceDiagram
   actor Requester
-  participant API
-  participant PostgreSQL
-  participant Matrix as TravelMatrixService
-  participant Roads as Dedicated Valhalla expansion worker
-  Requester->>API: Start or continue with key and cursor
-  API->>PostgreSQL: Authorize and reserve the batch under the meetup lock
-  API-->>Requester: Accepted with search and batch IDs
-  par Venue discovery
-    API->>PostgreSQL: Select unseen venues and extend the scan when sparse
-    API->>Matrix: Estimate journeys with current contextual consent
-    Matrix-->>API: Return measured estimates or unavailable statuses
-    API-->>Requester: Publish authorized Socket.IO stage hints
-    API->>PostgreSQL: Revalidate and append eligible venues even during a routing outage
-    Requester->>API: Recover search status and committed results
-    API-->>Requester: Durable state and caller-only estimates
-  and Optional map exploration
-    Requester->>API: Request the current batch's road replay
-    API->>PostgreSQL: Check requester, version and visualization consent
-    API->>Roads: Read expansion worker graph identity
-    API->>Roads: Send coarse origins with bounded costing requests
-    Roads-->>API: Return graph edges and predecessors
-    API-->>Requester: Return authorized display batches or empty data
+  participant API as Smart Meetup API
+  participant DB as Neon and PostGIS
+  participant Router as Private Valhalla
+  participant Socket as Shared Socket.IO
+  Requester->>API: Start or continue with idempotency key and cursor
+  API->>DB: Authorize and reserve requester batch
+  API-->>Requester: Return search and batch IDs
+  loop Increasing configured contours within deadline
+    API->>Router: Per-participant isochrone with authorized origin and costing
+    Router-->>API: Reachable polygons or typed failure
+    API->>DB: Normalize, intersect and query covered eligible points
+    DB-->>API: Shared geometry and unseen branch candidates
+    API->>Router: Batch origin-destination matrix by costing profile
+    Router-->>API: Measured time and distance or unavailable cells
+    API->>API: Require a valid route for every included participant and rank
+    API-->>Socket: Requester-only stage metadata
   end
+  API->>DB: Revalidate current inputs and publish calculation and ledger atomically
+  Requester->>API: Read current results and request permitted contour history
+  API-->>Requester: Ranked candidates, safe status and authorized map data
 ```
 
-```mermaid
-sequenceDiagram
-  actor Planner
-  participant Flutter
-  participant API
-  participant PostgreSQL
-  participant Routing as TravelMatrixService
-  Planner->>Flutter: View recommendations or refresh
-  Flutter->>API: Read latest result or request calculation
-  API->>PostgreSQL: Authorize and recompute input version
-  API->>PostgreSQL: Load attempt and active governorate selections
-  opt Initial calculation or next batch requested
-    API->>PostgreSQL: Sample eligible undiscovered places by governorate and seed
-    API->>Routing: Estimate authorized journeys to selected places
-    API->>PostgreSQL: Revalidate and commit batch, exclusion ledger and completion hint
-  end
-  API-->>Flutter: Status, up to ten venues and caller-only travel estimates
-  Planner->>Flutter: Select a recommendation action
-  Flutter->>API: Revalidate exact calculation and current result
-  API-->>Flutter: Current rankings or stale status
-  Flutter-->>Planner: Prefill venues in Create Outing
-  Planner->>Flutter: Confirm details and submit
-  Flutter->>API: POST outings with selection and create request key
-  alt Existing successful request key
-    API->>PostgreSQL: Load the creator's existing outing
-    API-->>Flutter: Existing outing response
-  else First successful create with a current result
-    API->>PostgreSQL: Commit outing, venue or vote options, and creator RSVP
-    API-->>Flutter: Existing outing response
-  else Result unavailable or stale
-    API-->>Flutter: Stale-result status
-    Flutter-->>Planner: Offer refresh and retain draft
-  end
-```
+The legacy calculation endpoint runs the same search and ranking. Outing creation still validates an exact calculation and the selected venue IDs in the outing transaction. The creator's request key safely replays a previous success. A stale result leaves the draft available for a fresh selection.
 
 ### Read personal travel estimates
 
@@ -802,8 +764,8 @@ sequenceDiagram
   participant App as Flutter
   participant API as Meetup API
   participant DB as PostgreSQL
-  App->>API: Read active governorates and catalog filter options
-  Creator->>App: Select one or more governorates and optional place filters
+  App->>API: Read active countries, governorates, areas and catalog filters
+  Creator->>App: Select optional governorates and place filters
   Creator->>App: Apply
   App->>API: Replace preferences or apply Reset
   API->>DB: Check access and validate active governorates and categories

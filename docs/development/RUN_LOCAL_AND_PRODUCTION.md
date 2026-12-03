@@ -1,24 +1,25 @@
-# Run locally and in production
+# Run Yalla 5roga locally
 
-Commands run from the repository root with Node.js 24+, pnpm and the project's Flutter SDK. See [environment configuration](ENVIRONMENT_CONFIGURATION.md).
+## Prepare an isolated environment
 
-Database V2 is deployed. The existing backend and client remain offline after legacy database retirement. Use disposable PostgreSQL/PostGIS when porting and testing the application. Use the [cutover plan](../database-v2/application-impact-report.md) for startup gates.
+1. From the root, install the locked backend dependencies with `pnpm --dir backend install --frozen-lockfile`. From `flutter/`, run `flutter pub get`.
+2. Provision an empty PostgreSQL database with PostGIS available and verify the database name, server, and role. Use a separate disposable loopback database for tests. Review [Database V2](../DATABASE_ARCHITECTURE.md) and its [seed and utility procedures](../../scripts/README.md).
+3. Copy [the example](../../.env.example) to `.env.device` if the file does not exist. Configure the isolated `DATABASE_URL`, the matching direct URL if needed, and development Firebase credentials. Set `API_BASE_URL` to `http://<workstation-lan-ip>:3000` for a physical phone or `http://10.0.2.2:3000` for a standard Android emulator. Use [the environment reference](ENVIRONMENT_CONFIGURATION.md) and [service setup](../SERVICE_SETUP_GUIDE.md).
+4. After confirming both connection URLs resolve to the disposable target, apply migrations from `backend/` using `pnpm exec prisma migrate deploy` with that database's URLs in the process environment. Review and apply [the V2 reference seed](../../database/03_seed_reference_data.sql) to the same disposable database where the workflow requires reference data. Use [the testing guide](TESTING.md) for test-only target and bootstrap requirements.
+5. From the root, run `pnpm dev:device`. Check `/health/live`, `/health/ready`, and development Swagger at `/api-docs`. Run `pnpm run:android:device <device-id>` in a second terminal. [Android setup](FLUTTER_ANDROID_SETUP.md)
 
-After the compatibility checks and environment setup, use:
+The optional [Valhalla sidecar](VALHALLA_ROUTING.md) is needed to exercise actual road-network calculations. Check the graph and provider status before testing recommendations.
 
-```powershell
-pnpm check:environments
-pnpm dev:device
-pnpm build:device
-pnpm build:production
-```
+## Troubleshooting
 
-Both APK commands use `--release --split-per-abi`, select their Android flavor, and send only allowlisted public values in a temporary `--dart-define-from-file` JSON. Both require the approved release signer in ignored `flutter/android/key.properties`. No release signer is currently configured. Production additionally requires a public HTTPS `API_BASE_URL`; its missing URL blocks the build before Flutter starts. Device alone permits HTTP in its Android flavor. Both retain the existing Firebase app and Android application ID.
+| Symptom | Check |
+| --- | --- |
+| API starts but readiness fails | Confirm the V2 migration history and dependency readiness. Inspect redacted server logs. |
+| Phone cannot reach API | Check the LAN address, host firewall, API listener and selected device flavor. A physical phone has its own loopback. |
+| Authentication fails | Match backend and native Firebase project registrations, enabled providers, and signer fingerprints. |
+| No routing results | Check participant readiness, consent, supported modes, graph coverage and configured provider. |
+| Environment check expects shared services | The root `check:environments` helper encodes the legacy shared-profile arrangement. For isolated setup, verify both profiles and service targets independently. |
 
-Outputs are `flutter/build/app/outputs/flutter-apk/app-<device|production>-<armeabi-v7a|arm64-v8a|x86_64>-release.apk`. Successful commands print the absolute paths. No APKs were built by this configuration task. The older `build:apk:device` and `build:apk:production` commands remain aliases.
+## Release
 
-Use a separate database and Firebase test configuration for development. Run database migrations as a separate release step. Enable production workers after the relevant V2 staging checks pass.
-
-For deployment, supply the final HTTPS `API_BASE_URL`, `CORS_ORIGINS`, ingress-specific `TRUST_PROXY`, existing R2 credentials and expected account/bucket settings. Then build the backend with `pnpm --dir backend build` and start using `pnpm start:production`. Use one long-lived process with TLS ingress and Socket.IO forwarding at `/socket.io`. Database deployment remains a separate authorized release operation. WhatsApp delivery requires valid Business sender configuration; existing share-link flows remain available.
-
-Use the [production runbook](PRODUCTION_DEPLOYMENT.md) for release verification.
+Use the [production deployment runbook](PRODUCTION_DEPLOYMENT.md) for migration, ingress and acceptance checks. Use the [Android release commands](FLUTTER_ANDROID_SETUP.md) for APKs.
