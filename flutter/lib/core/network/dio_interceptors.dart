@@ -19,8 +19,8 @@ class AuthInterceptor extends Interceptor {
   final IdTokenProvider? tokenProvider;
 
   bool _sessionMatches(RequestOptions options) {
-    final expected = options.extra[expectedUserIdKey];
-    return expected == null || currentUserId?.call() == expected;
+    return !options.extra.containsKey(expectedUserIdKey) ||
+        currentUserId?.call() == options.extra[expectedUserIdKey];
   }
 
   DioException _sessionChanged(RequestOptions options) => DioException(
@@ -61,6 +61,10 @@ class AuthInterceptor extends Interceptor {
       handler.next(options);
       return;
     }
+    final readUserId = currentUserId;
+    if (readUserId != null) {
+      options.extra.putIfAbsent(expectedUserIdKey, readUserId);
+    }
     if (!_sessionMatches(options)) {
       handler.reject(_sessionChanged(options), true);
       return;
@@ -98,9 +102,27 @@ class AuthInterceptor extends Interceptor {
   }
 
   @override
+  void onResponse(
+    Response<dynamic> response,
+    ResponseInterceptorHandler handler,
+  ) {
+    final options = response.requestOptions;
+    if (options.extra[publicReadKey] != true && !_sessionMatches(options)) {
+      handler.reject(_sessionChanged(options), true);
+      return;
+    }
+    handler.next(response);
+  }
+
+  @override
   void onError(DioException err, ErrorInterceptorHandler handler) async {
+    final options = err.requestOptions;
+    if (options.extra[publicReadKey] != true && !_sessionMatches(options)) {
+      handler.next(_sessionChanged(options));
+      return;
+    }
     final statusCode = err.response?.statusCode;
-    final alreadyRetried = err.requestOptions.extra[authRetriedKey] == true;
+    final alreadyRetried = options.extra[authRetriedKey] == true;
     final provider = tokenProvider;
     final dio = _dio;
     if (err.requestOptions.extra[publicReadKey] == true ||
@@ -112,27 +134,31 @@ class AuthInterceptor extends Interceptor {
         statusCode != 401 ||
         alreadyRetried ||
         provider == null ||
-        dio == null ||
-        !_sessionMatches(err.requestOptions)) {
+        dio == null) {
       handler.next(err);
       return;
     }
 
+    String? token;
     try {
-      final token = await _refresh(provider);
-      if (token == null ||
-          token.isEmpty ||
-          !_sessionMatches(err.requestOptions)) {
-        handler.next(err);
-        return;
-      }
-      final options = err.requestOptions;
-      options.extra[authRetriedKey] = true;
-      options.headers['Authorization'] = 'Bearer $token';
-      final response = await dio.fetch<dynamic>(options);
-      handler.resolve(response);
+      token = await _refresh(provider);
     } catch (_) {
+      // Refresh failure keeps the original API error for the same session.
+    }
+    if (!_sessionMatches(options)) {
+      handler.next(_sessionChanged(options));
+      return;
+    }
+    if (token == null || token.isEmpty) {
       handler.next(err);
+      return;
+    }
+    options.extra[authRetriedKey] = true;
+    options.headers['Authorization'] = 'Bearer $token';
+    try {
+      handler.resolve(await dio.fetch<dynamic>(options));
+    } on DioException catch (retryError) {
+      handler.next(retryError);
     }
   }
 }

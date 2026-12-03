@@ -14,21 +14,36 @@ class PlaceCatalogProvider extends ChangeNotifier {
     this.maxPlaces,
   }) {
     _changes = repository.catalogChanges.listen((_) {
+      places = places
+          .where((place) => place.id.startsWith('private:'))
+          .toList();
+      hasMore = false;
+      _nextOffset = 0;
+      _nextRatingCursor = null;
+      cancelPending();
       if (_paused) {
         _refreshPending = true;
+        notifyListeners();
         return;
       }
       loadDefinitions(force: true);
       if (_hasLoaded) {
-        if (loading) {
-          _refreshPending = true;
-        } else {
-          unawaited(load());
-        }
+        unawaited(load());
       }
     });
   }
   final DiscoverRepository repository;
+  bool get supportsGeography => repository is PlaceGeographyCatalog;
+
+  Future<CatalogGeography?> loadGeography({bool force = false}) async {
+    final source = repository;
+    if (source is! PlaceGeographyCatalog) return null;
+    final result = await (source as PlaceGeographyCatalog).getGeography(
+      forceRefresh: force,
+    );
+    return result.fold((_) => null, (geography) => geography);
+  }
+
   final bool searchAcrossBounds;
   final int? maxPlaces;
   final mapController = YallaMapController();

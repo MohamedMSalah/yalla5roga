@@ -126,6 +126,22 @@ void main() {
       expect(failure.statusCode, 409);
     });
 
+    test('localizes a 429 after mapping the real HTTP status', () {
+      final mapped = ExceptionMapper.appExceptionFromDio(
+        dio(type: DioExceptionType.badResponse, status: 429),
+      );
+      final failure = ExceptionMapper.toFailure(mapped);
+      expect(failure.statusCode, 429);
+      expect(
+        FailureMessageMapper.localize(failure, en),
+        en.recoveryRateLimited,
+      );
+      expect(
+        FailureMessageMapper.localize(failure, ar),
+        ar.recoveryRateLimited,
+      );
+    });
+
     test('FormatException becomes ParseFailure', () {
       final failure = ExceptionMapper.toFailure(
         const FormatException('bad json'),

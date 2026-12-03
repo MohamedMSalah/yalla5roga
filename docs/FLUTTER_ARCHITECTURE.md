@@ -2,7 +2,7 @@
 
 The Flutter client uses the versioned Express API for application data, Firebase for identity and messaging, and MapLibre for map rendering. Android and iOS have Firebase startup configuration. Web and desktop builds require additional Firebase platform wiring.
 
-Database V2 backend verification and the Flutter compatibility release have separate acceptance criteria. This guide describes the client in this checkout. The cutover report tracks outstanding DTO, geography, catalog-cache and chat replay work. [Database V2 cutover](database-v2/application-impact-report.md)
+Database V2 backend verification and the Flutter compatibility release have separate acceptance criteria. The cutover and client verification reports record the deployed migration, isolated test and native device evidence. [Database V2 cutover](database-v2/application-impact-report.md) · [Flutter verification](audit/FLUTTER_DATABASE_V2_VERIFICATION.md)
 
 ## Startup and architecture
 
@@ -41,7 +41,7 @@ Business rules and user-visible authorization belong in the [product scenarios](
 
 ## Networking, synchronization and media
 
-- `core/network/api_client.dart` wraps Dio. `ApiConstants` paths include `/api`; configure the base URL as an origin. The auth interceptor attaches the current Firebase ID token and bounds credential retry. Request diagnostics record metadata; credentials and private request bodies belong outside logs.
+- `core/network/api_client.dart` wraps Dio. `ApiConstants` paths include `/api`. Configure the base URL as an origin. The auth interceptor binds private requests to the originating Firebase account and retries one 401 with a refreshed ID token. The retry preserves its final API status. Request diagnostics record metadata and exclude credentials and private request bodies.
 - `core/cache/` provides short-lived repository caching and in-flight request deduplication. Outing list hydration targets voting items. Detail reads and mutations refresh their own outing.
 - `OfflineSnapshots` keeps allowlisted group, outing and place payloads in preferences under the account ID and API origin. It bounds retention and serves cache-only startup or transient failure paths. Authorization failures evict affected entries. `AppSyncProvider` uses resume, connectivity and the shared socket to schedule targeted REST reconciliation. Unavailable cursor recovery falls back to list and open-detail refresh.
 - Socket.IO carries authorized room events and invalidations. REST owns chat mutations and durable state. Visible routes manage their subscriptions. Logout and account switches clear session-local state and invalidate obsolete responses. `ChatSendQueue` persists chat sends with stable UUIDs and retries eligible failures. Votes, RSVP, GPS arrival and other privileged mutations require a live response.
@@ -57,18 +57,18 @@ Offline map packs and catalog persistence have separate lifecycles.
 | --- | --- |
 | `YallaMapOffline` | Explicit Android/iOS MapLibre region downloads use the chosen region, zoom range and style. Source limits are 2,500 tiles, 45 MiB per pack, six packs and four concurrent requests. Alternate sources and styles disable offline packs by default; enable them only where the provider permits downloads. Native packs provide a predictable offline basemap. |
 | `YallaOfflineImages` | Separate optional image storage for offline packs with its own capacity and eviction. |
-| `PlacesLocalStore` | SQLite stores bounded viewport results and coverage, Home recommendations, sync cursor, private places and last fixes. Public records are scoped by backend origin; private records require an account. Offline coverage and the installed basemap can differ. |
+| `PlacesLocalStore` | SQLite stores bounded viewport results and coverage, Home recommendations, generation/version/checkpoint, private places and last fixes. Public records are scoped by backend origin. Private records require an account. Offline coverage and the installed basemap can differ. |
 | `OfflineSnapshots` and `ChatSendQueue` | Session-scoped fallback payloads and pending chat operations. Connectivity restores reads and attempts authorized chat replay. |
 
-Online map movement can populate provider caches. Use the explicit region download before relying on offline tiles. Verify downloaded regions by cold-starting the app offline with a real device. The client must preserve device-only pins and native map packs when it adopts V2 catalog generation resets. [Device acceptance](development/TESTING.md#device-acceptance)
+Online map movement can populate provider caches. The client reconciles already cached catalog rows with bounded changes from the V2 head cursor. A generation change or feed reset discards server-derived coverage and snapshots. SQLite device-only pins and native map packs have independent lifecycles. Use an explicit region download and verify it by cold-starting offline on a real device. [Device acceptance](development/TESTING.md#device-acceptance)
 
 ## Smart Meetup client and compatibility
 
-Group Smart Meetup and Quick Meetup share preferences, a route-local search provider and the MapLibre selection flow. Accepted group members enter the group flow. The standalone planner enters their own and guest details. Both use explicit starting-location and transportation controls. The current Flutter preferences use the governorate compatibility list and require an active selection.
+Group Smart Meetup and Quick Meetup share preferences, a route-local search provider and the MapLibre selection flow. Accepted group members enter the group flow. The standalone planner enters their own and guest details. Both use explicit starting-location and transportation controls. Flutter reads the canonical country and governorate options, supports optional search area IDs, and defaults to Balanced with all governorates in the selected country.
 
 `MeetupSearchProvider` keeps the active batch and accumulated results. It reconciles valid Socket.IO hints with REST, polls while a search is running, issues idempotent start and continuation commands, and cancels by active batch. Result pins and venue selection stay available during a continuation. Before reusing a result for an outing or route, the client validates the exact calculation, venue and input version. The personal route overlay renders caller-authorized geometry only. Stale results trigger revalidation and can be refreshed without discarding the outing draft.
 
-The backend searches a shared reachable geometry across consented routing inputs. The current Flutter road overlay still decodes legacy `networks`; the backend returns an empty compatibility list. Rendering the authorized Polygon or MultiPolygon contours, consuming the new geography and error outcomes throughout the UI, and exercising the full device flow are outstanding. Administrative catalog filters and dynamically calculated reachability are separate. [Search pipeline and Flutter handoff](development/SMART_MEETUP_SEARCH.md#flutter-handoff)
+The backend searches a shared reachable geometry across consented routing inputs. Flutter prefers authorized road graph edges when the optional expansion engine is available and otherwise renders the authorized Polygon or MultiPolygon contours, including holes and disconnected parts. It clears superseded geometry and shows the latest authorized geometry when reduced motion is enabled. A separate personal route appears after a venue is selected. Search status, excluded participants and safe failure states come from the current batch. [Search pipeline and Flutter handoff](development/SMART_MEETUP_SEARCH.md#flutter-handoff)
 
 ## Development and verification
 

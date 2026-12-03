@@ -255,6 +255,67 @@ class L10n {
   String get meetupPreferences => _t('Meetup preferences', 'تفضيلات المقابلة');
   String get meetupSearchGovernorates =>
       _t('Search governorates', 'محافظات البحث');
+  String get meetupSearchCountry => _t('Country', 'الدولة');
+  String get meetupSearchAreas => _t('Areas', 'المناطق');
+  String get meetupFindArea => _t('Find an area', 'ابحث عن منطقة');
+  String get meetupAllAreas => _t('All areas', 'كل المناطق');
+  String meetupSelectedAreas(int count) =>
+      _t('Selected areas: $count', 'المناطق المختارة: ${n(count)}');
+  String get meetupAllGovernoratesHint => _t(
+    'Leave empty to search all governorates in this country.',
+    'سيب الاختيار فاضي عشان تبحث في كل محافظات الدولة.',
+  );
+  String get meetupGeographyUnavailable => _t(
+    'One of the selected locations is no longer available.',
+    'في مكان من الأماكن المختارة مبقاش متاح.',
+  );
+  String get meetupSearchStrategy => _t('Search strategy', 'طريقة البحث');
+  String get meetupValidatingParticipants =>
+      _t('Checking who can be included…', 'بنراجع مين ممكن يدخل في الحساب…');
+  String get meetupCalculatingReachability =>
+      _t('Calculating reachable areas…', 'بنحسب المناطق اللي ممكن نوصل لها…');
+  String get meetupFindingSharedRegion =>
+      _t('Finding common reachability…', 'بنحسب المنطقة اللي الكل ممكن يوصل لها…');
+  String get meetupExpandingReachability =>
+      _t('Expanding the reachable area…', 'بنوسّع المنطقة اللي ممكن نوصل لها…');
+  String get meetupRankingPlaces =>
+      _t('Ranking the places…', 'بنرتب الأماكن المرشحة…');
+  String get meetupNoSharedRegion => _t(
+    'No common reachable area was found.',
+    'مفيش منطقة مشتركة الكل ممكن يوصل لها.',
+  );
+  String get meetupUnsupportedRoutingMode => _t(
+    'Routing is unavailable for one of the selected transportation modes.',
+    'حساب المسارات مش متاح لإحدى وسائل المواصلات المختارة.',
+  );
+  String get meetupSearchRoutingInputsRequired => _t(
+    'Set a starting point and allow private routing to find places.',
+    'حدد نقطة بداية واسمح بحساب المسارات بشكل خاص عشان تلاقي أماكن.',
+  );
+  String get meetupSearchRoutingCoverageUnavailable => _t(
+    'Routing could not reach the current starting points or venues.',
+    'حساب المسارات مقدرش يوصل لنقاط البداية أو الأماكن الحالية.',
+  );
+  String get meetupSearchTooManyParticipants => _t(
+    'Too many participants have routing inputs for this search.',
+    'عدد المشاركين اللي عندهم بيانات لحساب المسار أكبر من الحد المسموح.',
+  );
+  String get meetupSearchMatrixIncomplete => _t(
+    'Some travel estimates were unavailable.',
+    'بعض تقديرات المشاوير مش متاحة.',
+  );
+  String get meetupSearchDeadline => _t(
+    'This search timed out. Try again.',
+    'وقت البحث خلص. جرّب تاني.',
+  );
+  String meetupExcludedRoutingParticipants(int count) => _t(
+    'Participants missing usable routing inputs: $count',
+    'المشاركون اللي بيانات المسار عندهم مش متاحة: ${n(count)}',
+  );
+  String get meetupReachableContoursUnavailable => _t(
+    'Reachable areas are unavailable on the map.',
+    'المناطق اللي ممكن نوصل لها مش معروضة على الخريطة.',
+  );
   String get meetupSelectGovernorate =>
       _t('Select at least one governorate.', 'اختار محافظة واحدة على الأقل.');
   String get meetupWaitForGovernorate => _t(
@@ -632,6 +693,9 @@ class L10n {
   );
 
   String get placeOverview => _t('Overview', 'نظرة عامة');
+  String placePhotoCredit(String attribution) =>
+      _t('Photo by $attribution', 'تصوير $attribution');
+  String get placePhotoSource => _t('Original photo', 'الصورة الأصلية');
   String get placeBranches => _t('Branches', 'الفروع');
   String get placeReviews => _t('Reviews', 'التقييمات');
   String get placeNotRatedYet => _t('Not Rated Yet', 'لا توجد تقييمات بعد');
@@ -791,6 +855,11 @@ class L10n {
 
   final Locale locale;
   String get mapFilters => _t('Map filters', 'فلاتر الخريطة');
+  String get catalogGeography => _t('Filter by area', 'تصفية حسب المنطقة');
+  String get catalogCountry => _t('Country', 'الدولة');
+  String get catalogGovernorate => _t('Governorate', 'المحافظة');
+  String get catalogArea => _t('Area', 'المنطقة');
+  String get catalogApplyGeography => _t('Apply', 'تطبيق');
   String get offlineMaps => _t('Offline maps', 'خرائط بدون إنترنت');
   String get offlineMapsHint =>
       _t('Download areas and places', 'نزّل مناطق وأماكن');
@@ -1042,8 +1111,7 @@ class L10n {
     'Recovery expired. Request a new code.',
     'انتهت صلاحية الاستعادة. اطلب رمزًا جديدًا.',
   );
-  String get recoveryRateLimited =>
-      _t('Too many attempts. Try again later.', 'محاولات كثيرة. حاول لاحقًا.');
+  String get recoveryRateLimited => errorRateLimited;
   String get recoveryPasswordLimit => _t(
     'Password must be at most 72 UTF-8 bytes. Try a shorter password.',
     'كلمة المرور يجب ألا تتجاوز ٧٢ بايت. جرّب كلمة مرور أقصر.',
@@ -1497,6 +1565,8 @@ class L10n {
     'انقطع الاتصال المباشر. جارٍ إعادة الاتصال…',
   );
   String get errorUnexpected => unexpectedError;
+  String get errorRateLimited =>
+      _t('Too many attempts. Try again later.', 'محاولات كثيرة. حاول لاحقًا.');
   String get dataLoadFailed => _t(
     'Couldn’t load this. Please try again.',
     'تعذّر التحميل. حاول مرة أخرى.',

@@ -56,9 +56,9 @@ For legacy signup identities, Settings OTP can return an optional `phoneVerifica
 
 ## Token handling (Flutter)
 
-- `AuthInterceptor` calls `firebaseAuth.idToken(forceRefresh:)` for each request.
+- `AuthInterceptor` binds private requests and responses to the current Firebase account. It deduplicates concurrent token reads and refreshes, retries one 401 and returns the retry's actual outcome.
 - Session restore via `AuthProvider.restoreSession()`.
-- Prefs may cache user display data; Bearer token comes from Firebase SDK, not a long-lived prefs API key.
+- Preferences cache the display profile. Firebase owns the native credential store and refresh session. Flutter supplies the current Firebase ID token to Dio without creating a parallel credential store.
 
 ## Authorization rules (resource)
 

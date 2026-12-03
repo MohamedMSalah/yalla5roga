@@ -31,9 +31,10 @@ test("replay restores a connected predecessor order, joins both road directions 
 test("only explicitly authorized caller and owner-entered visual origins produce coarse engine inputs", () => {
   const guest = { ...participant, id: "guest" };
   const unauthorized = { ...participant, id: "private", routingAuthorized: false };
-  const people = [participant, guest, unauthorized];
+  const invalid = { ...participant, id: "invalid", origin: { latitude: 91, longitude: 31 } };
+  const people = [participant, unauthorized, invalid, guest];
   assert.deepEqual(visualizationOrigins(people, "caller", false), [{ slot: 0, point, profile: participant.profile }]);
-  assert.deepEqual(visualizationOrigins(people, "caller", true).map(row => row.slot), [0, 1]);
+  assert.deepEqual(visualizationOrigins(people, "caller", true).map(row => row.slot), [0, 3]);
   assert.deepEqual(visualizationOrigins(people, "observer", false), []);
 });
 

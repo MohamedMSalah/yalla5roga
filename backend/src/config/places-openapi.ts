@@ -84,6 +84,10 @@ export function extendPlacesOpenApi(spec: any) {
   Object.assign(schemas.PlaceImage.properties, {
     publication_status: { type: "string", enum: ["draft","published","archived"] },
     identity_status: { type: "string", enum: ["pending","verified","rejected"] },
+    credit: { type: "object", nullable: true, required: ["provider", "source_url", "license", "license_url", "attribution"], properties: {
+      provider: { type: "string" }, source_url: { type: "string", format: "uri" }, license: { type: "string", nullable: true },
+      license_url: { type: "string", format: "uri", nullable: true }, attribution: { type: "string", nullable: true },
+    } },
   });
   for (const name of ["CreatePlaceRequest","UpdatePlaceRequest"]) {
     Object.assign(schemas[name].properties, { area_id: geography.area_id, cover_image_rights: rights });
@@ -208,6 +212,9 @@ export function extendPlacesOpenApi(spec: any) {
         description: "Comma-separated category IDs",
       },
       vibes: { type: "string", description: "Comma-separated vibe IDs" },
+      country_id: { type: "string", format: "uuid", description: "Active country from /api/places/geography." },
+      governorate_id: { type: "string", format: "uuid", description: "Verified governorate from /api/places/geography." },
+      area_id: { type: "string", format: "uuid", description: "Verified area from /api/places/geography. Supplied geography IDs intersect the other filters." },
       vibe: { type: "string", enum: ["food", "activity", "outdoor", "movie"] },
       status: { ...status, default: "active" },
       lat: { type: "number", minimum: -90, maximum: 90 },
@@ -309,15 +316,32 @@ export function extendPlacesOpenApi(spec: any) {
         { type: "array", items: ref("CatalogDefinition") },
       ),
     };
+  const geographyItem = (parent?: string) => ({
+    type: "object",
+    required: ["id", "name_en", "name_ar", ...(parent ? [parent] : [])],
+    properties: {
+      id: { type: "string", format: "uuid" },
+      name_en: { type: "string" }, name_ar: { type: "string" },
+      ...(parent ? { [parent]: { type: "string", format: "uuid" } } : {}),
+    },
+  });
+  spec.paths["/api/places/geography"] = { get: op("listPlaceGeography", "List the active catalog geography hierarchy", {
+    type: "object", required: ["countries", "governorates", "areas"], properties: {
+      countries: { type: "array", items: geographyItem() },
+      governorates: { type: "array", items: geographyItem("country_id") },
+      areas: { type: "array", items: geographyItem("governorate_id") },
+    },
+  }) };
   spec.paths["/api/places/licenses"] = { get: op("getPlacesLicenses", "Catalog source attribution, upstream notices and complete license text", { type: "object" }) };
   spec.paths["/api/places/version"] = {
     get: op(
       "getPlacesVersion",
       "Catalog revision for reconnect/resume invalidation",
-      { type: "object", required: ["version", "generation", "revision"], properties: {
+      { type: "object", required: ["version", "generation", "revision", "cursor"], properties: {
         version: { type: "string", description: "Opaque catalog version for existing clients." },
         generation: { type: "string", format: "uuid" },
         revision: { type: "string", pattern: "^[0-9]+$", description: "Committed V2 revision as a decimal string." },
+        cursor: { type: "string", description: "Opaque checkpoint for clients that cache only a subset of the catalog. Submit it to the changes endpoint to read later revisions." },
       } },
     ),
   };
@@ -369,7 +393,7 @@ export function extendPlacesOpenApi(spec: any) {
               properties: {
                 dryRun: { type: "boolean" },
                 source: { type: "string", enum: ["overture", "osm"], default: "overture" },
-                city: { type: "string", enum: ["cairo", "giza"] },
+                city: { type: "string", enum: ["cairo", "giza", "alexandria"] },
                 limit: {
                   type: "integer",
                   minimum: 1,

@@ -4,7 +4,7 @@ import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
 
 import '../../domain/entities/meetup_discovery.dart';
-import '../../domain/entities/meetup_road_network.dart';
+import '../../domain/entities/meetup_reachability.dart';
 import '../../domain/entities/meetup_preferences.dart';
 import '../../domain/repositories/meetup_discovery_repository.dart';
 import '../../domain/entities/meetup_results.dart';
@@ -33,19 +33,21 @@ class SmartMeetupRepositoryImpl
   ) => _request(() => _remote.searchResults(account, sessionId, searchId));
 
   @override
-  Future<Either<Failure, List<MeetupRoadNetwork>>> roadExpansion(
+  Future<Either<Failure, MeetupExpansion>> searchExpansion(
     String account,
     String sessionId,
     String searchId,
     String batchId, {
     required Future<void> cancelled,
+    bool includeNetworks = false,
   }) => _request(
-    () => _remote.roadExpansion(
+    () => _remote.searchExpansion(
       account,
       sessionId,
       searchId,
       batchId,
       cancelled: cancelled,
+      includeNetworks: includeNetworks,
     ),
   );
 

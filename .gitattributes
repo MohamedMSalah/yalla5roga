@@ -2,3 +2,4 @@
 backend/prisma/migrations/20261114000000_special_event_occasions/migration.sql -text whitespace=cr-at-eol
 backend/prisma/migrations/20261114010000_voting_deadline_durations/migration.sql -text whitespace=cr-at-eol
 backend/prisma/migrations/20261202000000_database_v2_initial/migration.sql -text whitespace=cr-at-eol
+backend/prisma/migrations/20261203010000_catalog_outdoor_and_learning_categories/migration.sql -text whitespace=cr-at-eol

@@ -51,6 +51,7 @@ abstract final class FailureMessageMapper {
         ErrorCodes.forbidden => l10n.errorForbidden,
         ErrorCodes.notFound => l10n.errorNotFound,
         ErrorCodes.conflict => l10n.errorConflict,
+        ErrorCodes.rateLimited => l10n.errorRateLimited,
         ErrorCodes.validation => l10n.errorValidation,
         ErrorCodes.server => l10n.errorServer,
         ErrorCodes.parse => l10n.errorUnexpected,
@@ -66,6 +67,7 @@ abstract final class FailureMessageMapper {
       if (status == 403) return l10n.errorForbidden;
       if (status == 404) return l10n.errorNotFound;
       if (status == 409) return l10n.errorConflict;
+      if (status == 429) return l10n.errorRateLimited;
       if (status == 400 || status == 422) return l10n.errorValidation;
       if (status >= 500) return l10n.errorServer;
     }

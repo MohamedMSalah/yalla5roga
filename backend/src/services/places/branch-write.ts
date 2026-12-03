@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { resolveBrand } from "./brand-resolution.js";
 import { duplicateMatch, normalizedName } from "./import-normalization.js";
 import { ConflictError, ValidationError } from "../../utils/errors.js";
@@ -6,8 +6,32 @@ import type { CreatePlaceInput } from "../../types/places/place.types.js";
 
 export async function locatePlaceArea(tx: Prisma.TransactionClient, input: {
   latitude: number; longitude: number; areaId?: string; areaName?: string; governorateId?: string;
+  requireBoundary?: boolean; lock?: boolean;
 }) {
   const { latitude, longitude, areaId, areaName, governorateId } = input;
+  const lock = input.lock === false ? Prisma.empty : Prisma.sql`FOR SHARE OF a,g,c`;
+  if (input.requireBoundary) {
+    const [verified] = await tx.$queryRaw<Array<{ id: string; country_id: string; timezone: string | null }>>`
+      WITH p AS (SELECT ST_SetSRID(ST_MakePoint(${longitude}::float8,${latitude}::float8),4326) AS point)
+      SELECT a.id,c.id AS country_id,coalesce(g.timezone,c.default_timezone) AS timezone
+      FROM areas a JOIN governorates g ON g.id=a.governorate_id JOIN countries c ON c.id=g.country_id CROSS JOIN p
+      WHERE c.is_active AND g.status='verified' AND a.status='verified'
+        AND g.id=${governorateId ?? null}::uuid
+        AND a.boundary && p.point AND ST_Covers(a.boundary,p.point)
+        AND g.boundary && p.point AND ST_Covers(g.boundary,p.point)
+        AND (c.boundary IS NULL OR ST_Covers(c.boundary,p.point))
+        AND NOT EXISTS (
+          SELECT 1 FROM governorates peer WHERE peer.country_id=g.country_id AND peer.id<>g.id
+            AND peer.status='verified' AND peer.boundary && p.point AND ST_Covers(peer.boundary,p.point)
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM areas peer WHERE peer.governorate_id=g.id AND peer.id<>a.id
+            AND peer.status='verified' AND peer.boundary && p.point AND ST_Covers(peer.boundary,p.point)
+            AND NOT (ST_Covers(peer.boundary,a.boundary) AND NOT ST_Equals(peer.boundary,a.boundary))
+        )
+      ${lock}`;
+    return verified ?? null;
+  }
   const name = areaName ? normalizedName(areaName) : null;
   const [area] = await tx.$queryRaw<Array<{ id: string; country_id: string; timezone: string | null }>>`
     WITH p AS (SELECT ST_SetSRID(ST_MakePoint(${longitude}::float8,${latitude}::float8),4326) AS point)
@@ -22,7 +46,7 @@ export async function locatePlaceArea(tx: Prisma.TransactionClient, input: {
       AND (a.boundary IS NOT NULL OR ${areaId ?? null}::uuid IS NOT NULL OR a.normalized_name=${name} OR
         EXISTS (SELECT FROM area_aliases x WHERE x.area_id=a.id AND x.normalized_name=${name}))
     ORDER BY coalesce(a.normalized_name=${name},false) DESC,ST_Area(a.boundary) ASC NULLS LAST,a.id
-    LIMIT 1 FOR SHARE OF a,g,c`;
+    LIMIT 1 ${lock}`;
   return area ?? null;
 }
 

@@ -67,12 +67,12 @@ void main() {
       of: find.text('View recommendations'),
       matching: find.byWidgetPredicate((widget) => widget is FilledButton),
     );
-    expect(tester.widget<FilledButton>(search).onPressed, isNull);
+    expect(tester.widget<FilledButton>(search).onPressed, isNotNull);
     await tap(open);
-    expect(tester.widget<FilledButton>(apply).onPressed, isNull);
+    expect(tester.widget<FilledButton>(apply).onPressed, isNotNull);
     await tap(giza);
     await tap(giza);
-    expect(tester.widget<FilledButton>(apply).onPressed, isNull);
+    expect(tester.widget<FilledButton>(apply).onPressed, isNotNull);
     await tap(affordable);
     await tap(close);
     expect(repository.writes, 0);
@@ -88,7 +88,7 @@ void main() {
     await tap(find.widgetWithText(ChoiceChip, '4.5+'));
     expect(find.text('Travel fairness'), findsNothing);
     expect(find.text('Maximum travel time'), findsNothing);
-    expect(find.text('Shortest Distance'), findsNothing);
+    await tap(find.widgetWithText(ChoiceChip, 'Shortest Distance'));
     for (final label in ['Top Rated', 'Budget Friendly']) {
       await tap(find.widgetWithText(FilterChip, label));
     }
@@ -100,7 +100,12 @@ void main() {
       BudgetLevel.moderate,
     });
     expect(repository.current.minimumRating, 4.5);
-    expect(repository.current.cityIds, {'EG-C', 'EG-GZ'});
+    expect(repository.current.countryId, 'egypt');
+    expect(repository.current.governorateIds, {'cairo', 'giza'});
+    expect(
+      repository.current.optimization,
+      MeetupOptimization.shortestDistance,
+    );
     expect(tester.widget<FilledButton>(search).onPressed, isNotNull);
     expect(
       repository.current.additionalPriorities,
@@ -118,7 +123,8 @@ void main() {
     await tap(reset);
     await tap(apply);
     expect(repository.writes, 2);
-    expect(repository.current.cityIds, {'EG-C', 'EG-GZ'});
+    expect(repository.current.governorateIds, {'cairo', 'giza'});
+    expect(repository.current.optimization, MeetupOptimization.balanced);
     expect(find.widgetWithText(Chip, 'Museums'), findsNothing);
   });
 
@@ -222,9 +228,21 @@ class _MeetupFixture implements SmartMeetupRepository {
   ) async => const Right(
     MeetupFilterOptions(
       categories: [MeetupCategoryOption('museums', 'Museums', 'متاحف')],
-      cities: [
-        MeetupCityOption('EG-C', 'Cairo Governorate', 'محافظة القاهرة'),
-        MeetupCityOption('EG-GZ', 'Giza Governorate', 'محافظة الجيزة'),
+      defaultCountryId: 'egypt',
+      countries: [MeetupCountryOption('egypt', 'Egypt', 'مصر')],
+      governorates: [
+        MeetupGovernorateOption(
+          'cairo',
+          'Cairo Governorate',
+          'محافظة القاهرة',
+          countryId: 'egypt',
+        ),
+        MeetupGovernorateOption(
+          'giza',
+          'Giza Governorate',
+          'محافظة الجيزة',
+          countryId: 'egypt',
+        ),
       ],
     ),
   );

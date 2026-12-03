@@ -11,7 +11,11 @@ import 'package:yalla_5roga/features/outings/domain/entities/outing_enums.dart';
 import 'package:yalla_5roga/features/place_reviews/data/models/place_rating_statistics_model.dart';
 import 'package:yalla_5roga/features/place_reviews/domain/entities/place_rating_statistics.dart';
 
-typedef CatalogSyncState = ({String? cursor, DateTime? syncedAt});
+typedef CatalogSyncState = ({
+  String? generation,
+  String? version,
+  String? cursor,
+});
 
 /// Public data is scoped by backend origin. Private data also requires an owner.
 class PlacesLocalStore {
@@ -131,15 +135,20 @@ class PlacesLocalStore {
       final directory = await getDatabasesPath();
       return await openDatabase(
         '$directory/places-v1-$_name.db',
-        version: 2,
+        version: 3,
         onUpgrade: (db, old, _) async {
           if (old < 2) await _upgrade(db);
+          if (old < 3) {
+            await _upgradeCheckpoint(db);
+            await _addGeographyColumns(db);
+          }
         },
         onCreate: (db, _) async {
           await db.execute('''
             CREATE TABLE catalog (
               kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT,
               lat REAL, lng REAL, category TEXT, vibes TEXT, legacy_vibe TEXT,
+              country_id TEXT, governorate_id TEXT, area_id TEXT,
               brand TEXT, featured INTEGER, terms TEXT, updated TEXT, detailed INTEGER NOT NULL DEFAULT 0,
               PRIMARY KEY (kind, id)
             )
@@ -154,7 +163,7 @@ class PlacesLocalStore {
             "CREATE INDEX catalog_latest ON catalog(updated DESC,id) WHERE kind='place' AND data IS NOT NULL",
           );
           await db.execute(
-            'CREATE TABLE checkpoint (id INTEGER PRIMARY KEY, cursor TEXT NOT NULL, synced_at INTEGER)',
+            'CREATE TABLE checkpoint (id INTEGER PRIMARY KEY, cursor TEXT NOT NULL, synced_at INTEGER, generation TEXT, version TEXT)',
           );
           await _upgrade(db);
         },
@@ -169,6 +178,20 @@ class PlacesLocalStore {
     await db.execute(
       'CREATE TABLE coverage (region TEXT PRIMARY KEY, synced INTEGER NOT NULL)',
     );
+  }
+
+  static Future<void> _upgradeCheckpoint(Database db) async {
+    await db.execute(
+      'CREATE TABLE IF NOT EXISTS checkpoint (id INTEGER PRIMARY KEY, cursor TEXT NOT NULL, synced_at INTEGER)',
+    );
+    await db.execute('ALTER TABLE checkpoint ADD COLUMN generation TEXT');
+    await db.execute('ALTER TABLE checkpoint ADD COLUMN version TEXT');
+  }
+
+  static Future<void> _addGeographyColumns(Database db) async {
+    for (final name in ['country_id', 'governorate_id', 'area_id']) {
+      await db.execute('ALTER TABLE catalog ADD COLUMN $name TEXT');
+    }
   }
 
   Future<Database>? _privateOpening;
@@ -467,40 +490,62 @@ class PlacesLocalStore {
     if (db == null) return null;
     final rows = await db.query('checkpoint');
     final row = rows.firstOrNull;
-    final syncedAt = row?['synced_at'] as int?;
+    if (row == null) return null;
+    final cursor = row['cursor'] as String?;
     return (
-      cursor: row?['cursor'] as String?,
-      syncedAt: syncedAt == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(syncedAt),
+      cursor: cursor == '' ? null : cursor,
+      generation: row['generation'] as String?,
+      version: row['version'] as String?,
     );
   }
 
-  Future<void> apply(
-    List<Map<String, dynamic>> changes,
-    String cursor, {
-    required DateTime? syncedAt,
+  Future<void> reconcile(
+    CatalogSyncState state, {
+    List<Map<String, dynamic>> changes = const [],
+    required bool reset,
   }) async {
     final db = await open();
     if (db == null) return;
     final rows = await compute(_encodeChanges, changes);
     await db.transaction((tx) async {
       final batch = tx.batch();
-      for (final row in rows) {
-        batch.insert(
-          'catalog',
-          row,
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+      batch.delete('coverage');
+      if (reset) {
+        batch.delete('catalog');
+      } else {
+        batch.delete('catalog', where: "kind = 'recommendations'");
+        for (final row in rows) {
+          const where = 'kind = ? AND id = ?';
+          final args = [row['kind'], row['id']];
+          if (row['data'] == null) {
+            batch.delete('catalog', where: where, whereArgs: args);
+          } else {
+            batch.update('catalog', row, where: where, whereArgs: args);
+          }
+        }
       }
       batch.insert('checkpoint', {
         'id': 1,
-        'cursor': cursor,
-        'synced_at': syncedAt?.millisecondsSinceEpoch,
+        'cursor': state.cursor ?? '',
+        'generation': state.generation,
+        'version': state.version,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
       await batch.commit(noResult: true);
     });
-    _checkpoint = Future.value((cursor: cursor, syncedAt: syncedAt));
+    _checkpoint = Future.value(state);
+  }
+
+  Future<void> removePlace(String id) async {
+    final db = await open();
+    await db?.transaction((tx) async {
+      await tx.delete(
+        'catalog',
+        where: "kind='place' AND id=?",
+        whereArgs: [id],
+      );
+      await tx.delete('catalog', where: "kind='recommendations'");
+      await tx.delete('coverage');
+    });
   }
 
   Future<void> seed(
@@ -513,8 +558,7 @@ class PlacesLocalStore {
     if (db == null) return;
     final rows = await compute(_encodeChanges, [
       for (final row in records)
-        if (kind != 'place' ||
-            row['is_active'] != false && row['status'] == 'active')
+        if (kind != 'place' || _publicActive(row))
           {'kind': kind, 'id': row['id'], 'record': row},
     ]);
     final batch = db.batch();
@@ -524,7 +568,7 @@ class PlacesLocalStore {
         batch.update(
           'catalog',
           row,
-          where: 'kind = ? AND id = ? AND (detailed = 0 OR viewport_sync IS NOT NULL) AND data IS NOT NULL',
+          where: 'kind = ? AND id = ?',
           whereArgs: [kind, row['id']],
         );
       }
@@ -607,6 +651,13 @@ class PlacesLocalStore {
       ]);
     }
     if (filters.brandId case final id?) where('p.brand = ?', [id]);
+    if (filters.geography.countryId case final id?) {
+      where('p.country_id = ?', [id]);
+    }
+    if (filters.geography.governorateId case final id?) {
+      where('p.governorate_id = ?', [id]);
+    }
+    if (filters.geography.areaId case final id?) where('p.area_id = ?', [id]);
     if (filters.categories.isNotEmpty) {
       final placeholders = List.filled(
         filters.categories.length,
@@ -679,8 +730,20 @@ class PlacesLocalStore {
 List<Map<String, Object?>> _encodeChanges(List<Map<String, dynamic>> changes) =>
     [for (final change in changes) _encodeChange(change)];
 
+bool _publicActive(Map row) =>
+    (row['status'] == null || row['status'] == 'active') &&
+    row['is_active'] != false &&
+    (row['publication_status'] == null ||
+        row['publication_status'] == 'published') &&
+    (row['eligibility_status'] == null ||
+        row['eligibility_status'] == 'eligible');
+
 Map<String, Object?> _encodeChange(Map<String, dynamic> change) {
-  final row = change['record'] as Map?;
+  final record = change['record'] as Map?;
+  final row =
+      record != null && (change['kind'] != 'place' || _publicActive(record))
+      ? record
+      : null;
   final vibes = (row?['vibes'] as List? ?? const []).join('|');
   return {
     'kind': change['kind'] as String,
@@ -692,6 +755,9 @@ Map<String, Object?> _encodeChange(Map<String, dynamic> change) {
       'lng': row['longitude'] as num?,
       'brand': row['brand_id'] as String?,
       'category': row['category_id'] as String?,
+      'country_id': row['country_id'] as String?,
+      'governorate_id': row['governorate_id'] as String?,
+      'area_id': row['area_id'] as String?,
       'legacy_vibe': row['vibe'] as String?,
       'vibes': '|$vibes|',
       'featured': row['featured'] == true ? 1 : 0,

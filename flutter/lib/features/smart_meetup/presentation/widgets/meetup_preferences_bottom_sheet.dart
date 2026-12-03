@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
@@ -6,16 +7,25 @@ import '../../domain/entities/meetup_preferences.dart';
 import '../providers/meetup_preferences_provider.dart';
 import 'meetup_preference_chips.dart';
 
+typedef MeetupFilterDraft = ({
+  MeetupPreferences preferences,
+  Set<String> areaIds,
+});
+
 class MeetupPreferencesBottomSheet extends StatefulWidget {
   const MeetupPreferencesBottomSheet({
     super.key,
     required this.initial,
     required this.options,
+    this.initialAreaIds,
+    this.canEditPreferences = true,
     this.onSave,
   });
 
   final MeetupPreferences initial;
   final MeetupPreferencesProvider options;
+  final Set<String>? initialAreaIds;
+  final bool canEditPreferences;
   final Future<String?> Function(MeetupPreferences)? onSave;
 
   @override
@@ -26,16 +36,30 @@ class MeetupPreferencesBottomSheet extends StatefulWidget {
 class _MeetupPreferencesBottomSheetState
     extends State<MeetupPreferencesBottomSheet> {
   late MeetupPreferences _draft = widget.initial;
+  late Set<String> _areas = widget.initialAreaIds ?? const {};
+  String _areaQuery = '';
   bool _saving = false;
   String? _error;
 
   void _edit(MeetupPreferences preferences) => setState(() {
     _draft = preferences;
+    if (widget.options.options case final options?) {
+      _areas = _areas.intersection(
+        options.areasFor(preferences).map((option) => option.id).toSet(),
+      );
+    }
     _error = null;
   });
 
   void _resetDraft() => setState(() {
-    _draft = MeetupPreferences(cityIds: _draft.cityIds);
+    if (widget.canEditPreferences) {
+      _draft = MeetupPreferences(
+        countryId: _draft.countryId,
+        governorateIds: _draft.governorateIds,
+        cityIds: _draft.cityIds,
+      );
+    }
+    _areas = const {};
     _error = null;
   });
 
@@ -50,10 +74,10 @@ class _MeetupPreferencesBottomSheetState
   }
 
   Future<void> _apply() async {
-    if (!widget.options.canSearch(_draft.cityIds)) return;
+    if (!widget.options.supports(_draft)) return;
     final save = widget.onSave;
     if (save == null) {
-      Navigator.of(context).pop(_draft);
+      Navigator.of(context).pop((preferences: _draft, areaIds: _areas));
       return;
     }
     setState(() {
@@ -100,21 +124,6 @@ class _MeetupPreferencesBottomSheetState
             ),
           ],
         ),
-        _section(l10n.meetupSearchGovernorates, [
-          for (final city in options.cities)
-            FilterChip(
-              label: Text(city.label(l10n.locale.languageCode)),
-              selected: _draft.cityIds.contains(city.id),
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-              onSelected: _saving
-                  ? null
-                  : (selected) => _edit(
-                      _draft.copyWith(
-                        cityIds: _toggle(_draft.cityIds, city.id, selected),
-                      ),
-                    ),
-            ),
-        ], hint: l10n.meetupSelectGovernorate),
         if (options.loading && options.options == null)
           const LinearProgressIndicator(),
         if (options.failure != null)
@@ -125,53 +134,72 @@ class _MeetupPreferencesBottomSheetState
             icon: const Icon(Icons.refresh),
             label: Text(l10n.retry),
           ),
-        _categories(),
-        _section(l10n.meetupBudget, [
-          for (final level in MeetupPreferences.selectableBudgets)
-            BudgetLevelChip(
-              level: level,
-              selected: _draft.budgetLevels.contains(level),
-              onSelected: _saving
-                  ? null
-                  : (selected) => _edit(
-                      _draft.copyWith(
-                        budgetLevels: _toggle(
-                          _draft.budgetLevels,
-                          level,
-                          selected,
+        if (options.options case final available?) ...[
+          if (widget.canEditPreferences) ..._geography(l10n, available),
+          if (widget.initialAreaIds != null && available.areas.isNotEmpty)
+            _areaFilters(l10n, available),
+          if (widget.canEditPreferences)
+            _section(l10n.meetupSearchStrategy, [
+              for (final optimization in available.optimizations)
+                ChoiceChip(
+                  label: Text(optimizationLabel(l10n, optimization)),
+                  selected: _draft.optimization == optimization,
+                  onSelected: _saving
+                      ? null
+                      : (_) =>
+                            _edit(_draft.copyWith(optimization: optimization)),
+                ),
+            ]),
+        ],
+        if (widget.canEditPreferences) ...[
+          _categories(),
+          _section(l10n.meetupBudget, [
+            for (final level in MeetupPreferences.selectableBudgets)
+              BudgetLevelChip(
+                level: level,
+                selected: _draft.budgetLevels.contains(level),
+                onSelected: _saving
+                    ? null
+                    : (selected) => _edit(
+                        _draft.copyWith(
+                          budgetLevels: _toggle(
+                            _draft.budgetLevels,
+                            level,
+                            selected,
+                          ),
                         ),
                       ),
-                    ),
-            ),
-        ], hint: l10n.meetupRelativeBudget),
-        _section(l10n.meetupPlaceRating, [
-          for (final rating in MeetupPreferences.minimumRatings)
-            MinimumRatingChip(
-              rating: rating,
-              selected: _draft.minimumRating == rating,
-              onSelected: _saving
-                  ? null
-                  : () => _edit(_draft.copyWith(minimumRating: rating)),
-            ),
-        ]),
-        _section(l10n.meetupAdditionalPriorities, [
-          for (final priority in OptimizationPriority.values)
-            OptimizationPriorityChip(
-              priority: priority,
-              selected: _draft.additionalPriorities.contains(priority),
-              onSelected: _saving
-                  ? null
-                  : (selected) => _edit(
-                      _draft.copyWith(
-                        additionalPriorities: _toggle(
-                          _draft.additionalPriorities,
-                          priority,
-                          selected,
+              ),
+          ], hint: l10n.meetupRelativeBudget),
+          _section(l10n.meetupPlaceRating, [
+            for (final rating in MeetupPreferences.minimumRatings)
+              MinimumRatingChip(
+                rating: rating,
+                selected: _draft.minimumRating == rating,
+                onSelected: _saving
+                    ? null
+                    : () => _edit(_draft.copyWith(minimumRating: rating)),
+              ),
+          ]),
+          _section(l10n.meetupAdditionalPriorities, [
+            for (final priority in OptimizationPriority.values)
+              OptimizationPriorityChip(
+                priority: priority,
+                selected: _draft.additionalPriorities.contains(priority),
+                onSelected: _saving
+                    ? null
+                    : (selected) => _edit(
+                        _draft.copyWith(
+                          additionalPriorities: _toggle(
+                            _draft.additionalPriorities,
+                            priority,
+                            selected,
+                          ),
                         ),
                       ),
-                    ),
-            ),
-        ]),
+              ),
+          ]),
+        ],
         if (_error case final error?)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -191,9 +219,7 @@ class _MeetupPreferencesBottomSheetState
               child: Text(l10n.meetupResetPreferences),
             ),
             FilledButton(
-              onPressed: _saving || !options.canSearch(_draft.cityIds)
-                  ? null
-                  : _apply,
+              onPressed: _saving || !options.supports(_draft) ? null : _apply,
               child: _saving
                   ? const SizedBox.square(
                       dimension: AppSizes.icon,
@@ -201,6 +227,121 @@ class _MeetupPreferencesBottomSheetState
                     )
                   : Text(l10n.meetupApplyPreferences),
             ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _geography(L10n l10n, MeetupFilterOptions options) {
+    final language = l10n.locale.languageCode;
+    final country = options.countryFor(_draft);
+    final governorates = options.governoratesFor(_draft).toList();
+    final selected = {
+      for (final region in governorates)
+        if (options.isSelected(region, _draft)) region.id,
+    };
+    return [
+      if (options.countries.isNotEmpty)
+        _section(l10n.meetupSearchCountry, [
+          for (final option in options.countries)
+            ChoiceChip(
+              label: Text(option.label(language)),
+              selected: option.id == country,
+              onSelected: _saving || option.id == country
+                  ? null
+                  : (_) => _edit(
+                      _draft.copyWith(
+                        countryId: option.id,
+                        governorateIds: const {},
+                        cityIds: const {},
+                      ),
+                    ),
+            ),
+        ]),
+      _section(l10n.meetupSearchGovernorates, [
+        for (final region in governorates)
+          FilterChip(
+            label: Text(region.label(language)),
+            selected: selected.contains(region.id),
+            onSelected: _saving
+                ? null
+                : (active) => _edit(
+                    _draft.copyWith(
+                      countryId: country,
+                      governorateIds: _toggle(selected, region.id, active),
+                      cityIds: const {},
+                    ),
+                  ),
+          ),
+        if (options.governorates.isEmpty)
+          for (final region in options.cities)
+            FilterChip(
+              label: Text(region.label(language)),
+              selected: _draft.cityIds.contains(region.id),
+              onSelected: _saving
+                  ? null
+                  : (active) => _edit(
+                      _draft.copyWith(
+                        cityIds: _toggle(_draft.cityIds, region.id, active),
+                      ),
+                    ),
+            ),
+      ], hint: l10n.meetupAllGovernoratesHint),
+    ];
+  }
+
+  Widget _areaFilters(L10n l10n, MeetupFilterOptions options) {
+    final language = l10n.locale.languageCode;
+    final governorates = {
+      for (final region in options.governoratesFor(_draft))
+        region.id: region.label(language),
+    };
+    final areaOptions = options.areasFor(_draft);
+    final matches = areaOptions.where(
+      (area) =>
+          area.nameEn.toLowerCase().contains(_areaQuery) ||
+          area.nameAr.contains(_areaQuery) ||
+          (governorates[area.governorateId]?.toLowerCase().contains(
+                _areaQuery,
+              ) ??
+              false),
+    );
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      title: Text(l10n.meetupSearchAreas, style: context.texts.titleMedium),
+      subtitle: Text(
+        _areas.isEmpty
+            ? l10n.meetupAllAreas
+            : l10n.meetupSelectedAreas(_areas.length),
+      ),
+      children: [
+        TextField(
+          enabled: !_saving,
+          decoration: InputDecoration(labelText: l10n.meetupFindArea),
+          onChanged: (value) => setState(() {
+            _areaQuery = value.trim().toLowerCase();
+          }),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          children: [
+            for (final area in matches)
+              FilterChip(
+                label: Text(
+                  '${area.label(language)} · ${governorates[area.governorateId]}',
+                ),
+                selected: _areas.contains(area.id),
+                onSelected:
+                    _saving ||
+                        (_areas.length >= 64 && !_areas.contains(area.id))
+                    ? null
+                    : (active) => setState(() {
+                        _areas = _toggle(_areas, area.id, active);
+                      }),
+              ),
           ],
         ),
       ],

@@ -30,7 +30,7 @@ class SuggestedPlaceTile extends StatelessWidget {
     final distance = place.distanceKm;
     final detail = distance == null
         ? (place.hasKnownPrice
-              ? l10n.priceLevelLabel(place.priceLevel.name)
+              ? l10n.priceLevelLabel(place.priceLevel!.name)
               : '')
         : l10n.distanceInKm(distance);
 

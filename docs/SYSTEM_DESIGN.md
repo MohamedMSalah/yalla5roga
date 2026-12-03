@@ -2,6 +2,10 @@
 
 > **V2 implementation.** The backend uses V2 constraints and normalized records. The backend search and persistence evidence comes from isolated fixtures. See [Smart Meetup search](development/SMART_MEETUP_SEARCH.md) for the Flutter compatibility boundary. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
 
+## Nationwide catalog eligibility
+
+A catalog observation moves from source evidence to a canonical physical branch after matching its provider identity and resolving a verified governorate, area, category and eligibility policy. The importer withholds source records with incomplete geography or conflicting physical identity. The catalog retains stable branch IDs for bookmarks, outing options, voting and historical references. Photo attribution appears with the verified image in place details. Smart Meetup uses its calculated reachable region and catalog eligibility to shortlist branch IDs before travel matrix evaluation. [Place catalog flow and operating guide](development/PLACE_CATALOG.md)
+
 ## V2 group ownership and invitation persistence
 
 ```mermaid
@@ -611,6 +615,8 @@ Verification: ten requested scenarios passed through served Swagger/HTTP against
 
 
 ## Location voting rounds — 2026-11-15
+
+Flutter binds a ballot replacement to the round and option IDs displayed on the active screen. A concurrent refresh can replace the provider's current round while an older screen callback is running. The submitted round remains the one the user saw, and the backend owns closure and stale-round rejection.
 
 The worker checks candidate count before taking its next batch. Socket.IO publishes named voting events with eligible and tied option IDs, the round ID, and the outing revision from one database snapshot. Outing invalidations continue through the existing reconnect journal. Flutter reads authoritative results on invalidation or reconnect.
 

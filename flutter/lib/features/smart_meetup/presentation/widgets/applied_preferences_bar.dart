@@ -9,28 +9,31 @@ class AppliedPreferencesBar extends StatelessWidget {
   const AppliedPreferencesBar({
     super.key,
     required this.preferences,
-    this.categories = const [],
-    this.cities = const [],
+    this.options,
+    this.areaIds = const {},
   });
 
   final MeetupPreferences preferences;
-  final List<MeetupCategoryOption> categories;
-  final List<MeetupCityOption> cities;
+  final MeetupFilterOptions? options;
+  final Set<String> areaIds;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final names = {
-      for (final option in categories)
+      for (final option
+          in options?.categories ?? const <MeetupCategoryOption>[])
         option.id: option.label(l10n.locale.languageCode),
     };
     final unknown = preferences.categoryIds
         .where((id) => !names.containsKey(id))
         .length;
     final labels = [
-      for (final city in cities)
-        if (preferences.cityIds.contains(city.id))
-          city.label(l10n.locale.languageCode),
+      for (final option
+          in options?.selectedGeography(preferences, areaIds) ??
+              const <MeetupCityOption>[])
+        option.label(l10n.locale.languageCode),
+      optimizationLabel(l10n, preferences.optimization),
       for (final id in preferences.categoryIds) ?names[id],
       if (unknown > 0) l10n.meetupSelectedCategories(unknown),
       for (final level in MeetupPreferences.selectableBudgets)

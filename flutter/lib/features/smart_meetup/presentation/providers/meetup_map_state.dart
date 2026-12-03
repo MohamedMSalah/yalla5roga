@@ -13,13 +13,14 @@ import 'package:yalla_5roga/features/starting_location/domain/repositories/start
 
 import '../../domain/entities/meetup_results.dart';
 import '../../domain/entities/meetup_session.dart';
-import 'meetup_road_exploration.dart';
+import 'meetup_reachability_overlay.dart';
 
 class MeetupMapInteraction extends ChangeNotifier {
   final controller = YallaMapController();
   List<PersonalMapMarker> origins = const [];
   Map<String, String> originColors = const {};
   bool _cameraSet = false;
+  bool _framedOrigins = false;
   bool _disposed = false;
   int _originRequest = 0;
 
@@ -68,12 +69,7 @@ class MeetupMapInteraction extends ChangeNotifier {
             .where((person) => !person.isOwner)
             .toList() ??
         const [];
-    final colors = <String, String>{
-      ?account: MeetupRoadExploration.colors.first,
-      for (final (index, participant) in participants.indexed)
-        if (index + 1 < MeetupRoadExploration.colors.length)
-          participant.id: MeetupRoadExploration.colors[index + 1],
-    };
+    final colors = MeetupReachabilityOverlay.colorsFor(session, account);
     final guests = <PersonalMapMarker>[
       if (session?.status == MeetupSessionStatus.active)
         for (final participant in participants)
@@ -114,6 +110,10 @@ class MeetupMapInteraction extends ChangeNotifier {
         ...guests,
       ], colors);
     });
+    if (!_cameraSet && !_framedOrigins && origins.isNotEmpty) {
+      _framedOrigins = true;
+      _frame(origins.map((marker) => marker.point).toList());
+    }
   }
 
   static LatLng _coarse(double latitude, double longitude) => LatLng(

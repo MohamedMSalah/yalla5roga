@@ -1,6 +1,7 @@
 import '../../domain/entities/meetup_discovery.dart';
 import '../../domain/entities/meetup_results.dart';
 import 'meetup_preferences_model.dart';
+import 'meetup_reachability_model.dart';
 import 'meetup_recommendation_model.dart';
 
 abstract final class MeetupDiscoveryModel {
@@ -16,7 +17,7 @@ abstract final class MeetupDiscoveryModel {
       final row = MeetupRecommendationModel.fromJson(
         raw as Map<String, dynamic>,
       );
-      if (row.discoveryBatchId == null || row.city == null) {
+      if (row.discoveryBatchId == null) {
         throw const FormatException('Incomplete discovery recommendation');
       }
       rows.putIfAbsent(row.place.id, () => row);
@@ -26,8 +27,18 @@ abstract final class MeetupDiscoveryModel {
       batchId: batch['batchId'] as String,
       latestBatchId: json['latestBatchId'] as String,
       inputVersion: (json['inputVersion'] ?? batch['inputVersion']) as int,
+      batchInputVersion: batch['inputVersion'] as int?,
       batchSequence: batch['sequence'] as int,
       stage: MeetupDiscoveryStage.fromWire(batch['stage']),
+      failureCode: batch['failureCode'] as String?,
+      areaIds: Set.unmodifiable(
+        (json['areaIds'] as List? ?? const []).cast<String>(),
+      ),
+      routingParticipantCount: json['routingParticipantCount'] as int?,
+      excludedParticipantCount: json['excludedParticipantCount'] as int?,
+      sharedGeometry: MeetupReachabilityModel.readGeometry(
+        json['sharedGeometry'],
+      ),
       status: MeetupSearchStatus.values.firstWhere(
         (status) => MeetupPreferencesModel.enumToApi(status) == json['status'],
       ),

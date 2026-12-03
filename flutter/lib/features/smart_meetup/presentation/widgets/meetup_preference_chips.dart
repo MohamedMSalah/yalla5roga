@@ -93,3 +93,10 @@ class OptimizationPriorityChip extends StatelessWidget {
     visualDensity: VisualDensity.standard,
   );
 }
+
+String optimizationLabel(L10n l10n, MeetupOptimization mode) => switch (mode) {
+  MeetupOptimization.balanced => l10n.meetupBalanced,
+  MeetupOptimization.shortestTotalTime => l10n.meetupFastestOverall,
+  MeetupOptimization.shortestDistance => l10n.meetupShortestDistance,
+  MeetupOptimization.maximumFairness => l10n.meetupEqualTravel,
+};

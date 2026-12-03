@@ -9,6 +9,7 @@ router.get("/recommendations", controller.recommendations);
 router.get("/licenses", controller.licenses);
 router.get("/categories", controller.categories);
 router.get("/vibes", controller.vibes);
+router.get("/geography", controller.geography);
 router.get("/version", controller.version);
 router.get("/changes", controller.changes);
 router.get(

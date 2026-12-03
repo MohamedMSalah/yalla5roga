@@ -12,7 +12,7 @@ The Flutter client calls a Node.js/TypeScript Express API. Prisma and Neon Postg
 4. Start the API with `pnpm dev:device`. For Android, use `pnpm run:android:device <device-id>` from the root. Follow the [Android setup](docs/development/FLUTTER_ANDROID_SETUP.md) for signing and connectivity.
 5. Check the [test guide](docs/development/TESTING.md) before running any fixture or integration commands.
 
-The backend startup check requires Database V2. Use the [cutover status](docs/database-v2/application-impact-report.md) and [deployment runbook](docs/development/PRODUCTION_DEPLOYMENT.md) for release gates.
+The backend startup check requires Database V2. Use the [Flutter and API verification report](docs/audit/FLUTTER_DATABASE_V2_VERIFICATION.md), [cutover status](docs/database-v2/application-impact-report.md) and [deployment runbook](docs/development/PRODUCTION_DEPLOYMENT.md) for release gates.
 
 ## Repository map
 

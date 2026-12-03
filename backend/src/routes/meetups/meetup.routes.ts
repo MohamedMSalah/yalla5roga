@@ -51,7 +51,9 @@ export function createMeetupRoutes(auth: RequestHandler = authMiddleware) {
   }), limitSearch, controller.restartSearch);
   router.get(search, auth, validate({ params: searchParams, body: empty, query: empty }), controller.searchStatus);
   router.get(search + "/expansion", auth, validate({
-    params: searchParams, body: empty, query: z.strictObject({ batch_id: z.uuid() }),
+    params: searchParams, body: empty, query: z.strictObject({
+      batch_id: z.uuid(), include_networks: z.enum(["true", "false"]).optional(),
+    }),
   }), controller.searchExpansion);
   router.get(search + "/results", auth, validate({
     params: searchParams, body: empty, query: z.strictObject({ batch_id: z.uuid().optional() }),

@@ -7,7 +7,7 @@ import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
 import '../../domain/entities/meetup_results.dart';
 import '../providers/meetup_map_route_provider.dart';
 import '../providers/meetup_map_state.dart';
-import '../providers/meetup_road_exploration.dart';
+import '../providers/meetup_reachability_overlay.dart';
 import '../providers/meetup_search_provider.dart';
 
 class SmartMeetupMapCanvas extends StatelessWidget {
@@ -43,7 +43,7 @@ class SmartMeetupMapCanvas extends StatelessWidget {
       personalLocations: origins,
       personalLocationColors: colors,
       personalRoute: route,
-      roadExploration: context.read<MeetupRoadExploration>(),
+      reachability: context.read<MeetupReachabilityOverlay>(),
       selection: YallaMapPlaceSelection(
         mode: YallaMapSelectionMode.single,
         selected: picked == null ? const [] : [picked],

@@ -413,6 +413,12 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
       final token = await firebaseAuth.idToken();
       return Right(await _mergeBackendProfile(model, token: token));
     } on AppException catch (error) {
+      if (error is AuthException || error.statusCode == 401) {
+        return Left(AuthFailure(error.message, error.code, error.statusCode));
+      }
+      if (error.statusCode == 403) {
+        return Left(ServerFailure(error.message, error.code, error.statusCode));
+      }
       final cached = await getCachedUser();
       return cached.fold(
         (_) => Left(
@@ -513,7 +519,9 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
     jsonEncode([firebaseAuth.currentUser?.uid, name, phone, imageUrl]),
     () => RequestScope.run(
       () => _syncProfileToBackend(name: name, phone: phone, imageUrl: imageUrl),
-      feature: 'Auth', origin: 'AuthRepositoryImpl', operation: 'syncProfile',
+      feature: 'Auth',
+      origin: 'AuthRepositoryImpl',
+      operation: 'syncProfile',
     ),
     endpoint: '/api/users/sync',
     method: 'POST',

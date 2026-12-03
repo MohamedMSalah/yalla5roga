@@ -13,7 +13,17 @@ pnpm test
 pnpm test:contract
 ```
 
-The test scripts preload `tests/support/isolated-database.ts`, which removes ambient database and provider credentials. Without an isolated test database, the harness points at an unreachable loopback address and some integration scenarios skip. For V2 database integration, prepare a disposable loopback PostgreSQL/PostGIS database named `yalla_test*`, apply the reviewed migrations there, and set `YALLA_TEST_DATABASE_URL` before executing tests. Fixture suites may mutate that disposable database. Read test-specific preconditions for suites that need a populated catalog or an offline provider fixture. Use the [V2 acceptance report](../database-v2/application-impact-report.md) for the evidence and fixture distinctions from the backend cutover.
+The test scripts preload `tests/support/isolated-database.ts`, which removes ambient database and provider credentials. Without an isolated test database, the harness points at an unreachable loopback address and some integration scenarios skip. For V2 database integration, prepare a disposable loopback PostgreSQL/PostGIS database named `yalla_test*`, apply the migrations, then load `database/03_seed_reference_data.sql`. Set `YALLA_TEST_DATABASE_URL` before executing tests. Fixture suites may mutate that database. Use the dedicated `yalla_test_v2_catalog` database for the catalog/curator suite. [V2 acceptance report](../database-v2/application-impact-report.md)
+
+### Flutter requests against the V2 API
+
+From `backend`, point `YALLA_TEST_DATABASE_URL` at a freshly migrated and seeded disposable `yalla_test_flutter_smoke` database on loopback. Set `RUN_FLUTTER_V2_SMOKE=1` and run the combined Node and Flutter fixture:
+
+```sh
+pnpm exec tsx --test --import ./tests/support/isolated-database.ts tests/flutter-social-v2-smoke.test.ts
+```
+
+The test starts Express on loopback, uses synthetic Firebase verification and loads the group, outing roster and inbox through Flutter's normal Dio adapters. It verifies the committed ballot, RSVP, chat message and read receipt in PostgreSQL and cleans up the scenario. [Client verification](../audit/FLUTTER_DATABASE_V2_VERIFICATION.md)
 
 Compare HTTP behavior with the served Swagger and Express route registration. Exercise both authorized and denied operations when checking a protected route. The [deployment runbook](PRODUCTION_DEPLOYMENT.md) covers staging acceptance with disposable identities, private Valhalla and provider integrations. The [observability guide](OBSERVABILITY.md) covers the local load harness.
 
@@ -25,6 +35,7 @@ From `flutter/`:
 flutter pub get
 flutter analyze
 flutter test
+flutter test integration_test
 ```
 
 Pass an existing test path to `flutter test` for a focused run. For example, `test/meetup_discovery_map_test.dart` covers search/map presentation, `test/viewport_storage_test.dart` covers viewport cache behavior, and `test/chat_send_queue_test.dart` covers queued chat sends. Headless tests use substitutes for plugins and cannot exercise native maps, real FCM, or device GPS.

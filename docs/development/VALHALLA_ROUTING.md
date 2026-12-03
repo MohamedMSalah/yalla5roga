@@ -1,6 +1,6 @@
 # Self-hosted Valhalla routing
 
-Smart Meetup uses the main Valhalla sidecar to calculate participant isochrones and time-distance matrices. The backend intersects the contours and filters the Database V2 catalog before ranking venues. The optional exploration sidecar can run the separate graph-edge diagnostics.
+Smart Meetup uses the main Valhalla sidecar to calculate participant isochrones and time-distance matrices. The backend intersects the contours and filters the Database V2 catalog before ranking venues. The optional private exploration sidecar can provide bounded road-graph geometry to an authorized requester through the batch expansion API.
 
 Yalla 5roga uses Valhalla **3.9.3**, pinned to the official multi-platform image digest. The build consumes the full Geofabrik Egypt OpenStreetMap extract and generates a road graph, administrative data and time zones. The graph includes Cairo, Giza and other Egyptian governorates. Routes can cross city and governorate boundaries wherever the OSM graph connects. Coverage at international extract edges depends on the source. [Pinned release](https://github.com/valhalla/valhalla/releases/tag/3.9.3) · [Official image](https://github.com/valhalla/valhalla/pkgs/container/valhalla/versions?filters%5Bversion_type%5D=tagged) · [Egypt extract](https://download.geofabrik.de/africa/egypt.html)
 
@@ -40,7 +40,7 @@ Set these through `.env.device`, `.env.production`, or the existing production e
 | `ROUTING_MATRIX_BATCH_SIZE` | `100` | Maximum source × target pairs per engine request, 1–2,500. |
 | `ROUTING_CACHE_TTL_SECONDS` | `60` | Lifetime of scoped matrix measurements, road previews and road replay data in memory, 0–600 seconds. Zero disables TTL reuse. A preview context can expire sooner. |
 | `ROUTING_EXPANSION_ENABLED` | `false` | Enable the internal backend expansion adapter. |
-| `ROUTING_EXPANSION_BASE_URL` | empty | Private origin supported by the legacy graph exploration adapter. |
+| `ROUTING_EXPANSION_BASE_URL` | empty | Private origin of the graph exploration sidecar. If unset, the API can still return authorized contours. |
 | `ROUTING_EXPANSION_MAX_EDGES` | `5000` | Reject expansions above 1–20,000 features, as configured. |
 | `ROUTING_EXPANSION_MAX_PAYLOAD_BYTES` | `1048576` | Cap the decoded response body at 1,024–4,194,304 bytes, as configured. |
 

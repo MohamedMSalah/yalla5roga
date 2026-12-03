@@ -116,13 +116,15 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         categoryIds: [categoryId], requireOpenAtMeetupTime: true, plannedMeetupAt: "2026-12-03T18:00:00Z",
       });
       async function terminal(expected?: string) {
-        for (let attempt = 0; attempt < 200; attempt++) {
+        const deadline = performance.now() + 20_000;
+        while (performance.now() < deadline) {
           const result = await call("GET", search);
           if (result.status !== "RUNNING") {
             if (expected) assert.equal(result.status, expected, JSON.stringify(result));
             return result;
           }
-          await delay(20);
+          // Poll within the API's shared request budget on slower fixture hosts.
+          await delay(300);
         }
         assert.fail("Search stayed in RUNNING");
       }

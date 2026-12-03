@@ -11,9 +11,9 @@ class MeetupPreferencesProvider extends ChangeNotifier {
   final String? _account;
   MeetupFilterOptions? options;
   List<MeetupCategoryOption> get categories => options?.categories ?? const [];
-  List<MeetupCityOption> get cities => options?.cities ?? const [];
 
-  bool canSearch(Set<String> ids) => options?.supportsSelection(ids) ?? false;
+  bool supports(MeetupPreferences preferences) =>
+      options?.supportsSelection(preferences) ?? false;
   bool loading = false;
   Failure? failure;
   bool _closed = false;

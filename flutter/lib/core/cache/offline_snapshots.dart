@@ -11,6 +11,7 @@ class OfflineSnapshots {
   final String? Function() userId;
   final String origin;
   int _generation = 0;
+  int _catalogRevision = 0;
   static const _limit = 200;
   static final _cacheOnly = Object();
 
@@ -29,7 +30,7 @@ class OfflineSnapshots {
     final uid = userId();
     if (uid != null &&
         RegExp(
-          r'^/api/places(/(categories|vibes|nearby|saved|[a-f0-9-]{36}))?$',
+          r'^/api/places(/(categories|vibes|geography|nearby|saved|[a-f0-9-]{36}))?$',
         ).hasMatch(path)) {
       final sorted = {
         for (final key in (query?.keys.toList() ?? <String>[])..sort())
@@ -47,6 +48,18 @@ class OfflineSnapshots {
 
   int get generation => _generation;
 
+  int? catalogRevisionFor(String? key) =>
+      key != null && _isCatalogKey(key) ? _catalogRevision : null;
+
+  bool _isCatalogKey(String key) {
+    final scope = 'snapshots.v1:$origin:';
+    if (!key.startsWith(scope)) return false;
+    final resource = key.indexOf(':/api/places', scope.length);
+    if (resource < 0) return false;
+    final suffix = key.substring(resource + ':/api/places'.length);
+    return suffix.startsWith(':') || suffix.startsWith('/');
+  }
+
   T? read<T>(String? key) {
     if (key == null) return null;
     try {
@@ -61,8 +74,17 @@ class OfflineSnapshots {
     return null;
   }
 
-  Future<void> write(String key, Object? data, int generation) async {
-    if (generation != _generation || data is! Map) return;
+  Future<void> write(
+    String key,
+    Object? data,
+    int generation, {
+    int? catalogRevision,
+  }) async {
+    if (generation != _generation ||
+        data is! Map ||
+        catalogRevision != null && catalogRevision != catalogRevisionFor(key)) {
+      return;
+    }
     final uid = userId();
     if (uid == null || !key.startsWith(_prefix(uid))) return;
     try {
@@ -143,5 +165,10 @@ class OfflineSnapshots {
     await Future.wait(
       _prefs.getKeys().where((k) => k.startsWith(_prefix(uid))).map(remove),
     );
+  }
+
+  Future<void> invalidateCatalog() async {
+    _catalogRevision++;
+    await Future.wait(_prefs.getKeys().where(_isCatalogKey).map(remove));
   }
 }

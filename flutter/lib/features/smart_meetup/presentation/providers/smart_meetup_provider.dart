@@ -292,10 +292,9 @@ class SmartMeetupProvider extends ChangeNotifier {
         accepted = true;
         _watchSession();
         final options = preferences.options;
-        final cityIds = value.preferences.cityIds;
         if (preferences.failure == null &&
             (options == null ||
-                (cityIds.isNotEmpty && !options.supportsSelection(cityIds)))) {
+                !options.supportsSelection(value.preferences))) {
           unawaited(preferences.loadOptions(refresh: options != null));
         }
       },

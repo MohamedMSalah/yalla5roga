@@ -1,1 +1,1 @@
-export { synchronizePlaces, syncStatus, verifyPlacesTarget, type SyncOptions } from "./bulk-sync.js";
+export { synchronizePlaces, synchronizePlaceSources, syncStatus, verifyPlacesTarget, type SyncOptions } from "./bulk-sync.js";

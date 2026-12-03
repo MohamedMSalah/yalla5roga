@@ -115,11 +115,18 @@ export class CatalogController {
     }
     try {
       res.setHeader("Link", '</api/places/licenses>; rel="license"');
+      res.set("Cache-Control", "no-store");
       res.json({ success: true, data: await this.catalog.changes(query.data.cursor, query.data.limit) });
+    } catch (error) { next(error); }
+  };
+  geography = async (_req: Request, res: Response, next: NextFunction) => {
+    try {
+      res.json({ success: true, data: await this.catalog.geography() });
     } catch (error) { next(error); }
   };
   version = async (_req: Request, res: Response, next: NextFunction) => {
     try {
+      res.set("Cache-Control", "no-store");
       res.json({
         success: true,
         data: await this.catalog.version(),
@@ -158,7 +165,7 @@ export class CatalogController {
           dryRun: z.boolean().optional(),
           limit: z.number().int().positive().optional(),
           source: z.enum(["overture", "osm"]).optional(),
-          city: z.enum(["cairo", "giza"]).optional(),
+          city: z.enum(["cairo", "giza", "alexandria"]).optional(),
         })
         .strict()
         .parse(req.body ?? {});

@@ -764,8 +764,18 @@ class OutingsProvider extends ChangeNotifier {
   }
 
   Future<bool> setBallotFor(String outingId, Set<int> indexes) async {
-    if (isVoteFinalized(outingId) || isVoteExpired(outingId)) return false;
-    final result = await repository.setBallot(outingId, indexes);
+    final vote = _votesByOuting[outingId];
+    if (vote == null ||
+        vote.finalized ||
+        isVoteExpired(outingId) ||
+        indexes.any((index) => index < 0 || index >= vote.options.length)) {
+      return false;
+    }
+    final epoch = _sessionEpoch;
+    final result = await repository.setBallot(outingId, {
+      for (final index in indexes) vote.options[index].placeId,
+    }, roundNumber: vote.roundNumber);
+    if (epoch != _sessionEpoch) return false;
     return result.fold(
       (failure) {
         AppErrorFeedback.report(

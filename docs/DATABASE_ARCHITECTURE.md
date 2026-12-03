@@ -18,13 +18,15 @@ The separately developed `codex/geographical-restructuring` checkout has its own
 | Media and reviews | Entity asset keys resolve through `media_assets`. Place images have identity, rights, availability and publication controls. Review summaries and Bayesian ranking derive from eligible first-party reviews. External ratings retain independent provenance. |
 | Membership and outings | `groups.owner_id` references a group member through a deferred constraint. `outing_participants` owns outing participation. Attendance and arrival use separate rows. Composite foreign keys scope ballot options and winners to the correct outing and round. Chat is outing-scoped and uses client message IDs and tombstones. |
 | Meetup and delivery | Meetup preferences use governorate, category and budget joins. Consent and input versions govern calculation and recommendation visibility. Discovery results are capped at 50 positions per search. The outbox uses scoped idempotency, leases and checked delivery state. Departure reminders are invalidated when their inputs change. |
-| Synchronization | The backend exposes a catalog generation and commit-ordered revisions. The changes endpoint signals when clients must restart synchronization. Flutter currently checks the catalog version and processes realtime invalidation by refreshing caches and viewport coverage. |
+| Synchronization | The backend exposes a catalog generation, commit-ordered revisions and an opaque head cursor. Flutter reconciles bounded changes for previously cached rows and rebuilds server-derived viewport coverage when the changes feed signals reset. |
 
 ## Smart Meetup spatial discovery
 
 The search queries `discoverable_places` and joins the administrative hierarchy for country, governorate, and area filters. The V2 `places_location_idx` GiST index supports a bounding-box prefilter on the generated `places.location` point. PostGIS `ST_Covers` applies the exact polygon predicate, including the boundary and excluding hole interiors.
 
 A shared reachable region comes from the intersection of participants' routed polygons. PostGIS stores the result as `geometry(MultiPolygon,4326)` in `meetup_calculations.shared_area`. It may cross administrative boundaries or contain disconnected components and holes. The calculation record and invalidation rules tie it to the session input version and current routing consent. Administrative `areas` retain their own geography. Country and governorate preferences use V2 relations. Optional area IDs are validated against the hierarchy and stored in the requester search configuration snapshot. See [Smart Meetup search](development/SMART_MEETUP_SEARCH.md).
+
+Nationwide ingestion uses the existing `governorates`, `areas`, source identities and GiST indexes. The forward migration `20261203010000_catalog_outdoor_and_learning_categories` adds six localized taxonomy rows and extends the active Egyptian eligibility policies with those category IDs. It adds no Prisma models or columns. [Place catalog runbook](development/PLACE_CATALOG.md)
 
 ## Migration and application cutover
 

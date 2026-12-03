@@ -1,4 +1,5 @@
 import 'meetup_preferences.dart';
+import 'meetup_reachability.dart';
 import 'meetup_results.dart';
 
 enum MeetupSearchStatus {
@@ -18,11 +19,15 @@ enum MeetupSearchStatus {
 
 enum MeetupDiscoveryStage {
   started('search_started'),
-  scanningCities('expansion_started'),
-  cityScopeReady('expansion_geometry_ready'),
+  validatingParticipants('participant_validation'),
+  calculatingReachability('reachable_regions_calculating'),
+  calculatingSharedRegion('shared_region_calculating'),
+  expandingReachability('expansion_started'),
+  geometryReady('expansion_geometry_ready'),
   candidatesSelected('candidates_selected'),
   routingStarted('routing_started'),
-  routingProgress('routing_progress');
+  routingProgress('routing_progress'),
+  ranking('recommendations_ranking');
 
   const MeetupDiscoveryStage(this.wireValue);
   final String wireValue;
@@ -41,18 +46,29 @@ class MeetupDiscovery {
     required this.resultCount,
     required this.maxResults,
     required this.preferences,
+    int? batchInputVersion,
     this.batchSequence = 1,
+    this.areaIds = const {},
     this.stage,
+    this.failureCode,
+    this.routingParticipantCount,
+    this.excludedParticipantCount,
+    this.sharedGeometry,
     this.recommendations = const [],
-  });
+  }) : batchInputVersion = batchInputVersion ?? inputVersion;
 
   static const resultLimit = 50;
 
   final String id, batchId, latestBatchId;
   final int inputVersion, resultCount, maxResults, batchSequence;
+  final int batchInputVersion;
+  final int? routingParticipantCount, excludedParticipantCount;
   final MeetupSearchStatus status;
   final MeetupDiscoveryStage? stage;
   final MeetupPreferences preferences;
+  final Set<String> areaIds;
+  final String? failureCode;
+  final ReachableGeometry? sharedGeometry;
   final List<MeetupRecommendation> recommendations;
 
   bool get atLimit =>
@@ -62,11 +78,13 @@ class MeetupDiscovery {
 sealed class MeetupSearchCommand {
   const MeetupSearchCommand();
 
-  const factory MeetupSearchCommand.start(String key) = StartMeetupSearch;
+  const factory MeetupSearchCommand.start(String key, {Set<String> areaIds}) =
+      StartMeetupSearch;
   const factory MeetupSearchCommand.restart(
     String key,
-    MeetupPreferences? preferences,
-  ) = RestartMeetupSearch;
+    MeetupPreferences? preferences, {
+    Set<String> areaIds,
+  }) = RestartMeetupSearch;
   const factory MeetupSearchCommand.more(
     String key,
     String searchId,
@@ -77,14 +95,20 @@ sealed class MeetupSearchCommand {
 }
 
 class StartMeetupSearch extends MeetupSearchCommand {
-  const StartMeetupSearch(this.key);
+  const StartMeetupSearch(this.key, {this.areaIds = const {}});
   final String key;
+  final Set<String> areaIds;
 }
 
 class RestartMeetupSearch extends MeetupSearchCommand {
-  const RestartMeetupSearch(this.key, this.preferences);
+  const RestartMeetupSearch(
+    this.key,
+    this.preferences, {
+    this.areaIds = const {},
+  });
   final String key;
   final MeetupPreferences? preferences;
+  final Set<String> areaIds;
 }
 
 class MoreMeetupSearch extends MeetupSearchCommand {

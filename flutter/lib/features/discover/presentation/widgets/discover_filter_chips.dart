@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import 'package:yalla_5roga/core/widgets/place_catalog_filters.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/discover_geography_filter.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/meetup_entry_selector.dart';
 
 class DiscoverFilterChips extends StatelessWidget {
@@ -18,6 +20,7 @@ class DiscoverFilterChips extends StatelessWidget {
         !catalog.privateOnly &&
         filters.categories.isEmpty &&
         filters.vibes.isEmpty &&
+        !filters.hasGeography &&
         !filters.hasRatingCriteria;
     void clearFilters() {
       if (!all) {
@@ -26,6 +29,7 @@ class DiscoverFilterChips extends StatelessWidget {
           filters.copyWith(
             categories: {},
             vibes: {},
+            geography: allCatalogGeography,
             topRated: false,
             clearMinRating: true,
           ),
@@ -52,6 +56,24 @@ class DiscoverFilterChips extends StatelessWidget {
             selected: all,
             onTap: clearFilters,
           ),
+          if (catalog.supportsGeography)
+            _CategoryChip(
+              label: context.l10n.catalogGeography,
+              icon: Icons.map_outlined,
+              selected: filters.hasGeography,
+              onTap: () async {
+                final selection =
+                    await AppBottomSheet.show<CatalogGeographyScope>(
+                      context: context,
+                      builder: (_) => DiscoverGeographyFilter(catalog: catalog),
+                    );
+                if (selection == null || !context.mounted) return;
+                catalog.privateOnly = false;
+                await catalog.update(
+                  catalog.filters.copyWith(geography: selection),
+                );
+              },
+            ),
           if (catalog.privateOwner != null)
             _CategoryChip(
               label: context.l10n.myPrivatePlaces,
@@ -60,7 +82,11 @@ class DiscoverFilterChips extends StatelessWidget {
               onTap: () {
                 catalog.privateOnly = !catalog.privateOnly;
                 catalog.update(
-                  filters.copyWith(topRated: false, clearMinRating: true),
+                  filters.copyWith(
+                    topRated: false,
+                    clearMinRating: true,
+                    geography: allCatalogGeography,
+                  ),
                 );
               },
             ),

@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:yalla_5roga/core/cache/cache_policy.dart';
 import 'package:yalla_5roga/core/cache/cached_remote.dart';
 import 'package:yalla_5roga/core/cache/ttl_cache.dart';
+import 'package:yalla_5roga/core/error/exceptions.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
 import 'package:yalla_5roga/core/network/remote_guard.dart';
@@ -172,8 +173,17 @@ class OutingsRepositoryImpl implements OutingsRepository {
   @override
   Future<Either<Failure, OutingSnapshot>> setBallot(
     String outingId,
-    Set<int> indexes,
-  ) => _mutate(() => remote.setBallot(outingId, indexes));
+    Set<String> optionIds, {
+    required int roundNumber,
+  }) {
+    final generation = _generation;
+    return _mutate(() {
+      if (generation != _generation) {
+        throw const AuthException('Account changed');
+      }
+      return remote.setBallot(outingId, optionIds, roundNumber: roundNumber);
+    });
+  }
 
   @override
   Future<Either<Failure, OutingSnapshot>> selectVote(

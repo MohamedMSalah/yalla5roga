@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { cleanText, normalizedName } from "./import-normalization.js";
 
-export type BrandEvidence = { name: string; aliases: string[]; identity?: string };
+export type BrandEvidence = {
+  name: string; aliases: string[]; identity?: string; nameAr?: string | null; nameEn?: string | null;
+};
 /** Translation is evidence supplied by the source, never guessed transliteration. */
 export function brandEvidence(raw: Record<string, unknown>): BrandEvidence | null {
   const object = (value: unknown): Record<string, unknown> | null =>
@@ -12,10 +14,12 @@ export function brandEvidence(raw: Record<string, unknown>): BrandEvidence | nul
   const brand = object(raw.brand);
   const names = object(brand?.names);
   const localized = object(names?.common);
-  const name = cleanText(tags?.brand ?? names?.primary, 100);
+  const nameAr = cleanText(tags?.["brand:ar"] ?? localized?.ar,100);
+  const nameEn = cleanText(tags?.["brand:en"] ?? localized?.en,100);
+  const name = cleanText(tags?.brand,100) ?? cleanText(names?.primary,100) ?? nameAr ?? nameEn;
   if (!name || normalizedName(name).length < 2) return null;
   const wikidata = tags?.["brand:wikidata"] ?? brand?.wikidata;
-  return { name, aliases: [name, tags?.["brand:ar"], tags?.["brand:en"], localized?.ar, localized?.en]
+  return { name, nameAr, nameEn, aliases: [name, nameAr, nameEn]
     .map((s) => cleanText(s, 100)).filter((s): s is string => !!s && normalizedName(s).length > 1),
     identity: typeof wikidata === "string" && /^Q[1-9][0-9]*$/.test(wikidata) ? `wikidata:${wikidata}` : undefined };
 }
@@ -27,11 +31,12 @@ export async function resolveBrand(
   evidence: BrandEvidence | null,
   review: (code: string, details: Prisma.InputJsonObject) => Promise<void>,
   branchNames: string[] = [],
+  options: { dryRun?: boolean } = {},
 ): Promise<string | null> {
   const names = [...new Set((evidence ? [evidence.name, ...evidence.aliases] : branchNames)
     .map(normalizedName).filter(Boolean))];
   if (!names.length) return null;
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('places-brand-resolution'))`;
+  if (!options.dryRun) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('places-brand-resolution'))`;
   const candidates = await tx.brands.findMany({ where: { is_active: true,
     ...(!evidence && { brand_markets_via_brand_id: { some: { country_id: countryId, is_active: true } } }),
     OR: [
@@ -56,16 +61,21 @@ export async function resolveBrand(
     const identity_key = evidence.identity ?? `name:${createHash("sha256").update(normalized).digest("hex")}`;
     const existing = await tx.brands.findUnique({ where: { identity_key } });
     if (existing && !existing.is_active) return null;
+    if (!existing && options.dryRun) return `proposed:brand:${identity_key}`;
     brand = existing ?? await tx.brands.create({ data: {
-      name: evidence.name, normalized_name: normalized, identity_key,
+      name: evidence.name, name_ar: evidence.nameAr, name_en: evidence.nameEn,
+      normalized_name: normalized, identity_key,
       verification_status: "unverified",
     } });
   }
   const market = await tx.brand_markets.findUnique({ where: { brand_id_country_id: { brand_id: brand.id, country_id: countryId } } });
   if (market && !market.is_active) return null;
+  if (options.dryRun) return brand.id;
   if (!market) await tx.brand_markets.create({ data: { brand_id: brand.id, country_id: countryId } });
-  await tx.brand_aliases.createMany({ data: [...new Set([evidence.name, ...evidence.aliases])].map((name) => ({
-    brand_id: brand.id, name, locale: "und", normalized_name: normalizedName(name),
-  })), skipDuplicates: true });
+  const aliases = [...new Set([evidence.name, ...evidence.aliases])].map((name) => ({
+    brand_id: brand.id, name, locale: name === evidence.nameAr ? "ar" : name === evidence.nameEn ? "en" : "und",
+    normalized_name: normalizedName(name),
+  }));
+  await tx.brand_aliases.createMany({ data: aliases, skipDuplicates: true });
   return brand.id;
 }

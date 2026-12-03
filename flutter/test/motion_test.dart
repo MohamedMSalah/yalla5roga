@@ -8,6 +8,7 @@ import 'package:yalla_5roga/core/widgets/app_bottom_nav_layout.dart';
 import 'package:yalla_5roga/core/widgets/app_fade_switcher.dart';
 import 'package:yalla_5roga/core/widgets/app_hero.dart';
 import 'package:yalla_5roga/core/widgets/app_pressable.dart';
+import 'package:yalla_5roga/features/discover/data/models/suggested_place_model.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_details_page.dart';
 
@@ -201,6 +202,30 @@ void main() {
   });
 
   group('DiscoverPlaceDetailsPage.heroGallery', () {
+    test('the card cover retains its verified photo credit in the gallery', () {
+      final place = SuggestedPlaceModel.fromJson({
+        'id': 'p1',
+        'cover_image_url': 'https://upload.wikimedia.org/photo.jpg',
+        'place_images': [
+          {
+            'image_url': 'https://upload.wikimedia.org/photo.jpg',
+            'credit': {
+              'attribution': 'Marsupium',
+              'license': 'CC BY 4.0',
+              'license_url': 'https://creativecommons.org/licenses/by/4.0/',
+              'source_url': 'https://commons.wikimedia.org/wiki/File:Photo.jpg',
+            },
+          },
+        ],
+      });
+      final gallery = DiscoverPlaceDetailsPage.heroGallery(place: place);
+      expect(
+        gallery.gallery[gallery.coverIndex].credit?.attribution,
+        'Marsupium',
+      );
+      expect(gallery.gallery[gallery.coverIndex].credit?.license, 'CC BY 4.0');
+    });
+
     SuggestedPlace place({
       required String cover,
       List<String> images = const [],

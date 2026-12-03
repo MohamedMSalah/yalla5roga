@@ -61,7 +61,13 @@ INSERT INTO place_categories (id,category_group_id,name_en,name_ar,icon_key,map_
   ('padel_courts', 'activities', 'Padel Courts', 'ملاعب بادل', 'sports', 'assets/map/pins/padel_courts.png', 40),
   ('swimming_pools', 'activities', 'Swimming Pools', 'حمامات سباحة', 'sports', 'assets/map/pins/swimming_pools.png', 41),
   ('kids_entertainment', 'entertainment', 'Kids Entertainment', 'ترفيه الأطفال', 'attractions', 'assets/map/pins/kids_entertainment.png', 42),
-  ('family_entertainment', 'entertainment', 'Family Entertainment', 'ترفيه عائلي', 'groups', 'assets/map/pins/family_entertainment.png', 43)
+  ('family_entertainment', 'entertainment', 'Family Entertainment', 'ترفيه عائلي', 'groups', 'assets/map/pins/family_entertainment.png', 43),
+  ('beaches', 'outdoor', 'Beaches', 'شواطئ', 'landscape', 'assets/map/pins/outdoor_attractions.png', 44),
+  ('waterfronts', 'outdoor', 'Waterfronts and Promenades', 'واجهات مائية ومماشٍ', 'landscape', 'assets/map/pins/outdoor_attractions.png', 45),
+  ('libraries', 'culture', 'Libraries', 'مكتبات عامة', 'account_balance', 'assets/map/pins/historical_attractions.png', 46),
+  ('coworking_spaces', 'social', 'Coworking Spaces', 'مساحات عمل مشتركة', 'groups', 'assets/map/pins/social_clubs.png', 47),
+  ('study_spaces', 'culture', 'Study Spaces', 'مساحات مذاكرة', 'account_balance', 'assets/map/pins/historical_attractions.png', 48),
+  ('horse_riding', 'activities', 'Horse Riding', 'ركوب الخيل', 'hiking', 'assets/map/pins/adventure_activities.png', 49)
 ON CONFLICT DO NOTHING;
 INSERT INTO vibes (id,name_en,name_ar,icon_key,sort_order) VALUES
   ('chill_relax', 'Chill & Relax', 'هدوء واسترخاء', 'spa', 0),

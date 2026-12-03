@@ -67,7 +67,8 @@ export class MeetupSessionController {
     this.currentSearch = ownerResponse((uid, req) => discovery.status(scope(uid, req)));
     this.searchStatus = ownerResponse((uid, req) => discovery.status(scope(uid, req), searchId(req)));
     this.searchExpansion = ownerResponse((uid, req, res) => whileConnected(res, signal =>
-      discovery.expansion(scope(uid, req), searchId(req), String(req.query.batch_id).toLowerCase(), signal)));
+      discovery.expansion(scope(uid, req), searchId(req), String(req.query.batch_id).toLowerCase(),
+        signal, req.query.include_networks === "true")));
     this.searchResults = ownerResponse((uid, req) => discovery.accumulated(scope(uid, req), searchId(req),
       typeof req.query.batch_id === "string" ? req.query.batch_id.toLowerCase() : undefined));
     this.searchMore = ownerResponse((uid, req) => discovery.more(scope(uid, req), searchId(req),

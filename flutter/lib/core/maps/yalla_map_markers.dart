@@ -24,6 +24,19 @@ class YallaMapMarkers {
   static String assetId(String categoryId) =>
       yallaPinCategories.contains(categoryId) ? categoryId : 'fallback';
 
+  static String _placeAssetId(Place place) {
+    final key = place.mapPinAssetKey;
+    const prefix = '$assetPath/';
+    const suffix = '.png';
+    if (key.startsWith(prefix) &&
+        key.endsWith(suffix) &&
+        key.length > prefix.length + suffix.length) {
+      final id = key.substring(prefix.length, key.length - suffix.length);
+      if (yallaPinCategories.contains(id)) return id;
+    }
+    return assetId(place.categoryId);
+  }
+
   static const _selectionGrowth = .4;
   static const _privateSize = .30;
   static const _previousPinSize = .27;
@@ -78,7 +91,7 @@ class YallaMapMarkers {
               'icon':
                   place.id.startsWith('private:') && place.categoryId.isEmpty
                   ? 'yalla-private'
-                  : 'yalla-${assetId(place.categoryId)}',
+                  : 'yalla-${_placeAssetId(place)}',
               'private_place': place.id.startsWith('private:'),
             },
           },
@@ -104,7 +117,7 @@ class YallaMapMarkers {
       YallaMapClusters.assetId(dark),
       'landmark_school',
       'landmark_culture',
-      ...places.map((place) => assetId(place.categoryId)),
+      ...places.map(_placeAssetId),
     }) {
       if (_images.contains(id)) continue;
       final directory = id.startsWith('landmark_')

@@ -11,10 +11,25 @@ enum PriceLevel { free, budget, moderate, expensive, luxury }
 enum Weekday { monday, tuesday, wednesday, thursday, friday, saturday, sunday }
 
 class DiscoverPlaceImage {
-  const DiscoverPlaceImage({required this.imageUrl, this.caption});
+  const DiscoverPlaceImage({required this.imageUrl, this.caption, this.credit});
 
   final String imageUrl;
   final String? caption;
+  final DiscoverPhotoCredit? credit;
+}
+
+class DiscoverPhotoCredit {
+  const DiscoverPhotoCredit({
+    required this.attribution,
+    this.license,
+    this.licenseUrl,
+    this.sourceUrl,
+  });
+
+  final String attribution;
+  final String? license;
+  final String? licenseUrl;
+  final String? sourceUrl;
 }
 
 class DiscoverPlaceHours {
@@ -51,7 +66,7 @@ class SuggestedPlace {
     required this.vibe,
     required this.coverImageUrl,
     this.description = '',
-    this.priceLevel = PriceLevel.moderate,
+    this.priceLevel,
     this.priceMin,
     this.priceMax,
     this.currency = 'EGP',
@@ -63,6 +78,10 @@ class SuggestedPlace {
     this.hours = const [],
     this.prices = const [],
     this.categoryId = '',
+    this.areaId = '',
+    this.governorateId = '',
+    this.countryId = '',
+    this.mapPinAssetKey = '',
     this.vibeIds = const [],
     this.status = 'active',
     this.nameAr = '',
@@ -92,7 +111,7 @@ class SuggestedPlace {
   final OutingVibe vibe;
   final String coverImageUrl;
   final String description;
-  final PriceLevel priceLevel;
+  final PriceLevel? priceLevel;
   final double? priceMin;
   final double? priceMax;
   final String currency;
@@ -104,6 +123,10 @@ class SuggestedPlace {
   final List<DiscoverPlaceHours> hours;
   final List<DiscoverPlacePrice> prices;
   final String categoryId,
+      areaId,
+      governorateId,
+      countryId,
+      mapPinAssetKey,
       status,
       nameAr,
       nameEn,
@@ -116,11 +139,10 @@ class SuggestedPlace {
 
   /// Compatibility alias used by older widgets.
   String get imageUrl => coverImageUrl;
-  bool get hasKnownPrice =>
-      source != 'osm' || priceMin != null || priceMax != null;
+  bool get hasKnownPrice => priceLevel != null;
   String localizedSummary(L10n l10n) => [
     localizedArea(l10n),
-    if (hasKnownPrice) l10n.priceLevelLabel(priceLevel.name),
+    if (priceLevel case final level?) l10n.priceLevelLabel(level.name),
   ].where((v) => v.trim().isNotEmpty).join(' · ');
 
   Place toOutingPlace() => Place(
@@ -132,6 +154,10 @@ class SuggestedPlace {
     imageUrl: coverImageUrl,
     vibe: vibe,
     categoryId: categoryId,
+    areaId: areaId,
+    governorateId: governorateId,
+    countryId: countryId,
+    mapPinAssetKey: mapPinAssetKey,
     vibeIds: vibeIds,
     status: status,
     nameAr: nameAr,

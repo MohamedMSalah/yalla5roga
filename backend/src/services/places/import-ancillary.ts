@@ -39,20 +39,3 @@ export function sourcePrices(tags: Tags): { label: string; amount: string; curre
   const match = /^(\d{1,8}(?:\.\d{1,2})?)\s*EGP$/i.exec(tags.charge ?? "");
   return match ? [{ label: "Admission", amount: match[1]!, currency: "EGP", evidence: { charge: tags.charge } }] : [];
 }
-export async function commonsImage(tags: Tags): Promise<any | null> {
-  const title = tags.wikimedia_commons;
-  if (!title?.startsWith("File:")) return null;
-  const url = new URL("https://commons.wikimedia.org/w/api.php");
-  url.search = new URLSearchParams({ action: "query", format: "json", titles: title, prop: "imageinfo", iiprop: "url|extmetadata" }).toString();
-  const response = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { "User-Agent": "Yalla5roga-Places/1.0" } });
-  if (!response.ok) throw new Error(`Commons image lookup failed: ${response.status}`);
-  const body: any = await response.json();
-  const info: any = Object.values(body.query?.pages ?? {}).map((p: any) => p.imageinfo?.[0]).find(Boolean);
-  const meta = info?.extmetadata;
-  const license = meta?.LicenseShortName?.value;
-  if (!info?.url?.startsWith("https://upload.wikimedia.org/") || !/^(CC0|Public domain|CC BY(?:-SA)? \d\.\d)$/.test(license ?? "")) return null;
-  const strip = (v: unknown) => typeof v === "string" ? v.replace(/<[^>]*>/g, "").slice(0, 900) : "";
-  const attribution = [strip(meta.Artist?.value), strip(meta.Credit?.value), license].filter(Boolean).join("; ");
-  if (!attribution) return null;
-  return { image_url: info.url, source_url: info.descriptionurl, license, attribution, caption: title.slice(5, 205) };
-}

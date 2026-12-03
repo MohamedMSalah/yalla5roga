@@ -1,3 +1,5 @@
+import 'meetup_discovery.dart';
+
 enum SmartMeetupChange {
   sessionUpdated('SESSION_UPDATED'),
   sessionExpired('SESSION_EXPIRED'),
@@ -33,20 +35,16 @@ class SmartMeetupRealtimeEvent {
   final String? searchId, batchId;
   final String? discoveryStage;
 
-  static const discoveryStages = [
-    'search_started',
-    'expansion_started',
-    'expansion_geometry_ready',
-    'candidates_selected',
-    'routing_started',
-    'routing_progress',
+  static final discoveryStages = List<String>.unmodifiable([
+    for (final stage in MeetupDiscoveryStage.values) stage.wireValue,
     'batch_results_ready',
     'search_completed',
     'search_failed',
+    'search_deadline_reached',
     'search_cancelled',
     'search_exhausted',
     'search_limit_reached',
-  ];
+  ]);
 
   static SmartMeetupRealtimeEvent? fromDiscovery(
     String stage,

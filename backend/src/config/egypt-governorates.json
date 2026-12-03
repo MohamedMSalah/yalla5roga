@@ -1,0 +1,33 @@
+{
+  "country": "EG",
+  "defaultGovernorates": ["EG-C", "EG-GZ", "EG-ALX"],
+  "governorates": [
+    {"code":"EG-C","slug":"cairo","nameEn":"Cairo","nameAr":"القاهرة","aliases":["Al Qahirah", "El Qahira"],"osmRelationId":4103336},
+    {"code":"EG-GZ","slug":"giza","nameEn":"Giza","nameAr":"الجيزة","aliases":["Aj Jiza", "Al Jizah", "El Giza"],"osmRelationId":3824206},
+    {"code":"EG-ALX","slug":"alexandria","nameEn":"Alexandria","nameAr":"الإسكندرية","aliases":["Alex", "El Iskandariya", "Al Iskandariyah"],"osmRelationId":3061846},
+    {"code":"EG-DK","slug":"dakahlia","nameEn":"Dakahlia","nameAr":"الدقهلية","aliases":["Daqahlia", "Ad Daqahliyah"],"osmRelationId":4103403},
+    {"code":"EG-BA","slug":"red-sea","nameEn":"Red Sea","nameAr":"البحر الأحمر","aliases":["Al Bahr Al Ahmar", "El Bahr El Ahmar"],"osmRelationId":3061758},
+    {"code":"EG-BH","slug":"beheira","nameEn":"Beheira","nameAr":"البحيرة","aliases":["Behera", "El Beheira", "Al Buhayrah"],"osmRelationId":3824513},
+    {"code":"EG-FYM","slug":"fayoum","nameEn":"Fayoum","nameAr":"الفيوم","aliases":["Faiyum", "Fayum", "Al Fayyum"],"osmRelationId":3726124},
+    {"code":"EG-GH","slug":"gharbia","nameEn":"Gharbia","nameAr":"الغربية","aliases":["Gharbiyya", "Gharbiya", "Al Gharbiyah"],"osmRelationId":3584607},
+    {"code":"EG-IS","slug":"ismailia","nameEn":"Ismailia","nameAr":"الإسماعيلية","aliases":["Al Ismailiya", "Ismailiya"],"osmRelationId":3062184},
+    {"code":"EG-MNF","slug":"monufia","nameEn":"Monufia","nameAr":"المنوفية","aliases":["Menoufia", "Minufiya", "Al Minufiyah"],"osmRelationId":3824207},
+    {"code":"EG-MN","slug":"minya","nameEn":"Minya","nameAr":"المنيا","aliases":["Al Minya", "El Minya"],"osmRelationId":3726175},
+    {"code":"EG-KB","slug":"qalyubia","nameEn":"Qalyubia","nameAr":"القليوبية","aliases":["Al Qalyubiya", "Qalyubiya", "Kalyobiya"],"osmRelationId":4103337},
+    {"code":"EG-WAD","slug":"new-valley","nameEn":"New Valley","nameAr":"الوادي الجديد","aliases":["Al Wadi Al Jadid", "El Wadi El Gedid"],"osmRelationId":3061827},
+    {"code":"EG-SUZ","slug":"suez","nameEn":"Suez","nameAr":"السويس","aliases":["As Suways", "El Suez"],"osmRelationId":3062185},
+    {"code":"EG-ASN","slug":"aswan","nameEn":"Aswan","nameAr":"أسوان","aliases":["Assuan"],"osmRelationId":3061757},
+    {"code":"EG-AST","slug":"assiut","nameEn":"Assiut","nameAr":"أسيوط","aliases":["Asyut", "Assyut", "Asyout"],"osmRelationId":3726184},
+    {"code":"EG-BNS","slug":"beni-suef","nameEn":"Beni Suef","nameAr":"بني سويف","aliases":["Bani Sweif", "Beni Suweif", "Bani Suwayf"],"osmRelationId":3726170},
+    {"code":"EG-PTS","slug":"port-said","nameEn":"Port Said","nameAr":"بورسعيد","aliases":["Bur Said", "بور سعيد"],"osmRelationId":4103406},
+    {"code":"EG-DT","slug":"damietta","nameEn":"Damietta","nameAr":"دمياط","aliases":["Dumyat", "Domiat"],"osmRelationId":4103404},
+    {"code":"EG-SHR","slug":"sharqia","nameEn":"Sharqia","nameAr":"الشرقية","aliases":["Al Sharqia", "Ash Sharqiyah", "Sharkia"],"osmRelationId":4103407},
+    {"code":"EG-JS","slug":"south-sinai","nameEn":"South Sinai","nameAr":"جنوب سيناء","aliases":["Janub Sina"],"osmRelationId":3060793},
+    {"code":"EG-KFS","slug":"kafr-el-sheikh","nameEn":"Kafr El Sheikh","nameAr":"كفر الشيخ","aliases":["Kafr al-Sheikh", "Kafr ash Shaykh"],"osmRelationId":4103405},
+    {"code":"EG-MT","slug":"matrouh","nameEn":"Matrouh","nameAr":"مطروح","aliases":["Matruh", "Marsa Matrouh"],"osmRelationId":3061826},
+    {"code":"EG-LX","slug":"luxor","nameEn":"Luxor","nameAr":"الأقصر","aliases":["Al Uqsur", "El Oqsur"],"osmRelationId":3726211},
+    {"code":"EG-KN","slug":"qena","nameEn":"Qena","nameAr":"قنا","aliases":["Qina", "Kena"],"osmRelationId":3726189},
+    {"code":"EG-SIN","slug":"north-sinai","nameEn":"North Sinai","nameAr":"شمال سيناء","aliases":["Shamal Sina"],"osmRelationId":3060792},
+    {"code":"EG-SHG","slug":"sohag","nameEn":"Sohag","nameAr":"سوهاج","aliases":["Suhaj", "Suhag"],"osmRelationId":3726186}
+  ]
+}

@@ -4,10 +4,10 @@ import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/dio_interceptors.dart';
 
 import '../../domain/entities/meetup_discovery.dart';
-import '../../domain/entities/meetup_road_network.dart';
+import '../../domain/entities/meetup_reachability.dart';
 import '../../domain/entities/meetup_preferences.dart';
 import '../models/meetup_discovery_model.dart';
-import '../models/meetup_road_network_model.dart';
+import '../models/meetup_reachability_model.dart';
 import '../../domain/entities/meetup_results.dart';
 import '../../domain/entities/meetup_session.dart';
 import '../../domain/entities/standalone_participant.dart';
@@ -37,24 +37,32 @@ class SmartMeetupRemoteDataSource {
   Future<MeetupDiscovery> _readSearch(String account, String path) async =>
       MeetupDiscoveryModel.fromJson(
         await _payload(
-          _api.get<Map<String, dynamic>>(path, options: _bound(account)),
+          _api.get<Map<String, dynamic>>(
+            path,
+            options: _bound(account),
+            useSnapshots: false,
+          ),
         ),
       );
 
-  Future<List<MeetupRoadNetwork>> roadExpansion(
+  Future<MeetupExpansion> searchExpansion(
     String account,
     String id,
     String searchId,
     String batchId, {
     required Future<void> cancelled,
+    bool includeNetworks = false,
   }) async {
     final token = CancelToken();
     cancelled.then((_) => token.cancel());
-    return MeetupRoadNetworkModel.fromJson(
+    return MeetupReachabilityModel.fromJson(
       await _payload(
         _api.get<Map<String, dynamic>>(
           '${ApiConstants.meetupSearches(id)}/$searchId/expansion',
-          queryParameters: {'batch_id': batchId},
+          queryParameters: {
+            'batch_id': batchId,
+            if (includeNetworks) 'include_networks': 'true',
+          },
           options: _bound(account),
           cancelToken: token,
           useSnapshots: false,
@@ -70,11 +78,18 @@ class SmartMeetupRemoteDataSource {
   ) async {
     final base = ApiConstants.meetupSearches(id);
     final (path, body) = switch (command) {
-      StartMeetupSearch(:final key) => (base, {'idempotency_key': key}),
-      RestartMeetupSearch(:final key, :final preferences) => (
+      StartMeetupSearch(:final key, :final areaIds) => (
+        base,
+        {
+          'idempotency_key': key,
+          if (areaIds.isNotEmpty) 'area_ids': areaIds.toList(),
+        },
+      ),
+      RestartMeetupSearch(:final key, :final preferences, :final areaIds) => (
         '$base/restart',
         {
           'idempotency_key': key,
+          if (areaIds.isNotEmpty) 'area_ids': areaIds.toList(),
           if (preferences != null)
             'preferences': MeetupPreferencesModel.toJson(preferences),
         },
@@ -110,6 +125,7 @@ class SmartMeetupRemoteDataSource {
             ? ApiConstants.meetupResults(id)
             : ApiConstants.meetupCalculation(id, calculationId),
         options: _bound(account),
+        useSnapshots: false,
       ),
     ),
   );

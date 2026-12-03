@@ -22,8 +22,9 @@ class NotificationsProvider extends ChangeNotifier {
 
   Future<void> updatePreferences(Map<String, bool> patch) async {
     final source = repository;
-    if (source is! NotificationPreferencesRepository || _savingPreferences)
+    if (source is! NotificationPreferencesRepository || _savingPreferences) {
       return;
+    }
     final account = _accountEpoch;
     final previous = Map<String, bool>.of(_preferences);
     _preferencesRevision++;
@@ -104,10 +105,7 @@ class NotificationsProvider extends ChangeNotifier {
     final feedResult = await repository.getNotifications(
       forceRefresh: forceRefresh,
     );
-    if (token != _epoch) {
-      _finishInitialLoad();
-      return;
-    }
+    if (token != _epoch) return;
     feedResult.fold<void>(
       (failure) {
         _errorMessage = AppErrorFeedback.messageOf(failure);
@@ -128,12 +126,8 @@ class NotificationsProvider extends ChangeNotifier {
       },
     );
 
-    if (token == _epoch && _errorMessage == null)
-      await _synchronizeSystemDisplay();
-    _finishInitialLoad();
-  }
-
-  void _finishInitialLoad() {
+    if (_errorMessage == null) await _synchronizeSystemDisplay();
+    if (token != _epoch) return;
     _isLoading = false;
     _hasLoaded = true;
     notifyListeners();
@@ -141,7 +135,6 @@ class NotificationsProvider extends ChangeNotifier {
 
   Future<bool> markAllRead() {
     final account = _accountEpoch;
-    _epoch++;
     return _runUpdate(() async {
       final result = await repository.markAllRead();
       if (account != _accountEpoch) return false;
@@ -166,7 +159,6 @@ class NotificationsProvider extends ChangeNotifier {
 
   Future<bool> markRead(String id) {
     final account = _accountEpoch;
-    _epoch++;
     return _runUpdate(() async {
       final result = await repository.markRead(id);
       if (account != _accountEpoch) return false;
@@ -211,6 +203,8 @@ class NotificationsProvider extends ChangeNotifier {
 
   Future<bool> _runUpdate(Future<bool> Function() action) async {
     final account = _accountEpoch;
+    _epoch++;
+    _isLoading = false;
     _isUpdating = true;
     _errorMessage = null;
     notifyListeners();

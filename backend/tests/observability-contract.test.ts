@@ -42,6 +42,7 @@ test("production API operations enforce documented public and protected boundari
       "GET /api/places/changes": { status: 400, query: "?cursor=invalid" },
       "GET /api/places/recommendations": { status: 400, query: "?limit=0" },
       "GET /api/places/geojson": { status: 400 },
+      "GET /api/places/geography": { status: 200, db: true },
       "GET /api/places/categories": { status: 200, db: true },
       "GET /api/places/vibes": { status: 200, db: true },
       "GET /api/places/version": { status: 200, db: true },

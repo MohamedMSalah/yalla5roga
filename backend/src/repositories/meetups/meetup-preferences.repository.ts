@@ -2,15 +2,12 @@ import type { Prisma, meetup_preference_budgets_budget_level } from "@prisma/cli
 import { defaultMeetupPreferences, minimumRatings, OptimizationPriority, type MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
 import type { MeetupOptimization, MeetupSession } from "../../types/meetups/meetup-session.js";
 import { ValidationError } from "../../utils/errors.js";
+import { listVerifiedGeography, verifiedGovernorate as activeRegion } from "../geography/verified-geography.js";
 
 const budgetToWire = { affordable: "AFFORDABLE", moderate: "MODERATE", expensive: "EXPENSIVE" } as const;
 const budgetToRow: Record<MeetupPreferences["budgetLevels"][number], meetup_preference_budgets_budget_level> = {
   AFFORDABLE: "affordable", MODERATE: "moderate", EXPENSIVE: "expensive",
 };
-
-const activeRegion = {
-  status: "verified", countries_ref: { is_active: true },
-} satisfies Prisma.governoratesWhereInput;
 
 const optimizationToRow = {
   BALANCED: "balanced", SHORTEST_TOTAL_TIME: "fastest_overall", SHORTEST_DISTANCE: "shortest_distance",
@@ -150,18 +147,8 @@ export class MeetupPreferencesRepository {
     return rows.flatMap(({ administrative_code, ...row }) => administrative_code ? [{ id: administrative_code, ...row }] : []);
   }
 
-  async geographyOptions(tx: Pick<Prisma.TransactionClient, "countries" | "governorates" | "areas">) {
-    const [countries, governorates, areas] = await Promise.all([
-      tx.countries.findMany({ where: { is_active: true }, select: { id: true, iso2: true, name_en: true, name_ar: true },
-        orderBy: [{ name_en: "asc" }, { id: "asc" }] }),
-      tx.governorates.findMany({ where: activeRegion,
-        select: { id: true, country_id: true, administrative_code: true, name_en: true, name_ar: true },
-        orderBy: [{ name_en: "asc" }, { id: "asc" }] }),
-      tx.areas.findMany({ where: { status: "verified", governorates_ref: activeRegion },
-        select: { id: true, governorate_id: true, name_en: true, name_ar: true },
-        orderBy: [{ name_en: "asc" }, { id: "asc" }] }),
-    ]);
-    return { countries, governorates, areas };
+  geographyOptions(tx: Pick<Prisma.TransactionClient, "countries" | "governorates" | "areas">) {
+    return listVerifiedGeography(tx);
   }
 
   filterOptions(tx: Pick<Prisma.TransactionClient, "place_categories">) {

@@ -46,7 +46,7 @@ test("V2 catalog, reviews, curator media and import use the served API and isola
   const sourceIdentity = randomUUID();
   const providerId = randomUUID();
   const ambiguousId = randomUUID();
-  const release = `fixture-v2-${id}`;
+  const release = `2026-11-18.${randomInt(1000, 9999)}`;
   const name = `Fixture Cafe ${id.slice(0,8)}`;
   const areaName = `Catalog fixture district ${id.slice(0,8)}`;
   const areaNormal = areaName.toLowerCase();
@@ -62,10 +62,10 @@ test("V2 catalog, reviews, curator media and import use the served API and isola
     ]});
     const existingCairo = await prisma.governorates.findFirst({where:{country_id:country.id,administrative_code:"EG-C"}});
     const governorateId = existingCairo?.id ?? gov;
-    if (!existingCairo) await prisma.governorates.create({data:{
-      id:governorateId,country_id:country.id,name_en:"Fixture Cairo",name_ar:"Cairo",
-      normalized_name:`fixture cairo ${id.slice(0,8)}`,administrative_code:"EG-C",timezone:"Africa/Cairo",status:"verified",
-    }});
+    if (!existingCairo) await prisma.$executeRaw`
+      INSERT INTO governorates (id,country_id,name_en,name_ar,normalized_name,administrative_code,timezone,status,boundary)
+      VALUES (${governorateId}::uuid,${country.id}::uuid,'Fixture Cairo','Cairo',${`fixture cairo ${id.slice(0,8)}`},
+        'EG-C','Africa/Cairo','verified',ST_Multi(ST_MakeEnvelope(31.28,30.00,31.32,30.04,4326)))`;
     await prisma.$executeRaw`INSERT INTO areas (id,governorate_id,name_en,name_ar,normalized_name,area_type,status,boundary)
       VALUES (${area}::uuid,${governorateId}::uuid,${areaName},${areaName},${areaNormal},'district','verified',
         ST_Multi(ST_MakeEnvelope(31.29,30.01,31.31,30.03,4326)))`;
@@ -226,13 +226,16 @@ test("V2 catalog, reviews, curator media and import use the served API and isola
       };
       const ambiguous={...providerRecord,id:ambiguousId,taxonomy:{...providerRecord.taxonomy,alternates:["bar"]}};
       const artifact=[providerRecord,ambiguous].map(record=>JSON.stringify({region:"EG-C",record})).join("\n")+"\n";
-      const boundary=JSON.stringify({features:[{properties:{region:"EG-C"},geometry:{
+      const boundary=JSON.stringify({type:"FeatureCollection",features:[{type:"Feature",properties:{region:"EG-C"},geometry:{
         type:"Polygon",coordinates:[[[31.29,30.01],[31.31,30.01],[31.31,30.03],[31.29,30.03],[31.29,30.01]]],
       }}]});
       await Promise.all([writeFile(artifactPath,artifact),writeFile(boundaryPath,boundary)]);
-      await writeFile(manifestPath,JSON.stringify({source:"overture",city:"cairo",complete:true,path:artifactPath,
-        boundary_path:boundaryPath,sha256:hash(artifact),boundary_sha256:hash(boundary),release,
-        fetched_at:new Date().toISOString(),records:{"EG-C":2},
+      const generatedAt = new Date().toISOString();
+      await writeFile(manifestPath,JSON.stringify({source:"overture",country:"EG",governorates:["EG-C"],complete:true,path:artifactPath,
+        boundary_path:boundaryPath,sha256:hash(artifact),boundary_sha256:hash(boundary),boundary_version:hash(boundary),release,
+        fetched_at:generatedAt,generated_at:generatedAt,records:{"EG-C":2},schema_version:3,format:"ndjson",upstream_scope:"global",
+        dataset:"Synthetic fixture",license:["CDLA-Permissive-2.0"],attribution:"Fixture",producer_version:"3.0.0",
+        extraction_parameters:{fixture:true},url:`https://example.test/release/${release}/`,
       }));
       const {CatalogUseCase}=await import("../src/usecases/places/catalog.usecase.js");
       t.mock.method(CatalogUseCase.prototype,"sync",(options:Parameters<CatalogUseCase["sync"]>[0]) =>
@@ -268,10 +271,25 @@ test("V2 catalog, reviews, curator media and import use the served API and isola
       assert.ok(bootstrapped.includes(placeId));
       const version=record.parse(await call("GET",places+"/version",places+"/version",200));
       assert.ok(version.generation);
+      const currentCursor=z.string().parse(version.cursor);
+      const geographyPath=places+"/geography";
+      const geography=record.parse(await call("GET",geographyPath,geographyPath,200));
+      assert.ok(readRecords.parse(geography.countries).some(row=>row.id===country.id));
+      assert.ok(readRecords.parse(geography.governorates).some(row=>row.id===governorateId&&row.country_id===country.id));
+      assert.ok(readRecords.parse(geography.areas).some(row=>row.id===area&&row.governorate_id===governorateId));
+      const scope=new URLSearchParams({country_id:country.id,governorate_id:governorateId,area_id:area});
+      const scoped=readRecords.parse(await call("GET",places+"?"+scope,places,200));
+      assert.ok(scoped.some(row=>row.id===placeId));
+      assert.ok(scoped.every(row=>row.area_id===area));
+      scope.set("governorate_id",randomUUID());
+      assert.deepEqual(await call("GET",places+"?"+scope,places,200),[]);
+      await call("GET",places+"?area_id=not-a-uuid",places,400);
       await call("DELETE",place,placeTemplate,200,"moderator");
       await call("GET",place,placeTemplate,404);
       const delta=record.parse(await call("GET",changes+"?cursor="+encodeURIComponent(checkpoint),changes,200));
       assert.deepEqual(delta.changes,[{kind:"place",id:placeId,record:null}]);
+      const fromHead=record.parse(await call("GET",changes+"?cursor="+encodeURIComponent(currentCursor),changes,200));
+      assert.deepEqual(fromHead.changes,delta.changes);
       const old=Buffer.from(JSON.stringify({revision:"1",kind:"",id:""})).toString("base64url");
       const reset=record.parse(await call("GET",changes+"?cursor="+old,changes,200));
       assert.equal(reset.reset_required,true);

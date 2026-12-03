@@ -327,7 +327,6 @@ class OutingChatProvider extends ChangeNotifier {
 
   Future<void> markRead(String outingId) async {
     final generation = _generation;
-    if (_socket != null && !_socket.isConnected) return;
     final result = await repository.markRead(outingId);
     if (generation != _generation) return;
     result.fold((_) {}, (read) {

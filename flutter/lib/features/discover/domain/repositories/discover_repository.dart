@@ -38,6 +38,12 @@ abstract interface class OfflinePlaceCatalog {
   Stream<List<SuggestedPlace>> placesForOfflineRegion(String bounds);
 }
 
+abstract interface class PlaceGeographyCatalog {
+  Future<Either<Failure, CatalogGeography>> getGeography({
+    bool forceRefresh = false,
+  });
+}
+
 abstract class DiscoverRepository {
   List<SuggestedPlace>? cachedRecommendations();
   Future<List<SuggestedPlace>?> restoreRecommendations();

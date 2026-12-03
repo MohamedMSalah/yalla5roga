@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import type { Prisma } from "@prisma/client";
 import { meetupDiscoveryLimit, meetupRecommendationLimit, meetupSearchPolicy } from "../../config/meetup-discovery.js";
 import { getChatIo } from "../../realtime/chat-emitter.js";
@@ -11,6 +12,7 @@ import { canViewSharedReachability, eligibleRoutingParticipants, MeetupNetworkSe
   type MeetupContour, type MeetupSearchOutcome } from "../../services/meetups/meetup-network-search.service.js";
 import { MeetupResultPrivacySerializer } from "../../services/meetups/meetup-result-privacy.serializer.js";
 import { SmartMeetupRealtimeService } from "../../services/meetups/smart-meetup-realtime.service.js";
+import { getRoadNetworkExpansionService, visualizationOrigins } from "../../services/routing/road-network-expansion.service.js";
 import { discoveryStages, type DiscoveryStage } from "../../types/meetups/meetup-discovery.js";
 import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
 import { meetupCatalogExplanations } from "../../types/meetups/meetup-result.js";
@@ -149,27 +151,46 @@ export class MeetupDiscoveryUseCases {
     return this.locked(scope, async (tx, session) => view(await this.load(tx, session, scope.uid, id)));
   }
 
-  async expansion(scope: Scope, id: string, batchId: string, disconnect: AbortSignal) {
-    return this.locked(scope, async (tx, session) => {
+  async expansion(scope: Scope, id: string, batchId: string, disconnect: AbortSignal, includeNetworks = false) {
+    const read = () => this.locked(scope, async (tx, session) => {
       disconnect.throwIfAborted();
       const snapshot = await this.resolve(tx, session, scope.uid);
       const current = await this.load(tx, session, scope.uid, id, snapshot);
       const { batch } = (await this.repo.batches(tx, { id: batchId, search_id: id }))[0] ?? {};
       if (!batch) throw new NotFoundError("Meetup discovery batch");
-      const empty = { networks: [], contours: [] };
-      if (["superseded", "expired"].includes(current.search.status) || ["cancelled", "failed"].includes(batch.status)) return empty;
+      const inputVersion = current.inputVersion;
+      if (["superseded", "expired"].includes(current.search.status) || ["cancelled", "failed"].includes(batch.status)) {
+        return { inputVersion, contours: [], origins: [] };
+      }
       const history = this.contourHistory.get(batchId)?.contours ?? [];
       const participants = eligibleRoutingParticipants(snapshot.participants);
       const standalone = session.session_type === "standalone";
       const sharedVisible = canViewSharedReachability(scope.uid, standalone, participants);
+      const visibleParticipants = new Set(participants
+        .filter(person => standalone || person.id === scope.uid).map(person => person.id));
       // Re-check current participation and input version on every read. Memory holds only
       // the subset this search requester could see when the request was calculated.
       disconnect.throwIfAborted();
-      return { networks: [], contours: history.map(contour => ({
+      const origins = includeNetworks && batchId === current.latest.id
+        ? visualizationOrigins(snapshot.participants, scope.uid, standalone) : [];
+      return { inputVersion, origins, contours: history.map(contour => ({
         ...contour, sharedGeometry: sharedVisible ? contour.sharedGeometry : null,
-        participantRegions: contour.participantRegions.filter(region => standalone || region.participantId === scope.uid),
+        participantRegions: contour.participantRegions.filter(region => visibleParticipants.has(region.participantId)),
       })) };
     });
+
+    const snapshot = await read();
+    if (!snapshot.origins.length) return { networks: [], contours: snapshot.contours };
+    const service = getRoadNetworkExpansionService();
+    if (!service.enabled) return { networks: [], contours: snapshot.contours };
+    // The optional routing call must not hold a database transaction or a session lock.
+    const key = JSON.stringify([scope.uid, scope.sessionId, id, snapshot.inputVersion]);
+    const { networks } = await service.expand(key, snapshot.origins, disconnect);
+    const current = await read();
+    disconnect.throwIfAborted();
+    // Re-resolve membership, scope and routing authorization before publishing graph edges.
+    const stillCurrent = current.inputVersion === snapshot.inputVersion && isDeepStrictEqual(current.origins, snapshot.origins);
+    return { networks: stillCurrent ? networks : [], contours: current.contours };
   }
 
   async cancel(scope: Scope, id: string, batchId: string) {
@@ -249,7 +270,8 @@ export class MeetupDiscoveryUseCases {
       .catch(async (error: unknown) => {
         if (worker.signal.aborted) return;
         logger.warn({ searchId: search.id, batchId: batch.id, code: errorCode(error) }, "Meetup discovery worker stopped");
-        const stage = deadline.aborted ? "search_deadline_reached" : "search_failed";
+        const timedOut = deadline.aborted || (error instanceof AppError && error.code === "DEADLINE_EXCEEDED");
+        const stage = timedOut ? "search_deadline_reached" : "search_failed";
         try {
           const failed = await this.locked(scope, async (tx, session) => {
             const current = await this.load(tx, session, scope.uid, search.id);

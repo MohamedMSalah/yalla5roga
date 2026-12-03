@@ -135,11 +135,14 @@ class _NotificationsRepository implements NotificationsRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _DiscoverRepository implements DiscoverRepository {
+class _DiscoverRepository implements DiscoverRepository, PlaceGeographyCatalog {
   static const cafe = SuggestedPlace(
     id: 'discover-cafe',
     name: 'Cairo Cafe',
     area: 'Downtown',
+    countryId: 'egypt',
+    governorateId: 'cairo',
+    areaId: 'downtown',
     latitude: 30,
     longitude: 31,
     vibe: OutingVibe.food,
@@ -148,6 +151,32 @@ class _DiscoverRepository implements DiscoverRepository {
 
   @override
   Stream<void> get catalogChanges => const Stream.empty();
+  @override
+  Future<Either<Failure, CatalogGeography>> getGeography({
+    bool forceRefresh = false,
+  }) async => const Right(
+    CatalogGeography(
+      countries: [
+        CatalogGeographyOption(id: 'egypt', nameEn: 'Egypt', nameAr: 'مصر'),
+      ],
+      governorates: [
+        CatalogGeographyOption(
+          id: 'cairo',
+          parentId: 'egypt',
+          nameEn: 'Cairo',
+          nameAr: 'القاهرة',
+        ),
+      ],
+      areas: [
+        CatalogGeographyOption(
+          id: 'downtown',
+          parentId: 'cairo',
+          nameEn: 'Downtown district',
+          nameAr: 'وسط البلد',
+        ),
+      ],
+    ),
+  );
   @override
   Future<Either<Failure, List<SuggestedPlace>>> getSavedPlaces({
     bool forceRefresh = false,
@@ -444,6 +473,27 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     expect(find.byType(YallaMapView), findsOneWidget);
+    await tester.tap(find.text(_l10n.catalogGeography));
+    await tester.pumpAndSettle();
+    final fields = find.byType(DropdownButtonFormField<String>);
+    expect(
+      tester.widget<DropdownButtonFormField<String>>(fields.at(1)).onChanged,
+      isNull,
+    );
+    for (final (index, label) in [
+      (0, 'Egypt'),
+      (1, 'Cairo'),
+      (2, 'Downtown district'),
+    ]) {
+      await tester.tap(fields.at(index));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text(_l10n.catalogApplyGeography));
+    await tester.pumpAndSettle();
+    expect(find.text('Cairo Cafe'), findsWidgets);
+    expect(find.text(_l10n.catalogClearFilters), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Unknown');
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,6 +74,60 @@ void main() {
         'data': ['late'],
       }, generation);
       expect(store.read<Map>(key), isNull);
+    },
+  );
+
+  test(
+    'catalog reset rejects pending catalog reads and keeps other snapshots',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final store = OfflineSnapshots(prefs, () => 'alice', 'backend');
+      final other = OfflineSnapshots(prefs, () => 'alice', 'other-backend');
+      const places = '/api/places/saved';
+      const groups = '/api/groups/cuser';
+      final saved = {
+        'data': ['cached'],
+      };
+      for (final (cache, path) in [
+        (store, places),
+        (store, groups),
+        (other, places),
+      ]) {
+        await cache.write(cache.keyFor(path, null)!, saved, cache.generation);
+      }
+      final request = Completer<(RequestOptions, RequestInterceptorHandler)>();
+      final dio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              request.complete((options, handler));
+            },
+          ),
+        );
+      addTearDown(dio.close);
+      final pending = ApiClient(
+        dio,
+        snapshots: store,
+        networkInfo: _Network(),
+      ).get<Map<String, dynamic>>(places);
+      final rejected = expectLater(pending, throwsA(isA<DioException>()));
+      final (options, handler) = await request.future;
+
+      await store.invalidateCatalog();
+      handler.resolve(
+        Response(
+          requestOptions: options,
+          data: {
+            'data': ['obsolete'],
+          },
+        ),
+      );
+      await rejected;
+
+      expect(store.read<Map>(store.keyFor(places, null)), isNull);
+      expect(store.read<Map>(store.keyFor(groups, null)), saved);
+      expect(other.read<Map>(other.keyFor(places, null)), saved);
     },
   );
 
