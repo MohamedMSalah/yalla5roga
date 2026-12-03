@@ -68,8 +68,8 @@ class SmartMeetupLocationSource extends StatelessWidget {
       meetup.dispose();
     }
     final activeOptions = filterOptions;
-    if (activeOptions == null ||
-        !activeOptions.supportsSelection(target.preferences.cityIds)) {
+    if (activeOptions != null &&
+        !activeOptions.supportsSelection(target.preferences)) {
       return openPreferences();
     }
     return Get.to<MeetupResultHandoffModel>(

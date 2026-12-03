@@ -3,6 +3,59 @@ import 'dart:math' as math;
 
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 
+typedef CatalogGeographyScope = ({
+  String? countryId,
+  String? governorateId,
+  String? areaId,
+});
+
+const allCatalogGeography = (
+  countryId: null,
+  governorateId: null,
+  areaId: null,
+);
+
+class CatalogGeographyOption {
+  const CatalogGeographyOption({
+    required this.id,
+    required this.nameEn,
+    required this.nameAr,
+    this.parentId,
+  });
+
+  final String id, nameEn, nameAr;
+  final String? parentId;
+
+  String label(String language) => language == 'ar' ? nameAr : nameEn;
+}
+
+class CatalogGeography {
+  const CatalogGeography({
+    required this.countries,
+    required this.governorates,
+    required this.areas,
+  });
+
+  final List<CatalogGeographyOption> countries, governorates, areas;
+
+  factory CatalogGeography.fromJson(Map<String, dynamic> json) {
+    List<CatalogGeographyOption> options(String field, {String? parent}) => [
+      for (final Map row in (json[field] as List))
+        CatalogGeographyOption(
+          id: row['id'] as String,
+          nameEn: row['name_en'] as String,
+          nameAr: row['name_ar'] as String,
+          parentId: parent == null ? null : row[parent] as String,
+        ),
+    ];
+    return CatalogGeography(
+      countries: options('countries'),
+      governorates: options('governorates', parent: 'country_id'),
+      areas: options('areas', parent: 'governorate_id'),
+    );
+  }
+}
+
 class CatalogDefinition {
   const CatalogDefinition({
     required this.id,
@@ -10,8 +63,9 @@ class CatalogDefinition {
     required this.nameAr,
     required this.icon,
     this.group = '',
+    this.mapPinAssetKey = '',
   });
-  final String id, nameEn, nameAr, icon, group;
+  final String id, nameEn, nameAr, icon, group, mapPinAssetKey;
   factory CatalogDefinition.fromJson(Map<String, dynamic> json) =>
       CatalogDefinition(
         id: json['id'] as String,
@@ -19,6 +73,7 @@ class CatalogDefinition {
         nameAr: json['name_ar'] as String,
         icon: json['icon'] as String? ?? 'place',
         group: json['group_id'] as String? ?? '',
+        mapPinAssetKey: json['map_pin_asset_key'] as String? ?? '',
       );
   String label(String language) => language == 'ar' ? nameAr : nameEn;
 }
@@ -38,6 +93,7 @@ class PlaceFilters {
     this.compact = false,
     this.topRated = false,
     this.minRating,
+    this.geography = allCatalogGeography,
   });
   final Set<String> categories, vibes;
   final String search;
@@ -48,6 +104,8 @@ class PlaceFilters {
   final bool compact;
   final bool topRated;
   final double? minRating;
+  final CatalogGeographyScope geography;
+  bool get hasGeography => geography != allCatalogGeography;
   bool get hasRatingCriteria => topRated || minRating != null;
 
   /// west,south,east,north as accepted by the existing catalog API.
@@ -58,6 +116,10 @@ class PlaceFilters {
     'status': 'active',
     if (compact) 'compact': 'true',
     if (brandId != null) 'brand_id': brandId,
+    if (geography.countryId != null) 'country_id': geography.countryId,
+    if (geography.governorateId != null)
+      'governorate_id': geography.governorateId,
+    if (geography.areaId != null) 'area_id': geography.areaId,
     if (bounds != null) 'bbox': bounds,
     if (categories.isNotEmpty)
       'categories': (categories.toList()..sort()).join(','),
@@ -89,6 +151,7 @@ class PlaceFilters {
     bool? topRated,
     double? minRating,
     bool clearMinRating = false,
+    CatalogGeographyScope? geography,
   }) => PlaceFilters(
     pageSize: pageSize ?? this.pageSize,
     compact: compact ?? this.compact,
@@ -102,9 +165,15 @@ class PlaceFilters {
     longitude: clearLocation ? null : longitude ?? this.longitude,
     radiusKm: radiusKm ?? this.radiusKm,
     bounds: clearBounds ? null : bounds ?? this.bounds,
+    geography: geography ?? this.geography,
   );
   bool matches(Place place) {
     if ((brandId != null && brandId != place.brandId) ||
+        (geography.countryId != null &&
+            geography.countryId != place.countryId) ||
+        (geography.governorateId != null &&
+            geography.governorateId != place.governorateId) ||
+        (geography.areaId != null && geography.areaId != place.areaId) ||
         place.status != 'active' ||
         (categories.isNotEmpty && !categories.contains(place.categoryId)) ||
         (vibes.isNotEmpty && !place.vibeIds.any(vibes.contains))) {

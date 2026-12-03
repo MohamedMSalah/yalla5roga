@@ -10,6 +10,8 @@ import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.da
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 
+typedef CatalogVersion = ({String version, String generation, String? cursor});
+
 abstract class DiscoverDataSource {
   Future<List<SuggestedPlace>> getNearbyPlaces({
     required double latitude,
@@ -28,6 +30,9 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
 
   final ApiClient _client;
   String? get savedPlacesOwner => _client.snapshots?.userId();
+
+  Future<void> invalidateCachedCatalog() async =>
+      _client.snapshots?.invalidateCatalog();
   Future<List<Map<String, dynamic>>> recommendations({
     String? latitude,
     String? longitude,
@@ -45,13 +50,21 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
     }
   }
 
-  Future<String?> catalogVersion() async {
+  Future<CatalogVersion> catalogVersion() async {
     final response = await _client.get<Map<String, dynamic>>(
       '${ApiConstants.places}/version',
       publicRead: true,
       useSnapshots: false,
     );
-    return response.data?['data']?['version'] as String?;
+    final data = apiPayload(response.data);
+    final version = apiString(data['version']);
+    final generation = apiString(data['generation']);
+    if (version == null || generation == null) throw const ParseException();
+    return (
+      version: version,
+      generation: generation,
+      cursor: apiString(data['cursor']),
+    );
   }
 
   Future<List<SuggestedPlace>> savedPlaces() async {
@@ -86,6 +99,7 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
       '${ApiConstants.places}/changes',
       queryParameters: {'cursor': ?cursor, 'limit': 500},
       publicRead: true,
+      useSnapshots: false,
     );
     return apiPayload(response.data);
   }
@@ -95,6 +109,17 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
       '${ApiConstants.places}/$kind',
     );
     return apiObjectList(response.data);
+  }
+
+  Future<Map<String, dynamic>> geography() async {
+    try {
+      final response = await _client.get<Map<String, dynamic>>(
+        '${ApiConstants.places}/geography',
+      );
+      return apiPayload(response.data);
+    } on DioException catch (error) {
+      throw _unwrap(error);
+    }
   }
 
   Future<List<Map<String, dynamic>>> queryRecords(

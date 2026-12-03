@@ -11,13 +11,23 @@ for (const [address, bits] of [
   ["203.0.113.0", 24], ["224.0.0.0", 3],
 ] as const) blocked.addSubnet(address, bits, "ipv4");
 
-export async function downloadCatalogImage(source: string, maxBytes: number) {
+const supported = ["image/webp", "image/jpeg", "image/png", "image/gif"];
+
+export class CatalogImageResponseError extends ValidationError {
+  constructor(readonly status: number | undefined) { super("Catalog image source response was rejected"); }
+}
+
+export async function downloadCatalogImage(source: string, maxBytes: number, options: {
+  allowedHosts?: readonly string[]; signal?: AbortSignal; mimeTypes?: readonly string[];
+} = {}) {
   const url = URL.parse(source);
-  const allowed = (process.env.PLACE_IMAGE_SOURCE_HOSTS ?? "").split(",").map(host => host.trim().toLowerCase());
-  if (!url || url.protocol !== "https:" || url.username || url.password || url.port ||
+  const allowed = options.allowedHosts ?? (process.env.PLACE_IMAGE_SOURCE_HOSTS ?? "").split(",").map(host => host.trim().toLowerCase());
+  const mimeTypes = options.mimeTypes ?? supported;
+  if (!url || url.protocol !== "https:" || url.username || url.password || url.port || url.hash ||
     isIP(url.hostname) || !allowed.includes(url.hostname)) {
     throw new ValidationError("Catalog image origin is outside PLACE_IMAGE_SOURCE_HOSTS");
   }
+  options.signal?.throwIfAborted();
   const resolver = new Resolver({ timeout: 3000, tries: 1 });
   const addresses = await resolver.resolve4(url.hostname);
   if (!addresses.length || addresses.some(address => blocked.check(address, "ipv4"))) {
@@ -26,17 +36,18 @@ export async function downloadCatalogImage(source: string, maxBytes: number) {
   // Pin a public IPv4 answer and retain certificate validation against the URL's
   // hostname. The transport does not follow redirects or use a shared agent.
   return new Promise<{ bytes: Buffer; mimeType: string }>((resolve, reject) => {
+    const timeout = AbortSignal.timeout(10000);
     const request = https.get(url, {
-      agent: false, family: 4, signal: AbortSignal.timeout(10000),
+      agent: false, family: 4, signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
       lookup: (_hostname, _options, callback) => callback(null, addresses[0], 4),
-      headers: { Accept: "image/webp,image/jpeg,image/png,image/gif" },
+      headers: { Accept: mimeTypes.join(","), "User-Agent": "Yalla5roga-Places/2.0 (https://github.com/MohamedMSalah/yalla5roga)" },
     }, response => {
       const mimeType = response.headers["content-type"]?.split(";")[0].trim().toLowerCase();
-      if (response.statusCode !== 200 || !mimeType ||
+      if (response.statusCode !== 200 || !mimeType || !mimeTypes.includes(mimeType) ||
         (response.headers["content-encoding"] && response.headers["content-encoding"] !== "identity") ||
         Number(response.headers["content-length"]) > maxBytes) {
         response.destroy();
-        reject(new ValidationError("Catalog image source response was rejected"));
+        reject(new CatalogImageResponseError(response.statusCode));
         return;
       }
       const chunks: Buffer[] = [];
@@ -50,6 +61,9 @@ export async function downloadCatalogImage(source: string, maxBytes: number) {
         } else chunks.push(chunk);
       });
       response.once("end", () => resolve({ bytes: Buffer.concat(chunks), mimeType }));
+      response.once("close", () => {
+        if (!response.complete) reject(new ValidationError("Catalog image response was incomplete"));
+      });
     });
     request.once("error", reject);
   });

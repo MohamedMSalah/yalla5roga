@@ -1,7 +1,7 @@
 import { categories, classify, mappedVibes, type Tags } from "./taxonomy.js";
+import { isEgyptGovernorateCode } from "../../config/egypt-governorates.js";
 
 export const OSM_ATTRIBUTION = "© OpenStreetMap contributors — ODbL 1.0";
-export const REGIONS = ["EG-C", "EG-GZ"] as const;
 export const TAG_KEYS = [
   "amenity",
   "shop",
@@ -9,6 +9,7 @@ export const TAG_KEYS = [
   "tourism",
   "historic",
   "sport",
+  "natural",
 ] as const;
 export type OsmElement = {
   type: string;
@@ -30,20 +31,25 @@ export function lifecycle(tags: Tags): { status: string; evidence: Tags } {
       ),
     ),
   );
-  // Retired feature tags establish the identity's closure, unlike a missing query row.
+  const hasClassifiedHistory = (pattern: RegExp) => {
+    const history = Object.fromEntries(Object.entries(tags).flatMap(([key,value]) => {
+      const tag = pattern.exec(key)?.[1];
+      return tag ? [[tag,value]] : [];
+    }));
+    return Boolean(classify(history));
+  };
+  // Only a retired outing feature is closure evidence. Ancillary tags can describe a former building or use.
   if (
-    Object.keys(tags).some((k) =>
-      /^(abandoned|demolished|removed|razed|was):/.test(k),
-    ) ||
+    hasClassifiedHistory(/^(?:abandoned|demolished|removed|razed|was):(.+)$/) ||
     ["abandoned", "demolished", "removed", "razed"].some(
       (k) => tags[k] === "yes",
     )
   ) {
-    return { status: "permanently_closed", evidence };
+    return { status: classify(tags) ? "unverified" : "permanently_closed", evidence };
   }
   if (
     tags.disused === "yes" ||
-    Object.keys(tags).some((k) => /^(disused|closed):/.test(k)) ||
+    hasClassifiedHistory(/^(?:disused|closed):(.+)$/) ||
     tags.temporary === "closed" ||
     /^(closed|off)$/i.test(tags.opening_hours ?? "")
   ) {
@@ -83,7 +89,7 @@ export function normalizeOsm(element: OsmElement, region: string) {
   const tags = element.tags ?? {};
   const lat = element.lat ?? element.center?.lat,
     lng = element.lon ?? element.center?.lon;
-  const name = text(tags.name ?? tags["name:ar"] ?? tags["name:en"], 100);
+  const name = text(tags.name, 100) ?? text(tags["name:ar"], 100) ?? text(tags["name:en"], 100);
   if (
     !name ||
     lat == null ||
@@ -168,20 +174,21 @@ export function normalizeOsm(element: OsmElement, region: string) {
 
 export function overpassQuery(region: string, key: string): string {
   if (
-    !(REGIONS as readonly string[]).includes(region) ||
+    !isEgyptGovernorateCode(region) ||
     !(TAG_KEYS as readonly string[]).includes(key)
   )
     throw new Error("Invalid OSM coverage");
   // Area IDs are resolved from administrative boundaries, never district names/bboxes.
   const values: Record<string, string> = {
     amenity:
-      "restaurant|fast_food|cafe|ice_cream|cinema|marketplace|arts_centre|social_centre|community_centre|lounge",
+      "restaurant|fast_food|cafe|ice_cream|cinema|theatre|marketplace|arts_centre|social_centre|community_centre|lounge|library|coworking_space|study_space",
     shop: "coffee|bakery|pastry|confectionery|ice_cream|mall|department_store",
     leisure:
-      "bowling_alley|escape_game|virtual_reality|trampoline_park|amusement_arcade|gaming_centre|gaming_center|ice_rink|sports_centre|fitness_centre|indoor_play|adventure_park|park|garden|social_club",
-    tourism: "zoo|picnic_site|theme_park|museum|gallery|viewpoint|attraction",
+      "bowling_alley|escape_game|virtual_reality|trampoline_park|amusement_arcade|gaming_centre|gaming_center|ice_rink|sports_centre|fitness_centre|indoor_play|adventure_park|park|garden|social_club|horse_riding|beach_resort|promenade",
+    tourism: "zoo|picnic_site|theme_park|museum|gallery|viewpoint|attraction|waterfront",
     historic: "castle|archaeological_site|monument|memorial|ruins|fort",
-    sport: "karting|bowling|billiards",
+    sport: "karting|bowling|billiards|equestrian",
+    natural: "beach",
   };
   // Exact indexed keys avoid a global regular-expression scan over every OSM tag.
   const selectors = [

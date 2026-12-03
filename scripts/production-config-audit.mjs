@@ -9,9 +9,9 @@ const native = JSON.parse(fs.readFileSync(new URL('../flutter/android/app/google
 const android = native.client.find(c => c.client_info.android_client_info.package_name === 'com.example.yalla_5roga');
 const db = URL.parse(env.DATABASE_URL ?? '');
 const results = {
-  databaseDashboardTarget: db?.hostname.replace(/-pooler(?=\.)/, '') === 'ep-misty-glitter-av3zwlzf.c-11.us-east-1.aws.neon.tech' && db?.pathname === '/neondb',
-  databaseExpectedHost: env.EXPECTED_DATABASE_HOST === db?.hostname.replace(/-pooler(?=\.)/, ''),
-  databaseExpectedName: env.EXPECTED_DATABASE_NAME === db?.pathname.slice(1),
+  databaseV2Target: db?.pathname === '/yalla5roga_database_v2',
+  databaseExpectedHost: Boolean(db && env.EXPECTED_DATABASE_HOST === db.hostname.replace(/-pooler(?=\.)/, '')),
+  databaseExpectedName: Boolean(db && env.EXPECTED_DATABASE_NAME === db.pathname.slice(1)),
   databaseTLS: ['require', 'verify-ca', 'verify-full'].includes(db?.searchParams.get('sslmode')),
   firebaseProject: env.FIREBASE_PROJECT_ID === native.project_info.project_id && env.EXPECTED_FIREBASE_PROJECT_ID === env.FIREBASE_PROJECT_ID,
   firebaseAndroidApp: env.FIREBASE_ANDROID_APP_ID === android?.client_info.mobilesdk_app_id,

@@ -60,8 +60,7 @@ class MeetupPreferencesSummary extends StatelessWidget {
           listenable: options,
           builder: (context, _) => AppliedPreferencesBar(
             preferences: preferences,
-            categories: options.categories,
-            cities: options.cities,
+            options: options.options,
           ),
         ),
       ],
@@ -86,25 +85,20 @@ class MeetupSearchButton extends StatelessWidget {
     listenable: provider.preferences,
     builder: (context, _) {
       final options = provider.preferences;
-      final canSearch = options.canSearch(session.preferences.cityIds);
+      final canSearch =
+          options.options == null || options.supports(session.preferences);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!canSearch && !options.loading && options.failure == null)
-            Text(
-              session.canManage
-                  ? context.l10n.meetupSelectGovernorate
-                  : context.l10n.meetupWaitForGovernorate,
-            ),
+            Text(context.l10n.meetupGeographyUnavailable),
           if (options.failure != null && options.options == null)
             TextButton(
               onPressed: () => options.loadOptions(refresh: true),
               child: Text(context.l10n.retry),
             ),
           FilledButton.icon(
-            onPressed: provider.loading || options.loading || !canSearch
-                ? null
-                : onPressed,
+            onPressed: provider.loading || !canSearch ? null : onPressed,
             icon: const Icon(Icons.place_outlined),
             label: Text(context.l10n.meetupViewResults),
           ),

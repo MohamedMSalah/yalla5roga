@@ -137,6 +137,9 @@ Dependencies point `presentation → domain ← data`; reuse existing interfaces
   ChatSendQueue and AppSyncProvider. Do not add a second cache/connectivity layer.
 - Scope cached data to account and backend origin, retain size/retention bounds,
   ignore old-generation responses, and evict unauthorized snapshots.
+- Use the catalog version's opaque head cursor for bounded cache reconciliation.
+  Clear server-derived coverage on a generation or feed reset. Preserve local-only
+  private map pins and native MapLibre packs.
 - Cached views hydrate before authenticated REST revalidation. Foreground sync
   remains silent globally; chat owns its local connection/pending/failed feedback.
 - Only existing durable chat sends and explicitly documented draft/notification
@@ -197,6 +200,9 @@ that an MCP connection or hook is authenticated/enabled.
 - Keep server startup separate from the target-checked V2 migration release step.
   Import the Express app for isolated HTTP contract checks without starting jobs.
 - Distinguish source evidence, analyzer output, HTTP results and runtime proof.
+- Record V2 client release evidence against the current checkout and intended
+  database. Verify the native, hosted and isolated gates in the
+  [Flutter V2 report](docs/audit/FLUTTER_DATABASE_V2_VERIFICATION.md).
 
 ## Agent Workflow & Safety Rules
 

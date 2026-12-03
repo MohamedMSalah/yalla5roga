@@ -7,8 +7,8 @@ The backend in this checkout uses Database V2 and has recorded verification on d
 | Surface | Status |
 | --- | --- |
 | Backend | The current server checks for the V2 baseline and required forward migrations. Public catalog reads, curator ingestion and the catalog changes endpoint use V2. Separate hosted acceptance is pending. |
-| Flutter catalog | The repository watches the catalog version and Socket.IO invalidation and refreshes viewport coverage and caches. The remote data source exposes the changes feed, but the repository has no call site for incremental replay or the server's `reset_required` response. |
-| Flutter Smart Meetup | Current Flutter reads the governorate compatibility fields and the legacy expansion payload. Adopt the canonical filter IDs and contour response, then verify upgrade, recommendation, and routing flows on devices. [Client handoff](../development/SMART_MEETUP_SEARCH.md#flutter-handoff) |
+| Flutter catalog | The repository checks the catalog version and applies bounded deltas to already cached public rows. A generation change, legacy checkpoint or `reset_required` clears those rows and refreshes coverage. [Flutter verification](../audit/FLUTTER_DATABASE_V2_VERIFICATION.md) |
+| Flutter Smart Meetup | Flutter reads canonical geography filters, supports nationwide Balanced and renders authorized reachability contours. Native rendering and routing-provider acceptance remain release gates. [Client handoff](../development/SMART_MEETUP_SEARCH.md#flutter-handoff) |
 | Hosted environment | Verify the migration status of the intended target, the restricted runtime role, and the connected Firebase, R2, FCM, WhatsApp and Valhalla services as applicable before a release. The isolated verification used local substitutes. |
 
 ## Historical dependencies before the port

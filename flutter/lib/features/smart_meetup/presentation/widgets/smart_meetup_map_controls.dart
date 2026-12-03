@@ -9,8 +9,10 @@ import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.d
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 
 import '../../domain/entities/meetup_discovery.dart';
+import '../../domain/entities/meetup_preferences.dart';
 import '../../domain/entities/meetup_session.dart';
 import '../providers/meetup_preferences_provider.dart';
+import '../providers/meetup_reachability_overlay.dart';
 import '../providers/meetup_search_provider.dart';
 
 class SmartMeetupMapHeader extends StatelessWidget {
@@ -30,12 +32,13 @@ class SmartMeetupMapHeader extends StatelessWidget {
     final search = context.watch<MeetupSearchProvider>();
     final options = context.watch<MeetupPreferencesProvider>();
     final session = search.session;
-    final cities =
-        search.search?.preferences.cityIds ??
-        session?.preferences.cityIds ??
-        const <String>{};
-    final count = search.search?.resultCount ?? 0;
-    final limit = search.search?.maxResults ?? MeetupDiscovery.resultLimit;
+    final current = search.staleSearch ? null : search.search;
+    final geography = options.options?.selectedGeography(
+      current?.preferences ?? session?.preferences ?? const MeetupPreferences(),
+      current?.areaIds ?? const {},
+    );
+    final count = current?.resultCount ?? 0;
+    final limit = current?.maxResults ?? MeetupDiscovery.resultLimit;
     return Material(
       color: context.palette.surface,
       child: Column(
@@ -86,18 +89,13 @@ class SmartMeetupMapHeader extends StatelessWidget {
                       child: Row(
                         spacing: AppSpacing.xs,
                         children: [
-                          for (final city in options.cities)
-                            if (cities.contains(city.id))
-                              Chip(
-                                visualDensity: VisualDensity.compact,
-                                label: Text(
-                                  city.label(l10n.locale.languageCode),
-                                ),
+                          for (final location
+                              in geography ?? const <MeetupCityOption>[])
+                            Chip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(
+                                location.label(l10n.locale.languageCode),
                               ),
-                          if (cities.isEmpty)
-                            Text(
-                              l10n.meetupSelectGovernorate,
-                              style: context.texts.bodySmall,
                             ),
                         ],
                       ),
@@ -207,6 +205,8 @@ class SmartMeetupSearchControls extends StatelessWidget {
             search.failure == null &&
             !search.offline);
     final status = search.search?.status;
+    final code = search.search?.failureCode;
+    final excluded = search.currentResults?.excludedParticipantCount ?? 0;
     final failure = search.failure;
     final sessionStatus = search.session?.status;
     final matchingBatchCounts = <String?, int>{};
@@ -243,12 +243,20 @@ class SmartMeetupSearchControls extends StatelessWidget {
             (search.search?.batchSequence ?? 1) > 1
                 ? l10n.meetupSearchingMore
                 : l10n.meetupSearchingFirst,
-          MeetupDiscoveryStage.scanningCities ||
-          MeetupDiscoveryStage.cityScopeReady => l10n.meetupScanningCities,
+          MeetupDiscoveryStage.validatingParticipants =>
+            l10n.meetupValidatingParticipants,
+          MeetupDiscoveryStage.calculatingReachability =>
+            l10n.meetupCalculatingReachability,
+          MeetupDiscoveryStage.calculatingSharedRegion =>
+            l10n.meetupFindingSharedRegion,
+          MeetupDiscoveryStage.expandingReachability =>
+            l10n.meetupExpandingReachability,
+          MeetupDiscoveryStage.geometryReady ||
           MeetupDiscoveryStage.candidatesSelected =>
             l10n.meetupCheckingCandidates,
           MeetupDiscoveryStage.routingStarted ||
           MeetupDiscoveryStage.routingProgress => l10n.meetupCheckingTravel,
+          MeetupDiscoveryStage.ranking => l10n.meetupRankingPlaces,
         },
       (_, _, _, true, _) =>
         (search.search?.resultCount ?? 0) > 0 ||
@@ -256,10 +264,34 @@ class SmartMeetupSearchControls extends StatelessWidget {
             ? l10n.meetupSearchingMore
             : l10n.meetupSearchingFirst,
       (_, _, _, _, _) when search.staleSearch => l10n.meetupStaleResults,
+      (_, _, _, _, _) when code == 'ROUTING_INPUTS_REQUIRED' =>
+        l10n.meetupSearchRoutingInputsRequired,
+      (_, _, _, _, _) when code == 'UNSUPPORTED_TRANSPORTATION' =>
+        l10n.meetupUnsupportedRoutingMode,
+      (_, _, _, _, _) when code == 'PARTICIPANT_LIMIT' =>
+        l10n.meetupSearchTooManyParticipants,
+      (_, _, _, _, _) when code == 'DEADLINE_EXCEEDED' =>
+        l10n.meetupSearchDeadline,
+      (_, _, _, _, _) when code == 'SHARED_AREA_EMPTY' =>
+        l10n.meetupNoSharedRegion,
+      (_, _, _, _, _)
+          when code == 'COVERAGE_UNAVAILABLE' ||
+              code == 'DESTINATIONS_UNREACHABLE' =>
+        l10n.meetupSearchRoutingCoverageUnavailable,
+      (_, _, _, _, _)
+          when code == 'ROUTING_UNAVAILABLE' ||
+              code == 'INVALID_REACHABLE_GEOMETRY' ||
+              code == 'REACHABLE_GEOMETRY_LIMIT' =>
+        l10n.meetupSearchRoutingFailed,
       (_, _, _, _, _) when search.atLimit => l10n.meetupSearchLimit(
         search.search!.maxResults,
       ),
       (_, _, _, _, MeetupSearchStatus.exhausted) => l10n.meetupSearchExhausted,
+      (_, _, _, _, _)
+          when code == 'CATALOG_EMPTY' || code == 'CANDIDATE_LIMIT' =>
+        l10n.meetupNoMatchingVenues,
+      (_, _, _, _, _) when code == 'MATRIX_PARTIAL' =>
+        l10n.meetupSearchMatrixIncomplete,
       (_, _, _, _, MeetupSearchStatus.temporaryRoutingFailure) =>
         l10n.meetupSearchRoutingFailed,
       (_, _, _, _, MeetupSearchStatus.failed) => l10n.meetupCalculationFailed,
@@ -297,6 +329,24 @@ class SmartMeetupSearchControls extends StatelessWidget {
               ),
             ],
           ),
+        if (excluded > 0)
+          Text(
+            l10n.meetupExcludedRoutingParticipants(excluded),
+            style: context.texts.bodySmall,
+          ),
+        if (!busy &&
+            search.canUsePlaces &&
+            search.recommendations.value.isNotEmpty)
+          ValueListenableBuilder(
+            valueListenable: context.read<MeetupReachabilityOverlay>(),
+            builder: (context, frame, _) =>
+                frame != null && frame.regions.isEmpty && frame.roads.isEmpty
+                ? Text(
+                    l10n.meetupReachableContoursUnavailable,
+                    style: context.texts.bodySmall,
+                  )
+                : const SizedBox.shrink(),
+          ),
         Wrap(
           spacing: AppSpacing.sm,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -312,7 +362,7 @@ class SmartMeetupSearchControls extends StatelessWidget {
                 icon: const Icon(Icons.refresh),
                 label: Text(l10n.retry),
               )
-            else if (search.canContinue && search.canUsePlaces)
+            else if (search.canContinue)
               FilledButton.tonalIcon(
                 onPressed: search.more,
                 icon: const Icon(Icons.search),

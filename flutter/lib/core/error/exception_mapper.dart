@@ -174,6 +174,7 @@ abstract final class ExceptionMapper {
       403 => ErrorCodes.forbidden,
       404 => ErrorCodes.notFound,
       409 => ErrorCodes.conflict,
+      429 => ErrorCodes.rateLimited,
       400 || 422 => ErrorCodes.validation,
       _ when status != null && status >= 500 => ErrorCodes.server,
       _ => ErrorCodes.unexpected,

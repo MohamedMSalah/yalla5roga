@@ -206,6 +206,12 @@ export const categories = [
   ["swimming_pools", "Swimming Pools", "حمامات سباحة", "activities", "sports", "activity"],
   ["kids_entertainment", "Kids Entertainment", "ترفيه الأطفال", "entertainment", "attractions", "activity"],
   ["family_entertainment", "Family Entertainment", "ترفيه عائلي", "entertainment", "groups", "activity"],
+  ["beaches", "Beaches", "شواطئ", "outdoor", "landscape", "outdoor"],
+  ["waterfronts", "Waterfronts and Promenades", "واجهات مائية ومماشٍ", "outdoor", "landscape", "outdoor"],
+  ["libraries", "Libraries", "مكتبات عامة", "culture", "account_balance", "activity"],
+  ["coworking_spaces", "Coworking Spaces", "مساحات عمل مشتركة", "social", "groups", "activity"],
+  ["study_spaces", "Study Spaces", "مساحات مذاكرة", "culture", "account_balance", "activity"],
+  ["horse_riding", "Horse Riding", "ركوب الخيل", "activities", "hiking", "activity"],
 ] as const;
 
 export const vibes = [
@@ -237,6 +243,10 @@ export const vibes = [
 export type Tags = Record<string, string>;
 export function classify(tags: Tags): string | null {
   const t = tags;
+  if (t.leisure === "horse_riding" || (t.sport === "equestrian" && t.leisure === "sports_centre"))
+    return "horse_riding";
+  if (t.natural === "beach" || t.leisure === "beach_resort") return "beaches";
+  if (t.leisure === "promenade" || t.tourism === "waterfront") return "waterfronts";
   if (t.sport === "karting") return "karting";
   if (t.sport === "bowling" || t.leisure === "bowling_alley") return "bowling";
   if (t.sport === "billiards") return "billiards";
@@ -266,6 +276,9 @@ export function classify(tags: Tags): string | null {
       theatre: "theaters",
       marketplace: "markets",
       arts_centre: "cultural_centers",
+      library: "libraries",
+      coworking_space: "coworking_spaces",
+      study_space: "study_spaces",
       social_centre: "social_clubs",
       community_centre: "group_activities",
       lounge: "lounges",
@@ -289,7 +302,7 @@ export function classify(tags: Tags): string | null {
     },
   };
   for (const [key, values] of Object.entries(mappings))
-    if (values[t[key]!]) return values[t[key]!]!;
+    if (Object.hasOwn(values, t[key]!)) return values[t[key]!]!;
   if (
     [
       "castle",

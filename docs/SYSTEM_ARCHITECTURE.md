@@ -271,9 +271,9 @@ flowchart LR
 ```
 
 
-## Free-source catalog boundary — updated 2026-11-15
+## Nationwide free-source catalog boundary
 
-The standalone places CLI or authenticated curator API performs explicit manual imports. Overture is primary; Geofabrik Egypt supplies OSM POIs and Cairo/Giza administrative polygons. PostgreSQL holds the existing catalog, separate source provenance, diagnostics, checkpoints and fenced lease. Each validated chunk commits places, relations and checkpoint together. Automatic/weekly scheduling and the scheduler-only endpoint were removed at the owner's request on 2026-11-15.
+The standalone places CLI and authenticated curator API share the V2 import service. Geofabrik Egypt and Overture supply geographically scoped artifacts for any of the 27 governorates. Python uses the shared registry and boundary snapshots. TypeScript verifies checksums and actual geographic scope before importing. PostGIS verifies the governorate and area for each publishable place. PostgreSQL holds source provenance, diagnostics, checkpoints and one fenced lease. The optional scheduler uses the same CLI and starts independently from the API. It is disabled by default. [Place catalog runbook and data flow](development/PLACE_CATALOG.md)
 
 ```mermaid
 flowchart LR
@@ -358,7 +358,7 @@ Authenticated owner APIs hold exact saved starting points. The group-area API pr
 
 The existing notification worker delivers versioned Meetup hints on the shared Socket.IO server. The projection remains in authenticated REST, and reconnecting clients reconcile by reading current state. Session rooms authorize current group membership or Quick Meetup ownership without inheriting the broader outing chat audience.
 
-In this working tree, the backend supports adaptive road-network search for both session types. Flutter uses the existing search and calculation routes with compatibility fields. Adding contour rendering remains a client task. [Client handoff](development/SMART_MEETUP_SEARCH.md#flutter-handoff)
+Both session types use adaptive network search and canonical geography filters. Flutter renders authorized graph edges when the optional expansion engine is available, with permitted contours as a fallback. [Client handoff](development/SMART_MEETUP_SEARCH.md#flutter-handoff)
 
 The API resolves consented routing inputs, asks Valhalla for individual contours, intersects the contours in PostGIS and retrieves place points covered by the shared geometry. Country, governorate and administrative area filters apply to venues. The matrix supplies measured time and distance for ranking. PostgreSQL stores up to ten new venues per batch, 50 unique venues per search, and the shared geometry for the calculation's input version.
 
@@ -375,7 +375,9 @@ flowchart LR
   Valhalla -->|Time and distance cells| Rank[Backend ranking]
   Rank -->|Versioned calculation and discovery ledger| PostGIS
   Search --> Socket[Requester stage hints over Socket.IO]
-  API -->|Ranked venues and permitted contours| Client
+  API -->|Optional coarse authorized origins| Expansion[Private Valhalla expansion]
+  Expansion -->|Bounded graph edges| API
+  API -->|Ranked venues and authorized map geometry| Client
 ```
 
 The API process runs the job after it reserves a requester-scoped batch. PostgreSQL is authoritative for the ledger and reconnect status. The authenticated expansion endpoint projects permissible contour history from a bounded process cache. Group members receive their own travel estimates. Group shared geometry and metrics are withheld when another member contributed a route origin.

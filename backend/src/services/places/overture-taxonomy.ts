@@ -27,11 +27,16 @@ export const OVERTURE_CATEGORIES: Record<string, string> = {
   chocolatier: "dessert_shops", donut_shop: "dessert_shops", cupcake_shop: "dessert_shops", pie_shop: "dessert_shops",
   bagel_shop: "bakeries", frozen_yogurt_shop: "ice_cream", shaved_ice_shop: "ice_cream",
   indoor_playcenter: "kids_entertainment", paintball: "adventure_activities", rock_climbing_spot: "adventure_activities",
+  beach: "beaches", public_beach: "beaches", waterfront: "waterfronts", promenade: "waterfronts",
+  library: "libraries", public_library: "libraries", coworking_space: "coworking_spaces",
+  coworking: "coworking_spaces", study_space: "study_spaces", study_room: "study_spaces",
+  equestrian_center: "horse_riding", horseback_riding: "horse_riding", horseback_riding_service: "horse_riding",
 };
 export type OvertureTaxonomy = { primary?: string; hierarchy?: string[]; alternates?: string[] };
 export function classifyOverture(basic: string | undefined, taxonomy: OvertureTaxonomy = {}) {
   const path = [taxonomy.primary, ...(taxonomy.hierarchy ?? []).slice().reverse(), basic];
-  const primary = path.map((token) => token && OVERTURE_CATEGORIES[token]).find(Boolean) || null;
-  const alternates = [...new Set((taxonomy.alternates ?? []).map((token) => OVERTURE_CATEGORIES[token]).filter((v): v is string => !!v))];
+  const category = (token?: string) => token && Object.hasOwn(OVERTURE_CATEGORIES, token) ? OVERTURE_CATEGORIES[token] : null;
+  const primary = path.map(category).find(Boolean) || null;
+  const alternates = [...new Set((taxonomy.alternates ?? []).map(category).filter((v): v is string => !!v))];
   return { primary, secondary: alternates.filter((c) => c !== primary) };
 }

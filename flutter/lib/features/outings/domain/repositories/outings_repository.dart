@@ -96,8 +96,9 @@ abstract class OutingsRepository {
 
   Future<Either<Failure, OutingSnapshot>> setBallot(
     String outingId,
-    Set<int> indexes,
-  );
+    Set<String> optionIds, {
+    required int roundNumber,
+  });
 
   Future<Either<Failure, OutingSnapshot>> selectVote(
     String outingId,

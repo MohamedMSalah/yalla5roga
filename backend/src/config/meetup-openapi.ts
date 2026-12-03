@@ -9,6 +9,7 @@ import {
 } from "../types/meetups/meetup-preferences.js";
 import { meetupFilterSelectionLimit } from "../validators/meetups/meetup-preferences.validator.js";
 import { meetupSearchCommandsPerMinute } from "../middleware/meetup-search-rate-limit.middleware.js";
+import { roadExpansionBounds } from "../services/routing/road-network-expansion.service.js";
 
 type Schema = Record<string, unknown>;
 // The existing mobile contract uses these values independently of storage enums.
@@ -289,16 +290,30 @@ export function extendMeetupOpenApi(spec: {
   spec.paths[search] = {
     get: operation("getMeetupDiscoveryStatus", "Read durable search and latest batch status", bySearch, discovery),
   };
-  const replay = operation("getMeetupDiscoveryExpansion", "Read available reachable contours for the current batch", bySearch,
+  const roadEdge = object({
+    id: { ...count, description: "Opaque edge ID local to this response." },
+    coordinates: { type: "array", minItems: 2, maxItems: roadExpansionBounds.pointsPerEdge, items: position },
+  });
+  const roadNetwork = object({
+    slot: { ...count, maximum: roadExpansionBounds.origins - 1,
+      description: "Slot 0 is the requester. Quick Meetup slots 1–5 follow the owner's guest list order; unavailable guests are omitted." },
+    batches: { type: "array", minItems: 1,
+      maxItems: Math.ceil(roadExpansionBounds.edgesPerOrigin / roadExpansionBounds.edgesPerBatch),
+      items: { type: "array", minItems: 1, maxItems: roadExpansionBounds.edgesPerBatch, items: roadEdge } },
+  });
+  const replay = operation("getMeetupDiscoveryExpansion", "Read reachable contours and optional bounded road edges", bySearch,
     object({
-      networks: { type: "array", maxItems: 0, items: { type: "object" }, deprecated: true,
-        description: "Compatibility field. Always empty." },
+      networks: { type: "array", maxItems: roadExpansionBounds.origins, items: roadNetwork,
+        description: "Optional real graph-edge replay. Empty unless requested, authorized, and available from the separate configured engine." },
       contours: { type: "array", items: ref("MeetupReachableContour") },
     }));
   spec.paths[search + "/expansion"] = { get: {
-    ...replay, parameters: [...replay.parameters, { in: "query", name: "batch_id", required: true, schema: uuid }],
+    ...replay, parameters: [...replay.parameters, { in: "query", name: "batch_id", required: true, schema: uuid },
+      { in: "query", name: "include_networks", schema: { ...flag, default: false },
+        description: "Request optional graph-edge playback for this batch." }],
     description: "Requester-only progressive Valhalla isochrones. The caller receives their own contours and, for Quick Meetup, "
       + "contours for owner-entered guests. The shared region is withheld unless all contributing contours can be shown to this caller. "
+      + "Optional road replay uses only coarse routing-authorized requester or owner-entered guest origins on a separate private service. "
       + "Empty contours mean unavailable or no longer current. Retrieve selected full route lines through the personal route preview endpoint.",
   } };
   const accumulated = operation("getMeetupDiscoveryResults", "Read committed recommendations in discovery order", bySearch,

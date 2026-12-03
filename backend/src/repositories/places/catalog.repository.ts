@@ -1,8 +1,10 @@
 import { CatalogDatasource } from "../../datasources/places/catalog.datasource.js";
 import type { CatalogQuery } from "../../validators/places/catalog.validator.js";
 import { readCatalogChanges } from "../../datasources/places/catalog-changes.datasource.js";
-import type { ChangeCursor } from "../../services/places/catalog-cursor.js";
+import { encodeChangeCursor, type ChangeCursor } from "../../services/places/catalog-cursor.js";
 import { ratingStatistics } from "./place-rating-statistics.repository.js";
+import { listVerifiedGeography } from "../geography/verified-geography.js";
+import { prisma } from "../../config/database.js";
 
 export class CatalogRepository {
   syncHistory(limit: number, offset: number) {
@@ -42,10 +44,15 @@ export class CatalogRepository {
   vibes() {
     return this.source.vibes();
   }
+  geography() {
+    return listVerifiedGeography(prisma);
+  }
   changes(cursor: ChangeCursor | "legacy" | null, limit: number) {
     return readCatalogChanges(cursor, limit);
   }
-  version() {
-    return this.source.version();
+  async version() {
+    const current = await this.source.version();
+    const { generation, revision } = current;
+    return { ...current, cursor: encodeChangeCursor({ generation, revision }) };
   }
 }

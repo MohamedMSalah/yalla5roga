@@ -1,5 +1,5 @@
 import { getValhallaConfig } from "../../config/valhalla.js";
-import type { RoutingParticipant, RoutingPoint, RoutingProfile } from "../../types/routing/routing-provider.js";
+import { validRoutingPoint, type RoutingParticipant, type RoutingPoint, type RoutingProfile } from "../../types/routing/routing-provider.js";
 import { RoutingCacheService, routingKey } from "./routing-cache.service.js";
 import { ValhallaClient, type ValhallaExpansionEdge } from "./valhalla-client.js";
 
@@ -24,11 +24,11 @@ async function expansionGraph(engine: ExpansionEngine, signal: AbortSignal) {
 // The old readiness consent exposes at most a district to other members. There
 // is no consent to show a road near their routing point. Quick Meetup guests
 // are explicit entries managed by the sole reader of the session.
-export function visualizationOrigins(participants: RoutingParticipant[], requester: string, standalone: boolean) {
+export function visualizationOrigins(participants: readonly RoutingParticipant[], requester: string, standalone: boolean) {
   const visible = standalone ? participants : participants.filter(person => person.id === requester);
   return visible.slice(0, roadExpansionBounds.origins).flatMap((person, slot): DisplayOrigin[] => {
     const { origin, profile, routingAuthorized } = person;
-    if (!routingAuthorized || !origin || !profile || profile.mode === "METRO") return [];
+    if (!routingAuthorized || !validRoutingPoint(origin) || !profile || profile.mode === "METRO") return [];
     // Derive the input before making any network request. Neither the original
     // point nor private participant IDs enter the visualization pipeline.
     const approximate = (value: number) => Math.round(value * 1000) / 1000;

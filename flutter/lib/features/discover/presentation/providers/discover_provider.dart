@@ -12,7 +12,18 @@ import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 class DiscoverProvider extends ChangeNotifier {
   DiscoverProvider({required this.repository, this.onSavedPlaceRemoved}) {
     _catalogChanges = repository.catalogChanges.listen((_) {
+      _places = [];
+      _featuredAll = [];
+      if (savedLoaded || savedLoading) {
+        _savedEpoch++;
+        _savedRequest = null;
+        savedPlaces = [];
+        savedLoaded = false;
+        savingPlaceId = null;
+        unawaited(loadSavedPlaces(force: true));
+      }
       if (!_hasLoaded && _loadingPlaces == null) return;
+      notifyListeners();
       if (_loadingPlaces != null) {
         _refreshPending = true;
       } else {

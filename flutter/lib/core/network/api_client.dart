@@ -34,10 +34,13 @@ class ApiClient {
         ? store?.keyFor(path, queryParameters)
         : null;
     final generation = store?.generation;
+    final catalogRevision = store?.catalogRevisionFor(key);
     final uid = publicRead ? null : store?.userId();
     final request = RequestOptions(path: path);
     Response<T>? cached() {
-      if (store?.userId() != uid || store?.generation != generation) {
+      if (store?.userId() != uid ||
+          store?.generation != generation ||
+          store?.catalogRevisionFor(key) != catalogRevision) {
         return null;
       }
       final clock = Stopwatch()..start();
@@ -93,8 +96,21 @@ class ApiClient {
           error: const AuthException('Account changed'),
         );
       }
+      if (store?.catalogRevisionFor(key) != catalogRevision) {
+        throw DioException(
+          requestOptions: request,
+          error: const NetworkException('Catalog changed'),
+        );
+      }
       if (key != null) {
-        unawaited(store!.write(key, response.data, generation!));
+        unawaited(
+          store!.write(
+            key,
+            response.data,
+            generation!,
+            catalogRevision: catalogRevision,
+          ),
+        );
       }
       return response;
     } on DioException catch (error) {
@@ -111,7 +127,9 @@ class ApiClient {
               (status ?? 0) >= 500)) {
         onReadFailure?.call();
       }
-      if (key != null && generation == store!.generation) {
+      if (key != null &&
+          generation == store!.generation &&
+          catalogRevision == store.catalogRevisionFor(key)) {
         if (status == 401 || status == 403 || status == 404 || status == 410) {
           if (status == 403 || status == 404 || status == 410) {
             // A detail denial invalidates subresources. A denied subresource

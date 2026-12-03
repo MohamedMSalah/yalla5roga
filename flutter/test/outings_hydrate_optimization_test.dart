@@ -19,6 +19,7 @@ class _MockAdapter implements HttpClientAdapter {
 
   final Map<String, dynamic Function()> handlers;
   final calls = <String>[];
+  final requests = <RequestOptions>[];
 
   @override
   void close({bool force = false}) {}
@@ -31,6 +32,7 @@ class _MockAdapter implements HttpClientAdapter {
   ) async {
     final key = '${options.method} ${options.path}';
     calls.add(key);
+    requests.add(options);
     final handler = handlers[key];
     if (handler == null) {
       return ResponseBody.fromString(
@@ -82,6 +84,59 @@ class _Online implements NetworkInfo {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('ballot submission keeps the option and round displayed by the provider', () async {
+    const outingId = 'vote-1';
+    final endsAt = DateTime.now()
+        .add(const Duration(hours: 1))
+        .toIso8601String();
+    final outing = _outingJson(
+      id: outingId,
+      status: 'voting',
+      voteEndsAt: endsAt,
+    );
+    var round = 1;
+    final adapter = _MockAdapter({
+      'GET ${ApiConstants.outingsCuser}': () => {
+        'data': [outing],
+      },
+      'GET ${ApiConstants.outing(outingId)}': () => {'data': outing},
+      'GET ${ApiConstants.outingAttendance(outingId)}': () => {'data': []},
+      'GET ${ApiConstants.outingVotingState(outingId)}': () => {
+        'data': {
+          'outing': outing,
+          'current_round': {'round_number': round},
+          'options': [
+            if (round == 1) {'id': 'option-a', 'label': 'A'},
+            {'id': 'option-b', 'label': 'B'},
+          ],
+        },
+      },
+      'PUT ${ApiConstants.outingVotes(outingId)}': () => {'data': {}},
+    });
+    final remote = OutingsRemoteDataSource(_clientFor(adapter));
+    final provider = OutingsProvider(
+      repository: OutingsRepositoryImpl(remote: remote, networkInfo: _Online()),
+    );
+    addTearDown(provider.dispose);
+
+    await provider.load();
+    expect(provider.optionsFor(outingId).first.placeId, 'option-a');
+
+    // A concurrent targeted read updates the datasource before the UI rebuilds.
+    round = 2;
+    await remote.reloadOutingDetails(outingId);
+    expect(provider.roundNumberFor(outingId), 1);
+
+    await provider.setBallotFor(outingId, {0});
+    final request = adapter.requests.singleWhere(
+      (request) => request.method == 'PUT',
+    );
+    expect(request.data, {
+      'option_ids': ['option-a'],
+      'round_number': 1,
+    });
+  });
+
   test('complete attendance rows update provider and cache without HTTP or redundant rebuilds', () async {
     const id = '11111111-1111-4111-8111-111111111111';
     SharedPreferences.setMockInitialValues({});

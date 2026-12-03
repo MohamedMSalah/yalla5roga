@@ -26,7 +26,7 @@ Pin the same Node major and compatible Linux ABI for build and runtime. Install 
 
 ## Database migration and application cutover
 
-1. Review isolated V2 backend verification and complete the remaining client and staging gates in the [cutover report](../database-v2/application-impact-report.md). A successful Prisma generation or database probe does not verify application compatibility.
+1. Review the isolated V2 backend and Flutter evidence, then complete the remaining device, signing and hosted gates against the release candidate. [Cutover report](../database-v2/application-impact-report.md) · [Flutter verification](../audit/FLUTTER_DATABASE_V2_VERIFICATION.md)
 2. Verify the Neon project, branch, database `yalla5roga_database_v2`, schema, database role and direct TLS connection. Rehearse any new migration and recovery using the exact SQL. Keep PostgreSQL-only objects in reviewed migrations.
 3. Inspect Prisma migration status and checksums. Apply approved pending migrations with Prisma `migrate deploy` using the verified direct connection and `backend/prisma/schema.prisma`. The initial V2 migration is already applied. Check status, drift and relevant DB invariants after deployment, following the [verification report](../database-v2/verification-report.md). Use the baseline-specific V2 helper for verifying that release. Future migration chains need a runner that supports their actual history.
 4. Use a separate login for the application. Rehearse the [runtime grants](../../database/v2-runtime-grants.sql) against the approved target with `psql` variables `expected_database` and `runtime_role`. Run the script as the migration owner. The API checks the required migration history at startup.

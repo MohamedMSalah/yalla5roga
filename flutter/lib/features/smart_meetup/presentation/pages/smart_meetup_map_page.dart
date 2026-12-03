@@ -27,7 +27,7 @@ import '../../domain/smart_meetup_realtime.dart';
 import '../providers/meetup_map_route_provider.dart';
 import '../providers/meetup_map_state.dart';
 import '../providers/meetup_preferences_provider.dart';
-import '../providers/meetup_road_exploration.dart';
+import '../providers/meetup_reachability_overlay.dart';
 import '../providers/meetup_search_provider.dart';
 import '../widgets/applied_preferences_bar.dart';
 import '../widgets/meetup_preferences_bottom_sheet.dart';
@@ -68,7 +68,7 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
   final _map = MeetupMapInteraction();
   final _selection = MeetupMapSelection();
   final _pins = MeetupPinEntrance();
-  final _exploration = MeetupRoadExploration();
+  final _exploration = MeetupReachabilityOverlay();
   MeetupSession? _originSession;
   bool _opening = false;
 
@@ -165,9 +165,11 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
   Future<void> _filters() async {
     final session = _search.session;
     if (session == null) return;
-    final preferences = _search.search?.preferences ?? session.preferences;
-    if (!session.canManage ||
-        !_search.canUsePlaces ||
+    final current = _search.staleSearch ? null : _search.search;
+    final preferences = current?.preferences ?? session.preferences;
+    final areaIds = current?.areaIds ?? const <String>{};
+    if (!_search.inputsVerified ||
+        _search.offline ||
         _search.running ||
         _search.busy) {
       await AppBottomSheet.show<void>(
@@ -182,8 +184,8 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
             ),
             AppliedPreferencesBar(
               preferences: preferences,
-              categories: _options.categories,
-              cities: _options.cities,
+              options: _options.options,
+              areaIds: areaIds,
             ),
           ],
         ),
@@ -191,15 +193,22 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
       return;
     }
     unawaited(_options.loadOptions());
-    final draft = await AppBottomSheet.show<MeetupPreferences>(
+    final draft = await AppBottomSheet.show<MeetupFilterDraft>(
       context: context,
-      builder: (_) =>
-          MeetupPreferencesBottomSheet(initial: preferences, options: _options),
+      builder: (_) => MeetupPreferencesBottomSheet(
+        initial: preferences,
+        initialAreaIds: areaIds,
+        canEditPreferences: session.canManage,
+        options: _options,
+      ),
     );
     if (draft != null &&
         _isCurrent &&
         session.inputVersion == _search.session?.inputVersion) {
-      _search.changeFilters(draft);
+      _search.changeFilters(
+        session.canManage ? draft.preferences : null,
+        draft.areaIds,
+      );
     }
   }
 

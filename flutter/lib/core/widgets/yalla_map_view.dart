@@ -13,7 +13,7 @@ import 'package:yalla_5roga/core/maps/yalla_map_camera_manager.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_clusters.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_markers.dart';
-import 'package:yalla_5roga/core/maps/road_exploration_map_layer.dart';
+import 'package:yalla_5roga/core/maps/reachability_map_layer.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_offline.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_style.dart';
@@ -36,7 +36,7 @@ class YallaMapView extends StatefulWidget {
     this.personalLocations = const [],
     this.personalLocationColors = const {},
     this.personalRoute,
-    this.roadExploration,
+    this.reachability,
     this.onPersonalLocationTap,
     this.categories = const [],
     this.selection = const YallaMapPlaceSelection(),
@@ -66,7 +66,7 @@ class YallaMapView extends StatefulWidget {
   final List<PersonalMapMarker> personalLocations;
   final Map<String, String> personalLocationColors;
   final PersonalRouteOverlay? personalRoute;
-  final ValueListenable<RoadExplorationFrame?>? roadExploration;
+  final ValueListenable<ReachabilityMapFrame?>? reachability;
   final void Function(String key, Place? catalogPlace)? onPersonalLocationTap;
   final List<CatalogDefinition> categories;
   final YallaMapPlaceSelection selection;
@@ -93,7 +93,7 @@ class _YallaMapViewState extends State<YallaMapView>
   final _markers = YallaMapMarkers();
   final _personal = PersonalLocationMapLayer();
   final _route = PersonalRouteMapLayer();
-  final _exploration = RoadExplorationMapLayer();
+  final _exploration = ReachabilityMapLayer();
   bool _explorationQueued = false, _explorationDirty = false;
   (int, int)? _explorationFailedAt;
   bool _personalInstalled = false;
@@ -133,7 +133,7 @@ class _YallaMapViewState extends State<YallaMapView>
   @override
   void initState() {
     super.initState();
-    widget.roadExploration?.addListener(_queueExploration);
+    widget.reachability?.addListener(_queueExploration);
   }
 
   @override
@@ -175,9 +175,9 @@ class _YallaMapViewState extends State<YallaMapView>
   void didUpdateWidget(covariant YallaMapView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.darkBasemap != widget.darkBasemap) _resolveStyle();
-    if (oldWidget.roadExploration != widget.roadExploration) {
-      oldWidget.roadExploration?.removeListener(_queueExploration);
-      widget.roadExploration?.addListener(_queueExploration);
+    if (oldWidget.reachability != widget.reachability) {
+      oldWidget.reachability?.removeListener(_queueExploration);
+      widget.reachability?.addListener(_queueExploration);
       _queueExploration();
     }
     if (oldWidget.controller != widget.controller) {
@@ -380,7 +380,7 @@ class _YallaMapViewState extends State<YallaMapView>
                 );
               }
               _installed = true;
-              if (widget.roadExploration != null) _queueExploration();
+              if (widget.reachability != null) _queueExploration();
               widget.controller.attach();
               _settled();
             }
@@ -486,7 +486,7 @@ class _YallaMapViewState extends State<YallaMapView>
           _explorationDirty = false;
           await _exploration.render(
             _native!,
-            () => widget.roadExploration?.value,
+            () => widget.reachability?.value,
             below: YallaMapMarkers.pins,
             dark: _dark,
             current: current,
@@ -802,7 +802,7 @@ class _YallaMapViewState extends State<YallaMapView>
 
   @override
   void dispose() {
-    widget.roadExploration?.removeListener(_queueExploration);
+    widget.reachability?.removeListener(_queueExploration);
     _epoch++;
     _ready = false;
     _idle?.cancel();

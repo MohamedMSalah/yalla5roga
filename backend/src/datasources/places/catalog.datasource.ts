@@ -45,7 +45,7 @@ const classifyVibe = Prisma.sql`CASE
   ELSE 'activity' END`;
 const approvedImages = Prisma.sql`
   SELECT coalesce(m.external_url, 'media://' || m.id::text) AS image_url,
-         coalesce(i.caption_en, i.caption_ar) AS caption, i.image_role, i.sort_order, i.id
+         coalesce(i.caption_en, i.caption_ar) AS caption, i.image_role, i.sort_order, i.id, i.media_asset_id
   FROM place_images i JOIN media_assets m ON m.id=i.media_asset_id
   WHERE i.place_id=p.id AND i.publication_status='published' AND i.identity_status='verified'
     AND m.visibility='public' AND m.status='ready' AND EXISTS (
@@ -149,6 +149,9 @@ export class CatalogDatasource {
       : q.status === "temporarily_closed" ? Prisma.sql`p.operational_status='temporarily_closed'`
         : Prisma.sql`false`];
     if (q.brand_id) conditions.push(Prisma.sql`b.id=${q.brand_id}::uuid`);
+    if (q.country_id) conditions.push(Prisma.sql`g.country_id=${q.country_id}::uuid`);
+    if (q.governorate_id) conditions.push(Prisma.sql`g.id=${q.governorate_id}::uuid`);
+    if (q.area_id) conditions.push(Prisma.sql`p.area_id=${q.area_id}::uuid`);
     if (q.featured === "true") conditions.push(Prisma.sql`p.featured=true`);
     if (q.vibe) conditions.push(Prisma.sql`${classifyVibe}=${q.vibe}`);
     if (q.categories.length)
@@ -263,7 +266,11 @@ export class CatalogDatasource {
         ORDER BY (source_id='overture') DESC,source_id,object_type,external_id LIMIT 1
       ) source ON true`;
     const details = !markers && q.details === "true" ? Prisma.sql`
-      ,coalesce((SELECT jsonb_agg(jsonb_build_object('image_url', i.image_url, 'caption', i.caption)
+      ,coalesce((SELECT jsonb_agg(jsonb_build_object('image_url', i.image_url, 'caption', i.caption, 'credit', (
+        SELECT jsonb_build_object('provider',r.provider,'source_url',r.source_url,'license',r.license,
+          'license_url',r.license_url,'attribution',r.attribution)
+        FROM media_provenance r WHERE r.media_asset_id=i.media_asset_id AND r.rights_status='approved'
+          AND r.availability_status='available' ORDER BY r.checked_at DESC NULLS LAST,r.id LIMIT 1))
         ORDER BY i.image_role, i.sort_order, i.id) FROM (${approvedImages}) i),'[]'::jsonb) AS place_images
       ,coalesce((SELECT jsonb_agg(jsonb_build_object('day', h.weekday, 'opens_at', i.opens_at,
         'closes_at', i.closes_at, 'is_closed', h.day_status='closed', 'closes_next_day', i.closes_next_day)

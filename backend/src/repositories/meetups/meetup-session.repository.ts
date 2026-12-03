@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
-import { ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors.js";
+import { AppError, ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors.js";
 import type { MeetupSession } from "../../types/meetups/meetup-session.js";
 
 export class MeetupSessionAuthorizationPolicy {
@@ -47,13 +47,21 @@ export class MeetupSessionRepository {
     }
   }
 
-  spatialSearch<T>(signal: AbortSignal, run: (tx: Prisma.TransactionClient) => Promise<T>) {
-    return this.transaction(async tx => {
-      signal.throwIfAborted();
-      await tx.$queryRaw`SELECT set_config('statement_timeout','8000',true)`;
-      signal.throwIfAborted();
-      return run(tx);
-    });
+  async spatialSearch<T>(signal: AbortSignal, run: (tx: Prisma.TransactionClient) => Promise<T>) {
+    try {
+      return await this.transaction(async tx => {
+        signal.throwIfAborted();
+        await tx.$queryRaw`SELECT set_config('statement_timeout','8000',true)`;
+        signal.throwIfAborted();
+        return run(tx);
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2010" && error.meta?.code === "57014") {
+        throw new AppError(504, "Smart Meetup calculation exceeded its deadline", "DEADLINE_EXCEEDED");
+      }
+      throw error;
+    }
   }
 
   async expireDue(tx: Prisma.TransactionClient, scope: Prisma.meetup_sessionsWhereInput) {

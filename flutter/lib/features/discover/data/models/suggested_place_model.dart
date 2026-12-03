@@ -4,6 +4,7 @@ import 'package:yalla_5roga/features/place_reviews/data/models/place_rating_stat
 
 abstract final class SuggestedPlaceModel {
   static SuggestedPlace fromJson(Map<String, dynamic> json) {
+    final priceLevel = PriceLevel.values.asNameMap()[json['price_level']];
     return SuggestedPlace(
       id: apiString(json['id']) ?? '',
       name: apiString(json['name']) ?? '',
@@ -15,6 +16,10 @@ abstract final class SuggestedPlaceModel {
         json['rating_statistics'],
       ),
       categoryId: apiString(json['category_id']) ?? '',
+      areaId: apiString(json['area_id']) ?? '',
+      governorateId: apiString(json['governorate_id']) ?? '',
+      countryId: apiString(json['country_id']) ?? '',
+      mapPinAssetKey: apiString(json['map_pin_asset_key']) ?? '',
       status: apiString(json['status']) ?? 'active',
       nameAr: apiString(json['name_ar']) ?? '',
       nameEn: apiString(json['name_en']) ?? '',
@@ -50,10 +55,7 @@ abstract final class SuggestedPlaceModel {
       longitude: (json['longitude'] as num?)?.toDouble(),
       featured: apiBool(json['featured']),
       distanceKm: (json['distance_km'] as num?)?.toDouble(),
-      priceLevel: PriceLevel.values.firstWhere(
-        (p) => p.name == json['price_level'],
-        orElse: () => PriceLevel.moderate,
-      ),
+      priceLevel: priceLevel,
       priceMin: num.tryParse('${json['price_min']}')?.toDouble(),
       priceMax: num.tryParse('${json['price_max']}')?.toDouble(),
       currency: apiString(json['currency']) ?? 'EGP',
@@ -63,6 +65,7 @@ abstract final class SuggestedPlaceModel {
             (v) => DiscoverPlaceImage(
               imageUrl: apiString(v['image_url']) ?? '',
               caption: apiString(v['caption']),
+              credit: _parseCredit(v['credit']),
             ),
           )
           .toList(),
@@ -80,16 +83,44 @@ abstract final class SuggestedPlaceModel {
             ),
           )
           .toList(),
-      prices: (json['place_prices'] as List? ?? const [])
-          .whereType<Map>()
-          .map(
-            (v) => DiscoverPlacePrice(
-              labelKey: apiString(v['label']) ?? '',
-              amount: num.tryParse('${v['amount']}')?.toDouble() ?? 0,
-              currency: apiString(v['currency']) ?? 'EGP',
-            ),
-          )
-          .toList(),
+      prices: [
+        for (final price
+            in (json['place_prices'] as List? ?? const []).whereType<Map>())
+          ?_parsePrice(price),
+      ],
     );
+  }
+
+  static DiscoverPlacePrice? _parsePrice(Map row) {
+    final amount = double.tryParse('${row['amount']}');
+    if (amount == null || !amount.isFinite || amount < 0) return null;
+    return DiscoverPlacePrice(
+      labelKey: apiString(row['label']) ?? '',
+      amount: amount,
+      currency: apiString(row['currency']) ?? 'EGP',
+    );
+  }
+
+  static DiscoverPhotoCredit? _parseCredit(Object? data) {
+    if (data is! Map) return null;
+    final attribution = apiString(data['attribution']);
+    if (attribution == null || attribution.isEmpty) return null;
+    return DiscoverPhotoCredit(
+      attribution: attribution,
+      sourceUrl: _webUrl(data['source_url']),
+      license: apiString(data['license']),
+      licenseUrl: _webUrl(data['license_url']),
+    );
+  }
+
+  static String? _webUrl(Object? value) {
+    final uri = Uri.tryParse(apiString(value) ?? '');
+    if (uri == null ||
+        !(uri.isScheme('https') || uri.isScheme('http')) ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      return null;
+    }
+    return uri.toString();
   }
 }

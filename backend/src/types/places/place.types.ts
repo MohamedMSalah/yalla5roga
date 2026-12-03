@@ -15,6 +15,7 @@ export type PlaceHour = {
 export type PlaceImage = {
   id: string; place_id: string; image_url: string; caption: string | null; sort_order: number;
   publication_status: "draft" | "published" | "archived"; identity_status: "pending" | "verified" | "rejected";
+  credit: { provider: string; source_url: string; license: string | null; license_url: string | null; attribution: string | null } | null;
 };
 export type PlacePrice = {
   id: string; place_id: string; label: string; amount: string; currency: string; pricing_unit: place_prices_pricing_unit;

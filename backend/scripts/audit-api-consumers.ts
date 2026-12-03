@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { routeInventory, swaggerCoverage } from "../src/app.js";
+import { swaggerSpec } from "../src/config/swagger.js";
 
 const lib = fileURLToPath(new URL("../../flutter/lib/", import.meta.url));
 const constantsFile = path.join(lib, "core/constants/api_constants.dart");
@@ -76,19 +77,98 @@ const manual: Record<string, string> = {
   "PUT /api/outings/:id/arrivals/self": "features/outings/data/datasources/outing_arrivals_remote_datasource.dart (recordSelf)",
 };
 const api = routeInventory.filter(route => route.path.startsWith("/api/"));
+const contracts = process.argv.includes("--contracts");
+type Schema = { $ref?: string; properties?: Record<string, Schema>; type?: string; items?: Schema };
+type Content = Record<string, { schema?: Schema }>;
+type Operation = {
+  operationId?: string;
+  summary?: string;
+  security?: Record<string, unknown>[];
+  parameters?: { name?: string; in?: string; required?: boolean; $ref?: string }[];
+  requestBody?: { $ref?: string; content?: Content };
+  responses?: Record<string, { $ref?: string; description?: string; content?: Content }>;
+};
+const openApi = swaggerSpec as {
+  paths?: Record<string, Record<string, Operation>>;
+  security?: Operation["security"];
+};
+const cell = (text: string) => text.replaceAll("|", "\\|").replace(/\s+/g, " ").trim();
+const refName = (ref?: string) => ref?.split("/").at(-1);
+function schemaLabel(schema?: Schema): string {
+  if (schema?.$ref) return refName(schema.$ref) ?? "schema";
+  if (schema?.properties) return Object.keys(schema.properties).join(", ");
+  if (schema?.items) return `${schemaLabel(schema.items)}[]`;
+  return schema?.type ?? "schema";
+}
+function contentLabel(content?: Content) {
+  return Object.entries(content ?? {}).map(([mime, entry]) =>
+    `${mime === "application/json" ? "JSON" : mime} (${schemaLabel(entry.schema)})`).join(", ");
+}
+const featureSurfaces: [RegExp, string][] = [
+  [/\/api\/auth\/recovery\//, "PasswordRecoveryProvider, password_recoveries and recovery limits"],
+  [/\/api\/auth\//, "AuthProvider and account screens, users"],
+  [/\/api\/users\/.*(?:fcm-token|notification-preferences)/, "Settings or FCM provider, notification preferences and token registrations"],
+  [/\/api\/users\/.*(?:location|privacy|transport)/, "Saved Locations, Privacy or Transportation provider, user location and consent tables"],
+  [/\/api\/users\/.*saved-places/, "Discover bookmarks, saved_places and public places"],
+  [/\/api\/users\/.*saved-outings/, "SavedOutingsProvider, saved_outings and outing roster"],
+  [/\/api\/users\//, "Auth and Settings or directory picker, users and media_assets"],
+  [/\/api\/places\/.*(?:reviews|review-blocks|review-reports)/, "ReviewsProvider and place detail, reviews, blocks, reports and rating statistics"],
+  [/\/api\/places\/(?:version|changes)/, "PlaceCatalogProvider and SQLite, catalog_state and catalog_changes"],
+  [/\/api\/places\/(?:brands|geography|categories|vibes)/, "PlaceCatalogProvider and Discover, V2 geography, brands, taxonomy and approved assets"],
+  [/\/api\/places(?:\/|$)/, "Discover and Home or curator tooling, discoverable_places and catalog relations"],
+  [/\/api\/outings\/.*(?:messages|chat)/, "OutingChatProvider, chat_messages, chat_reads and outing_participants"],
+  [/\/api\/outings\/.*(?:arrivals|attendance)/, "Outing details and arrival services, outing_attendance and outing_arrivals"],
+  [/\/api\/outings\/.*(?:vot|tie-break)/, "Outing details and voting, scoped rounds, options and ballots"],
+  [/\/api\/.*(?:smart-meetup|quick-meetup|route-preview)/, "Meetup or Route Preview provider, versioned sessions, routing inputs and authorized results"],
+  [/\/api\/outings\/.*draft/, "Outing creation and drafts, outing_drafts and child tables"],
+  [/\/api\/outings(?:\/|$)/, "OutingsProvider, outings, participants and venue snapshots"],
+  [/\/api\/groups(?:\/|$)/, "GroupsProvider, groups, members and group invitations"],
+  [/\/api\/invitations(?:\/|$)/, "InvitationsProvider, group invitations and outing participants"],
+  [/\/api\/notifications(?:\/|$)/, "NotificationsProvider and Inbox, notifications"],
+  [/\/api\/media(?:\/|$)/, "Media uploader/resolver, media_assets and linked entity access"],
+];
+function contractCell(method: string, route: string) {
+  const template = route.replace(/:(\w+)/g, "{$1}");
+  const operation = openApi.paths?.[template]?.[method.toLowerCase()];
+  if (!operation) return ["Undocumented", "—", "—", "—", "BLOCKED (OpenAPI)"].join(" | ");
+  const auth = (operation.security ?? openApi.security)?.flatMap(item => Object.keys(item));
+  const params = operation.parameters?.map(param => refName(param.$ref) ??
+    `${param.in} ${param.name}${param.required ? " (required)" : ""}`) ?? [];
+  const request = [
+    ...params, refName(operation.requestBody?.$ref) ?? contentLabel(operation.requestBody?.content),
+  ].filter(Boolean).join(", ");
+  const responses = Object.entries(operation.responses ?? {});
+  const describeStatus = ([code, doc]: (typeof responses)[number]) => [
+    code, refName(doc.$ref) ?? contentLabel(doc.content), doc.description,
+  ].filter(Boolean).join(" ");
+  const success = responses.filter(([code]) => /^2/.test(code)).map(describeStatus).join("<br>");
+  const failure = responses.filter(([code]) => !/^2/.test(code)).map(describeStatus).join("<br>");
+  return [auth?.length ? [...new Set(auth)].join(", ") : "Public per OpenAPI", request || "—",
+    success || operation.summary || "—", failure || "—",
+    `PARTIALLY VERIFIED (OpenAPI \`${operation.operationId ?? template}\`)`].map(cell).join(" | ");
+}
 const lines = [
-  "# API route and Flutter consumer inventory", "",
+  contracts ? "# Database V2 API integration coverage" : "# API route and Flutter consumer inventory", "",
   `The Express router registers ${api.length} API operations in this configuration. Swagger documents ${swaggerCoverage.documentedApiRoutes}. Development mock-storage helpers are intentionally absent from Swagger.`, "",
-  "Regenerate with `pnpm audit:routes` from `backend`. Direct matches show the library-relative Flutter file and line. Indirect path references require call-site review. A missing Flutter match leaves the operation available to Swagger, administrative tools, external clients and older releases.", "",
-  "| Method | API route | Flutter consumer evidence |", "| --- | --- | --- |",
+  `Regenerate with \`pnpm audit:routes${contracts ? " --contracts" : ""}\` from \`backend\`. Direct matches show the library-relative Flutter file and line. Indirect path references require call-site review. A missing Flutter match leaves the operation available to Swagger, administrative tools, external clients and older releases.`, "",
+  ...(contracts
+    ? ["The status in this inventory reflects static route and contract evidence. See the [verification report](FLUTTER_DATABASE_V2_VERIFICATION.md) for executed cases and the [database coverage matrix](../database-v2/flutter-data-coverage.md) for model, repository, provider and screen associations.", ""]
+    : []),
+  contracts
+    ? "| Method | API route | Flutter adapter or source gap | Provider, screen and V2 data | Authentication | Request | Expected success | Expected failure | Verification |"
+    : "| Method | API route | Flutter consumer evidence |",
+  contracts ? "| --- | --- | --- | --- | --- | --- | --- | --- | --- |" : "| --- | --- | --- |",
 ];
 for (const { method, path } of api.sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method))) {
+  if (contracts && swaggerCoverage.optionalUndocumented.includes(`${method} ${path}`)) continue;
   const direct = transactions.filter(row => row.verb === method && shape(row.path) === shape(path));
   const indirect = references.filter(row => shape(row.path) === shape(path));
   const consumer = direct.length ? [...new Set(direct.map(row => row.consumer))].join("<br>")
     : manual[`${method} ${path}`] ?? (indirect.length ? `Indirect path reference in ${[...new Set(indirect.map(row => row.consumer.split(":")[0]))].join(", ")}`
       : path.includes("/mock-") ? "Development storage adapter via returned URL" : "No static Flutter consumer located");
-  lines.push(`| ${method} | \`${path}\` | ${consumer} |`);
+  const base = `| ${method} | \`${path}\` | ${consumer} |`;
+  const feature = featureSurfaces.find(([pattern]) => pattern.test(path))?.[1] ?? "API implementation and DTO references";
+  lines.push(contracts ? `${base} ${feature} | ${contractCell(method, path)} |` : base);
 }
 lines.push("", "HTTP infrastructure routes", "",
   "| Surface | Consumer |", "| --- | --- |",

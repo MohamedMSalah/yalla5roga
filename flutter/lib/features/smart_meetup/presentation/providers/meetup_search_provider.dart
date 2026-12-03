@@ -39,6 +39,7 @@ class MeetupSearchProvider extends ChangeNotifier {
   MeetupSession? _session;
   MeetupSession? get session => _session;
   MeetupDiscovery? search;
+  MeetupDiscovery? _results;
   Failure? failure;
   Failure? validationFailure;
   bool busy = false;
@@ -59,18 +60,29 @@ class MeetupSearchProvider extends ChangeNotifier {
   MeetupSearchCommand? _retryCommand, _queuedCommand;
   String? _loadedBatch;
   MeetupDiscoveryStage? _realtimeStage;
+  int _realtimeRevision = 0;
 
-  bool get running => search?.status == MeetupSearchStatus.running;
+  bool get running =>
+      !staleSearch && search?.status == MeetupSearchStatus.running;
   bool get active => _active;
   MeetupDiscoveryStage? get stage => _realtimeStage ?? search?.stage;
   bool get authorized =>
       !_blocked && _session?.status == MeetupSessionStatus.active;
   bool get staleSearch =>
-      search != null && search!.inputVersion < _minimumVersion;
+      search != null &&
+      (search!.inputVersion < _minimumVersion ||
+          search!.batchInputVersion < _minimumVersion ||
+          search!.status == MeetupSearchStatus.superseded);
+  MeetupDiscovery? get currentResults =>
+      !staleSearch &&
+          search != null &&
+          search!.id == _results?.id &&
+          search!.inputVersion == _results?.inputVersion
+      ? _results
+      : null;
   bool get atLimit => !staleSearch && (search?.atLimit ?? false);
   bool get canContinue =>
-      authorized &&
-      _session?.preferences.cityIds.isNotEmpty == true &&
+      inputsVerified &&
       !busy &&
       !offline &&
       !running &&
@@ -78,7 +90,7 @@ class MeetupSearchProvider extends ChangeNotifier {
           (!atLimit && search?.status != MeetupSearchStatus.exhausted));
   bool get canCancel => authorized && !busy && !offline && running;
   bool get inputsVerified => authorized && _sessionVerified;
-  bool get canUsePlaces => !offline && inputsVerified;
+  bool get canUsePlaces => !offline && inputsVerified && !staleSearch;
 
   void setActive(bool active) {
     if (_disposed || active == _active) return;
@@ -90,6 +102,8 @@ class MeetupSearchProvider extends ChangeNotifier {
       return;
     }
     if (account == null || !authorized) return;
+    _sessionVerified = false;
+    _results = null;
     _subscription = realtime.subscribe(
       account!,
       id,
@@ -99,7 +113,10 @@ class MeetupSearchProvider extends ChangeNotifier {
           _invalidate(version);
         }
         if (reconnect) {
+          _sessionVerified = false;
+          _results = null;
           _needsSession = _needsResults = true;
+          notifyListeners();
           _queueRead();
         }
       },
@@ -127,6 +144,7 @@ class MeetupSearchProvider extends ChangeNotifier {
   }
 
   void _onChange(SmartMeetupRealtimeEvent event) {
+    if (event.sessionId != id) return;
     final version = event.inputVersion;
     if (version != null && version < _minimumVersion) return;
     switch (event.change) {
@@ -138,12 +156,14 @@ class MeetupSearchProvider extends ChangeNotifier {
         _closeSession(MeetupSessionStatus.expired);
       case SmartMeetupChange.discovery:
         if (event.searchId == search?.id &&
-            event.batchId == search?.latestBatchId) {
+            event.batchId == search?.latestBatchId &&
+            version == search?.batchInputVersion) {
           final update = MeetupDiscoveryStage.fromWire(event.discoveryStage);
           if (update == null) {
             _queueRead();
-          } else if (running && update.index > (stage?.index ?? -1)) {
+          } else if (running && update != stage) {
             _realtimeStage = update;
+            _realtimeRevision++;
             notifyListeners();
           }
         }
@@ -167,6 +187,8 @@ class MeetupSearchProvider extends ChangeNotifier {
     _sessionVerified = false;
     _retryCommand = _queuedCommand = null;
     _loadedBatch = null;
+    _results = null;
+    _realtimeStage = null;
     search = null;
     _recommendations.value = const [];
     notifyListeners();
@@ -218,6 +240,7 @@ class MeetupSearchProvider extends ChangeNotifier {
         if (verified.inputVersion != _session?.inputVersion) {
           search = null;
           _loadedBatch = null;
+          _results = null;
           _retryCommand = null;
           _recommendations.value = const [];
         }
@@ -232,12 +255,14 @@ class MeetupSearchProvider extends ChangeNotifier {
         }
         notifyListeners();
       }
+      final realtimeRevision = _realtimeRevision;
       final response = await repository.currentSearch(account!, id);
       if (!_valid(generation)) return;
       final current = response.fold((error) {
         if (error.statusCode == 404) {
           search = null;
           _loadedBatch = null;
+          _results = null;
           _recommendations.value = const [];
           failure = null;
         } else {
@@ -246,16 +271,13 @@ class MeetupSearchProvider extends ChangeNotifier {
         return null;
       }, (value) => value);
       if (current == null) {
-        if (_startOnOpen &&
-            _active &&
-            failure == null &&
-            _session?.preferences.cityIds.isNotEmpty == true) {
+        if (_startOnOpen && _active && failure == null && inputsVerified) {
           _startOnOpen = false;
           await _submit(MeetupSearchCommand.start(_key()), generation);
         }
         return;
       }
-      if (!_apply(current)) return;
+      if (!_apply(current, realtimeRevision)) return;
       _startOnOpen = false;
       notifyListeners();
       if (_needsResults ||
@@ -267,27 +289,31 @@ class MeetupSearchProvider extends ChangeNotifier {
     }
   }
 
-  bool _apply(MeetupDiscovery current) {
+  bool _apply(MeetupDiscovery current, int realtimeRevision) {
     if (search?.latestBatchId != current.latestBatchId ||
         !running ||
         current.status != MeetupSearchStatus.running ||
-        (current.stage?.index ?? -1) >= (_realtimeStage?.index ?? -1)) {
+        (realtimeRevision == _realtimeRevision &&
+            current.stage != search?.stage)) {
       _realtimeStage = null;
     }
     if (current.inputVersion > _minimumVersion) {
       _invalidate(current.inputVersion);
       return false;
     }
-    if (current.inputVersion < _minimumVersion) {
-      // A terminal batch can predate a newer session input version.
+    if (current.inputVersion < _minimumVersion ||
+        current.batchInputVersion < _minimumVersion) {
       search = current;
       failure = null;
+      _results = null;
       _recommendations.value = const [];
       _needsResults = false;
+      notifyListeners();
       return false;
     }
     if (search?.id != current.id || current.status.ended) {
       _recommendations.value = const [];
+      _results = null;
       _loadedBatch = null;
       _needsResults = true;
     }
@@ -298,20 +324,35 @@ class MeetupSearchProvider extends ChangeNotifier {
 
   Future<void> _loadResults(MeetupDiscovery current, int generation) async {
     if (current.status.ended) return;
+    final realtimeRevision = _realtimeRevision;
     final response = await repository.searchResults(account!, id, current.id);
     if (!_valid(generation)) return;
-    response.fold(_publishFailure, (result) {
-      if (!_apply(result)) return;
-      _recommendations.value = result.recommendations;
-      _loadedBatch = running ? null : result.latestBatchId;
-      _needsResults = false;
-    });
+    response.fold(
+      (error) {
+        if (error.statusCode == 404) {
+          _results = null;
+          _loadedBatch = null;
+          _recommendations.value = const [];
+          _needsResults = true;
+        }
+        _publishFailure(error);
+      },
+      (result) {
+        if (!_apply(result, realtimeRevision)) return;
+        if (result.status.ended || staleSearch) return;
+        _results = result;
+        _recommendations.value = result.recommendations;
+        _loadedBatch = running ? null : result.latestBatchId;
+        _needsResults = false;
+      },
+    );
   }
 
   Future<void> _submit(MeetupSearchCommand command, int generation) async {
     busy = true;
     failure = null;
     notifyListeners();
+    final realtimeRevision = _realtimeRevision;
     final response = await repository.submitSearch(account!, id, command);
     if (!_valid(generation)) return;
     await response.fold<Future<void>>(
@@ -336,7 +377,7 @@ class MeetupSearchProvider extends ChangeNotifier {
           _reconcileAfterWork = true;
           return;
         }
-        if (!_apply(current)) return;
+        if (!_apply(current, realtimeRevision)) return;
         // Publish the committed status before fetching results so actions remain
         // available for pins already on the map.
         busy = false;
@@ -397,7 +438,7 @@ class MeetupSearchProvider extends ChangeNotifier {
     _run(switch (current) {
       null => MeetupSearchCommand.start(_key()),
       MeetupDiscovery(status: final status) when status.ended =>
-        MeetupSearchCommand.restart(_key(), null),
+        MeetupSearchCommand.restart(_key(), null, areaIds: current.areaIds),
       _ => MeetupSearchCommand.more(_key(), current.id, current.latestBatchId),
     });
   }
@@ -420,18 +461,23 @@ class MeetupSearchProvider extends ChangeNotifier {
     }
   }
 
-  void restart() => _run(MeetupSearchCommand.restart(_key(), null));
+  void restart() => _run(
+    MeetupSearchCommand.restart(
+      _key(),
+      null,
+      areaIds: staleSearch ? const {} : (search?.areaIds ?? const {}),
+    ),
+  );
 
   Future<void> recheckInputs() async {
     _needsSession = _needsResults = true;
     _queueRead();
   }
 
-  void changeFilters(MeetupPreferences preferences) {
-    if (_session?.canManage != true || preferences.cityIds.isEmpty || running) {
-      return;
-    }
-    _run(MeetupSearchCommand.restart(_key(), preferences));
+  void changeFilters(MeetupPreferences? preferences, Set<String> areaIds) {
+    if (!inputsVerified || running) return;
+    if (preferences != null && _session?.canManage != true) return;
+    _run(MeetupSearchCommand.restart(_key(), preferences, areaIds: areaIds));
   }
 
   Future<MeetupResults?> validate(String calculationId, Set<String> ids) async {
@@ -501,6 +547,7 @@ class MeetupSearchProvider extends ChangeNotifier {
     _subscription = null;
     busy = false;
     search = null;
+    _results = null;
     if (!keepStatus) _session = null;
     failure = reason;
     _recommendations.value = const [];

@@ -18,7 +18,7 @@
     "benchmark:database": "tsx scripts/benchmark-outing-access.ts",
     "load:local": "tsx scripts/run-local-load.ts",
     "audit:routes": "tsx scripts/audit-api-consumers.ts",
-    "places:sync": "node ../scripts/project-command.mjs device tsx src/cli/places-sync.ts",
+    "places:sync": "tsx src/cli/places-sync.ts",
     "dev:device": "node --import ../scripts/device-environment.mjs node_modules/tsx/dist/cli.mjs watch src/server.ts",
     "start:production": "node --import ../scripts/production-environment.mjs dist/server.js"
   },

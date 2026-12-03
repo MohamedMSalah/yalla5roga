@@ -86,6 +86,74 @@ void main() {
     },
   );
 
+  test('preserves the API denial returned after token refresh', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
+    addTearDown(() => dio.close(force: true));
+    final auth = AuthInterceptor(
+      currentUserId: () => 'account-a',
+      tokenProvider: ({bool forceRefresh = false}) async =>
+          forceRefresh ? 'fresh-fixture' : 'expired-fixture',
+    )..bind(dio);
+    var sent = 0;
+    dio.httpClientAdapter = _Adapter((options) async {
+      sent++;
+      return ResponseBody.fromString(
+        '{}',
+        options.extra[authRetriedKey] == true ? 403 : 401,
+        headers: {
+          'content-type': ['application/json'],
+        },
+      );
+    });
+    dio.interceptors.addAll([auth, ErrorInterceptor()]);
+
+    await expectLater(
+      dio.get<void>('/api/groups/fixture'),
+      throwsA(
+        isA<DioException>().having(
+          (error) => error.response?.statusCode,
+          'API status',
+          403,
+        ),
+      ),
+    );
+    expect(sent, 2);
+  });
+
+  test('cancels a private response after the account changes', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));
+    addTearDown(() => dio.close(force: true));
+    var uid = 'account-a';
+    final started = Completer<void>();
+    final release = Completer<void>();
+    final auth = AuthInterceptor(
+      currentUserId: () => uid,
+      tokenProvider: ({bool forceRefresh = false}) async => 'fixture-token',
+    )..bind(dio);
+    dio.interceptors.addAll([auth, ErrorInterceptor()]);
+    dio.httpClientAdapter = _Adapter((_) async {
+      started.complete();
+      await release.future;
+      return ResponseBody.fromString('{}', 200);
+    });
+
+    final pending = dio.get<void>('/api/groups/fixture');
+    final checked = expectLater(
+      pending,
+      throwsA(
+        isA<DioException>().having(
+          (error) => error.type,
+          'request outcome',
+          DioExceptionType.cancel,
+        ),
+      ),
+    );
+    await started.future;
+    uid = 'account-b';
+    release.complete();
+    await checked;
+  });
+
   test(
     'concurrent duplicate reads warn while distinct queries do not',
     () async {

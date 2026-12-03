@@ -31,6 +31,9 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
 
   @override
   Future<UserModel> getCachedUser() async {
+    if (_prefs.containsKey(AppConstants.tokenKey)) {
+      await _prefs.remove(AppConstants.tokenKey);
+    }
     final raw = _prefs.getString(AppConstants.userCacheKey);
     if (raw == null) {
       throw const CacheException('No cached user');
@@ -40,7 +43,23 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
       if (decoded is! Map) {
         throw const CacheException('No cached user');
       }
-      return UserModel.fromJson(Map<String, dynamic>.from(decoded));
+      final profile = Map<String, dynamic>.from(decoded);
+      const credentialKeys = {
+        'token',
+        'accessToken',
+        'idToken',
+        'refreshToken',
+        'customToken',
+        'access_token',
+        'id_token',
+        'refresh_token',
+        'custom_token',
+      };
+      final containsCredential = credentialKeys.any(profile.containsKey);
+      profile.removeWhere((key, _) => credentialKeys.contains(key));
+      final user = UserModel.fromJson(profile);
+      if (containsCredential) await cacheUser(user);
+      return user;
     } on CacheException {
       rethrow;
     } catch (_) {

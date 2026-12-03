@@ -47,7 +47,11 @@ abstract class OutingsDataSource {
     String? image,
     DateTime? scheduledAt,
   });
-  Future<OutingSnapshot> setBallot(String outingId, Set<int> indexes);
+  Future<OutingSnapshot> setBallot(
+    String outingId,
+    Set<String> optionIds, {
+    required int roundNumber,
+  });
   Future<OutingSnapshot> selectVote(String outingId, int optionIndex);
   Future<OutingSnapshot> confirmVenue(String outingId, String optionId);
   Future<OutingSnapshot> finalizeVote(String outingId);
@@ -616,20 +620,18 @@ class OutingsRemoteDataSource implements OutingsDataSource {
   }
 
   @override
-  Future<OutingSnapshot> setBallot(String outingId, Set<int> indexes) async {
+  Future<OutingSnapshot> setBallot(
+    String outingId,
+    Set<String> optionIds, {
+    required int roundNumber,
+  }) async {
+    final generation = _generation;
     try {
-      final options = await _ensureOptions(outingId);
-      if (indexes.any((i) => i < 0 || i >= options.length)) {
-        throw const ServerException('Invalid vote option');
-      }
       await _client.put<Map<String, dynamic>>(
         ApiConstants.outingVotes(outingId),
-        data: {
-          'option_ids': [for (final i in indexes) options[i]['id']],
-          'round_number':
-              _lastSnapshot?.votesByOuting[outingId]?.roundNumber ?? 1,
-        },
+        data: {'option_ids': optionIds.toList(), 'round_number': roundNumber},
       );
+      _checkSession(generation);
       return await _refreshVote(outingId);
     } on DioException catch (error) {
       throw _unwrap(error);

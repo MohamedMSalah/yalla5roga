@@ -71,4 +71,7 @@ export class CatalogUseCase {
   version() {
     return this.repository.version();
   }
+  geography() {
+    return this.repository.geography();
+  }
 }

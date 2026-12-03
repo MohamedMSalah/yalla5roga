@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yalla_5roga/core/constants/app_constants.dart';
+import 'package:yalla_5roga/core/error/exceptions.dart';
 import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
 import 'package:yalla_5roga/features/auth/data/datasources/auth_local_datasource.dart';
@@ -105,6 +107,55 @@ void main() {
       ),
     );
   }
+
+  test(
+    'legacy credential preferences are erased while restoring a profile',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        AppConstants.tokenKey: 'legacy-fixture',
+        AppConstants.userCacheKey:
+            '{"id":"B","name":"B","phone":"","token":"legacy-fixture"}',
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      final restored = await AuthLocalDataSourceImpl(prefs).getCachedUser();
+      expect(restored.id, 'B');
+      expect(restored.token, isNull);
+      expect(prefs.containsKey(AppConstants.tokenKey), isFalse);
+      expect(
+        prefs.getString(AppConstants.userCacheKey),
+        isNot(contains('legacy-fixture')),
+      );
+    },
+  );
+
+  test(
+    'profile refresh reports a denied Firebase session with a cached profile',
+    () async {
+      final dio = Dio();
+      addTearDown(dio.close);
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                error: const AuthException(
+                  'Session rejected',
+                  'UNAUTHORIZED',
+                  401,
+                ),
+              ),
+            );
+          },
+        ),
+      );
+      final repository = await authRepository(dio);
+
+      final outcome = await repository.refreshProfile();
+      expect(outcome.fold((failure) => failure.statusCode, (_) => null), 401);
+    },
+  );
 
   test('registration passes Firebase OTP proof to the signup API', () async {
     final dio = Dio();

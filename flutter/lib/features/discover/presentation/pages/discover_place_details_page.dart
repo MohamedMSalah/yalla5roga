@@ -75,10 +75,47 @@ class DiscoverPlaceDetailsPage extends StatefulWidget {
   State<DiscoverPlaceDetailsPage> createState() => _DiscoverPlaceDetailsState();
 }
 
+class _PlacePhotoCredit extends StatelessWidget {
+  const _PlacePhotoCredit({required this.credit});
+
+  final DiscoverPhotoCredit credit;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final style = context.texts.bodySmall;
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.sm,
+      children: [
+        Text(
+          l10n.placePhotoCredit(credit.attribution),
+          style: style?.copyWith(color: context.palette.textSecondary),
+        ),
+        if (credit.sourceUrl case final url?)
+          TextButton(
+            onPressed: () => AppLauncher.open(url),
+            child: Text(l10n.placePhotoSource),
+          ),
+        if (credit.license case final license?)
+          if (credit.licenseUrl case final url?)
+            TextButton(
+              onPressed: () => AppLauncher.open(url),
+              child: Text(license),
+            )
+          else
+            Text(license, style: style),
+      ],
+    );
+  }
+}
+
 class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage> {
   SuggestedPlace? _place;
   int _photoIndex = 0;
+  int _loadRevision = 0;
   bool _loading = true, _failed = false;
+  bool _unavailable = false;
   StreamSubscription<void>? _changes;
   @override
   void initState() {
@@ -90,19 +127,23 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage> {
   }
 
   Future<void> _load() async {
+    final revision = ++_loadRevision;
     final result = await context.read<DiscoverProvider>().repository.getPlace(
       widget.placeId,
       forceRefresh: true,
     );
-    if (!mounted) return;
+    if (!mounted || revision != _loadRevision) return;
     setState(() {
       _loading = false;
       result.fold(
-        (_) {
+        (failure) {
           _failed = true;
+          _unavailable = failure.statusCode == 404 || failure.statusCode == 410;
+          if (_unavailable) _place = null;
         },
         (place) {
           _failed = false;
+          _unavailable = false;
           _place = place;
         },
       );
@@ -126,6 +167,8 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage> {
         body: Center(
           child: _loading
               ? const CircularProgressIndicator()
+              : _unavailable
+              ? Text(l10n.noPlaces)
               : TextButton(onPressed: _load, child: Text(l10n.catalogRetry)),
         ),
       );
@@ -136,6 +179,8 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage> {
     );
     final gallery = laidOut.gallery;
     final coverIndex = laidOut.coverIndex;
+    final photoCredit =
+        gallery[_photoIndex.clamp(0, gallery.length - 1)].credit;
 
     final surface = palette.surface;
     final tabs = TabBar(
@@ -294,6 +339,8 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (photoCredit != null)
+                          _PlacePhotoCredit(credit: photoCredit),
                         if (_failed)
                           TextButton(
                             onPressed: _load,
@@ -325,10 +372,10 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage> {
                               color: palette.brandSoft,
                               textColor: palette.brandStrong,
                             ),
-                            if (place.hasKnownPrice)
+                            if (place.priceLevel case final level?)
                               AppBadge(
                                 label: l10n.priceLevelLabel(
-                                  place.priceLevel.name,
+                                  level.name,
                                 ),
                                 color: palette.brandSoft,
                                 textColor: palette.brandStrong,

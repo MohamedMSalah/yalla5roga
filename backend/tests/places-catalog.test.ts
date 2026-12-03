@@ -93,6 +93,8 @@ test("lifecycle evidence is conservative and reopening requires current supporte
     lifecycle({ "demolished:amenity": "restaurant" }).status,
     "permanently_closed",
   );
+  assert.equal(lifecycle({ amenity: "cafe", "was:building": "residential" }).status,"active");
+  assert.equal(lifecycle({ amenity: "cafe", "was:amenity": "restaurant" }).status,"unverified");
   assert.equal(
     normalizeOsm(
       {

@@ -14,6 +14,10 @@ class Place {
     this.imageUrl = '',
     this.vibe = OutingVibe.food,
     this.categoryId = '',
+    this.areaId = '',
+    this.governorateId = '',
+    this.countryId = '',
+    this.mapPinAssetKey = '',
     this.vibeIds = const [],
     this.status = 'active',
     this.nameAr = '',
@@ -49,6 +53,7 @@ class Place {
   /// Category used for fallback icons when [imageUrl] is empty.
   final OutingVibe vibe;
   final String categoryId, status, nameAr, nameEn, address;
+  final String areaId, governorateId, countryId, mapPinAssetKey;
   final List<String> vibeIds;
 
   String get placeId => id.isNotEmpty ? id : slugForName(name);
@@ -89,6 +94,10 @@ class Place {
       imageUrl: imageUrl ?? this.imageUrl,
       vibe: vibe ?? this.vibe,
       categoryId: categoryId,
+      areaId: areaId,
+      governorateId: governorateId,
+      countryId: countryId,
+      mapPinAssetKey: mapPinAssetKey,
       vibeIds: vibeIds,
       status: status,
       nameAr: nameAr,
@@ -111,6 +120,10 @@ class Place {
     'imageUrl': imageUrl,
     'vibe': vibe.name,
     'category_id': categoryId,
+    'area_id': areaId,
+    'governorate_id': governorateId,
+    'country_id': countryId,
+    'map_pin_asset_key': mapPinAssetKey,
     'vibes': vibeIds,
     'status': status,
     'name_ar': nameAr,
@@ -127,6 +140,10 @@ class Place {
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
       categoryId: json['category_id'] as String? ?? '',
+      areaId: json['area_id'] as String? ?? '',
+      governorateId: json['governorate_id'] as String? ?? '',
+      countryId: json['country_id'] as String? ?? '',
+      mapPinAssetKey: json['map_pin_asset_key'] as String? ?? '',
       status: json['status'] as String? ?? 'active',
       nameAr: json['name_ar'] as String? ?? '',
       nameEn: json['name_en'] as String? ?? '',

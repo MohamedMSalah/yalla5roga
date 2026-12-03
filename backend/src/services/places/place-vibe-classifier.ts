@@ -5,7 +5,7 @@ export const CATEGORY_VIBES: Record<string, string[]> = {
   restaurants: ["food_dining", "friends_hangout"], fast_food: ["food_dining"],
   cafes: ["coffee_conversations", "chill_relax", "friends_hangout"],
   coffee_shops: ["coffee_conversations"], bakeries: ["food_dining"], dessert_shops: ["food_dining"], ice_cream: ["food_dining"],
-  cinemas: ["movies", "entertainment", "date_night"],
+  cinemas: ["movies", "entertainment"],
   bowling: ["fun_games", "friends_hangout", "group_activities", "entertainment"],
   escape_rooms: ["adventure", "fun_games", "group_activities"],
   gaming_centers: ["fun_games", "friends_hangout", "entertainment"],
@@ -24,6 +24,8 @@ export const CATEGORY_VIBES: Record<string, string[]> = {
   picnic_areas: ["outdoor_nature", "family"], zoos: ["outdoor_nature", "family"],
   outdoor_attractions: ["outdoor_nature"], social_clubs: ["friends_hangout", "group_activities"],
   group_activities: ["group_activities"], lounges: ["chill_relax"],
+  beaches: ["outdoor_nature"], waterfronts: ["outdoor_nature"], libraries: ["culture_exploring"],
+  horse_riding: ["sports_active", "outdoor_nature"],
 };
 
 /** Category inference is distinct from evidence for specific venue facilities. */
@@ -36,9 +38,10 @@ export class PlaceVibeClassifier {
         result.set(id, { id, confidence, evidence: { rule, version: 1 } });
     };
     for (const category of [primary, ...secondary])
-      for (const id of this.rules[category] ?? []) add(id, `category:${category}`, .8);
+      for (const id of Object.hasOwn(this.rules, category) ? this.rules[category]! : []) add(id, `category:${category}`, .8);
     if (tags.fee === "no" || tags.charge === "0") add("budget_friendly", "explicit_free_admission", .95);
     if (tags.coworking === "yes" || tags.amenity === "coworking_space") add("study_work", "explicit_coworking", .95);
+    if (tags.amenity === "study_space") add("study_work", "explicit_study_space", .95);
     if (tags.kids_area === "yes" || tags["playground:indoor"] === "yes") add("kids_friendly", "explicit_kids_facility", .95);
     if (tags.photography === "yes") add("photography", "explicit_photography", .9);
     // Generic descriptions, Wi-Fi, cuisine and category names never prove romance/luxury/budget/work.
