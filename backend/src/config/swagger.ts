@@ -211,6 +211,18 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
           "Nearby places, place CRUD, saved places, opening hours, images, and prices",
       },
       {
+        name: "Place Reviews",
+        description: "Branch ratings, written reviews, reports and moderation",
+      },
+      {
+        name: "Smart Meetup",
+        description: "Meetup sessions, private inputs, discovery and results",
+      },
+      {
+        name: "Routing",
+        description: "Routing capabilities and authorized route previews",
+      },
+      {
         name: "Notifications",
         description: "List notifications and mark them as read",
       },

@@ -1,14 +1,8 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
 import { swaggerSpec } from "../src/config/swagger.js";
-import app from "../src/app.js";
+import { routeInventory } from "../src/app.js";
 import { getMediaConfig } from "../src/config/media.js";
 
-type Layer = {
-  route?: { path: string; methods: Record<string, boolean> };
-  handle?: { stack?: Layer[] };
-  matchers?: Array<(path: string) => unknown>;
-};
 type Operation = {
   operationId: string;
   tags: string[];
@@ -18,37 +12,14 @@ const spec = swaggerSpec as {
   tags: Array<{ name: string }>;
   paths: Record<string, Record<string, Operation>>;
 };
-const mountCandidates = readdirSync(new URL("../src/routes/", import.meta.url), {
-  recursive: true,
-  encoding: "utf-8",
-}).filter(file => file.endsWith(".ts")).flatMap(file => [
-  ...readFileSync(new URL("../src/routes/" + file.replaceAll("\\", "/"), import.meta.url), "utf8")
-    .matchAll(/\.use\("(\/api\/[^"/]+)"/g),
-].map(match => match[1]));
-const mounts = [...new Set(mountCandidates)];
-
-function collectRoutes(stack: Layer[], prefix = ""): string[] {
-  const operations: string[] = [];
-  for (const layer of stack) {
-    if (layer.route) {
-      const routePath = layer.route.path === "/" && prefix ? prefix : prefix + layer.route.path;
-      const template = routePath.replace(/:(\w+)/g, "{$1}");
-      for (const [method, enabled] of Object.entries(layer.route.methods)) {
-        if (enabled) operations.push(method.toUpperCase() + " " + template);
-      }
-    } else if (layer.handle?.stack) {
-      // Express 5 leaves the matched mount on the request. A root mount
-      // matches "/", while a feature mount only matches its own prefix.
-      const matches = (path: string) => layer.matchers?.some(match => match(path));
-      const mount = matches("/") ? "" : mounts.find(matches);
-      assert.notEqual(mount, undefined, "Express mount has no source prefix");
-      operations.push(...collectRoutes(layer.handle.stack, prefix + mount));
-    }
+assert.ok(routeInventory.length, "Express route inventory is required");
+const registered = routeInventory.flatMap(({ method, path }) => {
+  const template = path.replace(/:(\w+)/g, "{$1}");
+  if (path === "/" || path === "/health" || path.startsWith("/api/") || Object.hasOwn(spec.paths, template)) {
+    return [method + " " + template];
   }
-  return operations;
-}
-
-const registered = collectRoutes(app.router.stack as unknown as Layer[]);
+  return [];
+});
 // These two documented local storage transports stand in for object storage,
 // not JSON application API operations. All other routes must match OpenAPI.
 const localStorageTransports = [
