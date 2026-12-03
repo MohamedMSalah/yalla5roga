@@ -81,11 +81,13 @@ export function extendMeetupOpenApi(spec: {
   const coordinate = (max: number) => ({ type: "number", minimum: -max, maximum: max });
   const manualFields = {
     display_name: { ...nullableString, minLength: 1, maxLength: 60 },
-    approximate_area: { ...nullableString, minLength: 1, maxLength: 96 },
+    approximate_area: { ...nullableString, minLength: 1, maxLength: 96,
+      description: "Accepted for compatibility. Database V2 does not persist this free-text label." },
     latitude: coordinate(90), longitude: coordinate(180), transportation_mode: mode,
   };
   spec.components.schemas.StandaloneMeetupParticipant = object({
-    ...manualFields, id: uuid, participant_type: choices(["OWNER", "MANUAL"]), approximate_area: nullableString,
+    ...manualFields, id: uuid, participant_type: choices(["OWNER", "MANUAL"]),
+    approximate_area: { ...nullableString, description: "Always null for Database V2 meetup participants." },
     latitude: { ...manualFields.latitude, nullable: true }, longitude: { ...manualFields.longitude, nullable: true },
   });
   const standaloneParticipants = { type: "array", items: ref("StandaloneMeetupParticipant") };
@@ -213,7 +215,7 @@ export function extendMeetupOpenApi(spec: {
   spec.paths[searches + "/restart"] = { post: {
     ...operation("restartMeetupDiscovery", "Start a fresh search and supersede the caller’s prior search", bySession, discovery,
       object({ idempotency_key: requestKey, preferences: ref("MeetupPreferencesUpdate") }, ["idempotency_key"]), true, 202),
-    description: "Uses the saved preferences by default. A session manager can supply new shared preferences in the same operation.",
+    description: "Uses saved preferences by default. Restart after an input or consent change makes the search stale. A session manager can supply new shared preferences in the same operation.",
   } };
   spec.paths[search] = {
     get: operation("getMeetupDiscoveryStatus", "Read durable search and latest batch status", bySearch, discovery),

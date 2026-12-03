@@ -1,6 +1,6 @@
 # Application impact of Database V2
 
-The recorded device and production profiles still refer to the retired database. The existing app remains offline. The compatible backend, Flutter build, workers and runtime configuration are deliverables of the application cutover. The deployed database is the persistence contract for that work. See the [database architecture](../DATABASE_ARCHITECTURE.md).
+The backend now uses Database V2 and has been verified on disposable PostgreSQL/PostGIS. Flutter compatibility, hosted staging acceptance and deployment configuration are separate cutover phases. The first table records the dependencies found before synchronization. [Database architecture](../DATABASE_ARCHITECTURE.md)
 
 | Surface reviewed | Observed dependency | Work for the compatibility release |
 | --- | --- | --- |
@@ -23,12 +23,12 @@ Paths in the last two rows are relative to `flutter/lib`. Other abbreviated back
 
 | Phase | Required work | Evidence before advancing |
 | --- | --- | --- |
-| 1. Backend foundations | Generate Prisma Client from V2. Port fixtures, repositories and raw SQL. Enforce V2 account status in Firebase-backed REST and Socket.IO middleware. Define least-privilege grants for the runtime role. | Build and typecheck. Replay migrations on disposable PostgreSQL/PostGIS. Verify auth, recovery, deletion and transaction boundaries with test identities. |
-| 2. Backend domain compatibility | Port memberships, snapshots, ballots, catalog and media joins, meetup consent and input versions, outbox leases, chat authorization and reminders. Update DTOs, OpenAPI and Socket.IO invalidations. | Verify vote close and ties, RSVP and arrival, consent revocation, reconnect, delivery retries and scoped authorization in staging. |
+| 1. Backend foundations | Generate Prisma Client from V2. Port fixtures, repositories and raw SQL. Enforce V2 account status in Firebase-backed REST and Socket.IO middleware. Define least-privilege grants for the runtime role. | Build, migration replay, runtime grants, authentication, recovery and deletion verified on disposable PostgreSQL/PostGIS. |
+| 2. Backend domain compatibility | Port memberships, snapshots, ballots, catalog and media joins, meetup consent and input versions, outbox leases, chat authorization and reminders. Update DTOs, OpenAPI and Socket.IO invalidations. | Isolated HTTP, Swagger, Socket.IO and database suites passed. Hosted provider and staging checks remain before deployment. |
 | 3. Flutter compatibility | Port repositories, DTOs and providers to the agreed contract. Reconcile geography IDs and meetup result versions. Rebuild server-derived SQLite catalog caches on generation changes, preserve device-only content and revalidate queued chat sends. | Run analyzer and focused tests. Verify authenticated, offline and account-switching flows in English and Arabic on supported devices. Test upgrades with a populated legacy catalog cache. |
 | 4. Cutover | Verify target, migration status and recovery. Configure the compatible API and workers for V2 and distribute the compatible client. | Check health, realtime, worker and device behavior in staging. Run production smoke checks before reopening access. See the [production runbook](../development/PRODUCTION_DEPLOYMENT.md). |
 
-## Backend synchronization started
+## Initial read-only rehearsal
 
 The first pass generated Prisma Client against V2 and restored Express and Swagger import with API-owned notification and meetup enum values. Those enum changes keep the existing Swagger values available while the corresponding domain code is ported.
 
@@ -51,7 +51,17 @@ The follow-up ports the backend and its runtime checks to V2. The first-pass lim
 | Accounts and invitations | The active-account gate protects REST and Socket.IO. Firebase still supplies identity, with password grants and phone binding in V2 repositories. Invitation acceptance writes membership at the actual decision time. Account erasure transfers eligible group ownership, cancels active outings, scrubs archived chat and records isolated Firebase and object-cleanup steps in V2 journals. |
 | Groups, outings and chat | Outing access, ballots, arrivals, attendance and chat all use the V2 accepted participant roster. Group admission enrolls users in ongoing outings. Ballots are scoped to the outing, round and option. Revocation before the deadline removes open ballots and closed history remains stable. Chat mutations, receipts and replay use the composite sender and outing identity. |
 | Catalog and media | Public reads use the V2 eligibility view and approved assets. Curator changes resolve verified geography before publishing. Ingestion uses normalized source identities and candidate staging. Catalog changes carry a generation-aware reset instruction. Place uploads are private until curator identity and provenance checks allow publication. |
-| Smart Meetup and locations | Preferences persist governorate, budget and category links. V2 starting-location scopes, consent and input generations gate routing and result reads. Discovery uses bounded positions and leases. Session expiry clears retained private inputs through the V2 worker routine. |
+| Smart Meetup and locations | Preferences persist governorate, budget and category links. The backend asks callers to restart a stale discovery when inputs or consent change. Catalog suggestions remain usable when travel estimates are unavailable. Routing results query only the caller's authorized travel rows. Session expiry clears private inputs through the V2 routine. Explicit cancellation removes the session's overrides. A standalone participant's optional free-text `approximate_area` is accepted for compatibility and returns null in V2. |
 | Inbox, channels and reminders | User preferences and FCM renderer support live in normalized V2 rows. Outbox workers claim a lease, recheck recipient access, and fence completion by lease token. Phone-only invitations can be shared manually. Automatic WhatsApp delivery requires an active identified recipient and persisted consent. Departure reminders revalidate current inputs before creation and dispatch. |
 
-The forward migrations repair chat erasure, catalog trigger writes, independent notification controls, invitation timestamps and ballot cutoff eligibility. These are exercised on disposable PostgreSQL/PostGIS. A compatible Flutter release and production cutover are separate phases. Hosted Firebase, R2, FCM, WhatsApp and Valhalla acceptance require approved staging credentials and environments.
+Six forward migrations repair chat erasure, catalog trigger writes, independent notification controls, invitation timestamps and ballot cutoff eligibility, and provision the manual catalog source. The reviewed baseline is unchanged. A compatible Flutter release and production cutover are separate phases. Hosted Firebase, R2, FCM, WhatsApp and Valhalla acceptance require approved staging credentials and environments.
+
+## Isolated backend verification on 2026-12-03
+
+| Check | Result |
+| --- | --- |
+| Build | Prisma Client generated and the strict TypeScript compilation completed with zero diagnostics. |
+| Database | All seven migrations were current on local PostgreSQL 18.7 with PostGIS. Prisma reported no schema drift. V2 integrity scenarios rolled back successfully. The restricted runtime role passed startup, reference locking, group and venue writes, and worker routine checks. |
+| Swagger | Express and OpenAPI matched across 192 operations. Operation IDs were unique and local references resolved. Authenticated integration tests used the served schema and exercised allowed and denied routes. |
+| Backend tests | 444 passed in the combined suite. Its single catalog test runs only on the separate catalog database and passed there, for 445 passed and zero failures across the two runs. Authentication, object storage, delivery and routing provider checks used synthetic or local substitutes. |
+| Cleanup | The disposable databases were dropped and the temporary PostgreSQL cluster was stopped and removed. |
