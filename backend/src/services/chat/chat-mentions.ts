@@ -1,23 +1,18 @@
 import { prisma } from "../../config/database.js";
 import type { Prisma } from "@prisma/client";
-import type { Outing } from "../../types/outings/outing.types.js";
+import type { OutingScope } from "../../types/outings/outing.types.js";
 import { ValidationError } from "../../utils/errors.js";
+import { listEligibleVoterIds } from "../outings/outing-participants.js";
 
 // Inline tokens survive REST, Socket.IO, pagination and the existing offline queue.
 // Both components are URI encoded; display names are canonicalized from Neon.
 const tokenPattern = /<@([^|<>]+)\|([^<>]*)>/g;
 
-/** Chat also permits pending outing guests; voting eligibility is separate. */
-export async function chatParticipantIds(outing: Outing,
+/** Chat and voting both require current accepted participation. */
+export function chatParticipantIds(outing: Pick<OutingScope, "id">,
   db: Prisma.TransactionClient = prisma,
 ): Promise<string[]> {
-  const rows = await db.$queryRaw<{ user_id: string }[]>`
-    SELECT ${outing.created_by}::varchar AS user_id
-    UNION SELECT user_id FROM outing_guests
-      WHERE outing_id = ${outing.id}::uuid AND status IN ('pending', 'accepted')
-    UNION SELECT user_id FROM group_members WHERE group_id = ${outing.group_id}::uuid
-  `;
-  return rows.map((row) => row.user_id);
+  return listEligibleVoterIds(outing, db);
 }
 
 export function mentionedUserIds(text: string): string[] {
@@ -30,7 +25,7 @@ export function mentionedUserIds(text: string): string[] {
   }
 }
 
-export async function canonicalizeMentions(text: string, outing: Outing,
+export async function canonicalizeMentions(text: string, outing: Pick<OutingScope, "id">,
 ): Promise<string> {
   const ids = mentionedUserIds(text);
   if (!ids.length) return text;

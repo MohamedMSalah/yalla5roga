@@ -65,7 +65,7 @@ export class CatalogUseCase {
   vibes() {
     return this.repository.vibes();
   }
-  changes(cursor: ChangeCursor, limit: number) {
+  changes(cursor: ChangeCursor | "legacy" | null, limit: number) {
     return this.repository.changes(cursor, limit);
   }
   version() {

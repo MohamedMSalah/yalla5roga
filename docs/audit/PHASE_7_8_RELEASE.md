@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Phase 7/8 and current integration changes — release verification
 
 2026-11-15. Owner authorized committing/pushing the current changes and reviewing/deploying migrations to Neon.

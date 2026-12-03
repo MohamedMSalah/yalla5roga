@@ -1,5 +1,7 @@
 # Yalla 5roga — Project Overview
 
+> **V2 status.** Neon Database V2 is deployed. Backend and Flutter compatibility are pending, and the app remains offline following retirement of the previous database. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
+
 | Metadata | Value |
 |----------|-------|
 | Last verified | 2026-11-07 |

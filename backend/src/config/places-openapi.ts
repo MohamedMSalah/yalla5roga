@@ -18,13 +18,13 @@ export function extendPlacesOpenApi(spec: any) {
   spec.paths["/api/places/changes"] = { get: {
     tags: ["Places"], operationId: "listPlaceCatalogChanges", security: [],
     summary: "Read a page of public place catalog changes",
-    description: "Omit cursor for bootstrap. Commit each page and cursor atomically. Records are current public values; null records are tombstones. A cursor with has_more=false is a checkpoint to resume on the next sync.",
+    description: "Omit cursor to bootstrap. Commit each page and cursor atomically. Records are current public values; null records are tombstones. When reset_required is true, discard server-derived catalog records before advancing with the returned bootstrap cursor. A cursor with has_more=false is a checkpoint to resume on the next sync.",
     parameters: [
       { in: "query", name: "cursor", schema: { type: "string", maxLength: 256 } },
       { in: "query", name: "limit", schema: { type: "integer", minimum: 1, maximum: 500, default: 250 } },
     ],
     responses: {
-      200: response({ type: "object", required: ["changes", "cursor", "has_more"], properties: {
+      200: response({ type: "object", required: ["changes", "cursor", "has_more", "generation", "reset_required"], properties: {
         changes: { type: "array", items: { type: "object", required: ["kind", "id", "record"], properties: {
           kind: { type: "string", enum: ["place", "brand", "category", "vibe"] },
           id: { type: "string" },
@@ -32,6 +32,8 @@ export function extendPlacesOpenApi(spec: any) {
         } } },
         cursor: { type: "string" },
         has_more: { type: "boolean" },
+        generation: { type: "string", format: "uuid" },
+        reset_required: { type: "boolean" },
       } }),
       400: { description: "Invalid cursor or page size" },
       429: { description: "Rate limit exceeded" },
@@ -60,10 +62,42 @@ export function extendPlacesOpenApi(spec: any) {
     last_synced_at: { type: "string", format: "date-time", nullable: true },
     last_seen_at: { type: "string", format: "date-time", nullable: true },
   };
+  const geography = {
+    area_id: { type: "string", format: "uuid" },
+    governorate_id: { type: "string", format: "uuid" },
+    country_id: { type: "string", format: "uuid" },
+    map_pin_asset_key: { type: "string" },
+  };
   Object.assign(spec.components.schemas.Place.properties, fields);
+  Object.assign(spec.components.schemas.Place.properties, geography);
+  Object.assign(spec.components.schemas.NearbyPlace.properties, geography);
+  const rights = {
+    type: "object", required: ["license", "source_url", "attribution"], properties: {
+      license: { type: "string", maxLength: 128 },
+      source_url: { type: "string", format: "uri", maxLength: 2048 },
+      attribution: { type: "string", maxLength: 1000 },
+    },
+  };
+  const pricingUnit = { type: "string", enum: ["per_person","per_item","per_group","admission","other"] };
+  const schemas = spec.components.schemas;
+  Object.assign(schemas.CreatePlaceImageRequest.properties, { rights });
+  Object.assign(schemas.PlaceImage.properties, {
+    publication_status: { type: "string", enum: ["draft","published","archived"] },
+    identity_status: { type: "string", enum: ["pending","verified","rejected"] },
+  });
+  for (const name of ["CreatePlaceRequest","UpdatePlaceRequest"]) {
+    Object.assign(schemas[name].properties, { area_id: geography.area_id, cover_image_rights: rights });
+  }
+  schemas.CreatePlaceRequest.required = [...new Set([...schemas.CreatePlaceRequest.required, "category_id"])];
+  schemas.CreatePlaceRequest.description = "Creates a curator-classified venue. Coordinates must resolve to a verified V2 area, or match the supplied area_id.";
+  for (const name of ["CreatePlacePriceRequest","PlacePrice"]) schemas[name].properties.pricing_unit = pricingUnit;
+  for (const name of ["UpsertPlaceHourRequest","PlaceHour"]) schemas[name].properties.closes_next_day = { type: "boolean" };
   spec.components.schemas.Place.properties.price_level.nullable = true;
   spec.components.schemas.NearbyPlace.properties.price_level.nullable = true;
-  spec.components.schemas.SavedPlace.properties.places=ref('Place');
+  spec.components.schemas.SavedPlace.properties.places = {
+    type: "object", nullable: true, allOf: [ref("Place")],
+    description: "Null when the saved venue is absent from the current public catalog.",
+  };
   spec.components.schemas.PlaceCatalogPagination = {
     type: "object",
     required: ["limit", "offset", "has_more", "next_offset"],
@@ -114,6 +148,7 @@ export function extendPlacesOpenApi(spec: any) {
       name_ar: { type: "string" },
       icon: { type: "string" },
       group_id: { type: "string" },
+      map_pin_asset_key: { type: "string", description: "Configured V2 pin asset for a place category." },
       is_active: { type: "boolean" },
     },
   };
@@ -146,9 +181,23 @@ export function extendPlacesOpenApi(spec: any) {
       source: { type: "string", enum: ["osm", "overture"] },
     },
   };
+  spec.components.schemas.PlaceSyncResult = {
+    type: "object",
+    required: ["status","source","complete","processed","inserted","updated","skipped","failed","duplicates","closed","coverage","diagnostics"],
+    properties: {
+      run_id: { type: "string", format: "uuid", description: "Written run, omitted for a read-only dry run." },
+      status: { type: "string", enum: ["success","partial","dry_run"] },
+      source: { type: "string", enum: ["overture","osm"] },
+      complete: { type: "boolean" },
+      coverage: { type: "object", additionalProperties: true },
+      diagnostics: { type: "object", additionalProperties: { type: "integer" } },
+      ...Object.fromEntries(["processed","inserted","updated","skipped","failed","duplicates","closed"]
+        .map(name => [name,{ type: "integer", minimum: 0 }])),
+    },
+  };
   const list = spec.paths["/api/places"].get;
   list.description =
-    "Paged active catalog. OR within categories/vibes and AND across dimensions. Bounds use bbox or all four min/max aliases. Top Rated orders eligible rated venues by Bayesian weighted rating, then rating count descending and place ID ascending. Unrated venues follow by ID. The response displays actual rating statistics. Use next_cursor with unchanged filters, or the compatible offset API. Attribution covers Overture and OSM.";
+    "Paged V2 catalog of published, eligible, unsuppressed venues with verified geography. The active filter includes open venues and venues with unknown operational status. OR within categories/vibes and AND across dimensions. Bounds use bbox or all four min/max aliases. Top Rated orders eligible rated venues by Bayesian weighted rating, then rating count descending and place ID ascending. Unrated venues follow by ID. Use next_cursor with unchanged filters, or offset. Attribution covers Overture and OSM.";
   list.parameters = [
     ...(list.parameters ?? []),
     ...Object.entries({
@@ -265,7 +314,11 @@ export function extendPlacesOpenApi(spec: any) {
     get: op(
       "getPlacesVersion",
       "Catalog revision for reconnect/resume invalidation",
-      { type: "object", properties: { version: { type: "string" } } },
+      { type: "object", required: ["version", "generation", "revision"], properties: {
+        version: { type: "string", description: "Opaque catalog version for existing clients." },
+        generation: { type: "string", format: "uuid" },
+        revision: { type: "string", pattern: "^[0-9]+$", description: "Committed V2 revision as a decimal string." },
+      } },
     ),
   };
   spec.paths["/api/places/sync/status"] = {
@@ -303,7 +356,7 @@ export function extendPlacesOpenApi(spec: any) {
       ...op(
         "syncPlaces",
         "Curator: manually synchronize Overture or Geofabrik catalog",
-        ref("PlaceSyncRun"),
+        ref("PlaceSyncResult"),
         true,
       ),
       requestBody: {
@@ -329,7 +382,7 @@ export function extendPlacesOpenApi(spec: any) {
         },
       },
       responses: {
-        ...op("", "", ref("PlaceSyncRun"), true).responses,
+        ...op("", "", ref("PlaceSyncResult"), true).responses,
         "409": { description: "Another worker holds the lease" },
       },
     },

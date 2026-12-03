@@ -20,13 +20,12 @@ import { nearbyPlacesQuerySchema } from "../../validators/places/place.validator
 import { catalogQuerySchema, hasRatingCriteria } from "../../validators/places/catalog.validator.js";
 import { CatalogController } from "./catalog.controller.js";
 import { PlaceRatingStatisticsRepository } from "../../repositories/places/place-rating-statistics.repository.js";
-import { publicPlace } from "../../services/places/public-place.js";
 
 const statistics = new PlaceRatingStatisticsRepository();
 
 async function placeData<T extends { id: string }>(place: T) {
   const [rated] = await statistics.attach([place], (row) => row.id);
-  return publicPlace(rated!);
+  return rated;
 }
 
 export class PlaceController {
@@ -76,7 +75,7 @@ export class PlaceController {
   getById = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const place = await this.getPlace.execute(req.params.id as string);
-      res.json({ success: true, data: await placeData(place) });
+      res.json({ success: true, data: place });
     } catch (error) {
       next(error);
     }

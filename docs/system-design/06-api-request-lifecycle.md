@@ -1,3 +1,5 @@
+> **Historical.** Application design for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # 2.6 API Request Lifecycle (Real Endpoint)
 
 Example: **authenticated list of the current user’s groups**  

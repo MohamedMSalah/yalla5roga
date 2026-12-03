@@ -56,6 +56,33 @@ function createClient() {
 
 export const prisma = globalForPrisma.prisma ?? createClient();
 
+const requiredV2Migrations = [
+  "20261202000000_database_v2_initial",
+  "20261202010000_account_erasure_tombstones",
+  "20261202011000_catalog_venue_trigger_return",
+  "20261202012000_notification_client_preferences",
+  "20261202013000_invitation_decision_timestamp",
+  "20261202014000_voting_eligibility_at_close",
+  "20261202015000_manual_catalog_source",
+];
+
+export async function assertDatabaseV2(): Promise<void> {
+  const [metadata] = await prisma.$queryRaw<Array<{ ready: boolean }>>`
+    SELECT to_regclass('_prisma_migrations') IS NOT NULL
+       AND to_regclass('catalog_state') IS NOT NULL
+       AND to_regclass('outing_participants') IS NOT NULL AS ready
+  `;
+  if (!metadata?.ready) throw new Error("Database V2 schema is required");
+  const rows = await prisma.$queryRaw<Array<{ migration_name: string }>>`
+    SELECT migration_name FROM _prisma_migrations
+    WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
+  `;
+  const applied = new Set(rows.map(row => row.migration_name));
+  if (requiredV2Migrations.some(migration => !applied.has(migration))) {
+    throw new Error("Required Database V2 migrations are pending");
+  }
+}
+
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
 

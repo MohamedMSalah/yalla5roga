@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Centralized realtime synchronization
 
 Date: 2026-11-11. Scope: extend the existing architecture in the working tree; preserve unrelated changes. No schema migration or dependency added.

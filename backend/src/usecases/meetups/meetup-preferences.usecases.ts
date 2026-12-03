@@ -1,11 +1,11 @@
-import type { meetup_optimization, Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 import { MeetupEventPublisher } from "../../services/meetups/meetup-event-publisher.js";
 import {
   defaultMeetupPreferences, minimumRatings, OptimizationPriority, selectableBudgetLevels, type MeetupPreferences,
 } from "../../types/meetups/meetup-preferences.js";
 import type { MeetupSessionWorkflow } from "./meetup-session.usecases.js";
-import type { MeetupSession } from "../../types/meetups/meetup-session.js";
+import type { MeetupOptimization, MeetupSession } from "../../types/meetups/meetup-session.js";
 import { MeetupDiscoveryRepository } from "../../repositories/meetups/meetup-discovery.repository.js";
 
 export class GetMeetupPreferencesUseCase {
@@ -39,11 +39,10 @@ export class UpdateMeetupPreferencesUseCase {
     return this.replace(uid, sessionId, () => preferences, true);
   }
 
-  updateLegacy(uid: string, sessionId: string, optimization: meetup_optimization) {
+  updateLegacy(uid: string, sessionId: string, optimization: MeetupOptimization) {
     return this.flow.withSession(uid, sessionId, async (tx, session) => {
-      if (session.optimization !== optimization) {
-        session = await tx.meetup_sessions.update({ where: { id: sessionId }, data: { optimization } });
-      }
+      await this.flow.preferences.updateOptimization(tx, sessionId, optimization);
+      session = await this.flow.repository.get(tx, sessionId);
       return this.flow.resolve(tx, session, uid);
     }, { activeOnly: true, managerOnly: true });
   }
@@ -79,8 +78,10 @@ export class UpdateMeetupPreferencesUseCase {
     }
     if (JSON.stringify(current) === JSON.stringify(next)) return this.flow.resolve(tx, session, uid, current);
 
-    const invalidated = await this.flow.repository.invalidateInputs(tx, session.id);
     await this.flow.preferences.replace(tx, session.id, next);
+    const latest = await this.flow.repository.get(tx, session.id);
+    const invalidated = latest.input_version === session.input_version
+      ? await this.flow.repository.invalidateInputs(tx, session.id) : latest;
     await this.discovery.supersedeForPreferences(tx, session.id);
     await this.events.enqueuePreferencesChanged(tx, invalidated.id, invalidated.input_version);
     return this.flow.resolve(tx, invalidated, uid, next);

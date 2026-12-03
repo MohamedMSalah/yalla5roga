@@ -38,6 +38,7 @@ test("production API operations enforce documented public and protected boundari
       "GET /api/places/{id}/hours": { status: 400 },
       "GET /api/places/{id}/images": { status: 400 },
       "GET /api/places/{id}/prices": { status: 400 },
+      "GET /api/places/{placeId}/ratings": { status: 400 },
       "GET /api/places/changes": { status: 400, query: "?cursor=invalid" },
       "GET /api/places/recommendations": { status: 400, query: "?limit=0" },
       "GET /api/places/geojson": { status: 400 },
@@ -49,9 +50,9 @@ test("production API operations enforce documented public and protected boundari
       "GET /api/place-brands/{id}/branches": { status: 400 },
       "POST /api/auth/login": { status: 400 },
       "POST /api/auth/signup": { status: 400 },
-      "POST /api/auth/recovery/start": { status: 400 },
-      "POST /api/auth/recovery/verify": { status: 400 },
-      "POST /api/auth/recovery/reset": { status: 400 },
+      "POST /api/auth/recovery/start": { status: 400, db: true },
+      "POST /api/auth/recovery/verify": { status: 400, db: true },
+      "POST /api/auth/recovery/reset": { status: 400, db: true },
     };
     for (const [path, operations] of Object.entries(spec.paths)) {
       if (!(path.startsWith("/api/") || path === "/" || path === "/health")) continue;

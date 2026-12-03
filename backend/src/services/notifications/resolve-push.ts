@@ -1,10 +1,10 @@
 import { prisma } from "../../config/database.js";
-import { chatParticipantIds, mentionedUserIds } from "../chat/chat-mentions.js";
-import { listEligibleVoterIds } from "../outings/outing-participants.js";
+import { mentionedUserIds } from "../chat/chat-mentions.js";
 import { arrivalWindowOpen } from "../outings/arrival-policy.js";
 import { LocationRequestAuthorizationPolicy } from "../meetups/location-request-authorization.policy.js";
 import { AppError } from "../../utils/errors.js";
 import { notificationPreferences } from "./notification-preferences.js";
+import { notificationData } from "../../types/notifications/notification.types.js";
 
 export const controlTypes = new Set([
   "chat_updated",
@@ -22,11 +22,11 @@ export async function resolvePush(
   const type = String(payload.type ?? payload.notificationType ?? "system");
   const control = controlTypes.has(type);
   const user = await prisma.users.findUnique({
-    where: { id: uid },
-    select: { notification_preferences: true },
+    where: { id: uid, status: "active" },
+    select: { user_notification_preferences_via_user_id: true },
   });
   if (!user) return null;
-  const prefs = notificationPreferences(user.notification_preferences);
+  const prefs = notificationPreferences(user.user_notification_preferences_via_user_id);
   const messageId =
     typeof payload.messageId === "string" ? payload.messageId : null;
   const inbox = inboxEventKey
@@ -41,7 +41,7 @@ export async function resolvePush(
           },
         })
       : null;
-  const metadata = (inbox?.data ?? {}) as Record<string, unknown>;
+  const metadata = notificationData(inbox?.data ?? null);
   const data: Record<string, unknown> = {
     ...metadata,
     ...payload,
@@ -51,17 +51,19 @@ export async function resolvePush(
     lockScreenPreview: String(prefs.lockScreenPreview),
     unreadCount: String(
       await prisma.notifications.count({
-        where: { user_id: uid, is_read: false },
+        where: { user_id: uid, read_at: null },
       }),
     ),
   };
-  // Dismissal controls intentionally still reach removed members to erase content.
+  if (!prefs.pushEnabled) return null;
+  // Dismissal controls can erase content for a user who no longer has access.
   if (control && type !== "chat_updated") return data;
-  if (!prefs.pushEnabled || (!control && inbox?.is_read)) return null;
+  if (!control && inbox?.read_at) return null;
   if (type === "meetup_location_requested") {
     const { sessionId, requesterId, expiresAt } = data;
     const now = new Date();
-    if (!inbox || typeof sessionId !== "string" || typeof requesterId !== "string" ||
+    if (!user.user_notification_preferences_via_user_id?.meetup_notifications ||
+        !inbox || typeof sessionId !== "string" || typeof requesterId !== "string" ||
         typeof expiresAt !== "string" || !(Date.parse(expiresAt) > now.getTime())) return null;
     try {
       const { eligible } = await prisma.$transaction(tx =>
@@ -75,22 +77,26 @@ export async function resolvePush(
   if (data.outingId) {
     const outing = await prisma.outings.findUnique({
       where: { id: String(data.outingId) },
+      include: { outing_voting_rounds_ref: true },
     });
     if (!outing) return null;
-    const allowed = type.startsWith("chat")
-      ? await chatParticipantIds(outing)
-      : await listEligibleVoterIds(outing);
-    if (!allowed.includes(uid)) {
+    const [access] = await prisma.$queryRaw<Array<{ allowed: boolean }>>`
+      SELECT v2_can_participate(${outing.id}::uuid,${uid}) AS allowed
+    `;
+    if (!access?.allowed) {
       if (
         type !== "outing_invite" ||
-        !(await prisma.outing_guests.findFirst({
-          where: { outing_id: outing.id, user_id: uid, status: "pending" },
+        !(await prisma.outing_participants.findFirst({
+          where: { outing_id: outing.id, user_id: uid, participation_source: "explicit_invitation",
+            status: "pending", expires_at: { gt: new Date() } },
         }))
       )
         return null;
     }
-    if (data.roundNumber && Number(data.roundNumber) !== outing.current_voting_round) return null;
-    if (data.votingState === "tie_pending" && (outing.status !== "voting" || !outing.vote_closed_at)) return null;
+    const round = outing.outing_voting_rounds_ref;
+    if (data.roundNumber && Number(data.roundNumber) !== outing.current_round_number) return null;
+    if (data.votingState === "tie_pending" &&
+      (outing.status !== "voting" || (round?.close_reason !== "tie" && round?.close_reason !== "zero_votes"))) return null;
     const reminder =
       type.includes("reminder") ||
       type.includes("approaching") ||
@@ -99,10 +105,9 @@ export async function resolvePush(
     if (type === "voting_started" || type === "voting_deadline_approaching") {
       if (
         outing.status !== "voting" ||
-        outing.vote_closed_at ||
-        !outing.vote_ends_at ||
-        outing.vote_ends_at <= new Date() ||
-        (data.deadline && data.deadline !== outing.vote_ends_at.toISOString())
+        round?.status !== "active" ||
+        round.ends_at <= new Date() ||
+        (data.deadline && data.deadline !== round.ends_at.toISOString())
       )
         return null;
     }
@@ -125,20 +130,21 @@ export async function resolvePush(
     if (messageId) {
       const message = await prisma.chat_messages.findFirst({
         where: { id: messageId, outing_id: outing.id },
-        include: { users: { select: { name: true } } },
+        include: { outing_participants_ref: { select: { users_via_user_id: { select: { name: true } } } } },
       });
-      if (!message?.text || inbox?.is_read) return null;
+      if (!message?.text || message.deleted_at || inbox?.read_at) return null;
       const mentioned = mentionedUserIds(message.text).includes(uid);
       if (!(mentioned ? prefs.mentions : prefs.chatMessages)) return null;
+      const sender = message.outing_participants_ref.users_via_user_id;
       Object.assign(data, {
-        title: `${message.users.name} — ${outing.title}`,
+        title: `${sender.name} — ${outing.title}`,
         body: message.text
           .replace(
             /<@[^|<>]+\|([^<>]*)>/g,
             (_, name: string) => `@${decodeURIComponent(name)}`,
           )
           .slice(0, 500),
-        senderName: message.users.name,
+        senderName: sender.name,
         senderId: message.sender_id,
         conversationTitle: outing.title,
         messageSentAt: message.sent_at.toISOString(),
@@ -176,7 +182,7 @@ export async function resolvePush(
     });
     if (
       !invitation ||
-      invitation.user_id !== uid ||
+      invitation.invitee_user_id !== uid ||
       invitation.status !== "pending" ||
       invitation.expires_at <= new Date()
     )

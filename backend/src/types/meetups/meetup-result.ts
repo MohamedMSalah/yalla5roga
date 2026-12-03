@@ -1,6 +1,7 @@
-import type { meetup_calculations, meetup_calculation_status, meetup_recommendations, meetup_session_status, places } from "@prisma/client";
+import type { meetup_calculations, meetup_recommendations, place_budgets_budget_level } from "@prisma/client";
 import type { BudgetLevel, MeetupPreferences } from "./meetup-preferences.js";
 import type { TravelEstimate } from "../routing/routing-provider.js";
+import { wireCalculationStatus, type CalculationStatus, type wireSessionStatus } from "./meetup-session.js";
 
 export type MeetupCalculation = meetup_calculations;
 export type MeetupRecommendation = meetup_recommendations;
@@ -21,9 +22,11 @@ export function meetupCatalogExplanations(preferences: MeetupPreferences) {
   ];
 }
 
-type MeetupPlaceSummary = Pick<places, "id" | "name" | "name_ar" | "name_en" | "area" | "address" |
-  "vibe" | "category_id" | "status" | "latitude" | "longitude" | "price_level" | "cover_image_url" |
-  "source" | "branch_name" | "brand_id"> & {
+type MeetupPlaceSummary = {
+  id: string; name: string; name_ar: string | null; name_en: string | null; area: string; address: string | null;
+  vibe: string; category_id: string; status: string; latitude: number; longitude: number;
+  price_level: place_budgets_budget_level | null; cover_image_url: string; source: string;
+  branch_name: string | null; brand_id: string | null;
   branch_id: string;
   brand_name: string | null;
   branch_count: number;
@@ -47,8 +50,8 @@ export interface PublicMeetupRecommendation {
 }
 
 export type MeetupResult = {
-  status: meetup_calculation_status;
-  sessionStatus: meetup_session_status;
+  status: CalculationStatus;
+  sessionStatus: (typeof wireSessionStatus)[keyof typeof wireSessionStatus];
   inputVersion: number;
   intendedParticipantCount: number;
   includedParticipantCount: number;
@@ -70,3 +73,12 @@ export type MeetupResult = {
   } | null;
   recommendations: readonly PublicMeetupRecommendation[];
 };
+export function catalogCalculationStatus(
+  record: Pick<MeetupCalculation, "status" | "candidate_count" | "completed_at" | "included_participant_count" | "intended_participant_count">,
+): CalculationStatus {
+  if (record.status === "routing_unavailable" && record.completed_at && record.candidate_count > 0) {
+    return record.included_participant_count > 0 && record.included_participant_count < record.intended_participant_count
+      ? "PARTIAL" : "READY";
+  }
+  return wireCalculationStatus[record.status];
+}

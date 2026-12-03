@@ -1,5 +1,7 @@
 # Yalla 5roga Flutter client
 
+Database V2 is deployed on Neon. Start with the [database architecture](../docs/DATABASE_ARCHITECTURE.md) and [pending application cutover](../docs/database-v2/application-impact-report.md). Run legacy services and fixture scripts only in a compatible isolated environment.
+
 Provider / Clean Architecture client over the existing Node.js API and Neon catalog.
 
 [Android setup, SDK upgrades and download troubleshooting](../docs/development/FLUTTER_ANDROID_SETUP.md).

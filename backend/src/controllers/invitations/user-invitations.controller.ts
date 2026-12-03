@@ -5,27 +5,29 @@ import { DeclineGroupInvitationUseCase } from "../../usecases/groups/decline-gro
 import { FirebasePhoneIdentity } from "../../services/phone/phone-identity.js";
 import { UnauthorizedError } from "../../utils/errors.js";
 import { emitDataChange } from "../../realtime/data-changes.js";
+import type { Prisma } from "@prisma/client";
+import { entityImageSelect, entityImageUrl } from "../../services/media/entity-image.js";
 
-interface InvitationWithRelations {
-  id: string;
-  group_id: string;
-  invited_phone: string;
-  status: string;
-  created_at: Date;
-  groups: { name: string; image_url: string } | null;
-  inviter: { name: string } | null;
-}
+const invitationSummary = {
+  id: true,
+  group_id: true,
+  invited_phone: true,
+  status: true,
+  created_at: true,
+  groups_ref: { select: { name: true, media_assets_ref: { select: entityImageSelect } } },
+  users_via_invited_by_user_id: { select: { name: true } },
+} satisfies Prisma.group_invitationsSelect;
 
-function toUserInvitation(raw: InvitationWithRelations) {
+function toUserInvitation(raw: Prisma.group_invitationsGetPayload<{ select: typeof invitationSummary }>) {
   return {
     invitation_id: raw.id,
     group_id: raw.group_id,
-    group_name: raw.groups?.name ?? "",
-    group_image: raw.groups?.image_url ?? "",
+    group_name: raw.groups_ref.name,
+    group_image: entityImageUrl(raw.groups_ref.media_assets_ref) ?? "",
     invited_phone: raw.invited_phone,
     status: raw.status,
     created_at: raw.created_at.toISOString(),
-    inviter_name: raw.inviter?.name ?? "",
+    inviter_name: raw.users_via_invited_by_user_id.name,
   };
 }
 
@@ -45,22 +47,14 @@ export class UserInvitationsController {
       const rows = await prisma.group_invitations.findMany({
         where: {
           OR: [
-            { user_id: userId },
+            { invitee_user_id: userId },
             ...(phone
-              ? [{ user_id: null, status: "pending" as const, invited_phone: phone }]
+              ? [{ invitee_user_id: null, status: "pending" as const, invited_phone: phone, expires_at: { gt: new Date() } }]
               : []),
           ],
         },
         orderBy: [{ created_at: "desc" }, { id: "desc" }],
-        select: {
-          id: true,
-          group_id: true,
-          invited_phone: true,
-          status: true,
-          created_at: true,
-          groups: { select: { name: true, image_url: true } },
-          inviter: { select: { name: true } },
-        },
+        select: invitationSummary,
       });
 
       res.json({

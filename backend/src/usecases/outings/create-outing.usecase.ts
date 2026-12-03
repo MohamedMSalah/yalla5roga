@@ -2,7 +2,6 @@ import { resolveCreateVotingDeadline } from "../../services/outings/voting-deadl
 import { normalizePhoneNumber } from "../../services/phone/normalize-phone.js";
 import type { IOutingRepository } from "../../repositories/outings/i-outing.repository.js";
 import { OutingRepository } from "../../repositories/outings/outing.repository.js";
-import { MediaService } from "../../services/media/media.service.js";
 import { assertEndsAfterStart } from "../../services/outings/outing-time-window.js";
 import type {
   CreateOutingInput,
@@ -13,7 +12,6 @@ import { ValidationError } from "../../utils/errors.js";
 export class CreateOutingUseCase {
   constructor(
     private readonly outings: IOutingRepository = new OutingRepository(),
-    private readonly media = new MediaService(),
   ) {}
 
   async execute(input: CreateOutingInput): Promise<Outing> {
@@ -34,7 +32,7 @@ export class CreateOutingUseCase {
     resolveCreateVotingDeadline(input);
 
     if (occasion !== "none" && (!input.scheduled_at || input.scheduled_at.getTime() <= Date.now() ||
-        !input.location_name?.trim())) {
+        !(input.location_name?.trim() || input.location_place_id))) {
       throw new ValidationError("Special events require a future schedule and a fixed named venue",
       );
     }
@@ -67,6 +65,7 @@ export class CreateOutingUseCase {
       }
     }
     const status = options ? "voting" : hasLocation ? "confirmed" : "draft";
+    if (status === "voting" && !input.scheduled_at) throw new ValidationError("Voting requires an outing schedule");
 
     const phones = [...new Set((input.guest_phones ?? []).map(normalizePhoneNumber)),
     ];
@@ -76,17 +75,11 @@ export class CreateOutingUseCase {
         );
       }
       if (!input.scheduled_at || input.scheduled_at.getTime() <= Date.now() ||
-          !input.location_name?.trim() || (status !== "confirmed" && status !== "draft")) {
+          !(input.location_name?.trim() || input.location_place_id) || (status !== "confirmed" && status !== "draft")) {
         throw new ValidationError("Phone invitations require a future event with a fixed named venue",
         );
       }
     }
-    const imageUrl = await this.media.resolveEntityImage({
-      uid: input.created_by,
-      imageValue: input.image_url,
-      purpose: "outing",
-    });
-
     const outing = await this.outings.create({
       ...input,
       vote_ends_at: resolveCreateVotingDeadline(input),
@@ -94,12 +87,6 @@ export class CreateOutingUseCase {
       occasion,
       type: occasion === "none" ? "group" : "special_event",
       status,
-      image_url: imageUrl ?? "",
-    });
-    await this.media.linkReference({
-      uid: input.created_by,
-      imageValue: imageUrl,
-      link: { outing_id: outing.id },
     });
     return outing;
   }

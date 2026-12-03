@@ -1,32 +1,41 @@
 import { prisma } from "../../config/database.js";
 import { ValidationError } from "../../utils/errors.js";
+import type { user_fcm_tokens_platform } from "@prisma/client";
 
 export class RegisterFcmTokenUseCase {
   async execute(
     userId: string,
     token: string,
     platform?: string | null,
-    notificationVersion = 1,
-  ): Promise<{ user_id: string; token: string; platform: string | null }> {
+    rendererVersion = 1,
+  ): Promise<{ user_id: string; token: string; platform: user_fcm_tokens_platform }> {
     const cleaned = token.trim();
     if (cleaned.length < 10 || cleaned.length > 512) {
       throw new ValidationError("Invalid FCM token");
     }
 
+    const normalized = platform?.trim().toLowerCase() || "android";
+    if (normalized !== "android" && normalized !== "ios" && normalized !== "web") {
+      throw new ValidationError("Unsupported FCM platform");
+    }
+    if (rendererVersion !== 1 && rendererVersion !== 2) throw new ValidationError("Unsupported notification renderer");
+    const last_seen_at = new Date();
     // A globally unique token can move between accounts in a single write.
     const row = await prisma.user_fcm_tokens.upsert({
       where: { token: cleaned },
       create: {
         user_id: userId,
         token: cleaned,
-        platform: platform?.slice(0, 20) ?? null,
-        notification_version: notificationVersion,
+        platform: normalized,
+        renderer_version: rendererVersion,
+        last_seen_at,
       },
       update: {
         user_id: userId,
-        platform: platform?.slice(0, 20) ?? null,
-        notification_version: notificationVersion,
-        updated_at: new Date(),
+        platform: normalized,
+        renderer_version: rendererVersion,
+        last_seen_at,
+        invalidated_at: null,
       },
     });
 

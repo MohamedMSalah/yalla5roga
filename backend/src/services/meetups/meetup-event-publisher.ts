@@ -1,4 +1,6 @@
 import type { Prisma } from "@prisma/client";
+import { createHash } from "node:crypto";
+import type { z } from "zod";
 import { getChatIo } from "../../realtime/chat-emitter.js";
 import type { NotificationChannelSender, ChannelSendInput, ChannelSendResult } from "../notifications/channels/notification-channel.js";
 import { meetupChange, SmartMeetupRealtimeService } from "./smart-meetup-realtime.service.js";
@@ -8,16 +10,53 @@ export class MeetupEventPublisher implements NotificationChannelSender {
   constructor(private readonly realtime = new SmartMeetupRealtimeService()) {}
 
   async enqueuePreferencesChanged(tx: Prisma.TransactionClient, sessionId: string, inputVersion: number) {
-    await tx.$executeRaw`SELECT enqueue_meetup_change(${sessionId}::uuid, ${inputVersion}::integer, 'PREFERENCES_CHANGED')`;
+    await this.enqueue(tx, { sessionId, inputVersion, changeType: "PREFERENCES_CHANGED" });
   }
 
-  async send({ payload }: ChannelSendInput): Promise<ChannelSendResult> {
+  async enqueueGroupReadiness(tx: Prisma.TransactionClient, groupId: string, joinedUserId?: string) {
+    const scope = { group_id: groupId, status: "active", expires_at: { gt: new Date() } } satisfies Prisma.meetup_sessionsWhereInput;
+    if (joinedUserId) {
+      // V2 already invalidates outing participation and returning registered participants.
+      await tx.meetup_sessions.updateMany({ where: {
+        ...scope, outing_id: null, input_fingerprint: { not: null },
+        meetup_participants_via_meetup_session_id: { none: { user_id: joinedUserId } },
+      }, data: { input_version: { increment: 1 }, input_fingerprint: null } });
+    }
+    const rows = await tx.meetup_sessions.findMany({ where: scope,
+      select: { id: true, input_version: true } });
+    for (const row of rows) await this.enqueue(tx, { sessionId: row.id, inputVersion: row.input_version, changeType: "READINESS_CHANGED" });
+  }
+
+  async enqueue(tx: Prisma.TransactionClient, event: z.infer<typeof meetupChange>) {
+    const { sessionId, inputVersion, changeType } = event;
+    const closed = changeType === "SESSION_EXPIRED" || changeType === "SESSION_UPDATED";
+    const targets = await tx.$queryRaw<Array<{ id: string; expires_at: Date }>>`
+      SELECT u.id,s.expires_at FROM meetup_sessions s
+      JOIN users u ON u.id=s.created_by_user_id OR EXISTS (
+        SELECT FROM group_members m WHERE m.group_id=s.group_id AND m.user_id=u.id)
+      WHERE s.id=${sessionId}::uuid AND (${closed} OR (s.status='active' AND s.expires_at>statement_timestamp()))
+        AND v2_session_access(s.id,u.id)
+    `;
+    const now = new Date();
+    const attempt = "calculationAttempt" in event ? event.calculationAttempt : 0;
+    if (targets.length) await tx.notification_events.createMany({
+      data: targets.map(({ id, expires_at }) => ({
+        event_key: `smart-meetup:${sessionId}:${inputVersion}:${changeType}:${attempt}:${createHash("sha256").update(id).digest("hex")}`,
+        event_type: "smart_meetup_changed", channel: "realtime", recipient_user_id: id,
+        status: "pending", next_attempt_at: now, expires_at: closed ? new Date(now.getTime() + 15 * 60_000) : expires_at,
+        payload: event,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  async send({ payload, recipientUserId }: ChannelSendInput): Promise<ChannelSendResult> {
     const provider = "socket.io";
     const parsed = meetupChange.safeParse(payload);
     if (!parsed.success) return { provider, status: "failed", error: "Invalid Meetup event metadata", retryable: false };
     const io = getChatIo();
     if (!io) return { provider, status: "failed", error: "Shared socket is unavailable" };
-    await this.realtime.deliver(io, parsed.data);
+    await this.realtime.deliver(io, parsed.data, recipientUserId ?? undefined);
     return { provider, status: "sent" };
   }
 }

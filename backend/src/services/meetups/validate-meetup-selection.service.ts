@@ -34,7 +34,7 @@ export class ValidateMeetupSelectionService {
     // Input-version changes and session closure take the same row lock.
     await tx.$queryRaw`SELECT id FROM meetup_sessions WHERE id = ${selection.session_id}::uuid FOR UPDATE`;
     const session = await this.authorizedSession(tx, selection.session_id, input.created_by);
-    if (session.session_type === "GROUP" && session.group_id !== input.group_id?.toLowerCase()) {
+    if (session.session_type === "group" && session.group_id !== input.group_id?.toLowerCase()) {
       throw new ForbiddenError("Group meetup recommendations require an outing in the same group");
     }
     if (input.group_id) {
@@ -45,7 +45,8 @@ export class ValidateMeetupSelectionService {
       if (!members.length) throw new ForbiddenError("Current group membership required");
     }
 
-    if (session.status !== "ACTIVE" || session.expires_at <= new Date()) throw staleResult();
+    if (session.status !== "active" || session.expires_at <= new Date()) throw staleResult();
+    if (session.outing_id && await this.results.flow.repository.closedOuting(tx, session.outing_id)) throw staleResult();
     const result = await this.results.read(tx, session, input.created_by, {
       lockCatalog: true, calculationId: selection.calculation_id.toLowerCase(),
     });
@@ -66,7 +67,8 @@ export class ValidateMeetupSelectionService {
     const { flow } = this.results;
     try {
       const session = await flow.repository.get(tx, sessionId);
-      if (session.session_type === "STANDALONE") flow.standalonePolicy.requireOwner(session, uid);
+      if (session.session_type === "standalone") flow.standalonePolicy.requireOwner(session, uid);
+      else await flow.policy.requireAccess(tx, session, uid);
       return session;
     } catch (error) {
       if (error instanceof NotFoundError) throw new NotFoundError("Smart Meetup", staleResultCode);

@@ -12,6 +12,7 @@ import {
 } from "../src/types/meetups/meetup-preferences.js";
 import { meetupPreferencesBody } from "../src/validators/meetups/meetup-preferences.validator.js";
 import { isolatedDatabase } from "./support/isolated-database.js";
+import { createFixturePlaces } from "./support/meetups-v2-fixtures.js";
 
 function subsets<T>(values: readonly T[]) {
   return values.reduce<T[][]>((result, value) => [...result, ...result.map(items => [...items, value])], [[]]);
@@ -89,17 +90,17 @@ test("real catalog filtering uses actual ratings, relative levels, hours and evi
   await assert.rejects(prisma.$transaction(async tx => {
     const categoryIds = [randomUUID(), randomUUID()];
     await tx.place_categories.createMany({ data: categoryIds.map(id => ({
-      id, name_en: "Fixture", name_ar: "اختبار", group_id: "test", icon: "test", legacy_vibe: "activity",
+      id, name_en: "Fixture", name_ar: "اختبار", category_group_id: "activities", icon_key: "test", map_pin_asset_key: "test",
     })) });
-    await tx.places.createMany({ data: [
+    await createFixturePlaces(tx, [
       { id: budget, price_level: "budget" }, { id: unknown, price_level: null },
       { id: unrated, price_level: "free" }, { id: unknownHours, price_level: "budget", opening_hours: null },
       { id: other, price_level: "budget", category_id: categoryIds[1] },
       { id: moderate, price_level: "moderate" }, { id: expensive, price_level: "luxury" },
       { id: inactive, price_level: "budget", is_active: false },
-    ].map(row => ({ name: "Fixture", latitude: 30.0459, longitude: 31.236, opening_hours: "Fr 22:00-02:00", category_id: categoryIds[0], ...row })) });
+    ].map(row => ({ name: "Fixture", latitude: 30.0459, longitude: 31.236, opening_hours: "Fr 22:00-02:00", category_id: categoryIds[0], ...row })));
     await tx.place_prices.create({ data: {
-      place_id: unknown, label: "Admission", amount: 0, currency: "EGP", source: "osm", evidence: { fee: "no" },
+      place_id: unknown, label: "Admission", amount: 0, currency: "EGP", pricing_unit: "admission", source: "osm", evidence: { fee: "no" },
     } });
     await tx.place_rating_statistics.createMany({ data: [
       { place_id: budget, rating_sum: 470, rating_count: 100, four_star_count: 30, five_star_count: 70 },

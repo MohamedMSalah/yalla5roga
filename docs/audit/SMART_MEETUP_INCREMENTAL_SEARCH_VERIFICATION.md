@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Smart Meetup incremental search verification
 
 Verified on 29 November 2026 against the Express app's served Swagger contract and disposable PostgreSQL 18.6. Tests exercised authenticated HTTP and Socket.IO with Firebase token verification and routing outcomes controlled by test fixtures.

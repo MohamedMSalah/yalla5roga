@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Smart Meetup governorate search verification
 
 Verified on 29 November 2026 using the served OpenAPI document, an isolated Express process, disposable PostgreSQL 18.6 and Flutter widget tests.

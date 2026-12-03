@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Production API route coverage
 
 Express registrations were enumerated with the repository consumer audit. The 114 documented operations below were reached over isolated loopback HTTP using the served OpenAPI document. Each PASS refers to the status, envelope, request ID, Server-Timing and documented response schema exercised in the boundary suite. The development mock storage operations are excluded by the production router.

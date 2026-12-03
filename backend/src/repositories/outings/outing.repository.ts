@@ -20,8 +20,8 @@ export class OutingRepository implements IOutingRepository {
   findMany() {
     return this.datasource.findMany();
   }
-  findByGroupId(groupId: string) {
-    return this.datasource.findByGroupId(groupId);
+  findByGroupId(groupId: string, userId?: string) {
+    return this.datasource.findByGroupId(groupId, userId);
   }
   findByUserId(userId: string) {
     return this.datasource.findByUserId(userId);

@@ -3,7 +3,7 @@ import { prisma } from "../../config/database.js";
 import { AppError, UnauthorizedError } from "../../utils/errors.js";
 
 export type Recovery = {
-  request_hash: string; user_id: string; phone: string; password_version: string;
+  request_hash: string; user_id: string; password_version: string;
   created_at: Date; expires_at: Date; proof_hash: string | null;
   reset_hash: string | null; consumed_at: Date | null;
 };
@@ -49,7 +49,7 @@ export class PasswordRecoveryRepository {
       throw error;
     }
   }
-  async consume(row: Recovery, passwordHash: string, currentHash: string, now: Date): Promise<void> {
+  async consume(row: Recovery, passwordHash: string, currentHash: string, phone: string, now: Date): Promise<void> {
     await prisma.$transaction(async tx => {
       const consumed = await tx.password_recoveries.updateMany({
         where: { request_hash: row.request_hash, reset_hash: row.reset_hash,
@@ -58,7 +58,7 @@ export class PasswordRecoveryRepository {
       });
       if (consumed.count !== 1) throw new UnauthorizedError("Recovery expired. Start again");
       const updated = await tx.users.updateMany({
-        where: { id: row.user_id, phone: row.phone, password_hash: currentHash },
+        where: { id: row.user_id, phone, password_hash: currentHash, status: "active" },
         data: { password_hash: passwordHash },
       });
       if (updated.count !== 1) throw new UnauthorizedError("Account changed. Start recovery again");

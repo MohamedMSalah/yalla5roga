@@ -1,18 +1,18 @@
-import type { media_purpose, media_status, media_visibility } from "@prisma/client";
+import type { media_assets_status, media_assets_visibility } from "@prisma/client";
 
-export type MediaPurpose = media_purpose;
-export type MediaStatus = media_status;
-export type MediaVisibility = media_visibility;
+export type MediaPurpose = "profile" | "group" | "outing" | "chat" | "place";
+export type MediaStatus = media_assets_status;
+export type MediaVisibility = media_assets_visibility;
 
 export type MediaAsset = {
   id: string;
   object_key: string;
   bucket: string;
-  mime_type: string;
-  file_size: number;
+  mime_type: string | null;
+  file_size: number | null;
   visibility: MediaVisibility;
   status: MediaStatus;
-  owner_id: string;
+  owner_id: string | null;
   purpose: MediaPurpose;
   user_id: string | null;
   group_id: string | null;

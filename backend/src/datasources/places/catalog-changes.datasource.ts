@@ -1,68 +1,99 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 import { encodeChangeCursor, type ChangeCursor } from "../../services/places/catalog-cursor.js";
-import { PlaceRatingStatisticsRepository } from "../../repositories/places/place-rating-statistics.repository.js";
-import { publicPlace } from "../../services/places/public-place.js";
+import { ratingStatistics } from "../../repositories/places/place-rating-statistics.repository.js";
+import { CatalogDatasource } from "./catalog.datasource.js";
 
-export async function readCatalogChanges(cursor: ChangeCursor, limit: number) {
+type Kind = "brand" | "category" | "place" | "vibe";
+type Entry = { kind: Kind; id: string };
+const inactiveDependency = new Set(["country","governorate","area","category_group","category","vibe","brand"]);
+
+async function project(tx: Prisma.TransactionClient, entries: Entry[]) {
+  const catalog = new CatalogDatasource(tx);
+  const ids = (kind: Kind) => entries.filter(row => row.kind === kind).map(row => row.id);
+  const brandIds = ids("brand");
+  const categoryIds = ids("category");
+  const vibeIds = ids("vibe");
+  const [places, brands, categories, vibes] = await Promise.all([
+    catalog.byIds(ids("place")),
+    tx.brands.findMany({ where: { id: { in: brandIds }, is_active: true, brand_markets_via_brand_id: {
+      some: { is_active: true, countries_ref: { is_active: true } },
+    } }, select: { id: true, name: true } }),
+    tx.place_categories.findMany({ where: { id: { in: categoryIds }, is_active: true, category_groups_ref: { is_active: true } } }),
+    tx.vibes.findMany({ where: { id: { in: vibeIds }, is_active: true } }),
+  ]);
+  const records = new Map<string, unknown>([
+    ...places.map(({ rating_row, ...p }) => [`place:${p.id}`, { ...p, rating_statistics: ratingStatistics(rating_row) }] as const),
+    ...brands.map(p => [`brand:${p.id}`, p] as const),
+    ...categories.map(({ icon_key, category_group_id, ...p }) => [
+      `category:${p.id}`, { ...p, icon: icon_key, group_id: category_group_id },
+    ] as const),
+    ...vibes.map(({ icon_key, ...p }) => [`vibe:${p.id}`, { ...p, icon: icon_key ?? "" }] as const),
+  ]);
+  return entries.map(({ kind, id }) => ({ kind, id, record: records.get(`${kind}:${id}`) ?? null }));
+}
+
+export async function readCatalogChanges(cursor: ChangeCursor | "legacy" | null, limit: number) {
   return prisma.$transaction(async (tx) => {
-    const [snapshot] = await tx.$queryRaw<{ watermark: string }[]>
-      `SELECT pg_snapshot_xmin(pg_current_snapshot())::text AS watermark`;
-    const watermark = snapshot!.watermark;
-    const revisions = await tx.$queryRaw<ChangeCursor[]>`
-      SELECT c.revision::text AS revision, c.kind, c.entity_id AS id
-      FROM place_catalog_changes c
-      WHERE (c.revision, c.kind, c.entity_id) > (${cursor.revision}::xid8, ${cursor.kind}, ${cursor.id})
-        AND c.revision < ${watermark}::xid8
-      ORDER BY c.revision, c.kind, c.entity_id LIMIT ${limit + 1}`;
-    const changes = revisions.slice(0, limit);
-    const ids = (kind: string) => changes.filter(row => row.kind === kind).map(row => row.id);
-    const placeIds = ids("place");
-    const brandIds = ids("brand");
-    const categoryIds = ids("category");
-    const vibeIds = ids("vibe");
-    const places = placeIds.length ? await tx.places.findMany({
-      where: { id: { in: placeIds }, is_active: true, status: "active" },
-      select: {
-        id: true, name: true, name_ar: true, name_en: true, area: true, address: true,
-        vibe: true, description: true, price_level: true, price_min: true, price_max: true,
-        currency: true, cover_image_url: true, latitude: true, longitude: true, featured: true,
-        is_active: true, status: true, category_id: true, brand_id: true, branch_name: true,
-        source: true, source_type: true, source_id: true, phone: true, website: true,
-        opening_hours: true, city: true, district: true, updated_at: true,
-        place_images: {
-          orderBy: [{ sort_order: "asc" }, { id: "asc" }],
-          select: { image_url: true, caption: true },
-        },
-        place_hours: { select: { day: true, opens_at: true, closes_at: true, is_closed: true } },
-        place_prices: { select: { label: true, amount: true, currency: true } },
-        place_vibes: { select: { vibe_id: true } },
-      },
-    }) : [];
-    const brands = brandIds.length ? await tx.place_brands.findMany({
-      where: { id: { in: brandIds } },
-      select: { id: true, name: true },
-    }) : [];
-    const categories = categoryIds.length ? await tx.place_categories.findMany({
-      where: { id: { in: categoryIds }, is_active: true },
-    }) : [];
-    const vibes = vibeIds.length ? await tx.vibes.findMany({
-      where: { id: { in: vibeIds }, is_active: true },
-    }) : [];
-    const ratedPlaces = await new PlaceRatingStatisticsRepository().attach(places, (place) => place.id, tx);
-    const records = new Map<string, unknown>([
-      ...ratedPlaces.map(p => [`place:${p.id}`, publicPlace(p)] as const),
-      ...brands.map(p => [`brand:${p.id}`, p] as const),
-      ...categories.map(p => [`category:${p.id}`, p] as const),
-      ...vibes.map(p => [`vibe:${p.id}`, p] as const),
-    ]);
-    const hasMore = revisions.length > limit;
-    const checkpoint = BigInt(watermark) > BigInt(cursor.revision)
-      ? { revision: watermark, kind: "", id: "" } : cursor;
+    const state = await tx.catalog_state.findUniqueOrThrow({ where: { catalog_key: "places" } });
+    const generation = state.generation_id;
+    const head = { generation, revision: state.revision.toString() };
+    const bootstrap = { ...head, kind: "", id: "" } satisfies ChangeCursor;
+    const restart = {
+      changes: [], cursor: encodeChangeCursor(bootstrap), has_more: true, generation, reset_required: true,
+    };
+    if (cursor === "legacy" || (cursor && (cursor.generation !== generation || BigInt(cursor.revision) > state.revision))) {
+      return restart;
+    }
+    const current = cursor ?? bootstrap;
+    if ("kind" in current && "id" in current) {
+      const page = await tx.$queryRaw<Entry[]>`
+        SELECT kind,id FROM (
+          SELECT 'place'::text AS kind,id::text AS id FROM discoverable_places
+          UNION ALL
+          SELECT 'brand',b.id::text FROM brands b WHERE b.is_active AND EXISTS (
+            SELECT FROM brand_markets m JOIN countries c ON c.id=m.country_id
+            WHERE m.brand_id=b.id AND m.is_active AND c.is_active
+          )
+          UNION ALL
+          SELECT 'category',p.id FROM place_categories p JOIN category_groups g ON g.id=p.category_group_id
+            WHERE p.is_active AND g.is_active
+          UNION ALL
+          SELECT 'vibe',id FROM vibes WHERE is_active
+        ) entries
+        WHERE (kind,id) > (${current.kind},${current.id})
+        ORDER BY kind,id LIMIT ${limit + 1}`;
+      const entries = page.slice(0, limit);
+      const last = entries.at(-1);
+      const next = page.length > limit && last ? { ...current, ...last } : { generation, revision: current.revision };
+      return {
+        changes: await project(tx, entries), cursor: encodeChangeCursor(next),
+        has_more: page.length > limit || BigInt(current.revision) < state.revision,
+        generation, reset_required: false,
+      };
+    }
+
+    const rows = await tx.catalog_changes.findMany({
+      where: { generation_id: generation, revision: { gt: BigInt(current.revision) } },
+      select: { entity_type: true, entity_id: true, revision: true },
+      orderBy: [{ revision: "asc" }, { id: "asc" }],
+      take: limit + 1,
+    });
+    const page = rows.slice(0, limit);
+    // A shared definition can change catalog records beyond this page. A deleted
+    // image also has no remaining row to identify its parent venue.
+    if (page.some(row => inactiveDependency.has(row.entity_type))) return restart;
+    const imageIds = page.filter(row => row.entity_type === "image").map(row => row.entity_id);
+    const imagePlaces = new Map((await tx.place_images.findMany({ where: { id: { in: imageIds } },
+      select: { id: true, place_id: true } })).map(i => [i.id,i.place_id]));
+    if (imageIds.some(id => !imagePlaces.has(id))) return restart;
+    const placeIds = [...new Set(page.map(row => row.entity_type === "image"
+      ? imagePlaces.get(row.entity_id) : row.entity_id).filter((id): id is string => id !== undefined))];
+    const has_more = rows.length > limit;
+    const checkpoint = has_more ? page.at(-1)?.revision.toString() ?? current.revision : head.revision;
     return {
-      changes: changes.map(({ kind, id }) => ({ kind, id, record: records.get(`${kind}:${id}`) ?? null })),
-      cursor: encodeChangeCursor(hasMore ? changes.at(-1)! : checkpoint),
-      has_more: hasMore,
+      changes: await project(tx, placeIds.map(id => ({ kind: "place", id }))),
+      cursor: encodeChangeCursor({ generation, revision: checkpoint }), has_more, generation, reset_required: false,
     };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }

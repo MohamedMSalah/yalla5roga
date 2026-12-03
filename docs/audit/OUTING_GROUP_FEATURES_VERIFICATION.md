@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Group and outing feature audit
 
 The [automatic GPS attendance follow-up](AUTOMATIC_GPS_ATTENDANCE.md) supersedes the earlier arrival workflow in this report.

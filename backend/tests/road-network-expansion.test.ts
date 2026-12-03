@@ -40,8 +40,10 @@ test("only explicitly authorized caller and owner-entered visual origins produce
 test("display batches share opaque road IDs and use bounded account-scoped cached input", async () => {
   let calls = 0;
   let graph = 1;
+  let rotateDuringRequest = false;
   const service = new RoadNetworkExpansionService({ status: async () => ({ ...ready, tileset_last_modified: graph }), expandOrigin: async () => {
     calls++;
+    if (rotateDuringRequest) graph++;
     return [edge(987654, root, 10, a, b)];
   } }, 5000);
   const participants = [participant, { ...participant, id: "manual" }];
@@ -57,6 +59,10 @@ test("display batches share opaque road IDs and use bounded account-scoped cache
   graph++;
   assert.deepEqual(await service.expand("session:caller", origins, signal), expected);
   assert.equal(calls, 3);
+  rotateDuringRequest = true;
+  assert.deepEqual(await service.expand("session:uncached", origins, signal), { networks: [] });
+  rotateDuringRequest = false;
+  assert.deepEqual(await service.expand("session:uncached", origins, signal), expected);
   const capped = new RoadNetworkExpansionService({
     status: async () => ready, expandOrigin: async () => [edge(1, root, 3, a, b)],
   }, 0, 80);
@@ -65,11 +71,13 @@ test("display batches share opaque road IDs and use bounded account-scoped cache
 
 test("an active replay rejects concurrent work and aborts the engine without returning partial geometry", async () => {
   const entered = Promise.withResolvers<void>();
+  const stopped = Promise.withResolvers<void>();
   const cancellation = new AbortController();
   let aborted = false;
   const service = new RoadNetworkExpansionService({ status: async () => ready, expandOrigin: async (_point, _profile, signal) => {
     entered.resolve();
     await delay(2000, undefined, { signal }).catch(() => { aborted = signal.aborted; });
+    stopped.resolve();
     return [edge(1, root, 10, a, b)];
   } }, 0);
   const origins = visualizationOrigins([participant], "caller", false);
@@ -78,6 +86,7 @@ test("an active replay rejects concurrent work and aborts the engine without ret
   assert.deepEqual(await service.expand("another", origins, new AbortController().signal), { networks: [] });
   cancellation.abort();
   assert.deepEqual(await request, { networks: [] });
+  await stopped.promise;
   assert.equal(aborted, true);
 });
 

@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Swagger integration test report
 
 The original run below is historical. See [Database migration report](database/DATABASE_MIGRATION_REPORT.md#swagger-browser-tests) for the completed post-refactor Swagger run.

@@ -72,6 +72,7 @@ export const createOutingBodySchema = z
       longitude: z.number().min(-180).max(180).nullish(),
     })).min(2).max(5).optional(),
     guest_phones: z.array(z.string().trim().min(8).max(20)).max(50).optional(),
+    guest_user_ids: z.array(z.string().trim().min(1).max(128)).max(50).optional(),
     guest_phones_whatsapp_opt_in: z.boolean().optional(),
     scheduled_at: z.coerce.date().optional().nullable(),
     ends_at: z.coerce.date().optional().nullable(),

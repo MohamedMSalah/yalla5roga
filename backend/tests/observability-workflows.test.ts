@@ -125,7 +125,26 @@ test("authenticated HTTP workflows, Prisma attribution and Socket.IO use a local
         await api("GET", "/api/outings/cuser", 200, owner);
         await api("GET", "/api/notifications", 200, owner, undefined, "/api/notifications?limit=1");
         await api("GET", "/api/notifications", 400, owner, undefined, "/api/notifications?limit=0");
-        const notification = await prisma.notifications.create({ data: { user_id: member!, body: "Fixture" } });
+        const preferenceRoute = "/api/notifications/preferences";
+        const prefs = await api("PATCH", preferenceRoute, 200, member, { chatMessages: false, mentions: true, reminders: false });
+        assert.equal(prefs.data.chatMessages, false);
+        assert.equal(prefs.data.mentions, true);
+        assert.equal(prefs.data.reminders, false);
+        assert.equal(prefs.data.outings, true);
+        assert.deepEqual((await api("GET", preferenceRoute, 200, member)).data, prefs.data);
+        const tokenRoute = "/api/users/cuser/fcm-token";
+        const deviceToken = `synthetic-fcm-${randomUUID()}`;
+        await api("POST", tokenRoute, 201, owner, { token: deviceToken, platform: "android", notificationVersion: 2 });
+        await api("POST", tokenRoute, 201, member, { token: deviceToken, platform: "ios", notificationVersion: 1 });
+        const registered = await prisma.user_fcm_tokens.findUniqueOrThrow({ where: { token: deviceToken } });
+        assert.equal(registered.user_id, member);
+        assert.equal(registered.platform, "ios");
+        assert.equal(registered.renderer_version, 1);
+        assert.equal((await api("DELETE", tokenRoute, 200, owner, { token: deviceToken })).data.deleted, 0);
+        assert.equal((await api("DELETE", tokenRoute, 200, member, { token: deviceToken })).data.deleted, 1);
+        const notification = await prisma.notifications.create({ data: {
+          user_id: member!, body: "Fixture", type: "system", event_key: `system:observability:${randomUUID()}`,
+        } });
         const markRead = `/api/notifications/${notification.id}/read`;
         await api("PATCH", "/api/notifications/{id}/read", 403, stranger, undefined, markRead);
         assert.equal((await api("PATCH", "/api/notifications/{id}/read", 200, member, undefined, markRead)).data.is_read, true);
@@ -141,8 +160,8 @@ test("authenticated HTTP workflows, Prisma attribution and Socket.IO use a local
         await api("GET", "/api/outings/{id}", 403, stranger, undefined, outingPath);
         const optionRoute = "/api/outings/{id}/vote-options";
         const optionPath = outingPath + "/vote-options";
-        const first = (await api("POST", optionRoute, 201, owner, { label: "Option A" }, optionPath)).data.id;
-        const second = (await api("POST", optionRoute, 201, owner, { label: "Option B" }, optionPath)).data.id;
+        const first = (await api("POST", optionRoute, 201, owner, { label: "Option A", latitude: 30, longitude: 31 }, optionPath)).data.id;
+        const second = (await api("POST", optionRoute, 201, owner, { label: "Option B", latitude: 30.01, longitude: 31.01 }, optionPath)).data.id;
         assert.notEqual(first, second);
         await api("POST", optionRoute, 403, member, { label: "Denied" }, optionPath);
         await api("GET", optionRoute, 200, member, undefined, optionPath);
@@ -156,7 +175,10 @@ test("authenticated HTTP workflows, Prisma attribution and Socket.IO use a local
         assert.ok((await api("GET", attendanceRoute, 200, member, undefined, attendancePath)).data
           .some((row: { user_id: string; status: string }) => row.user_id === member && row.status === "not_going"));
         const votingOuting = (await api("POST", "/api/outings", 201, owner, {
-          ...outingBody, title: "Ballot fixture", initial_vote_options: [{ label: "One" }, { label: "Two" }],
+          ...outingBody, title: "Ballot fixture", initial_vote_options: [
+            { label: "One", latitude: 30, longitude: 31 },
+            { label: "Two", latitude: 30.01, longitude: 31.01 },
+          ],
         })).data.id;
         outings.push(votingOuting);
         const votingPath = `/api/outings/${votingOuting}`;

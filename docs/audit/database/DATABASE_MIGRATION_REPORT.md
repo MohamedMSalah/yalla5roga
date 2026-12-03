@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../../DATABASE_ARCHITECTURE.md) for current work.
+
 # Database migration report
 
 Both migrations were applied on November 10, 2026 to the owner-confirmed Neon development target `<neon-project-name> / main / neondb`. SQL returned project ID `<neon-project-id>`, branch ID `<neon-branch-id>`, endpoint `<neon-direct-host>`, and PostgreSQL 18.6. Deployment used Prisma Migrate against the direct endpoint.

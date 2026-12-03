@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { place_review_visibility } from "@prisma/client";
+import type { place_reviews_moderation_status } from "@prisma/client";
 import { PlaceReviewRepository } from "../../repositories/places/place-review.repository.js";
 import { PlaceRatingStatisticsRepository } from "../../repositories/places/place-rating-statistics.repository.js";
 import { placeCuratorUids } from "../../services/auth/place-curator.js";
@@ -78,7 +78,7 @@ export class ModeratePlaceReviewsUseCase {
     return page(await reviews.reportQueue(limit, decodeCursor(cursor)));
   }
 
-  moderate(uid: string, placeId: string, reviewId: string, status: place_review_visibility) {
+  moderate(uid: string, placeId: string, reviewId: string, status: place_reviews_moderation_status) {
     this.authorize(uid);
     return reviews.moderate(placeId, reviewId, status);
   }

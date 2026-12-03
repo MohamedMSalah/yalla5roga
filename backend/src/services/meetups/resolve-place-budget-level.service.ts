@@ -1,4 +1,4 @@
-import type { Prisma, price_level } from "@prisma/client";
+import type { Prisma, place_budgets_budget_level, place_prices_pricing_unit } from "@prisma/client";
 import { BudgetLevel } from "../../types/meetups/meetup-preferences.js";
 
 export type ComparablePlacePrice = {
@@ -10,14 +10,15 @@ export type ComparablePlacePrice = {
 
 export interface CatalogBudgetData {
   category_id: string | null;
-  currency: string;
-  price_level: price_level | null;
+  currency: string | null;
+  price_level: place_budgets_budget_level | null;
   place_prices: {
     label: string;
     amount: Prisma.Decimal;
     currency: string;
     source: string;
     evidence: Prisma.JsonValue;
+    pricing_unit?: place_prices_pricing_unit;
   }[];
 }
 
@@ -46,12 +47,14 @@ export class ResolvePlaceBudgetLevelService {
       const amount = row.amount.toNumber();
       if (!Number.isFinite(amount) || amount < 0) continue;
       let basis: ComparablePlacePrice["basis"] | undefined;
-      if (row.source === "osm" && row.label === "Admission") {
+      if (row.pricing_unit === "admission" && row.source === "osm" && row.label === "Admission" ||
+          row.pricing_unit === undefined && row.source === "osm" && row.label === "Admission") {
         const charge = typeof row.evidence.charge === "string"
           ? /^(\d{1,8}(?:\.\d{1,2})?)\s*EGP$/i.exec(row.evidence.charge) : null;
         if ((row.evidence.fee === "no" && amount === 0) || (charge && Number(charge[1]) === amount)) basis = "ADMISSION";
       }
-      if (row.source === "manual" && row.evidence.verified === true && row.evidence.price_basis === "PER_PERSON") {
+      if ((row.pricing_unit === "per_person" || row.pricing_unit === undefined) && row.source === "manual" &&
+          row.evidence.verified === true && (row.pricing_unit === "per_person" || row.evidence.price_basis === "PER_PERSON")) {
         basis = "PER_PERSON";
       }
       if (basis) {

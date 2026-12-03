@@ -1,6 +1,6 @@
 import type { MediaAsset } from "../../types/media/media.types.js";
 
-export type VerifiedMediaObject = Pick<MediaAsset, "object_key" | "bucket" | "mime_type" | "file_size">;
+export type VerifiedMediaObject = { object_key: string; bucket: string; mime_type: string; file_size: number };
 
 /**
  * Persistence contract for media asset metadata. Pure CRUD + lifecycle
@@ -26,6 +26,7 @@ export interface IMediaRepository {
     id: string,
     link: { user_id?: string; group_id?: string; outing_id?: string; place_id?: string },
   ): Promise<MediaAsset>;
+  beginDeletion(id: string, ownerId?: string): Promise<MediaAsset>;
   delete(id: string): Promise<MediaAsset>;
   findExpiredPending(limit: number): Promise<MediaAsset[]>;
   findFailed(limit: number): Promise<MediaAsset[]>;

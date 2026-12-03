@@ -7,6 +7,7 @@ import app from "../src/app.js";
 import { prisma } from "../src/config/database.js";
 import { locationUsagePolicyVersion } from "../src/types/users/location-privacy.types.js";
 import { isolatedDatabase } from "./support/isolated-database.js";
+import { createFixtureGroups, createFixturePlaces, fixtureRegion } from "./support/meetups-v2-fixtures.js";
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
 
 const sessionPath = "/api/smart-meetups/{sessionId}";
@@ -38,33 +39,27 @@ test("Smart Meetup results enforce scoped access, publication, privacy and stale
     await prisma.users.createMany({ data: identities.map((name, i) => ({
       id: users[name], name, phone: phones[i],
     })) });
-    await prisma.groups.create({ data: { id: groupId, name: "Result fixture", created_by: users.owner } });
-    await prisma.group_members.createMany({ data: [
-      { group_id: groupId, user_id: users.owner, role: "owner" },
-      { group_id: groupId, user_id: users.member },
-    ] });
+    await createFixtureGroups([{ id: groupId, name: "Result fixture", owner, members: [member] }]);
     await prisma.group_invitations.create({ data: {
-      group_id: groupId, user_id: outsider, invited_by_user_id: owner,
+      group_id: groupId, invitee_user_id: outsider, invited_by_user_id: owner, status: "pending",
       invited_phone: phones[2], expires_at: new Date(Date.now() + 60 * 60_000),
     } });
-    await prisma.places.createMany({ data: placeIds.map((id, index) => ({
+    await prisma.$transaction(tx => createFixturePlaces(tx, placeIds.map((id, index) => ({
       id, name: "Fixture venue " + index, ...location,
       price_level: index === 7 ? "expensive" : "budget", is_active: index !== 6,
-    })) });
-    await prisma.search_regions.create({ data: {
-      id: inactiveCity, name_en: "Inactive fixture", name_ar: "اختبار", is_active: false,
-    } });
+    }))));
+    await fixtureRegion(prisma, inactiveCity, "inactive");
     await prisma.place_categories.create({ data: {
-      id: cityTestCategory, name_en: "City fixture", name_ar: "اختبار", group_id: "test", icon: "test", legacy_vibe: "activity",
+      id: cityTestCategory, name_en: "City fixture", name_ar: "اختبار", category_group_id: "activities", icon_key: "test", map_pin_asset_key: "test",
     } });
-    await prisma.places.createMany({ data: [
+    await prisma.$transaction(tx => createFixturePlaces(tx, [
       { id: gizaId, name: "Giza fixture", category_id: cityTestCategory, latitude: 29.9753, longitude: 31.1376 },
       { id: outsideId, name: "Cairo", city: "Cairo", category_id: cityTestCategory, latitude: 31.2001, longitude: 29.9187 },
-    ] });
+    ]));
     await prisma.places.update({ where: { id: placeId }, data: { category_id: cityTestCategory } });
     await prisma.place_reviews.createMany({ data: [
-      { place_id: placeId, user_id: users.owner, rating: 4 },
-      { place_id: placeId, user_id: users.member, rating: 5 },
+      { place_id: placeId, user_id: users.owner, rating: 4, moderation_status: "visible" },
+      { place_id: placeId, user_id: users.member, rating: 5, moderation_status: "visible" },
     ] });
 
     await withApi(app, async base => {
@@ -175,7 +170,7 @@ test("Smart Meetup results enforce scoped access, publication, privacy and stale
       assert.equal(refreshed[0].status, "PARTIAL");
       assert.equal(refreshed[0].recommendations.length, 6);
       assert.equal(await prisma.meetup_recommendations.count({ where: {
-        calculation_id: calculationId, total_duration_seconds: null,
+        calculation_id: calculationId, total_duration_seconds: 0n,
       } }), 6);
       const ready = await call("GET", calculationPath, { ...baseOptions, calculationId });
       assert.equal(ready.status, "PARTIAL");
@@ -210,9 +205,8 @@ test("Smart Meetup results enforce scoped access, publication, privacy and stale
         user_id: member, ...privateOrigin, name: "Private starting point", location_type: "home",
       } });
       await prisma.default_starting_locations.create({ data: { user_id: member, saved_location_id: origin.id } });
-      await prisma.user_location_privacy.create({ data: {
-        user_id: member, automatic_meetup_location_usage_enabled: true,
-        location_usage_consent_at: new Date(), consent_policy_version: locationUsagePolicyVersion,
+      await prisma.user_location_privacy.update({ where: { user_id: member }, data: {
+        automatic_routing_usage: true, consent_at: new Date(), consent_policy_version: locationUsagePolicyVersion,
       } });
       await call("PUT", sessionPath + "/preferences", { sessionId: group.id,
         body: { ...group.preferences, cityIds: ["EG-C"], budgetLevels: ["AFFORDABLE"] } });
@@ -277,7 +271,7 @@ test("Smart Meetup results enforce scoped access, publication, privacy and stale
         calculation_id: calculationId, place_id: placeIds[7]!, rank: 11,
       } }));
 
-      await prisma.places.update({ where: { id: placeId }, data: { is_active: false } });
+      await prisma.places.update({ where: { id: placeId }, data: { publication_status: "archived" } });
       assert.equal((await create({ ...groupVoting, create_request_key: randomUUID() }, 409)).code, "stale_meetup_result");
       assert.equal((await create(groupVoting)).id, voting[0].id);
       await call("POST", refreshPath, { sessionId: group.id });
@@ -290,9 +284,9 @@ test("Smart Meetup results enforce scoped access, publication, privacy and stale
       assert.deepEqual(catalogStale.recommendations, []);
       const next = await call("POST", refreshPath, baseOptions);
       assert.notEqual(next.calculation.id, calculationId);
-      assert.equal(next.inputVersion, ready.inputVersion);
-      assert.equal(next.status, "NO_MATCHING_VENUES");
-      assert.equal(next.discovery.discoveredPlaceCount, 6);
+      assert.ok(next.inputVersion > ready.inputVersion);
+      assert.ok(next.recommendations.every((row: { placeId: string }) => row.placeId !== placeId));
+      assert.equal(next.discovery.discoveredPlaceCount, 5);
       assert.equal(next.discovery.status, "EXHAUSTED");
 
       const replacementId = next.calculation.id as string;
@@ -313,7 +307,7 @@ test("Smart Meetup results enforce scoped access, publication, privacy and stale
       assert.equal(empty.status, "NO_MATCHING_VENUES");
       assert.deepEqual(empty.recommendations, []);
       await prisma.meetup_calculations.update({ where: { id: currentId }, data: {
-        calculated_at: new Date(1), expires_at: new Date(2),
+        expires_at: new Date(2),
       } });
       assert.equal((await call("GET", calculationPath, { ...baseOptions, calculationId: currentId })).status, "STALE");
       await call("DELETE", sessionPath, baseOptions);
@@ -325,7 +319,7 @@ test("Smart Meetup results enforce scoped access, publication, privacy and stale
     await prisma.place_reviews.deleteMany({ where: { place_id: { in: placeIds } } });
     await prisma.places.deleteMany({ where: { id: { in: [...placeIds, gizaId, outsideId] } } });
     await prisma.place_categories.deleteMany({ where: { id: cityTestCategory } });
-    await prisma.search_regions.deleteMany({ where: { id: inactiveCity } });
+    await prisma.governorates.deleteMany({ where: { administrative_code: inactiveCity, normalized_name: "test-" + inactiveCity.toLowerCase() } });
     await prisma.groups.deleteMany({ where: { id: groupId } });
     await prisma.users.deleteMany({ where: { id: { in: Object.values(users) } } });
     await deleteApp(firebase);

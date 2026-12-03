@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Phase 3 outing planning implementation
 
 Completed 2026-11-14 (Africa/Cairo). Scope: Outings tab, three-step creation, details composition, RSVP, multi-location voting, GPS feedback and history. Existing Material 3/theme/palette/Responsive, Provider, feature-first Clean Architecture, Dio, manual L10n and Socket.IO coordination remain.

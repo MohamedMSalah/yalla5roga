@@ -7,6 +7,9 @@ import type {
 export interface IUserRepository {
   findById(id: string): Promise<User | null>;
   findByPhone(phone: string): Promise<User | null>;
+  /** Registration and identity repair must consider accounts of every status. */
+  findPhoneOwnerId(phone: string): Promise<string | null>;
+  hasRegisteredIdentity(id: string): Promise<boolean>;
   /**
    * Phone lookup restricted to users who share an active group with the
    * caller. Used by the directory endpoint so arbitrary phone numbers cannot

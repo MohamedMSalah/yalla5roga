@@ -1,10 +1,5 @@
 import { NotificationEventDatasource } from "../../datasources/notifications/notification-event.datasource.js";
-import type {
-  EnqueueGroupInviteInput,
-  GroupInvitePayload,
-  NotificationDeliveryLog,
-  NotificationEvent,
-} from "../../types/notifications/notification-event.types.js";
+import type { NotificationEvent } from "../../types/notifications/notification-event.types.js";
 import type { INotificationEventRepository } from "./i-notification-event.repository.js";
 
 export class NotificationEventRepository implements INotificationEventRepository {
@@ -12,18 +7,12 @@ export class NotificationEventRepository implements INotificationEventRepository
     private readonly datasource = new NotificationEventDatasource(),
   ) {}
 
-  enqueueGroupInvite(
-    input: EnqueueGroupInviteInput,
-  ): Promise<NotificationEvent> {
-    return this.datasource.enqueueGroupInvite(input);
-  }
-
   claimDue(batchSize: number, now?: Date): Promise<NotificationEvent[]> {
     return this.datasource.claimDue(batchSize, now);
   }
 
-  markSent(eventId: string, sentAt?: Date): Promise<NotificationEvent> {
-    return this.datasource.markSent(eventId, sentAt);
+  markSent(eventId: string, sentAt: Date, leaseToken: string): Promise<void> {
+    return this.datasource.markSent(eventId, sentAt, leaseToken);
   }
 
   markAttemptFailed(
@@ -31,27 +20,18 @@ export class NotificationEventRepository implements INotificationEventRepository
     error: string,
     nextAttemptAt: Date,
     dead: boolean,
-  ): Promise<NotificationEvent> {
+    leaseToken: string,
+  ): Promise<void> {
     return this.datasource.markAttemptFailed(
       eventId,
       error,
       nextAttemptAt,
       dead,
+      leaseToken,
     );
   }
 
-  addDeliveryLog(input: {
-    eventId: string;
-    channel: NotificationEvent["channel"];
-    provider: string;
-    providerMessageId?: string;
-    status: string;
-    response?: unknown;
-  }): Promise<NotificationDeliveryLog> {
+  addDeliveryLog(input: Parameters<INotificationEventRepository["addDeliveryLog"]>[0]): Promise<void> {
     return this.datasource.addDeliveryLog(input);
-  }
-
-  parsePayload(event: NotificationEvent): GroupInvitePayload {
-    return this.datasource.parsePayload(event);
   }
 }

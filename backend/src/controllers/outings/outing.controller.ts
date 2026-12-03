@@ -1,6 +1,5 @@
 import { startRevote } from "../../services/outings/vote-resolution.js";
 import { PlaceRatingStatisticsRepository } from "../../repositories/places/place-rating-statistics.repository.js";
-import { publicPlace } from "../../services/places/public-place.js";
 import { z } from "zod";
 import { emitDataChange, outingRealtimeUsers, publishOutingChange,
 } from "../../realtime/data-changes.js";
@@ -8,7 +7,6 @@ import { GroupRepository } from "../../repositories/groups/group.repository.js";
 import { assertGroupMember } from "../../services/groups/group-access.js";
 import { confirmProposedVenue } from "../../services/outings/vote-resolution.js";
 import { assertOutingAccess } from "../../services/outings/outing-access.js";
-import { hasAutomaticWhatsApp } from "../../config/notifications.js";
 import { normalizePhoneNumber } from "../../services/phone/normalize-phone.js";
 import { buildWhatsAppClickToChatUrl } from "../../services/whatsapp/invitation-message.js";
 import { specialEventMessage } from "../../services/whatsapp/special-event-invitation.js";
@@ -172,7 +170,7 @@ export class OutingController {
         created_by: req.user.uid,
       });
       const phones: string[] = req.body.guest_phones ?? [];
-      const manualUrls = !hasAutomaticWhatsApp() && phones.length && outing.scheduled_at
+      const manualUrls = phones.length && outing.scheduled_at
         ? [...new Set(phones.map(normalizePhoneNumber))].map((phone) =>
             buildWhatsAppClickToChatUrl(
               phone,
@@ -545,10 +543,7 @@ export class OutingController {
     try {
       if (!req.user?.uid) throw new UnauthorizedError();
       const data = await this.listSavedPlaces.execute(req.user.uid);
-      const rated = await placeStatistics.attach(data, (row) => row.place_id);
-      res.json({ success: true, data: rated.map(({ rating_statistics, ...row }) => ({
-        ...row, places: publicPlace({ ...(row as any).places, rating_statistics }),
-      })) });
+      res.json({ success: true, data });
     } catch (error) {
       next(error);
     }

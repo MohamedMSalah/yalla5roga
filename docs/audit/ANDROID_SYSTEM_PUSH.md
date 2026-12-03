@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Android system push implementation — 2026-11-14
 
 Android external system notification handling extends the existing inbox, PostgreSQL outbox, Firebase Admin sender, Provider repositories and Socket.IO coordinator. In-app history/read states remain in Neon. No Firestore, Firebase Realtime Database, new state framework or dependency was added. WhatsApp service/channel/template files were not modified by this task. Unrelated and concurrent workspace edits were preserved; this report lists only task-owned changes, including small integrations in shared files.

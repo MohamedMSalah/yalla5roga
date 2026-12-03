@@ -1,7 +1,17 @@
-import type { meetup_sessions, meetup_calculation_status, Prisma, transportation_mode } from "@prisma/client";
+import type { meetup_sessions, meetup_calculations_status, Prisma, transportation_mode } from "@prisma/client";
 import type { MeetupPreferences } from "./meetup-preferences.js";
 
 export type MeetupSession = meetup_sessions;
+export type MeetupOptimization = "BALANCED" | "SHORTEST_TOTAL_TIME";
+export const wireSessionStatus = {
+  active: "ACTIVE", completed: "COMPLETED", cancelled: "CANCELLED", expired: "EXPIRED",
+} as const satisfies Record<MeetupSession["status"], string>;
+export const wireCalculationStatus = {
+  queued: "QUEUED", calculating: "CALCULATING", ready: "READY", partial: "PARTIAL",
+  stale: "STALE", failed: "FAILED", no_matching_venues: "NO_MATCHING_VENUES",
+  routing_unavailable: "ROUTING_UNAVAILABLE", insufficient_data: "INSUFFICIENT_DATA",
+} as const satisfies Record<meetup_calculations_status, string>;
+export type CalculationStatus = typeof wireCalculationStatus[meetup_calculations_status];
 export type StandaloneParticipant = {
   id: string;
   participant_type: "OWNER" | "MANUAL";
@@ -33,9 +43,9 @@ export interface MeetupReadinessSummary {
 export interface MeetupCalculationCoordinator {
   prepare(tx: Prisma.TransactionClient, sessionId: string, version: number,
     readiness: Pick<MeetupReadinessSummary, "intended" | "usable">,
-    preferences: MeetupPreferences): Promise<meetup_calculation_status>;
+    preferences: MeetupPreferences): Promise<meetup_calculations_status>;
 }
 
 export const routingUnavailable: MeetupCalculationCoordinator = {
-  async prepare() { return "ROUTING_UNAVAILABLE"; },
+  async prepare() { return "routing_unavailable"; },
 };

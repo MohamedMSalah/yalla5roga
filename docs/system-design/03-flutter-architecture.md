@@ -1,3 +1,5 @@
+> **Historical.** Application design for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # 2.3 Flutter Architecture
 
 Verified against `flutter/lib/main.dart`, `app.dart`, `core/di/*`, `core/network/*`, `features/*`.

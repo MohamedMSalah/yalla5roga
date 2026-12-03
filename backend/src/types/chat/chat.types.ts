@@ -1,8 +1,12 @@
 import type { chat_messages, chat_reads } from "@prisma/client";
 
-export type ChatMessage = chat_messages & { sender?: string; avatar?: string | null };
+export type ChatMessage = Omit<chat_messages, "text" | "edited_at" | "deleted_at" | "updated_at"> & {
+  text: string;
+  sender?: string;
+  avatar?: string | null;
+};
 export type ChatHistoryPage = { limit: number; before?: string };
-export type ChatRead = chat_reads;
+export type ChatRead = Pick<chat_reads, "outing_id" | "user_id" | "last_read_at">;
 
 export type CreateChatMessageInput = {
   outing_id: string;

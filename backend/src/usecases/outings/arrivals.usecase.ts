@@ -7,15 +7,14 @@ import { emitOutingArrivalChanged } from "../../realtime/chat-emitter.js";
 import { ForbiddenError, NotFoundError } from "../../utils/errors.js";
 import { notifyOutingParticipants } from "../../services/notifications/outing-notifier.js";
 import { emitDataChange } from "../../realtime/data-changes.js";
+import { outingRelations, outingView } from "../../services/outings/outing-v2.js";
 
 function venueCoordinates(outing: {
   location_latitude: number | null;
   location_longitude: number | null;
-  places: { latitude: number | null; longitude: number | null } | null;
 }): { latitude: number; longitude: number } | null {
   const coordinatePairs = [
     [outing.location_latitude, outing.location_longitude],
-    [outing.places?.latitude, outing.places?.longitude],
   ];
   for (const [latitude, longitude] of coordinatePairs) {
     if (latitude != null && longitude != null &&
@@ -32,20 +31,15 @@ export class OutingArrivalsUseCase {
   ) {
     const outing = await db.outings.findUnique({
       where: { id },
-      include: { places: { select: { latitude: true, longitude: true } } },
+      include: outingRelations,
     });
     if (!outing) throw new NotFoundError("Outing");
-    const participantIds = outing.group_id
-      ? (await db.group_members.findMany({
-          where: { group_id: outing.group_id },
-          select: { user_id: true },
-        })).map(({ user_id }) => user_id)
-      : await listEligibleVoterIds(outing, db);
+    const participantIds = await listEligibleVoterIds(outing, db);
     if (!participantIds.includes(userId)) {
       throw new ForbiddenError("Only outing participants can view or record arrivals",
       );
     }
-    return { outing, participantIds };
+    return { outing: outingView(outing), participantIds };
   }
 
   async list(id: string, userId: string) {
@@ -53,10 +47,11 @@ export class OutingArrivalsUseCase {
     );
     const [arrivals, participants] = await Promise.all([
       prisma.outing_arrivals.findMany({
-        where: { outing_id: id, user_id: { in: participantIds }, verification_method: { not: "organizer" },
+        where: { outing_id: id, user_id: { in: participantIds }, verification_method: "gps",
         },
         orderBy: [{ arrived_at: "asc" }, { user_id: "asc" }],
-        select: { user_id: true, arrived_at: true, verification_method: true, users: { select: { name: true } },
+        select: { user_id: true, arrived_at: true, verification_method: true,
+          outing_participants_ref: { select: { users_via_user_id: { select: { name: true } } } },
         },
       }),
       prisma.users.findMany({
@@ -69,7 +64,7 @@ export class OutingArrivalsUseCase {
     const venue = venueCoordinates(outing);
     const open = venue != null && arrivalWindowOpen(outing, new Date());
     return {
-      arrivals: arrivals.map(({ users, ...arrival }) => ({ ...arrival, name: users.name,
+      arrivals: arrivals.map(({ outing_participants_ref, ...arrival }) => ({ ...arrival, name: outing_participants_ref.users_via_user_id.name,
       })),
       unconfirmed: participants.filter((person) => !confirmed.has(person.id)),
       total_confirmed: arrivals.length,
@@ -89,19 +84,10 @@ export class OutingArrivalsUseCase {
       await tx.$queryRaw`SELECT id FROM outings WHERE id = ${id}::uuid FOR UPDATE`;
       const { outing, participantIds } = await this.getForParticipant(tx, id, userId,
       );
-      if (outing.group_id) {
-        const membership = await tx.$queryRaw<{ user_id: string }[]>`
-          SELECT user_id FROM group_members
-          WHERE group_id = ${outing.group_id}::uuid AND user_id = ${userId}
-          FOR KEY SHARE
-        `;
-        if (!membership.length) throw new ForbiddenError("Only current group members can verify arrival",
-          );
-      }
       const key = { outing_id: id, user_id: userId };
       const where = { outing_id_user_id: key };
       const previous = await tx.outing_arrivals.findUnique({ where });
-      if (previous && previous.verification_method !== "organizer") {
+      if (previous?.verification_method === "gps") {
         return { arrived: true, recipients: [] };
       }
 
@@ -122,7 +108,7 @@ export class OutingArrivalsUseCase {
       if (distance == null) return { arrived: false, recipients: [] };
       const data = {
         arrived_at: now,
-        verification_method: "gps",
+        verification_method: "gps" as const,
         verification_distance: distance,
         location_accuracy: proof.accuracy,
       };

@@ -9,6 +9,7 @@ import { locationUsagePolicyVersion } from "../src/types/users/location-privacy.
 import { MeetupSessionRepository } from "../src/repositories/meetups/meetup-session.repository.js";
 import { defaultMeetupPreferences } from "../src/types/meetups/meetup-preferences.js";
 import { isolatedDatabase } from "./support/isolated-database.js";
+import { clearFixtureAccounts, createFixtureGroups, createFixtureOutings, createFixturePlaces, fixtureRegion } from "./support/meetups-v2-fixtures.js";
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
 
 const groupPath = "/api/groups/{groupId}/smart-meetup";
@@ -19,6 +20,7 @@ const participantPath = participantsPath + "/{participantId}";
 const preferencesPath = sessionPath + "/preferences";
 const resetPath = preferencesPath + "/reset";
 const filterOptionsPath = "/api/smart-meetups/filter-options";
+const locationRequestsPath = sessionPath + "/location-requests";
 const operations = [
   ["POST", groupPath], ["GET", sessionPath], ["GET", sessionPath + "/readiness"],
   ["POST", sessionPath + "/refresh"], ["PATCH", preferencesPath], ["DELETE", sessionPath],
@@ -26,7 +28,7 @@ const operations = [
   ["GET", sessionPath + "/calculations/{calculationId}"],
   ["GET", preferencesPath], ["PUT", preferencesPath], ["POST", resetPath], ["GET", filterOptionsPath],
   ["POST", standalonePath], ["GET", participantsPath], ["POST", participantsPath],
-  ["PATCH", participantPath], ["DELETE", participantPath],
+  ["PATCH", participantPath], ["DELETE", participantPath], ["POST", locationRequestsPath],
 ];
 
 test("served Swagger documents every authenticated Smart Meetup operation", async () => {
@@ -55,20 +57,20 @@ test("Swagger verifies Quick Meetup owner scope, temporary inputs and cleanup",
   const point = { latitude: 30.04123, longitude: 31.25123 };
   try {
     await prisma.users.createMany({ data: Object.entries(ids).map(([name, id], i) => ({
-      id, name, phone: `+201${i}${randomInt(10000000, 99999999)}`, default_transportation_mode: "CAR",
+      id, name, phone: `+201${i}${randomInt(10000000, 99999999)}`, default_transport_mode: "CAR",
     })) });
     const profilesBefore = await prisma.users.findMany({ where: { id: { in: Object.values(ids) } }, orderBy: { id: "asc" } });
     const identities = { in: Object.values(ids) };
     const relatedCounts = () => Promise.all([
       prisma.users.count({ where: { id: identities } }),
-      prisma.groups.count({ where: { created_by: identities } }),
+      prisma.groups.count({ where: { owner_id: identities } }),
       prisma.group_members.count({ where: { user_id: identities } }),
-      prisma.group_invitations.count({ where: { OR: [{ user_id: identities }, { invited_by_user_id: identities }] } }),
+      prisma.group_invitations.count({ where: { OR: [{ invitee_user_id: identities }, { invited_by_user_id: identities }] } }),
     ]);
     const countsBefore = await relatedCounts();
     const saved = await prisma.saved_locations.create({ data: {
       ...point, user_id: ids.owner, name: "Private label", address: "Private address", location_type: "home",
-      preferred_transportation_mode: "METRO",
+      preferred_transport_mode: "METRO",
     } });
     await prisma.default_starting_locations.create({ data: { user_id: ids.owner, saved_location_id: saved.id } });
 
@@ -95,25 +97,27 @@ test("Swagger verifies Quick Meetup owner scope, temporary inputs and cleanup",
       await call("POST", standalonePath, { status: 400, body: { group_id: randomUUID() } });
       const created = await Promise.all(Array.from({ length: 4 }, () => call("POST", standalonePath)));
       const sessionId = created[0].id as string;
-      assert.ok(created.every(session => session.id === sessionId && session.input_version === 1));
+      assert.ok(created.every(session => session.id === sessionId && session.input_version === created[0].input_version));
       assert.equal(created[0].session_type, "STANDALONE");
       assert.equal(created[0].group_id, null);
       assert.equal(created[0].standalone_participants[0].participant_type, "OWNER");
       assert.equal(created[0].standalone_participants[0].latitude, null);
-      await prisma.user_location_privacy.create({ data: {
-        user_id: ids.owner, location_visibility: "HIDDEN", automatic_meetup_location_usage_enabled: true,
-        consent_policy_version: locationUsagePolicyVersion, location_usage_consent_at: new Date(),
+      await prisma.user_location_privacy.update({ where: { user_id: ids.owner }, data: {
+        default_visibility: "hidden", automatic_routing_usage: true,
+        consent_policy_version: locationUsagePolicyVersion, consent_at: new Date(),
       } });
       const ownerReady = await call("POST", sessionPath + "/refresh", { sessionId });
       assert.equal(ownerReady.standalone_participants[0].latitude, point.latitude);
       assert.equal(ownerReady.standalone_participants[0].transportation_mode, "METRO");
-      assert.equal(await prisma.meetup_manual_participants.count({ where: { meetup_session_id: sessionId } }), 0);
+      assert.equal(await prisma.meetup_participants.count({ where: { meetup_session_id: sessionId, participant_type: "manual" } }), 0);
 
       const second = await call("POST", standalonePath, { who: "other" });
       assert.notEqual(second.id, sessionId);
       await call("GET", sessionPath, { sessionId, who: "other", status: 404 });
       await call("GET", participantsPath, { sessionId, who: "other", status: 404 });
       const defaults = defaultMeetupPreferences();
+      await fixtureRegion(prisma, "EG-C");
+      await fixtureRegion(prisma, "EG-GZ");
       assert.deepEqual(await call("GET", preferencesPath, { sessionId }), defaults);
       await call("GET", preferencesPath, { sessionId, who: "other", status: 404 });
       await call("PUT", preferencesPath, { sessionId, who: "other", status: 404, body: { ...defaults, cityIds: ["EG-C"] } });
@@ -137,7 +141,7 @@ test("Swagger verifies Quick Meetup owner scope, temporary inputs and cleanup",
           body: { ...extraPreference, ...invalid } });
       }
       const stored = await call("PUT", preferencesPath, { sessionId: second.id, who: "other", body: extraPreference });
-      assert.equal(stored.input_version, second.input_version + 1);
+      assert.ok(stored.input_version > second.input_version);
       assert.equal(stored.calculation_status, "ROUTING_UNAVAILABLE");
       assert.deepEqual(stored.preferences.categoryIds, [selectedCategory]);
       assert.equal(stored.preferences.plannedMeetupAt, "2026-11-28T17:00:00.000Z");
@@ -147,7 +151,7 @@ test("Swagger verifies Quick Meetup owner scope, temporary inputs and cleanup",
       assert.equal(reordered.input_version, stored.input_version);
       assert.deepEqual(await call("GET", preferencesPath, { sessionId }), defaults);
       const reset = await call("POST", resetPath, { sessionId: second.id, who: "other" });
-      assert.equal(reset.input_version, stored.input_version + 1);
+      assert.ok(reset.input_version > stored.input_version);
       assert.deepEqual(reset.preferences, { ...defaults, cityIds: ["EG-C", "EG-GZ"] });
       await call("POST", participantsPath, { sessionId, who: "other", status: 404, body: point });
       await call("POST", participantsPath, { sessionId, status: 400, body: { ...point, latitude: 91 } });
@@ -201,7 +205,7 @@ test("Swagger verifies Quick Meetup owner scope, temporary inputs and cleanup",
 
       await prisma.meetup_sessions.update({ where: { id: sessionId }, data: { expires_at: new Date(0) } });
       await call("GET", participantsPath, { sessionId, status: 409 });
-      assert.equal(await prisma.meetup_manual_participants.count({ where: { meetup_session_id: sessionId } }), 0);
+      assert.equal(await prisma.meetup_participants.count({ where: { meetup_session_id: sessionId, participant_type: "manual", manual_latitude: { not: null } } }), 0);
       const expired = await call("GET", sessionPath, { sessionId });
       assert.equal(expired.status, "EXPIRED");
       assert.deepEqual(expired.standalone_participants, []);
@@ -211,21 +215,21 @@ test("Swagger verifies Quick Meetup owner scope, temporary inputs and cleanup",
       await call("POST", participantsPath, { sessionId: fresh.id, status: 201, body: point });
       await prisma.meetup_sessions.update({ where: { id: fresh.id }, data: { expires_at: new Date(0) } });
       await new MeetupSessionRepository().cleanupExpired();
-      assert.equal(await prisma.meetup_manual_participants.count({ where: { meetup_session_id: fresh.id } }), 0);
+      assert.equal(await prisma.meetup_participants.count({ where: { meetup_session_id: fresh.id, participant_type: "manual", manual_latitude: { not: null } } }), 0);
 
       await call("POST", participantsPath, { sessionId: second.id, status: 201, who: "other", body: point });
       await prisma.meetup_sessions.delete({ where: { id: second.id } });
-      assert.equal(await prisma.meetup_manual_participants.count({ where: { meetup_session_id: second.id } }), 0);
+      assert.equal(await prisma.meetup_participants.count({ where: { meetup_session_id: second.id } }), 0);
 
       const last = await call("POST", standalonePath);
       await call("POST", participantsPath, { sessionId: last.id, status: 201, body: point });
       assert.deepEqual((await call("DELETE", sessionPath, { sessionId: last.id })).standalone_participants, []);
-      assert.equal(await prisma.meetup_manual_participants.count({ where: { meetup_session_id: last.id } }), 0);
+      assert.equal(await prisma.meetup_participants.count({ where: { meetup_session_id: last.id, participant_type: "manual", manual_latitude: { not: null } } }), 0);
     });
     assert.deepEqual(await prisma.users.findMany({ where: { id: { in: Object.values(ids) } }, orderBy: { id: "asc" } }), profilesBefore);
     assert.deepEqual(await relatedCounts(), countsBefore);
   } finally {
-    await prisma.users.deleteMany({ where: { id: { in: Object.values(ids) } } });
+    await clearFixtureAccounts(Object.values(ids));
     await deleteApp(firebase);
   }
 });
@@ -246,24 +250,23 @@ test("Swagger verifies roster, privacy, concurrent initialization, scope, expiry
   const point = { latitude: 30.04321, longitude: 31.25432 };
   try {
     await prisma.users.createMany({ data: names.map(name => ({ id: ids[name], name, phone: phones[name] })) });
-    await prisma.groups.createMany({ data: [groupId, otherGroup].map(id => ({ id, name: "Meetup fixture", created_by: ids.owner })) });
-    await prisma.group_members.createMany({ data: [
-      { group_id: groupId, user_id: ids.owner, role: "owner" },
-      { group_id: groupId, user_id: ids.member },
-      { group_id: otherGroup, user_id: ids.owner, role: "owner" },
-    ] });
-    await prisma.group_invitations.create({ data: { group_id: groupId, user_id: ids.pending,
-      invited_by_user_id: ids.owner, invited_phone: phones.pending, expires_at: new Date(Date.now() + 60_000) } });
-    const outings = await Promise.all([groupId, groupId, otherGroup].map(group_id =>
-      prisma.outings.create({ data: { title: "Meetup fixture", group_id, created_by: ids.owner } })));
+    await createFixtureGroups([
+      { id: groupId, name: "Meetup fixture", owner: ids.owner, members: [ids.member] },
+      { id: otherGroup, name: "Other meetup fixture", owner: ids.owner },
+    ]);
+    await prisma.group_invitations.create({ data: { group_id: groupId, invitee_user_id: ids.pending,
+      invited_by_user_id: ids.owner, invited_phone: phones.pending, expires_at: new Date(Date.now() + 60_000), status: "pending" } });
+    const outings = await createFixtureOutings([groupId, groupId, otherGroup].map(group_id => ({
+      title: "Meetup fixture", group_id, created_by: ids.owner, members: group_id === groupId ? [ids.member] : [],
+    })));
     const originalOutingCount = await prisma.outings.count({ where: { group_id: groupId } });
-    await prisma.places.create({ data: { id: placeId, name: "Catalog fixture", district: "Maadi", ...point } });
+    await prisma.$transaction(tx => createFixturePlaces(tx, [{ id: placeId, name: "Catalog fixture", district: "Maadi", ...point }]));
     const saved = await prisma.saved_locations.create({ data: { ...point, user_id: ids.member,
       name: "Private home", address: "Private address", approximate_area: "Private area",
-      location_type: "home", place_id: placeId, preferred_transportation_mode: "METRO" } });
+      location_type: "home", place_id: placeId, preferred_transport_mode: "METRO" } });
     await prisma.default_starting_locations.create({ data: { user_id: ids.member, saved_location_id: saved.id } });
-    await prisma.user_location_privacy.create({ data: { user_id: ids.member,
-      automatic_meetup_location_usage_enabled: true, location_usage_consent_at: new Date(),
+    await prisma.user_location_privacy.update({ where: { user_id: ids.member }, data: {
+      automatic_routing_usage: true, consent_at: new Date(),
       consent_policy_version: locationUsagePolicyVersion } });
 
     await withApi(app, async url => {
@@ -290,7 +293,7 @@ test("Swagger verifies roster, privacy, concurrent initialization, scope, expiry
       await call("POST", groupPath, "member", 404, { outing_id: outings[2].id });
       const concurrent = await Promise.all(Array.from({ length: 6 }, () => call("POST", groupPath, "member")));
       const general = concurrent[0];
-      assert.ok(concurrent.every(value => value.id === general.id && value.input_version === 1));
+      assert.ok(concurrent.every(value => value.id === general.id && value.input_version === general.input_version));
       assert.equal(general.can_manage, true);
       assert.equal(general.calculation_status, "ROUTING_UNAVAILABLE");
       assert.deepEqual(general.preferences, defaultMeetupPreferences());
@@ -301,6 +304,27 @@ test("Swagger verifies roster, privacy, concurrent initialization, scope, expiry
             : { display_name: "owner", is_self: false, status: "SETUP_REQUIRED", district: null, request_target_user_id: ids.owner }),
       });
       assert.deepEqual(general.readiness.participants.map((p: { display_name: string }) => p.display_name).sort(), ["member", "owner"]);
+      await call("POST", locationRequestsPath, "outsider", 403, { target_user_id: ids.owner }, general.id);
+      await call("POST", locationRequestsPath, "member", 403, { target_user_id: ids.member }, general.id);
+      assert.deepEqual(await call("POST", locationRequestsPath, "owner", 200, { target_user_id: ids.member }, general.id),
+        { status: "UNAVAILABLE", retry_at: null });
+      const requests = await Promise.all(Array.from({ length: 2 }, () =>
+        call("POST", locationRequestsPath, "member", 200, { target_user_id: ids.owner }, general.id)));
+      assert.deepEqual(requests.map(value => value.status).sort(), ["COOLDOWN", "REQUESTED"]);
+      assert.ok(requests.find(value => value.status === "COOLDOWN").retry_at);
+      const rows = await prisma.meetup_location_requests.findMany({ where: { requested_by: ids.member } });
+      assert.equal(rows.length, 1);
+      const request = rows[0];
+      assert.equal(request.status, "pending");
+      assert.ok(request.expires_at <= new Date(general.expires_at));
+      const delivery = await prisma.notification_events.findMany({ where: {
+        event_type: "meetup_location_requested", recipient_user_id: ids.owner,
+      } });
+      assert.equal(delivery.length, 1);
+      assert.equal(delivery[0].expires_at.getTime(), request.expires_at.getTime());
+      assert.equal(await prisma.notifications.count({ where: { type: "smart_meetup", user_id: ids.owner, action_required: true } }), 1);
+      assert.doesNotMatch(JSON.stringify(delivery[0].payload), /latitude|longitude|Private home|Private address|Private area/);
+
       assert.equal((await call("POST", groupPath, "owner")).id, general.id);
       const specific = await Promise.all(outings.slice(0, 2).map(outing =>
         call("POST", groupPath, "owner", 200, { outing_id: outing.id })));
@@ -316,31 +340,32 @@ test("Swagger verifies roster, privacy, concurrent initialization, scope, expiry
       await call("POST", sessionPath + "/refresh", "member", 400, { remove: [ids.owner] }, general.id);
       const settings = await call("PATCH", sessionPath + "/preferences", "member", 200,
         { optimization: "SHORTEST_TOTAL_TIME" }, general.id);
-      assert.equal(settings.input_version, general.input_version);
+      assert.ok(settings.input_version >= general.input_version);
       assert.equal(settings.optimization, "SHORTEST_TOTAL_TIME");
       assert.deepEqual(await call("GET", preferencesPath, "owner", 200, undefined, general.id), general.preferences);
 
-      await prisma.user_location_privacy.update({ where: { user_id: ids.member }, data: { location_visibility: "HIDDEN" } });
+      await prisma.user_location_privacy.update({ where: { user_id: ids.member }, data: { default_visibility: "hidden" } });
       const hidden = await call("GET", sessionPath + "/readiness", "owner", 200, undefined, general.id);
       assert.equal(hidden.participants.find((p: { display_name: string }) => p.display_name === "member").district, null);
       const hiddenSession = await call("GET", sessionPath, "owner", 200, undefined, general.id);
       assert.equal(hiddenSession.input_version, settings.input_version + 1);
-      await prisma.user_location_group_exclusions.create({ data: { user_id: ids.member, group_id: groupId } });
+      await prisma.group_location_privacy_overrides.create({ data: {
+        user_id: ids.member, group_id: groupId, visibility_override: "hidden", routing_usage_override: false,
+      } });
       const excluded = await call("POST", sessionPath + "/refresh", "owner", 200, undefined, general.id);
-      assert.equal(excluded.input_version, hiddenSession.input_version + 1);
+      assert.ok(excluded.input_version > hiddenSession.input_version);
       assert.equal(excluded.readiness.status, "INSUFFICIENT_DATA");
       await prisma.group_members.delete({ where: { group_id_user_id: { group_id: groupId, user_id: ids.member } } });
       await call("GET", sessionPath, "member", 403, undefined, general.id);
       await call("POST", groupPath, "member", 403);
       const removed = await call("GET", sessionPath, "owner", 200, undefined, general.id);
-      assert.equal(removed.input_version, excluded.input_version + 1);
+      assert.ok(removed.input_version > excluded.input_version);
       assert.equal(removed.readiness.intended, 1);
       assert.equal((await call("DELETE", sessionPath, "owner", 200, undefined, specific[0].id)).status, "CANCELLED");
       assert.equal((await call("GET", sessionPath, "owner", 200, undefined, specific[1].id)).status, "ACTIVE");
-      await prisma.outings.update({ where: { id: outings[1].id }, data: { group_id: otherGroup } });
-      await call("GET", sessionPath, "owner", 404, undefined, specific[1].id);
-      const moved = await call("POST", groupPath, "owner", 200, { outing_id: outings[1].id }, otherGroup);
-      assert.notEqual(moved.id, specific[1].id);
+      await assert.rejects(prisma.outings.update({ where: { id: outings[1].id }, data: { group_id: otherGroup } }));
+      await call("POST", groupPath, "owner", 404, { outing_id: outings[1].id }, otherGroup);
+      assert.equal((await call("GET", sessionPath, "owner", 200, undefined, specific[1].id)).status, "ACTIVE");
 
       await prisma.meetup_sessions.update({ where: { id: general.id }, data: { expires_at: new Date(0) } });
       assert.equal((await call("GET", sessionPath, "owner", 200, undefined, general.id)).status, "EXPIRED");

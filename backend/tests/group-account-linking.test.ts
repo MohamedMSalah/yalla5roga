@@ -21,6 +21,8 @@ function fixture() {
   const users = {
     findById: async (id: string) => rows.get(id) ?? null,
     findByPhone: async (phone: string) => [...rows.values()].find(u => u.phone === phone) ?? null,
+    hasRegisteredIdentity: async (id: string) => rows.has(id),
+    findPhoneOwnerId: async (phone: string) => [...rows.values()].find(u => u.phone === phone)?.id ?? null,
     create: async (input: Partial<User> & { id: string }) => {
       const user = {name:"B", phone:PHONE, created_at:new Date(), updated_at:new Date(), image_url:null, password_hash:null, password_updated_at:null, ...input} as User;
       rows.set(user.id, user);
@@ -90,6 +92,20 @@ describe("group membership identity across registration and login", () => {
     await f.users.create({id:"canonical", name:"B", phone:PHONE});
     await assert.rejects(new SyncUserUseCase(f.users, f.claims, {...f.phones, bindPhone:async () => {throw Error("must not run");}}).execute({id:"canonical", phoneVerificationToken:"proof"}), ConflictError);
     assert.equal(f.claimed.length, 0);
+  });
+  it("refuses to transfer a phone from an unavailable registered UID", async () => {
+    const f = fixture();
+    const canonical = await f.users.create({ id: "canonical", name: "B", phone: PHONE });
+    const users = {
+      ...f.users,
+      findById: async (id: string) => id === canonical.id ? canonical : null,
+      hasRegisteredIdentity: async (id: string) => id === UID,
+    };
+    const phones = { ...f.phones, bindPhone: async () => { throw Error("must not run"); } };
+    await assert.rejects(new SyncUserUseCase(users, f.claims, phones).execute({
+      id: canonical.id, phoneVerificationToken: "proof",
+    }), ConflictError);
+    assert.deepEqual(f.claimed, []);
   });
 });
 

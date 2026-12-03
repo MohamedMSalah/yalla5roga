@@ -1,11 +1,11 @@
 import type { NotificationChannel } from "../../../types/notifications/notification-event.types.js";
-import type { GroupInvitePayload } from "../../../types/notifications/notification-event.types.js";
+import type { Prisma } from "@prisma/client";
 
 export type ChannelSendResult = {
   provider: string;
   providerMessageId?: string;
   status: "sent" | "failed";
-  response?: unknown;
+  response?: Prisma.InputJsonValue;
   error?: string;
   retryable?: boolean;
   /** When set, dispatcher may delete invalid FCM tokens. */
@@ -26,7 +26,7 @@ export type ChannelSendInput = {
   recipientPhone: string | null;
   recipientUserId: string | null;
   inboxEventKey?: string | null;
-  payload: GroupInvitePayload | PushPayload | Record<string, unknown>;
+  payload: Record<string, unknown>;
 };
 
 export interface NotificationChannelSender {

@@ -4,10 +4,12 @@ import { NotFoundError } from "../../utils/errors.js";
 import type { PlaceRatingStatistics } from "../../types/places/place-review.types.js";
 
 export function ratingStatistics(
-  row?: (Omit<place_rating_statistics, "updated_at"> & { updated_at: Date | string }) | null,
+  row?: (Omit<place_rating_statistics, "updated_at" | "rating_sum"> & {
+    updated_at: Date | string; rating_sum: bigint | number;
+  }) | null,
 ): PlaceRatingStatistics {
   return {
-    averageRating: row?.rating_count ? row.rating_sum / row.rating_count : null,
+    averageRating: row?.rating_count ? Number(row.rating_sum) / row.rating_count : null,
     ratingCount: row?.rating_count ?? 0,
     updatedAt: row ? new Date(row.updated_at) : null,
     writtenReviewCount: row?.written_review_count ?? 0,
@@ -25,10 +27,10 @@ export class PlaceRatingStatisticsRepository {
   async get(placeId: string, client: Prisma.TransactionClient = prisma) {
     const row = await client.places.findUnique({
       where: { id: placeId },
-      select: { rating_statistics: true },
+      select: { place_rating_statistics_via_place_id: true },
     });
     if (!row) throw new NotFoundError("Place");
-    return ratingStatistics(row.rating_statistics);
+    return ratingStatistics(row.place_rating_statistics_via_place_id);
   }
 
   async attach<T>(rows: T[], placeId: (row: T) => string | null | undefined,

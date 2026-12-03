@@ -2,33 +2,31 @@
 import { isolatedDatabase } from "./support/isolated-database.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { Client } from "pg";
+import { randomInt, randomUUID } from "node:crypto";
 import express from "express";
-import type { Auth, DecodedIdToken, UserRecord } from "firebase-admin/auth";
+import { deleteApp, initializeApp } from "firebase-admin/app";
+import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
+import { responseAssertion, type OpenApi } from "./support/http-fixture.js";
 
 await test("password recovery HTTP/OpenAPI integration", {
   skip: !isolatedDatabase, timeout:120000,
 }, async t => {
-  const schema = `recovery_api_${randomUUID().replaceAll("-", "")}`;
-  const url = new URL(process.env.DATABASE_URL!);
-  process.env.NODE_ENV="test";
-  url.searchParams.set("sslmode", "disable");
-  const admin = new Client({connectionString:url.toString(),connectionTimeoutMillis:5000});
-  url.searchParams.set("schema",schema); process.env.DATABASE_URL=url.toString();
-  await admin.connect();
-  let prisma: import("@prisma/client").PrismaClient | undefined;
+  const { prisma } = await import("../src/config/database.js");
+  const firebaseApp = initializeApp({ projectId: "demo-yalla-recovery" });
+  const firebase = getAuth(firebaseApp);
+  const uid = `recovery-${randomUUID()}`;
+  const otherUid = `recovery-other-${randomUUID()}`;
+  const newUid = `recovery-signup-${randomUUID()}`;
+  const fixtureIds = [uid, otherUid, newUid];
+  const phone = `+2010${randomInt(10000000, 99999999)}`;
+  const otherPhone = `+2011${randomInt(10000000, 99999999)}`;
+  const newPhone = `+2012${randomInt(10000000, 99999999)}`;
+  const clear = async () => {
+    await prisma.password_recoveries.deleteMany({ where: { user_id: { in: fixtureIds } } });
+    await prisma.password_recovery_limits.deleteMany();
+  };
   let server: import("node:http").Server | undefined;
   try {
-    await admin.query(`CREATE SCHEMA "${schema}"`);
-    await admin.query(`SET search_path TO "${schema}"`);
-    await admin.query(`CREATE TABLE users (id VARCHAR(128) PRIMARY KEY,name VARCHAR(30) NOT NULL,
-      phone VARCHAR(16) UNIQUE NOT NULL,password_hash VARCHAR(255),image_url VARCHAR(2048),
-      notification_preferences JSONB NOT NULL DEFAULT '{}'::jsonb,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
-    await admin.query(readFileSync(new URL("../prisma/migrations/20261111180000_password_recovery/migration.sql",import.meta.url),"utf8"));
-    prisma=(await import("../src/config/database.js")).prisma;
     const {PasswordRecoveryUseCase}=await import("../src/usecases/auth/password-recovery.usecase.js");
     const {PasswordRecoveryRepository}=await import("../src/repositories/auth/password-recovery.repository.js");
     const {UserRepository}=await import("../src/repositories/users/user.repository.js");
@@ -41,18 +39,16 @@ await test("password recovery HTTP/OpenAPI integration", {
     const {errorMiddleware}=await import("../src/middleware/error.middleware.js");
     const {hashPassword}=await import("../src/services/auth/password.js");
     let now=Date.now();
-    const phone="+201001234567", uid="recovery-existing-uid", otherPhone="+201112345678", otherUid="other-existing-uid";
     const records=new Map([[uid,phone],[otherUid,otherPhone]]);
     const proofs=new Map<string,DecodedIdToken>();
     let checkedRevocation=false;
-    const firebase={
-      verifyIdToken:async (token:string,revoked:boolean)=>{
-        checkedRevocation=revoked;
-        if(!proofs.has(token)) throw Error("auth/invalid-or-expired-token");
-        return proofs.get(token)!;
-      },
-      getUser:async (id:string)=>({uid:id,phoneNumber:records.get(id),disabled:false}) as UserRecord,
-    } as unknown as Pick<Auth,"verifyIdToken"|"getUser"|"updateUser">;
+    t.mock.method(firebase, "verifyIdToken", async (token: string, revoked: boolean) => {
+      checkedRevocation = revoked;
+      const proof = proofs.get(token);
+      if (!proof) throw Error("auth/invalid-or-expired-token");
+      return proof;
+    });
+    t.mock.method(firebase, "getUser", async (id: string) => ({ uid: id, phoneNumber: records.get(id), disabled: false }));
     const phones=new FirebasePhoneIdentity(()=>firebase,()=>now);
     const users=new UserRepository(), store=new PasswordRecoveryRepository();
     const recovery=new PasswordRecoveryUseCase(store,users,phones,()=>now);
@@ -63,22 +59,29 @@ await test("password recovery HTTP/OpenAPI integration", {
     const signup=new SignupUseCase(users,phones,{execute:async()=>[]},async uid=>({
       uid,idToken:"fixture-id",refreshToken:"fixture-refresh",expiresIn:"3600",customToken:"fixture-custom",
     }));
+    app.get("/api-docs/openapi.json", (_req, res) => res.json(swaggerSpec));
     app.use(createAuthRouter(new AuthController(login,signup,undefined,undefined,recovery))); app.use(errorMiddleware);
     server=app.listen(0,"127.0.0.1");
     await new Promise<void>(resolve=>server!.once("listening",resolve));
-    const base=`http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`;
-    const paths=(swaggerSpec as {paths:Record<string,{post?:{operationId:string}}>}).paths;
+    const address = server.address();
+    assert.ok(address && typeof address !== "string");
+    const base=`http://127.0.0.1:${address.port}`;
+    const spec: OpenApi = await (await fetch(base + "/api-docs/openapi.json")).json();
+    const paths = spec.paths;
     function path(id:string){const entry=Object.entries(paths).find(([,p])=>p.post?.operationId===id); assert.ok(entry,id); return entry[0];}
     async function call(id:string,body:unknown,expected=200){
       const r=await fetch(base+path(id),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       const json=await r.json() as {success:boolean;data:Record<string,any>;message?:string};
       assert.equal(r.status,expected,`${id}: ${json.message??""}`); assert.equal(json.success,expected===200 || expected===201);
+      responseAssertion(spec, paths[path(id)]!.post!, expected, r.headers.get("content-type")?.split(";")[0] ?? "", json);
       if(id!=="loginWithPhonePassword" && id!=="signupWithPhonePassword") assert.equal(r.headers.get("cache-control"),"no-store");
       return json.data;
     }
-    async function clear(){await prisma!.password_recoveries.deleteMany();await prisma!.password_recovery_limits.deleteMany();}
-    function proof(name="fresh",patch:Record<string,unknown>={}){
-      proofs.set(name,{uid,phone_number:phone,auth_time:Math.floor(now/1000),firebase:{sign_in_provider:"phone"},...patch} as DecodedIdToken);
+    function proof(name="fresh", patch: Partial<DecodedIdToken> = {}){
+      const seconds = Math.floor(now / 1000);
+      proofs.set(name, { uid, sub: uid, phone_number: phone, auth_time: seconds, iat: seconds, exp: seconds + 3600,
+        aud: "demo-yalla-recovery", iss: "https://securetoken.google.com/demo-yalla-recovery",
+        firebase: { sign_in_provider: "phone", identities: {} }, ...patch });
       return name;
     }
     const start=()=>call("startPasswordRecovery",{phone});
@@ -95,12 +98,12 @@ await test("password recovery HTTP/OpenAPI integration", {
       await reset(g.resetToken);
       assert.equal((await call("loginWithPhonePassword",{phone,password:"NewPass2!"})).uid,uid);
       await call("loginWithPhonePassword",{phone,password:"OldPass1!"},401);
-      assert.equal(await prisma!.users.count(),2);assert.equal((await users.findById(uid))!.name,"Original profile");
+      assert.equal(await prisma.users.count({ where: { id: { in: fixtureIds } } }),2);assert.equal((await users.findById(uid))!.name,"Original profile");
       await reset(g.resetToken,"AgainPass3!","AgainPass3!",401);
     });
     await t.test("incorrect/expired OTP proof and custom-session proof cannot authorize",async()=>{
       await clear();const c=await start();now+=2000;
-      for(const token of ["invalid-otp","expired-token",proof("old",{auth_time:Math.floor(now/1000)-601}),proof("custom",{firebase:{sign_in_provider:"custom"}})])
+      for(const token of ["invalid-otp","expired-token",proof("old",{auth_time:Math.floor(now/1000)-601}),proof("custom",{firebase:{sign_in_provider:"custom", identities:{}}})])
         await verify(c.requestToken,token,401);
     });
     await t.test("wrong phone/UID, pre-challenge sign-in and client verification flags fail",async()=>{
@@ -110,9 +113,9 @@ await test("password recovery HTTP/OpenAPI integration", {
       await call("verifyPasswordRecovery",{requestToken:c.requestToken,phoneVerificationToken:proof(),verified:true,phone},400);
     });
     await t.test("unregistered and unbound legacy phones fail without creating users",async()=>{
-      await clear();await call("startPasswordRecovery",{phone:"+201223456789"},400);
+      await clear();await call("startPasswordRecovery",{phone:newPhone},400);
       records.delete(uid);await call("startPasswordRecovery",{phone},400);records.set(uid,phone);
-      assert.equal(await prisma!.users.count(),2);
+      assert.equal(await prisma.users.count({ where: { id: { in: fixtureIds } } }),2);
     });
     await t.test("weak, UTF-8 oversized and mismatched passwords leave the grant usable",async()=>{
       await clear();const g=await authorize();
@@ -151,7 +154,6 @@ await test("password recovery HTTP/OpenAPI integration", {
     });
     await t.test("existing OTP signup still retains the verified UID and permits password login",async()=>{
       await clear();
-      const newUid="signup-regression-uid",newPhone="+201223456789";
       records.set(newUid,newPhone);
       const token=proof("signup-proof",{uid:newUid,phone_number:newPhone});
       const created=await call("signupWithPhonePassword",{name:"New signup",phone:newPhone,password:"SignupPass7!",phoneVerificationToken:token},201);
@@ -164,7 +166,9 @@ await test("password recovery HTTP/OpenAPI integration", {
     });
   } finally {
     if(server)await new Promise<void>((resolve,reject)=>server!.close(error=>error?reject(error):resolve()));
-    await prisma?.$disconnect();
-    await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);await admin.end();
+    await clear();
+    await prisma.users.deleteMany({ where: { id: { in: fixtureIds } } });
+    await prisma.$disconnect();
+    await deleteApp(firebaseApp);
   }
 });

@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Yalla 5roga production readiness
 
 **Candidate for isolated staging. Public production remains blocked.** · 22 November 2026

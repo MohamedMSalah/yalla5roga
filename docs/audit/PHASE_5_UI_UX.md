@@ -1,3 +1,5 @@
+> **Historical.** Audit evidence for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) for current work.
+
 # Phase 5 — Outing chat and notifications
 
 Implemented 2026-11-14. Existing Phase 4 and other concurrent working-tree edits were retained. No deployment or application-data migration was performed.

@@ -9,6 +9,8 @@ import { resetPasswordBodySchema } from "../../validators/auth/auth.validator.js
 
 export const recoveryDigest = (value: string) => createHash("sha256").update(value).digest("hex");
 const secret = () => randomBytes(32).toString("base64url");
+// V2 stores one fingerprint so either a phone change or a password change invalidates the grant.
+const credentialVersion = (phone: string, hash: string) => recoveryDigest(JSON.stringify([phone, hash]));
 const unavailable = () => new ValidationError("Recovery is unavailable for this number. Check the number or contact support");
 
 export class PasswordRecoveryUseCase {
@@ -35,7 +37,7 @@ export class PasswordRecoveryUseCase {
     if (await this.phones.verifiedPhone(user.id) !== phone) throw unavailable();
     const requestToken = secret();
     await this.store.create({ request_hash: recoveryDigest(requestToken), user_id: user.id,
-      phone, password_version: recoveryDigest(user.password_hash), created_at: now,
+      password_version: credentialVersion(phone, user.password_hash), created_at: now,
       expires_at: new Date(now.getTime() + 600_000), proof_hash: null, reset_hash: null, consumed_at: null });
     return { requestToken, expiresIn: 600, resendAfter: 60 };
   }
@@ -49,13 +51,14 @@ export class PasswordRecoveryUseCase {
     if (row.proof_hash) throw new UnauthorizedError("Phone proof already used. Request a new code");
     // Firebase validates signature, audience, expiration, revocation and phone provider.
     const proof = await this.phones.verifyRecoveryProof(phoneVerificationToken);
-    if (proof.uid !== row.user_id || proof.phone !== row.phone ||
+    if (proof.uid !== row.user_id ||
         proof.authTime < Math.floor(row.created_at.getTime() / 1000) ||
         proof.authTime > Math.floor(now.getTime() / 1000) ||
         now.getTime() / 1000 - proof.authTime > 300) {
       throw new UnauthorizedError("Verify this recovery phone with a new code");
     }
-    await this.assertAccount(row);
+    const user = await this.assertAccount(row);
+    if (proof.phone !== user.phone) throw new UnauthorizedError("Verify this recovery phone with a new code");
     const resetToken = secret();
     // Bind replay protection to the phone sign-in, not to a refreshable ID token.
     const proofHash = recoveryDigest(`${proof.uid}:${proof.authTime}`);
@@ -75,7 +78,7 @@ export class PasswordRecoveryUseCase {
     const user = await this.assertAccount(row);
     const passwordHash = await hashPassword(input.newPassword);
     // Recheck expiration after slow password hashing and external identity lookup.
-    await this.store.consume(row, passwordHash, user.password_hash!, new Date(this.clock()));
+    await this.store.consume(row, passwordHash, user.password_hash!, user.phone, new Date(this.clock()));
     // Existing app sessions intentionally keep their established behavior.
     return { updated: true };
   }
@@ -87,9 +90,8 @@ export class PasswordRecoveryUseCase {
   }
   private async assertAccount(row: Recovery) {
     const user = await this.users.findById(row.user_id);
-    if (!user?.password_hash || user.phone !== row.phone ||
-        recoveryDigest(user.password_hash) !== row.password_version ||
-        await this.phones.verifiedPhone(row.user_id) !== row.phone) throw unavailable();
+    if (!user?.password_hash || credentialVersion(user.phone, user.password_hash) !== row.password_version ||
+        await this.phones.verifiedPhone(row.user_id) !== user.phone) throw unavailable();
     return user;
   }
 }

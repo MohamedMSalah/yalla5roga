@@ -1,4 +1,4 @@
-import { meetup_session_status, meetup_calculation_status, meetup_discovery_status, meetup_optimization, transportation_mode } from "@prisma/client";
+import { transportation_mode } from "@prisma/client";
 import { catalogExplanationCodes } from "../types/meetups/meetup-result.js";
 import { travelEstimateStatuses } from "../types/routing/routing-provider.js";
 import { discoveryStages } from "../types/meetups/meetup-discovery.js";
@@ -8,6 +8,16 @@ import {
 } from "../types/meetups/meetup-preferences.js";
 
 type Schema = Record<string, unknown>;
+// The existing mobile contract uses these values independently of storage enums.
+const sessionStatuses = ["ACTIVE", "COMPLETED", "CANCELLED", "EXPIRED"];
+const calculationStatuses = [
+  "ROUTING_UNAVAILABLE", "INSUFFICIENT_DATA", "QUEUED", "CALCULATING", "READY",
+  "PARTIAL", "STALE", "FAILED", "NO_MATCHING_VENUES",
+];
+const searchStatuses = [
+  "RUNNING", "COMPLETED", "PARTIAL", "EXHAUSTED", "TEMPORARY_ROUTING_FAILURE",
+  "FAILED", "CANCELLED", "LIMIT_REACHED", "SUPERSEDED", "EXPIRED",
+];
 export function extendMeetupOpenApi(spec: {
   paths: Record<string, Record<string, Schema>>;
   components: { schemas: Record<string, Schema> };
@@ -15,7 +25,7 @@ export function extendMeetupOpenApi(spec: {
   const uuid = { type: "string", format: "uuid" };
   const flag = { type: "boolean" };
   const count = { type: "integer", minimum: 0 };
-  const choices = (values: string[]) => ({ type: "string", enum: values });
+  const choices = (values: readonly string[]) => ({ type: "string", enum: [...values] });
   const object = (properties: Record<string, Schema>, required = Object.keys(properties)) =>
     ({ type: "object", properties, required, additionalProperties: false });
   const ref = (name: string) => ({ $ref: "#/components/schemas/" + name });
@@ -25,7 +35,7 @@ export function extendMeetupOpenApi(spec: {
   }, ["display_name", "is_self", "status", "district"]);
   const readiness = object({ intended: count, usable: count, requiring_setup: count,
     status: choices(["READY", "PARTIAL", "INSUFFICIENT_DATA"]), participants: { type: "array", items: participant } });
-  const optimization = choices(Object.values(meetup_optimization));
+  const optimization = choices(["BALANCED", "SHORTEST_TOTAL_TIME"]);
   spec.components.schemas.MeetupReadiness = readiness;
   const unique = (items: Schema) => ({ type: "array", items, uniqueItems: true });
   const ratings = { type: "number", enum: minimumRatings };
@@ -61,8 +71,8 @@ export function extendMeetupOpenApi(spec: {
     cities: unique(object({ id: cityId, name_ar: categoryName, name_en: categoryName })),
     budgetLevels: unique(budgets), minimumRatings: unique(ratings), additionalPriorities: unique(priorities), defaults: preferences,
   });
-  const sessionFields = { id: uuid, outing_id: { ...uuid, nullable: true }, status: choices(Object.values(meetup_session_status)),
-    calculation_status: choices(Object.values(meetup_calculation_status)), input_version: { type: "integer", minimum: 1 },
+  const sessionFields = { id: uuid, outing_id: { ...uuid, nullable: true }, status: choices(sessionStatuses),
+    calculation_status: choices(calculationStatuses), input_version: { type: "integer", minimum: 1 },
     expires_at: { type: "string", format: "date-time" }, optimization, preferences, can_manage: flag,
     readiness: { ...readiness, nullable: true } };
   spec.components.schemas.GroupMeetupSession = object({ ...sessionFields, session_type: choices(["GROUP"]), group_id: uuid });
@@ -132,7 +142,7 @@ export function extendMeetupOpenApi(spec: {
   });
   spec.components.schemas.MeetupResult = {
     ...object({
-      status: choices(Object.values(meetup_calculation_status)), sessionStatus: choices(Object.values(meetup_session_status)),
+      status: choices(calculationStatuses), sessionStatus: choices(sessionStatuses),
       inputVersion: version, isPartial: flag,
       intendedParticipantCount: count, includedParticipantCount: count, unavailableParticipantCount: count,
       preferences,
@@ -163,10 +173,11 @@ export function extendMeetupOpenApi(spec: {
     get: {
       ...operation("getMeetupCalculation", "Revalidate a calculation scoped to this session", ["sessionId", "calculationId"], result),
       description: "Committed discovery batches remain selectable while their search is current and the venues are eligible. "
-        + "The result inputVersion is current. Calculation inputVersion identifies the original batch inputs, and stale estimates are omitted.",
+        + "The result inputVersion is current. Calculation inputVersion identifies the original batch inputs. "
+        + "A changed input version omits the prior recommendations and estimates.",
     },
   };
-  const searchStatus = choices(Object.values(meetup_discovery_status));
+  const searchStatus = choices(searchStatuses);
   const createdAt = { type: "string", format: "date-time" };
   const requestKey = { type: "string", minLength: 1, maxLength: 128, pattern: "^[A-Za-z0-9_.:-]+$" };
   const searchFields = {
@@ -227,8 +238,9 @@ export function extendMeetupOpenApi(spec: {
     ...accumulated,
     parameters: [...accumulated.parameters, { in: "query", name: "batch_id", schema: uuid,
       description: "Return only this batch's recommendations. Omit to read all committed batches." }],
-    description: "Only the caller’s estimates are returned. Unavailable estimates carry null measurements and do not prevent discovery. "
-      + "Recommendations revalidate catalog availability and refresh the caller’s routing estimates when inputs change.",
+    description: "Only the caller’s estimates are returned. Venues remain discoverable when travel measurements are unavailable. "
+      + "Current searches revalidate catalog availability and refresh estimates after cache expiry. "
+      + "A changed input version supersedes the search and clears its recommendations from the response.",
   } };
   spec.paths[search + "/more"] = { post: {
     ...operation("continueMeetupDiscovery", "Append a batch of previously unseen venues", bySearch, discovery,
@@ -246,7 +258,8 @@ export function extendMeetupOpenApi(spec: {
     transportation: object({ mode, source: choices(["temporary_override", "saved_location", "user_default", "unspecified"]) }),
     override: { ...object({
       location_source: choices(overrideSources), personal_location_id: { ...uuid, nullable: true },
-      saved_place_id: { ...uuid, nullable: true }, latitude, longitude, transportation_mode: mode,
+      saved_place_id: { ...uuid, nullable: true }, latitude: { ...latitude, nullable: true },
+      longitude: { ...longitude, nullable: true }, transportation_mode: mode,
       expires_at: { type: "string", format: "date-time" },
     }), nullable: true },
     input_version: { type: "integer", minimum: 1 },

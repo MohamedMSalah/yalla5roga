@@ -8,7 +8,7 @@ export class ListOutingsUseCase {
   ) {}
 
   execute(filters?: { groupId?: string; userId?: string }): Promise<Outing[]> {
-    if (filters?.groupId) return this.outings.findByGroupId(filters.groupId);
+    if (filters?.groupId) return this.outings.findByGroupId(filters.groupId, filters.userId);
     if (filters?.userId) return this.outings.findByUserId(filters.userId);
     return this.outings.findMany();
   }

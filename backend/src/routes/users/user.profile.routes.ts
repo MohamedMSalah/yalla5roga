@@ -190,7 +190,6 @@ const router = Router();
 const controller = new UserController();
 
 // Static `/cuser` before `/:id`.
-router.get("/cuser", controller.getCuser);
 router.patch(
   "/cuser",
   validate({ body: updateUserBodySchema }),

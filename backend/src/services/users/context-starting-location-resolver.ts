@@ -1,5 +1,6 @@
 
-import type { Prisma, transportation_mode, user_location_privacy } from "@prisma/client";
+import type { Prisma, transportation_mode } from "@prisma/client";
+import type { LocationPrivacy } from "../../repositories/users/location-privacy.repository.js";
 import { StartingLocationOverrideRepository } from "../../repositories/users/starting-location-override.repository.js";
 import { privateRoutingConsentVersion, type StartingLocationContext, type StartingLocationOverride } from "../../types/users/starting-location-override.js";
 import { EffectiveTransportationResolver } from "./effective-transportation-resolver.js";
@@ -7,7 +8,7 @@ import { LocationPrivacyPolicy } from "./location-privacy-policy.js";
 
 type Owner = {
   userId: string;
-  privacy: user_location_privacy | null;
+  privacy: LocationPrivacy | null;
   excluded: boolean;
   accountMode: transportation_mode | null;
 };
@@ -24,12 +25,12 @@ export class ContextStartingLocationResolver {
 
   private referenced(personal: Personal | null, bookmark: Bookmark | null) {
     const catalog = bookmark?.places;
-    if (catalog && (!catalog.is_active || catalog.status !== "active")) return null;
+    if (catalog && !catalog.discoverable) return null;
     const point = this.privacy.startingPoint({ saved_location: personal, saved_place: bookmark });
     const reference = personal ?? catalog;
     if (!point || !reference) return null;
     const place = personal?.place ?? catalog;
-    const district = place?.is_active && place.status === "active" &&
+    const district = place?.discoverable &&
       point.latitude === place.latitude && point.longitude === place.longitude ? place.district : null;
     return {
       point, district, name: reference.name, name_ar: catalog?.name_ar ?? null,

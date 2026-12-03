@@ -14,6 +14,8 @@ import { bindChatEmitter } from "../src/realtime/chat-emitter.js";
 import { recordAccountDeletion } from "../src/datasources/users/account-deletion.datasource.js";
 import { accountDeletionKey, deletedAccountPlaceholder } from "../src/services/users/account-deletion-access.js";
 import { MediaService } from "../src/services/media/media.service.js";
+import { GroupDatasource } from "../src/datasources/groups/group.datasource.js";
+import { hashPassword } from "../src/services/auth/password.js";
 
 const { default: app } = await import("../src/app.js");
 
@@ -35,32 +37,45 @@ test("account deletion preserves shared history, transfers groups, and retries i
   const outings: string[] = [];
   try {
     await prisma.users.createMany({ data: [
-      { id: uid, name: "Fixture deleted", phone, password_hash: "fixture" },
+      { id: uid, name: "Fixture deleted", phone, password_hash: await hashPassword("synthetic-account-password") },
       { id: other, name: "Fixture retained", phone: otherPhone },
     ] });
+    const groupRepository = new GroupDatasource();
     const [shared, solo, empty] = await Promise.all(["Shared", "History", "Empty"].map(name =>
-      prisma.groups.create({ data: {
-        name, created_by: uid, group_members: { create: { user_id: uid, role: "owner" } },
-      } }),
-    )) as [{ id: string }, { id: string }, { id: string }];
+      groupRepository.create({ name, created_by: uid })));
     groups.push(shared.id, solo.id, empty.id);
     await prisma.group_members.create({ data: { group_id: shared.id, user_id: other } });
-    const sharedOuting = await prisma.outings.create({
-      data: { group_id: shared.id, created_by: uid, title: "Shared fixture", status: "confirmed" },
+    const createOuting = (groupId: string, title: string) => prisma.$transaction(async tx => {
+      const planned = await tx.outings.create({ data: {
+        group_id: groupId, created_by: uid, title, outing_type: "group", occasion: "none",
+        scheduled_at: new Date(Date.now() + 3600_000), status: "confirmed",
+        location_name: "Synthetic venue", location_latitude: 30.05, location_longitude: 31.23,
+      } });
+      await tx.outing_participants.createMany({ data: [
+        { outing_id: planned.id, user_id: uid, participation_source: "creator", status: "accepted" },
+        ...(groupId === shared.id ? [{ outing_id: planned.id, user_id: other, participation_source: "group_membership" as const, status: "accepted" as const }] : []),
+      ] });
+      return planned;
     });
-    const historyOuting = await prisma.outings.create({
-      data: { group_id: solo.id, created_by: uid, title: "History fixture", status: "past" },
-    });
+    const sharedOuting = await createOuting(shared.id, "Shared fixture");
+    const historyOuting = await createOuting(solo.id, "History fixture");
     outings.push(sharedOuting.id, historyOuting.id);
     const deletedMessage = await prisma.chat_messages.create({
       data: { outing_id: sharedOuting.id, sender_id: uid, text: "Remove my message", client_message_id: randomUUID() },
     });
     const retainedMessage = await prisma.chat_messages.create({
-      data: { outing_id: sharedOuting.id, sender_id: other, text: "Keep my message" },
+      data: { outing_id: sharedOuting.id, sender_id: other, text: "Keep my message", client_message_id: randomUUID() },
     });
+    const archivedMessage = await prisma.chat_messages.create({
+      data: { outing_id: historyOuting.id, sender_id: uid, text: "Remove archived message", client_message_id: randomUUID() },
+    });
+    await prisma.outings.update({ where: { id: historyOuting.id }, data: { status: "past" } });
+    await assert.rejects(prisma.chat_messages.update({
+      where: { id: archivedMessage.id }, data: { text: null, deleted_at: new Date() },
+    }));
     const sharedInbox = await prisma.notifications.create({ data: {
-      user_id: other, body: deletedMessage.text,
-      data: { messageId: deletedMessage.id, senderId: uid, senderName: "Fixture deleted", body: deletedMessage.text },
+      user_id: other, event_key: `chat_message:${deletedMessage.id}:${other}`, type: "chat", body: "Remove my message",
+      data: { messageId: deletedMessage.id, senderId: uid, senderName: "Fixture deleted", body: "Remove my message" },
     } });
     await prisma.outing_attendance.createMany({ data: [
       { outing_id: sharedOuting.id, user_id: uid, status: "going" },
@@ -68,27 +83,28 @@ test("account deletion preserves shared history, transfers groups, and retries i
     ] });
     const invitation = await prisma.group_invitations.create({
       data: {
-        group_id: shared.id, invited_by_user_id: other, invited_phone: phone, user_id: uid, status: "accepted",
+        group_id: shared.id, invited_by_user_id: other, invited_phone: phone, invitee_user_id: uid, status: "accepted",
         expires_at: new Date(Date.now() + 3600_000),
       },
     });
     const retainedInvite = await prisma.group_invitations.create({
       data: {
-        group_id: shared.id, invited_by_user_id: uid, invited_phone: otherPhone, user_id: other, status: "accepted",
+        group_id: shared.id, invited_by_user_id: uid, invited_phone: otherPhone, invitee_user_id: other, status: "accepted",
         expires_at: new Date(Date.now() + 3600_000),
       },
     });
     await prisma.notification_events.create({
-      data: { type: "group_invite", recipient_user_id: uid, invitation_id: invitation.id, payload: {} },
+      data: { event_key: `test:group_invite:${invitation.id}`, event_type: "group_invite", recipient_user_id: uid,
+        group_invitation_id: invitation.id, payload: {}, channel: "push", status: "pending", next_attempt_at: new Date() },
     });
     const objectKey = `profiles/fixture/${randomUUID()}.png`;
     const asset = await prisma.media_assets.create({
       data: {
         object_key: objectKey, bucket: "mock-bucket", mime_type: "image/png", file_size: 1,
-        purpose: "profile", owner_id: uid, status: "ready",
+        purpose: "profile", owner_user_id: uid, status: "ready", storage_type: "r2", visibility: "private",
       },
     });
-    await prisma.users.update({ where: { id: uid }, data: { image_url: `media://${asset.id}` } });
+    await prisma.users.update({ where: { id: uid }, data: { profile_media_id: asset.id } });
 
     await withApi(app, async (base, server) => {
       const io = attachRealtime(server);
@@ -106,6 +122,10 @@ test("account deletion preserves shared history, transfers groups, and retries i
         await disconnected;
         assert.equal((await http("/api/users/cuser", "owner", "GET")).status, 401);
         assert.equal((await http("/api/users/cuser", "other", "GET")).status, 200);
+        const retainedOuting = await http(`/api/outings/${sharedOuting.id}`, "other", "GET");
+        assert.equal(retainedOuting.status, 200);
+        const retainedBody = await retainedOuting.json();
+        assert.equal(retainedBody.data.created_by, deletedAccountPlaceholder);
       } finally {
         client.disconnect();
         await io.close();
@@ -114,19 +134,22 @@ test("account deletion preserves shared history, transfers groups, and retries i
     });
 
     const { accountKey } = await recordAccountDeletion(uid);
-    assert.equal(await prisma.users.findUnique({ where: { id: uid } }), null);
+    const identity = await prisma.users.findUniqueOrThrow({ where: { id: uid } });
+    assert.equal(identity.status, "deletion_pending");
+    assert.notEqual(identity.phone, phone);
+    assert.equal(identity.password_hash, null);
     await assert.rejects(prisma.users.create({ data: { id: uid, name: "Replay", phone } }));
-    assert.equal((await prisma.groups.findUniqueOrThrow({ where: { id: shared.id } })).created_by, other);
-    assert.equal((await prisma.group_members.findUniqueOrThrow({
-      where: { group_id_user_id: { group_id: shared.id, user_id: other } },
-    })).role, "owner");
-    assert.equal((await prisma.groups.findUniqueOrThrow({ where: { id: solo.id } })).created_by, deletedAccountPlaceholder);
+    assert.equal((await groupRepository.findMember(shared.id, other))?.role, "owner");
+    assert.equal((await prisma.groups.findUniqueOrThrow({ where: { id: solo.id } })).owner_id, uid);
     assert.equal(await prisma.groups.findUnique({ where: { id: empty.id } }), null);
     assert.equal((await prisma.outings.findUniqueOrThrow({ where: { id: sharedOuting.id } })).status, "cancelled");
     assert.equal((await prisma.outings.findUniqueOrThrow({ where: { id: historyOuting.id } })).status, "past");
     const redacted = await prisma.chat_messages.findUniqueOrThrow({ where: { id: deletedMessage.id } });
-    assert.equal(redacted.text, "");
-    assert.equal(redacted.sender_id, deletedAccountPlaceholder);
+    assert.equal(redacted.text, null);
+    assert.ok(redacted.deleted_at);
+    const erasedArchive = await prisma.chat_messages.findUniqueOrThrow({ where: { id: archivedMessage.id } });
+    assert.equal(erasedArchive.text, null);
+    assert.ok(erasedArchive.deleted_at);
     assert.equal((await prisma.chat_messages.findUniqueOrThrow({ where: { id: retainedMessage.id } })).text, "Keep my message");
     const redactedInbox = await prisma.notifications.findUniqueOrThrow({ where: { id: sharedInbox.id } });
     assert.equal(redactedInbox.body, "Message removed");
@@ -134,7 +157,7 @@ test("account deletion preserves shared history, transfers groups, and retries i
     assert.equal(await prisma.outing_attendance.count({ where: { outing_id: sharedOuting.id } }), 1);
     assert.equal(await prisma.group_invitations.findUnique({ where: { id: invitation.id } }), null);
     assert.equal((await prisma.group_invitations.findUniqueOrThrow({ where: { id: retainedInvite.id } })).invited_by_user_id,
-      deletedAccountPlaceholder);
+      uid);
     assert.equal(await prisma.notification_events.count({ where: { recipient_user_id: uid } }), 0);
     assert.equal(await prisma.media_assets.findUnique({ where: { id: asset.id } }), null);
     const queued = await prisma.account_deletion_media.findFirstOrThrow({ where: { account_key: accountKey } });

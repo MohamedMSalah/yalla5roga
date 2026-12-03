@@ -1,15 +1,17 @@
+import { randomUUID } from "node:crypto";
 import { prisma } from "../../config/database.js";
-import type {
-  CreateNotificationInput,
-  Notification,
-  UpdateNotificationInput,
+import {
+  notificationView,
+  type CreateNotificationInput,
+  type Notification,
+  type UpdateNotificationInput,
 } from "../../types/notifications/notification.types.js";
 import type {
   NotificationPage,
   NotificationPageResult,
 } from "../../repositories/notifications/i-notification.repository.js";
 import { ValidationError } from "../../utils/errors.js";
-import { notificationPreferences } from "../../services/notifications/notification-preferences.js";
+import { notificationPreferences, notificationPreferenceUpdate, type NotificationPreferences } from "../../services/notifications/notification-preferences.js";
 import { persistNotificationControl } from "../../services/notifications/persist-notification.js";
 
 export class NotificationDatasource {
@@ -17,40 +19,32 @@ export class NotificationDatasource {
     const user = await prisma.users.findUniqueOrThrow({
       where: { id: uid },
       select: {
-        notification_preferences: true,
-        _count: { select: { notifications: { where: { is_read: false } } } },
+        user_notification_preferences_via_user_id: true,
+        _count: { select: { notifications_via_user_id: { where: { read_at: null } } } },
       },
     });
     return {
-      unreadCount: user._count.notifications,
-      preferences: notificationPreferences(user.notification_preferences),
+      unreadCount: user._count.notifications_via_user_id,
+      preferences: notificationPreferences(user.user_notification_preferences_via_user_id),
     };
   }
 
-  updatePreferences(uid: string, patch: Record<string, boolean>) {
-    return prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM users WHERE id = ${uid} FOR UPDATE`;
-      const user = await tx.users.findUniqueOrThrow({ where: { id: uid } });
-      const preferences = {
-        ...notificationPreferences(user.notification_preferences),
-        ...patch,
-      };
-      await tx.users.update({
-        where: { id: uid },
-        data: { notification_preferences: preferences },
-      });
-      return preferences;
+  async updatePreferences(uid: string, patch: Partial<NotificationPreferences>) {
+    const updated = await prisma.user_notification_preferences.update({
+      where: { user_id: uid }, data: notificationPreferenceUpdate(patch),
     });
+    return notificationPreferences(updated);
   }
-  findById(id: string): Promise<Notification | null> {
-    return prisma.notifications.findUnique({ where: { id } });
+  async findById(id: string): Promise<Notification | null> {
+    const row = await prisma.notifications.findUnique({ where: { id } });
+    return row && notificationView(row);
   }
 
-  findByUserId(userId: string): Promise<Notification[]> {
-    return prisma.notifications.findMany({
+  async findByUserId(userId: string): Promise<Notification[]> {
+    return (await prisma.notifications.findMany({
       where: { user_id: userId },
       orderBy: { created_at: "desc" },
-    });
+    })).map(notificationView);
   }
 
   /**
@@ -91,26 +85,35 @@ export class NotificationDatasource {
     const hasMore = rows.length > page.limit;
     const items = hasMore ? rows.slice(0, page.limit) : rows;
     return {
-      items,
+      items: items.map(notificationView),
       nextCursor: hasMore && items.length ? Buffer.from(items[items.length - 1]!.id).toString("base64url") : null,
     };
   }
 
-  create(data: CreateNotificationInput): Promise<Notification> {
-    return prisma.notifications.create({ data });
+  async create({ image_url, event_key, type = "system", ...input }: CreateNotificationInput): Promise<Notification> {
+    return notificationView(await prisma.notifications.create({
+      data: { ...input, type, event_key: event_key ?? `inbox:${randomUUID()}`, data: image_url ? { image_url } : undefined },
+    }));
   }
 
   update(id: string, data: UpdateNotificationInput): Promise<Notification> {
     return prisma.$transaction(async (tx) => {
-      const row = await tx.notifications.update({ where: { id }, data });
-      if (data.is_read)
+      const { is_read, ...patch } = data;
+      const [prior] = await tx.$queryRaw<Array<{ read_at: Date | null }>>`
+        SELECT read_at FROM notifications WHERE id = ${id}::uuid FOR UPDATE
+      `;
+      const row = await tx.notifications.update({
+        where: { id },
+        data: { ...patch, read_at: is_read === undefined ? undefined : is_read ? prior?.read_at ?? new Date() : null },
+      });
+      if (is_read && !prior?.read_at)
         await persistNotificationControl(tx, {
           recipients: [row.user_id],
           type: "conversation_read",
           eventKey: `notification_read:${id}`,
           data: { notificationId: id },
         });
-      return row;
+      return notificationView(row);
     });
   }
 
@@ -118,8 +121,8 @@ export class NotificationDatasource {
     return prisma.$transaction(async (tx) => {
       const now = new Date();
       const result = await tx.notifications.updateMany({
-      where: { user_id: userId, is_read: false, created_at: { lte: now } },
-      data: { is_read: true },
+        where: { user_id: userId, read_at: null, created_at: { lte: now } },
+        data: { read_at: now },
       });
       if (result.count)
         await persistNotificationControl(tx, {
@@ -132,7 +135,7 @@ export class NotificationDatasource {
     });
   }
 
-  delete(id: string): Promise<Notification> {
-    return prisma.notifications.delete({ where: { id } });
+  async delete(id: string): Promise<Notification> {
+    return notificationView(await prisma.notifications.delete({ where: { id } }));
   }
 }

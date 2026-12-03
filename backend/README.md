@@ -1,3 +1,5 @@
 # yalla-5roga-backend
 
-Install with `pnpm install --frozen-lockfile` on Node.js 24. Use `pnpm dev:device` for shared-service local development (automatic mutation/cleanup jobs disabled), `pnpm build` for the compiled API and `pnpm start:production` for hosted startup. Both runtime commands load the selected root profile. Operations and tests follow the [environment reference](../docs/development/ENVIRONMENT_CONFIGURATION.md) and [deployment runbook](../docs/development/PRODUCTION_DEPLOYMENT.md).
+The backend uses Database V2. The startup check requires the V2 baseline and its forward migrations. [Database architecture](../docs/DATABASE_ARCHITECTURE.md) · [Application cutover](../docs/database-v2/application-impact-report.md)
+
+Install with `pnpm install --frozen-lockfile` on Node.js 24. Run `pnpm build` to generate Prisma Client and compile the backend. For authenticated integration checks, apply the migrations and reference seed to disposable PostgreSQL/PostGIS, point `YALLA_TEST_DATABASE_URL` at a loopback database named `yalla_test*`, then run `pnpm test`. The fixture bootstrap clears hosted-provider configuration. [Environment reference](../docs/development/ENVIRONMENT_CONFIGURATION.md) · [Deployment runbook](../docs/development/PRODUCTION_DEPLOYMENT.md)

@@ -3,21 +3,40 @@ import { meetupOptimizationPolicyVersion } from "../../types/meetups/meetup-resu
 import type { MeetupReadinessSummary } from "../../types/meetups/meetup-session.js";
 
 export class MeetupCalculationRepository {
+  async isAvailable(tx: Prisma.TransactionClient, id: string) {
+    const [result] = await tx.$queryRaw<Array<{ available: boolean }>>`
+      SELECT EXISTS(SELECT FROM current_meetup_calculations WHERE id=${id}::uuid) OR EXISTS(
+        SELECT FROM meetup_calculations c JOIN meetup_sessions s ON s.id=c.meetup_session_id
+        WHERE c.id=${id}::uuid AND c.status='routing_unavailable' AND c.candidate_count>0 AND c.completed_at IS NOT NULL
+          AND s.status='active' AND s.input_version=c.input_version
+          AND least(s.expires_at,c.expires_at)>statement_timestamp()
+          AND NOT EXISTS (
+            SELECT FROM meetup_calculation_participants p
+            WHERE p.calculation_id=c.id AND p.routing_status='included' AND NOT v2_routing_allowed(p.participant_id)
+          )
+      ) AS available
+    `;
+    return result?.available === true;
+  }
+
   latest(tx: Prisma.TransactionClient, meetupSessionId: string) {
     return tx.meetup_calculations.findFirst({
-      where: { meetup_session_id: meetupSessionId, discovery_batch: null },
+      where: { meetup_session_id: meetupSessionId, meetup_discovery_batches_via_calculation_id: { none: {} } },
       orderBy: [{ input_version: "desc" }, { attempt: "desc" }],
     });
   }
 
   get(tx: Prisma.TransactionClient, meetupSessionId: string, id: string) {
     return tx.meetup_calculations.findFirst({ where: { id, meetup_session_id: meetupSessionId },
-      include: { discovery_batch: { include: { search: true } } } });
+      include: { meetup_discovery_batches_via_calculation_id: {
+        include: { meetup_discovery_searches_ref: true }, take: 1,
+      } } });
   }
 
   getAttempt(tx: Prisma.TransactionClient, sessionId: string, inputVersion: number, attempt: number) {
     return tx.meetup_calculations.findFirst({
-      where: { meetup_session_id: sessionId, input_version: inputVersion, attempt: { gte: attempt }, discovery_batch: null },
+      where: { meetup_session_id: sessionId, input_version: inputVersion, attempt: { gte: attempt },
+        meetup_discovery_batches_via_calculation_id: { none: {} } },
       orderBy: { attempt: "asc" },
     });
   }
@@ -34,10 +53,10 @@ export class MeetupCalculationRepository {
     attempt: number, readiness: Omit<MeetupReadinessSummary, "participants">, expiresAt: Date, id?: string) {
     return tx.meetup_calculations.create({ data: {
       meetup_session_id: sessionId, input_version: inputVersion, input_fingerprint: fingerprint, attempt,
-      calculation_status: "CALCULATING",
+      status: "calculating", started_at: new Date(),
       optimization_policy_version: meetupOptimizationPolicyVersion,
       intended_participant_count: readiness.intended, included_participant_count: readiness.usable,
-      unavailable_participant_count: readiness.requiring_setup, is_partial: readiness.status === "PARTIAL",
+      unavailable_participant_count: readiness.requiring_setup,
       expires_at: expiresAt, id,
     } });
   }

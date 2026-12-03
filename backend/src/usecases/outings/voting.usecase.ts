@@ -15,8 +15,10 @@ import {
   emitResolutionNotifications,
   hasOutingEnded,
   tryCloseIfAllVoted,
+  tiedOptions,
   type VoteResolutionResult,
 } from "../../services/outings/vote-resolution.js";
+import { activeVotingRound, createOption, isPendingTie, lockOuting, optionRelations, optionView, outingRelations, outingView, readOuting, roundView } from "../../services/outings/outing-v2.js";
 import type {
   CreateVoteOptionInput,
   Outing,
@@ -26,12 +28,15 @@ import type {
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError,
 } from "../../utils/errors.js";
 
-async function assertDeadlineOpen(outing: Outing): Promise<void> {
+function assertDeadlineOpen(outing: Outing): void {
   if (!outing.vote_ends_at) {
     throw new ValidationError("Outing is missing a mandatory voting deadline");
   }
   if (outing.vote_ends_at.getTime() <= Date.now()) {
     throw new ConflictError("Voting deadline has passed");
+  }
+  if (!outing.scheduled_at || outing.vote_ends_at >= outing.scheduled_at) {
+    throw new ValidationError("Voting requires a schedule after the deadline");
   }
 }
 
@@ -41,24 +46,23 @@ async function changeCandidates<T>(
   write: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
   return prisma.$transaction(async (tx) => {
-    const [outing] = await tx.$queryRaw<
-      Outing[]
-    >`SELECT * FROM outings WHERE id = ${outingId}::uuid FOR UPDATE`;
+    const outing = await lockOuting(tx, outingId);
     if (!outing) throw new NotFoundError("Outing");
     assertIsOutingCreator(outing, uid);
     assertCanAddVoteOption(outing);
-    await assertDeadlineOpen(outing);
+    assertDeadlineOpen(outing);
     await tx.outing_votes.deleteMany({ where: { outing_id: outingId, round_number: outing.current_voting_round } });
     const result = await write(tx);
-    const updated = await tx.outings.update({
+    const updated = outingView(await tx.outings.update({
       where: { id: outingId },
+      include: outingRelations,
       data: {
         status: outing.status === "draft" ? "voting" : outing.status,
         updated_at: new Date(
           Math.max(Date.now(), outing.updated_at.getTime() + 1),
         ),
       },
-    });
+    }));
     await persistOutingTransition(tx, outing, updated);
     await notifyOutingParticipants(
       {
@@ -102,11 +106,15 @@ export class CreateVoteOptionUseCase {
     if (!outing) throw new NotFoundError("Outing");
     assertIsOutingCreator(outing, callerUid);
     assertCanAddVoteOption(outing);
-    await assertDeadlineOpen(outing);
+    assertDeadlineOpen(outing);
 
     return changeCandidates(outing.id, callerUid, async (tx) => {
       await assertSelectablePlaces(tx, [input.place_id]);
-      return tx.outing_vote_options.create({ data: input });
+      const option = await createOption(tx, input);
+      await tx.outing_voting_round_options.create({ data: {
+        outing_id: outing.id, round_number: outing.current_voting_round, option_id: option.id,
+      } });
+      return option;
     });
   }
 }
@@ -128,10 +136,10 @@ export class DeleteVoteOptionUseCase {
     if (!outing) throw new NotFoundError("Outing");
     assertIsOutingCreator(outing, callerUid);
     assertCanAddVoteOption(outing);
-    await assertDeadlineOpen(outing);
+    assertDeadlineOpen(outing);
 
-    return changeCandidates(outing.id, callerUid, (tx) =>
-      tx.outing_vote_options.delete({ where: { id: optionId } }),
+    return changeCandidates(outing.id, callerUid, async tx =>
+      optionView(await tx.outing_vote_options.delete({ where: { id: optionId, outing_id: outing.id }, include: optionRelations })),
     );
   }
 }
@@ -146,14 +154,14 @@ export class ReplaceVoteOptionsUseCase {
     callerUid: string,
     options: Array<Omit<CreateVoteOptionInput, "outing_id">>,
   ): Promise<OutingVoteOption[]> {
-    if (!options.length) {
-      throw new ValidationError("At least one vote option is required");
+    if (!options.length || options.length > 5) {
+      throw new ValidationError("Choose between one and five vote options");
     }
     const outing = await this.outings.findById(outingId);
     if (!outing) throw new NotFoundError("Outing");
     assertIsOutingCreator(outing, callerUid);
     assertCanAddVoteOption(outing);
-    await assertDeadlineOpen(outing);
+    assertDeadlineOpen(outing);
 
     return changeCandidates(outingId, callerUid, async (tx) => {
       await assertSelectablePlaces(
@@ -167,15 +175,11 @@ export class ReplaceVoteOptionsUseCase {
       for (let i = 0; i < options.length; i ++) {
         const option = options[i]!;
         if (!option.label) throw new ValidationError("label is required");
-        rows.push(
-          await tx.outing_vote_options.create({
-            data: {
-              ...option,
-              outing_id: outingId,
-              sort_order: option.sort_order ?? i,
-            },
-          }),
-        );
+        const row = await createOption(tx, { ...option, outing_id: outingId, sort_order: option.sort_order ?? i });
+        await tx.outing_voting_round_options.create({ data: {
+          outing_id: outingId, round_number: outing.current_voting_round, option_id: row.id,
+        } });
+        rows.push(row);
       }
       return rows;
     });
@@ -239,11 +243,9 @@ export class ReplaceBallotUseCase {
       throw new ValidationError("Select up to five distinct options");
     }
     const result = await prisma.$transaction(async (tx) => {
-      const [outing] = await tx.$queryRaw<Outing[]>`SELECT * FROM outings WHERE id = ${outingId}::uuid FOR UPDATE`;
+      const outing = await lockOuting(tx, outingId);
       if (!outing) throw new NotFoundError("Outing");
-      if ((expectedRound ?? 1) !== outing.current_voting_round) throw new ConflictError("Voting round changed");
-      assertVotingOpen(outing);
-      await assertDeadlineOpen(outing);
+      await activeVotingRound(tx, outing, expectedRound);
       const eligible = await listEligibleVoterIds(outing, tx);
       if (!eligible.includes(userId)) throw new ForbiddenError("Only outing members can vote");
       const optionCount = await tx.outing_voting_round_options.count({
@@ -296,20 +298,34 @@ export class TieBreakUseCase {
 export class GetVotingStateUseCase {
   async execute(outingId: string, uid: string) {
     return prisma.$transaction(async tx => {
-      const [outing] = await tx.$queryRaw<Outing[]>`SELECT * FROM outings WHERE id = ${outingId}::uuid FOR SHARE`;
+      await tx.$queryRaw`SELECT id FROM outings WHERE id = ${outingId}::uuid FOR SHARE`;
+      const outing = await readOuting(outingId,tx);
       if (!outing || !(await hasOutingAccess(outing, uid, tx))) throw new NotFoundError("Outing");
-      const current_round = await tx.outing_voting_rounds.findUniqueOrThrow({ where: { outing_id_round_number: { outing_id: outingId, round_number: outing.current_voting_round } }, include: { options: { include: { option: true } } } });
+      const round = await tx.outing_voting_rounds.findUnique({
+        where: { outing_id_round_number: { outing_id: outingId, round_number: outing.current_voting_round } },
+        include: { outing_voting_round_options_via_outing_id_round_number: {
+          include: { outing_vote_options_ref: { include: optionRelations } },
+        } },
+      });
       const eligible = await listEligibleVoterIds(outing, tx);
-      const votes = await tx.outing_votes.findMany({ where: { outing_id: outingId, round_number: outing.current_voting_round, user_id: { in: eligible } } });
-      const tiedOptionIds = outing.status === "voting" && current_round.status === "tie_pending"
-        ? current_round.options.filter(option => option.is_tied).map(option => option.option_id)
+      const votes = round ? await tx.outing_votes.findMany({
+        where: { outing_id: outingId, round_number: round.round_number, ...(round.status === "active" && { user_id: { in: eligible } }) },
+      }) : [];
+      const counts = new Map<string, number>();
+      for (const vote of votes) counts.set(vote.option_id, (counts.get(vote.option_id) ?? 0) + 1);
+      const tiedOptionIds = round && isPendingTie(outing,round)
+        ? await tiedOptions(tx, outingId, round.round_number)
         : [];
       const isTied = tiedOptionIds.length >= 2;
-      const isConfirmed = outing.status === "confirmed" || current_round.status === "confirmed" || Boolean(outing.winning_option_id);
+      const isConfirmed = outing.status === "confirmed" || Boolean(outing.resolved_at);
       const voting_state = outing.status === "cancelled" ? "cancelled" : isConfirmed ? "confirmed" : isTied ? "tie_pending" : outing.current_voting_round > 1 ? "revote_active" : "active";
+      const options = round?.outing_voting_round_options_via_outing_id_round_number.map(({ outing_vote_options_ref: option }) => ({
+        ...optionView(option), persisted_vote_count: counts.get(option.id) ?? 0,
+      })).sort((a,b) => a.sort_order-b.sort_order || a.id.localeCompare(b.id)) ?? [];
+      const current_round = round ? roundView(round,outing) : null;
       return { outing, current_round, voting_state, resolution_method: outing.resolution_method,
         can_resolve_tie: isTied && outing.created_by === uid && !hasOutingEnded(outing),
-        options: current_round.options.sort((a,b) => a.option.sort_order-b.option.sort_order).map(o => ({ ...o.option, persisted_vote_count: o.vote_count })), votes,
+        options, votes,
         tiedOptionIds: isTied ? tiedOptionIds : [],
         eligible_voter_count: eligible.length, isTied, isClosed: Boolean(outing.vote_closed_at) || outing.status !== "voting" };
     });

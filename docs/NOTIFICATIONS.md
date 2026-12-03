@@ -1,5 +1,7 @@
 # Yalla 5roga — Notifications
 
+> **V2 implementation.** PostgreSQL stores the inbox, normalized preferences, token registrations, leased outbox and delivery logs. Authenticated HTTP checks and synthetic delivery tests run against isolated PostgreSQL. Device delivery and hosted-provider sign-off remain separate deployment checks. [Application cutover](database-v2/application-impact-report.md).
+
 Account deletion removes the departing recipient's inbox, push registrations and matching outbox events. It deactivates notifications for removed invitations and redacts copied chat previews in other recipients' inboxes while preserving their history. Delivery already accepted by a provider follows that provider's retention.
 
 FCM registration upserts on the globally unique token. The same device token can move between accounts in one write. The user lookup index supports push delivery. Inbox history and delivery attempts persist separately in Neon.
@@ -43,7 +45,7 @@ flowchart LR
 | Unregister | `DELETE /api/users/cuser/fcm-token` |
 | Persist | `user_fcm_tokens` unique per user+token and per token |
 
-Invalid tokens should be deleted on FCM errors (Push channel behavior).
+Definitive unregistered-token errors invalidate the still-owned token row. The retention task purges invalidated rows. A later registration can reactivate the token and update its renderer version.
 
 ## Delivery mechanism
 
@@ -52,7 +54,7 @@ Invalid tokens should be deleted on FCM errors (Push channel behavior).
 3. Enqueues `notification_events` (status `pending`, channel `push` or `whatsapp`).
 
 The worker also consumes the internal `realtime` channel for Smart Meetup. Those rows carry only a session ID and version metadata. They are delivered on the authenticated socket and do not create inbox entries, push messages, WhatsApp messages or delivery-log rows.
-4. Worker claims due rows → channel send → `sent` / retry / `dead`.
+4. The worker claims due rows with a lease. Completion and retries require the same lease token. Expired rows become `cancelled` and exhausted rows become `dead`.
 5. Delivery attempts logged in `notification_delivery_logs`.
 
 In-process interval worker (`startNotificationWorker`) — not a separate Redis queue.
@@ -63,8 +65,8 @@ From Prisma `notification_event_type`:
 
 | Event | Typical trigger | Status |
 |-------|-----------------|--------|
-| `group_invite` | Group invitation (non-user phone) | Automatic outbox after confirmed recipient opt-in with Meta configured. Pending membership is persisted separately. |
-| `outing_invite` | Registered guest invite or special-event phone invitation | Push for registered guests. WhatsApp outbox or click-to-chat for opted-in special-event phone guests. |
+| `group_invite` | Pending group invitation | Eligible verified accounts receive in-app notifications and push. A phone-only invitation persists for account linking after phone verification. |
+| `outing_invite` | Registered guest or special-event phone invitation | Push for registered guests. The API can return click-to-chat links for opted-in phone guests. |
 | `outing_updated` | Candidate changes / outing updates | Implemented (vote reset messages) |
 | `attendance_changed` | Member attendance upsert | Implemented (owner notified) |
 | `chat_message` | Send chat | Implemented fan-out path |
@@ -79,7 +81,7 @@ Exact recipient sets are coded in `outing-notifier.ts` / resolution helpers — 
 
 ## In-app notification types
 
-`notification_type`: `outing | group | chat | vote | invitation | system`.
+The inbox returns the existing display categories and event aliases, including `outing`, `group`, `chat`, `vote`, `invitation` and `system`. The API derives `is_read` from `notifications.read_at`.
 
 ## Push and inbox destinations
 
@@ -97,7 +99,7 @@ FCM sends data-only Android messages to notificationVersion=2 registrations, whi
 | `attendance_vote`, `attendance_changed` | Attendance section in Outing Details |
 | General notification without a related resource | Notifications inbox |
 
-Group creation, accepted membership, joins/departures, outing creation/transitions, voting transitions and scheduled reminders now have durable push producers. Individual votes intentionally do not notify. Group updates retain navigation support. Registered verified group invitees receive pending-invitation pushes; the existing nonregistered-user WhatsApp service is unchanged. Already delivered legacy pushes can open a related resource from their IDs but may lack the inbox or exact message ID.
+Group creation, accepted membership, joins and departures, outing transitions, voting transitions and scheduled reminders have durable push producers. Individual votes do not notify. Group updates retain navigation support. Registered verified group invitees receive pending-invitation pushes. Older delivered pushes may lack the inbox or exact message ID.
 
 ## Flutter handling
 
@@ -118,7 +120,7 @@ The client holds taps until the authenticated shell is mounted. It checks the in
 
 ## WhatsApp configuration
 
-Group Create/Add people require one unchecked-by-default checkbox confirming recipient consent to a WhatsApp invitation if they are not already app users. Recipient edits clear confirmation, and Create Group forwards the explicit consent instead of assuming consent for unknown phones. `InviteToGroupUseCase` skips WhatsApp for existing verified app accounts; pending in-app invitations and explicit acceptance remain unchanged. The API still allows consent-free pending invitation creation for other callers, but it never queues WhatsApp without opt-in.
+Organizers can attest consent on the invitation request. An organizer's attestation alone cannot authorize automatic V2 delivery. Automatic WhatsApp delivery requires an active registered recipient, a matching verified phone, and that recipient's stored channel consent. Group invitations persist independently of delivery. Special-event invitations can return click-to-chat links for opted-in phones.
 
 Set `WHATSAPP_PROVIDER=meta`, `WHATSAPP_ACCESS_TOKEN`, and `WHATSAPP_PHONE_NUMBER_ID` for automatic delivery. Configure approved templates with `WHATSAPP_INVITE_TEMPLATE` and `WHATSAPP_SPECIAL_EVENT_TEMPLATE` and set `WHATSAPP_INVITE_TEMPLATE_LANG` to the approved language. The special-event template must have five body parameters in order: event title, Cairo date/time, venue, Google Calendar URL, and optional try-the-app URL. The fixed template copy must say guests can attend without the app. Set `APP_DOWNLOAD_URL` to the public try-the-app page. Meta requires recipient opt-in before outbound messages. The app records the organizer’s confirmation before queueing. [WhatsApp Business Messaging Policy](https://business.whatsapp.com/policy)
 
@@ -132,7 +134,11 @@ Without a configured Meta sender, group associations remain pending and the grou
 
 ## Preferences
 
-No verified per-event user preference matrix in Neon as of last verification. Do not document preference UI as implemented without code proof.
+`GET/PATCH /api/notifications/preferences` reads and updates independent push, chat, mention, group, outing, voting, reminder and lock-screen controls in `user_notification_preferences`. Device registration maps the wire field `notificationVersion` to `user_fcm_tokens.renderer_version`. Workers recheck current authorization and preferences before delivery.
+
+## Personalized departure reminders
+
+The signed-in participant opts in through `/api/users/me/departure-reminder-preferences` and requests scheduling through `/api/outings/{outingId}/my-departure-reminder`. A confirmed, future outing, a Going RSVP, push permissions and context-specific routing consent are required. The backend calculates a private estimate, applies the preparation buffer, and stores a reminder bound to the current outing and location inputs. The due worker rechecks eligibility and input versions before it writes an inbox item and push. Changed inputs make the prior reminder stale. The API returns the location label, mode, journey duration and send time to the requester.
 
 ## Planned vs implemented
 
@@ -178,7 +184,7 @@ The Android push implementation below supersedes the original Phase 5 foreground
 
 ## Android system notification delivery — 2026-11-14
 
-- PostgreSQL remains the sole notification/history/read-state authority. `notifications.data` stores structured routing/display metadata. `users.notification_preferences` stores push/category/mention/privacy preferences. `user_fcm_tokens.notification_version` defaults to 1; updated clients register notificationVersion=2 so older installations retain ordinary visible delivery during rollout. Firebase stores no application notification records.
+- PostgreSQL is the notification, history and read-state authority. `notifications.data` stores routing and display metadata. V2 stores delivery preferences in `user_notification_preferences` and the device capability in `user_fcm_tokens.renderer_version`, which defaults to 1. Updated clients send `notificationVersion=2`.
 - `persistNotifications(tx, ...)` writes deterministic inbox/outbox IDs and unique event keys inside the business transaction. Chat insert, invitation link/decision, group create/removal, outing create/update/confirmation/cancellation, candidate reset, RSVP changes and verified arrivals enqueue atomically. FCM failures happen later and cannot roll back these writes.
 - Existing Socket.IO inbox invalidations refresh the existing Provider. Only FCM renders OS alerts; socket/API delivery never independently posts a new system notification. Stable account-scoped notification IDs and bounded persisted event deduplication suppress FCM retries. API reconciliation updates or removes active OS notifications without recreating dismissed ones.
 - `PushChannel` validates current access, current message text, invitation state, preferences and reminder relevance. Action-capable Android v2 registrations have no top-level FCM notification, allowing the background Dart handler to render actions. Version 1 registrations retain ordinary OS-visible pushes (redacted when lock-screen previews are disabled) until the client refreshes its capability. iOS retains APNs alert/category. Transport priority wakes Android for visible rendering; ordinary channels remain default importance and only opted-in direct mentions use high importance.

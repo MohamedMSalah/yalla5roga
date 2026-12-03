@@ -2,6 +2,7 @@ import { scheduleJob } from "../monitoring/jobs.js";
 import { getNotificationConfig } from "../config/notifications.js";
 import { NotificationDispatcher } from "../services/notifications/dispatch-notification.js";
 import { enqueueDueNotificationReminders } from "./notification-reminders.job.js";
+import { prisma } from "../config/database.js";
 
 /**
  * Background consumer for the notification outbox. Mirrors the architecture
@@ -17,5 +18,11 @@ export function startNotificationWorker(
       (error: unknown) => ({ ok: false, error } as const));
     await dispatcher.processBatch();
     if (!reminder.ok) throw reminder.error;
+  });
+}
+
+export function startNotificationRetentionJob() {
+  return scheduleJob("notification_retention", 60 * 60_000, async () => {
+    await prisma.$queryRaw`SELECT v2_purge_invalid_fcm_tokens()`;
   });
 }

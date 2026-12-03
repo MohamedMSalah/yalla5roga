@@ -1,5 +1,7 @@
 # Yalla 5roga — Backend Architecture
 
+> **V2 status.** The backend maps existing API DTOs to V2 normalized storage. Startup checks the applied migration chain before listening. Local contract and integration verification use disposable PostgreSQL/PostGIS and synthetic provider boundaries. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
+
 The single process loads account deletion digests before listening and runs the restart-safe deletion worker alongside existing jobs. Express requires explicit production resource targets. Socket.IO independently rechecks Firebase revocation during established connections. [Deployment and readiness](development/PRODUCTION_DEPLOYMENT.md)
 
 | Metadata | Value |
@@ -45,7 +47,7 @@ backend/tests/           # lifecycle, authz, concurrency, etc.
 `server.ts`:
 
 1. Explicit root profile selection before loading Express
-2. `prisma.$connect()`
+2. Connect Prisma and verify the V2 baseline and required forward migrations.
 3. `http.createServer(app)` + `attachRealtime(httpServer)` (Socket.IO on `/socket.io`)
 4. `httpServer.listen(PORT, HOST)` (default `0.0.0.0:3000`)
 5. `startOutingCompletionJob()`, `startVotingDeadlineJob()`, `startNotificationWorker()`
@@ -130,8 +132,8 @@ Public: `POST /api/auth/login`, `POST /api/auth/signup`, health, some place GETs
 Resource checks in services/use cases, not global roles:
 
 - `assertIsOutingCreator` — Owner-only (`outings.created_by`)
-- `assertEligibleVoter` / `listEligibleVoterIds` — Owner + accepted `outing_guests` + group members of `outing.group_id`
-- Group owner/member via `group_members.role`
+- `assertEligibleVoter` and `listEligibleVoterIds` use the accepted V2 participant roster. Group admissions enroll eligible users in ongoing outings.
+- V2 group owner via `groups.owner_id` and active membership via `group_members`. The HTTP role is a projection.
 - Owner attendance forced to `going`
 
 ## 9. Validation
@@ -142,6 +144,7 @@ Zod schemas in `validators/**` applied by `validate` middleware (`body` / `param
 
 - Single Prisma client from `config/database.js`.
 - Critical mutations use `prisma.$transaction` (candidate replace, vote resolution with row locks, create outing + attendance).
+- V2 group creation relies on the deferred owner-membership constraint. Group owner mutations recheck the owner under a row lock. Catalog reads use the discoverability view and fetch related details for the selected page.
 - Vote resolution: `services/outings/vote-resolution.ts`.
 
 ## 11. Error handling
@@ -230,7 +233,7 @@ Attendance uses a PostgreSQL conflict update on the existing outing/user key. A 
 
 The auth router exposes start/verify/reset and can be constructed with a controller for HTTP integration fixtures. `AuthController` delegates to `PasswordRecoveryUseCase`; `PasswordRecoveryRepository` persists opaque-secret digests and shared rate limits through Prisma. `FirebasePhoneIdentity.verifyRecoveryProof` extends the existing phone-proof validation with the sign-in time without changing `verifyProof`'s existing signup/sync return contract. Grant consumption plus compare-and-update of the existing password run in one transaction. No Firebase user creation, credential transfer, session issuance or Neon profile provisioning occurs in the recovery use case.
 
-Recovery limits are PostgreSQL upserts and apply across workers/restarts. Additive migration `20261111180000_password_recovery` must be deployed before these APIs. Only expired security state is opportunistically cleaned, with replay markers retained past proof acceptance. Verification uses the real router/use cases/repository/bcrypt and a disposable schema via HTTP/OpenAPI; the Firebase SDK boundary is controlled. See [report](audit/PASSWORD_RECOVERY_REPORT.md).
+Recovery limits are PostgreSQL upserts and apply across workers/restarts. V2 provides recovery digests and rate-limit tables. Port the recovery repository and verify expiry, replay protection and atomic writes before release. Only expired security state is opportunistically cleaned, with replay markers retained past proof acceptance. Verification uses the real router/use cases/repository/bcrypt and a disposable schema via HTTP/OpenAPI; the Firebase SDK boundary is controlled. See [report](audit/PASSWORD_RECOVERY_REPORT.md).
 
 ## Confirmed API fixes — 2026-11-13
 
@@ -304,8 +307,7 @@ Chat/group gateways keep only pending join intent per socket/resource. Leave inv
 
 ## Multi-branch places — 2026-11-15
 
-Places remain physical branches with stable UUIDs and existing outing/vote, taxonomy, hours, image and price relations. Nullable place_brands association and bilingual aliases identify shared brands. Explicit brand evidence and conservative address/distance matching prevent name-only physical merges; ambiguous matches are logged. Independent places remain supported. Existing source/type/source_id fields provide namespaced external identity, with an additional SQL uniqueness index.
-
+V2 catalog rules and provenance are maintained in the [database architecture](DATABASE_ARCHITECTURE.md). Preserve place identity and provider attribution within V2. Historical place IDs need cache invalidation when the catalog generation changes.
 GET /api/places accepts brand_id; GET /api/place-brands/:id and /:id/branches expose metadata and paginated physical branches. Nearby and detail DTOs carry brand/branch metadata. Flutter reuses catalog Provider/repository/cache queries for explicit branch selection; map pins and outing payloads retain physical IDs and coordinates. No category/vibe defaults are inherited. Existing manual import operation is retained; no weekly scheduler is restored.
 
 Verification: ten requested scenarios passed through served Swagger/HTTP against local PostgreSQL/WASM, migration applied twice, 15 catalog logic tests passed, TypeScript and Prisma validation passed. Targeted Dart analysis has no errors/warnings and three existing style infos. Flutter runtime, themes/locales/sizes/input states and device/realtime behavior were not exercised. See audit/PLACE_BRANCHES_OPENAPI_RESULTS.json and audit/PLACE_BRANCHES_MIGRATION_DEPLOYMENT.json for deployment status.
@@ -350,7 +352,7 @@ The incremental discovery use cases reserve a batch under the meetup row lock an
 
 `RoadNetworkExpansionService` answers an optional, requester-only visualization request outside the result worker. It checks the current input version and authorized coarse origin set before returning geometry. The isolated Valhalla worker takes a one-minute single-source isochrone expansion for each supported road mode. The backend reconstructs a connected prefix from graph predecessors and settled costs, preserves road endpoints while simplifying, and deduplicates reversed shapes and shared segments. Response bounds, one active visualization, cancellation, a time budget and an account/session/version-scoped memory cache limit the work. The catalog and matrix use their own existing paths and budgets.
 
-The discovery use case calls `TravelMatrixService` outside database transactions after selecting the next batch. Publication verifies the current authorization, session version, prior batch and selected coordinates, then commits the calculation, recommendations, private estimates and exclusion ledger together. The calculation trigger enqueues the existing completion hint. Exact batch reads recheck current inputs, catalog and expiry, and serialize caller-only journey measurements. The personal travel endpoint can refresh those measurements independently. The session expiry job clears expired estimate snapshots.
+The discovery use case calls `TravelMatrixService` outside database transactions after selecting the next batch. Publication verifies authorization, session version, reservation ownership and selected coordinates, then commits the calculation, recommendations, caller-only estimates and exclusion ledger together. A matrix outage leaves measurements unavailable and the catalog batch still commits. Exact batch reads recheck the eligible venues and current search, with estimate freshness evaluated separately. The personal route and travel endpoints use the caller's current authorized origin and input version. The session expiry job closes expired searches, cancels their pending batches and clears expired estimate snapshots while retaining the discovery ledger.
 
 The standalone use cases check creator ownership before reading or mutating guest rows. Mutations reserve the next input version on the session before touching participants. This serializes competing guest edits and keeps the count limit and returned snapshot consistent. Both session types resolve through the shared workflow and coordinator.
 

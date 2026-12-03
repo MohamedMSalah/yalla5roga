@@ -1,3 +1,5 @@
+import "./retired-outing-harness.js";
+
 /** Private logical backup + rollback-only restore before Phase 3 migration deployment. */
 import {Client} from "pg";
 import {createHash,randomUUID} from "node:crypto";

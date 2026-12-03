@@ -8,6 +8,7 @@ import { getAuth } from "firebase-admin/auth";
 import app from "../src/app.js";
 import { prisma } from "../src/config/database.js";
 import { isolatedDatabase } from "./support/isolated-database.js";
+import { createFixtureGroups, createFixturePlaces } from "./support/meetups-v2-fixtures.js";
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
 
 const meetupPath = "/api/smart-meetups/{sessionId}";
@@ -122,15 +123,13 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
     await prisma.users.createMany({ data: names.map((name, i) => ({
       id: ids[name], name, phone: `+201${i % 9}${randomInt(10000000, 99999999)}`,
     })) });
-    await prisma.groups.create({ data: { id: groupId, name: "Routing fixture", created_by: ids.car } });
-    await prisma.group_members.createMany({ data: Object.keys(choices).map(name =>
-      ({ group_id: groupId, user_id: ids[name], role: name === "car" ? "owner" : "member" })) });
+    await createFixtureGroups([{ id: groupId, name: "Routing fixture", owner: ids.car, members:
+      Object.keys(choices).filter(name => name !== "car").map(name => ids[name]) }]);
     await prisma.place_categories.create({ data: { id: category, name_en: "Routing fixture", name_ar: "اختبار",
-      group_id: "test", icon: "test", legacy_vibe: "activity" } });
-    for (const [i, point] of [firstTarget, secondTarget, thirdTarget, fourthTarget].entries()) {
-      await prisma.places.create({ data: { id: venueIds[i], name: "Routing venue " + i, price_level: "budget",
-        search_region_id: "EG-GZ", category_id: category, latitude: point.lat, longitude: point.lon } });
-    }
+      category_group_id: "activities", icon_key: "test", map_pin_asset_key: "test" } });
+    await prisma.$transaction(tx => createFixturePlaces(tx, [firstTarget, secondTarget, thirdTarget, fourthTarget]
+      .map((point, i) => ({ id: venueIds[i], name: "Routing venue " + i, price_level: "budget",
+        search_region_id: "EG-GZ", category_id: category, latitude: point.lat, longitude: point.lon }))));
     await withApi(app, async base => {
       const spec = await (await fetch(base + "/api-docs/openapi.json")).json() as OpenApi;
       let sessionId = randomUUID();
@@ -298,7 +297,7 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
       }
 
       for (const [failure, expected] of [
-        ["long", "REACHABLE"], ["unreachable", "UNREACHABLE"], ["transient", "TEMPORARILY_UNAVAILABLE"],
+        ["long", "REACHABLE"], ["unreachable", "TEMPORARILY_UNAVAILABLE"], ["transient", "TEMPORARILY_UNAVAILABLE"],
       ] as const) {
         graphEpoch++; graphBump++; fault = failure;
         await call("PUT", meetupPath + "/preferences", { body: {

@@ -1,4 +1,6 @@
+import { isolatedDatabase } from "./support/isolated-database.js";
 import assert from "node:assert/strict";
+import { randomInt, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { test } from "node:test";
 import express from "express";
@@ -12,6 +14,7 @@ import { bindChatEmitter } from "../src/realtime/chat-emitter.js";
 import { userRealtimeRoom } from "../src/realtime/rooms.js";
 import { withApi } from "./support/http-fixture.js";
 import { getApps } from "@firebase/app";
+import { prisma } from "../src/config/database.js";
 
 test("the narrowed Firebase client exchanges independent custom sessions and releases its apps", async t => {
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
@@ -110,11 +113,11 @@ test("client rate buckets use the nearest untrusted hop and ignore untrusted for
 });
 
 test("established sockets recheck revocation, disabled identity and expiry, then clean rooms", {
-  timeout: 15_000,
+  skip: !isolatedDatabase, timeout: 25_000,
 }, async t => {
   const firebase = initializeApp({ projectId: "demo-yalla-socket-sessions" });
   const rejected = new Map<string, string>();
-  const uid = "disposable-socket-uid";
+  const uid = `disposable-socket-${randomUUID()}`;
   const auth = getAuth(firebase);
   const verifies = t.mock.method(auth, "verifyIdToken", async (token: string, checkRevoked: boolean) => {
     assert.equal(checkRevoked, true);
@@ -126,8 +129,11 @@ test("established sockets recheck revocation, disabled identity and expiry, then
     };
   });
   try {
+    await prisma.users.create({ data: {
+      id: uid, name: "Socket session fixture", phone: `+2010${randomInt(10000000, 99999999)}`,
+    } });
     await withApi(express(), async (base, server) => {
-      const realtime = attachRealtime(server, 250);
+      const realtime = attachRealtime(server, 500);
       const clients: ReturnType<typeof connect>[] = [];
       const clientFor = (token: string) => {
         const client = connect(base, {
@@ -139,7 +145,7 @@ test("established sockets recheck revocation, disabled identity and expiry, then
       try {
         for (const code of ["auth/id-token-revoked", "auth/user-disabled", "auth/user-not-found", "auth/network-request-failed"]) {
           const client = clientFor(code);
-          await once(client, "connect");
+          await once(client, "connect", { signal: AbortSignal.timeout(5000) });
           assert.ok(realtime.of("/").adapter.rooms.has(userRealtimeRoom(uid)));
           const before = verifies.mock.callCount();
           await Promise.all(Array.from({ length: 3 }, () => client.timeout(2000).emitWithAck("data:reconcile", null)));
@@ -148,16 +154,20 @@ test("established sockets recheck revocation, disabled identity and expiry, then
           await once(client, "disconnect");
           assert.equal(realtime.of("/").adapter.rooms.has(userRealtimeRoom(uid)), false);
           const retry = clientFor(code);
-          const [error] = await once(retry, "connect_error");
+          const [error] = await once(retry, "connect_error", { signal: AbortSignal.timeout(5000) });
           assert.equal(error.message, "UNAUTHORIZED");
         }
         const expires = clientFor("expiring");
-        await once(expires, "connect");
+        await once(expires, "connect", { signal: AbortSignal.timeout(5000) });
         await once(expires, "disconnect");
         assert.equal(realtime.of("/").adapter.rooms.has(userRealtimeRoom(uid)), false);
         const refreshed = clientFor("fresh");
-        await once(refreshed, "connect");
+        await once(refreshed, "connect", { signal: AbortSignal.timeout(5000) });
         assert.ok(realtime.of("/").adapter.rooms.has(userRealtimeRoom(uid)));
+        const accountDisabled = once(refreshed, "disconnect", { signal: AbortSignal.timeout(5000) });
+        await prisma.users.update({ where: { id: uid }, data: { status: "disabled" } });
+        await accountDisabled;
+        assert.equal(realtime.of("/").adapter.rooms.has(userRealtimeRoom(uid)), false);
       } finally {
         for (const client of clients) client.disconnect();
         await realtime.close();
@@ -165,6 +175,8 @@ test("established sockets recheck revocation, disabled identity and expiry, then
       }
     });
   } finally {
+    await prisma.users.deleteMany({ where: { id: uid } });
+    await prisma.$disconnect();
     await deleteApp(firebase);
   }
 });

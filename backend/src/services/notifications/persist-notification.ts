@@ -1,15 +1,13 @@
 import { createHash } from "node:crypto";
-import type {
-  Prisma,
-  notification_event_type,
-  notification_type,
-} from "@prisma/client";
+import type { Prisma } from "@prisma/client";
+import type { NotificationEventType } from "../../types/notifications/notification-event.types.js";
+import type { NotificationType } from "../../types/notifications/notification.types.js";
 
 export type NotificationInput = {
   recipients: string[];
   eventKey: string;
-  eventType: notification_event_type;
-  type: notification_type;
+  eventType: NotificationEventType;
+  type: NotificationType;
   title: string;
   body: string;
   outingId?: string | null;
@@ -18,6 +16,7 @@ export type NotificationInput = {
   messageId?: string;
   actionRequired?: boolean;
   createdAt?: Date;
+  expiresAt?: Date | null;
   data?: Record<string, string>;
 };
 
@@ -57,13 +56,14 @@ export async function persistNotifications(
     };
     return { uid, key, data };
   });
-  if (!rows.length) return;
+  if (!rows.length) return [];
   await tx.notifications.createMany({
     data: rows.map(({ uid, key, data }) => ({
       id: data.notificationId,
       user_id: uid,
       event_key: key,
       type: input.type,
+      title: input.title,
       body: data.body,
       outing_id: input.outingId,
       group_id: input.groupId,
@@ -77,17 +77,21 @@ export async function persistNotifications(
     data: rows.map(({ uid, key, data }) => ({
       id: data.eventId,
       event_key: `outbox:${key}`,
-      type: input.eventType,
+      event_type: input.eventType,
       channel: "push",
+      status: "pending",
+      next_attempt_at: new Date(),
+      expires_at: input.expiresAt ?? new Date(Date.now() + 24 * 60 * 60_000),
       recipient_user_id: uid,
-      group_id: input.groupId,
+      group_id: input.outingId ? null : input.groupId,
       outing_id: input.outingId,
-      invitation_id: input.invitationId,
+      group_invitation_id: input.eventType === "group_invite" ? input.invitationId : undefined,
       created_at: input.createdAt,
       payload: data,
     })),
     skipDuplicates: true,
   });
+  return rows.map(({ uid, data }) => ({ uid, eventId: data.eventId, notificationId: data.notificationId }));
 }
 
 /** Silent control events update/dismiss existing OS notifications on all devices. */
@@ -109,12 +113,15 @@ export async function persistNotificationControl(
 ) {
   await tx.notification_events.createMany({
     data: [...new Set(input.recipients)].map((uid) => ({
-      type: input.type,
+      event_type: input.type,
       channel: "push",
+      status: "pending",
+      next_attempt_at: new Date(),
+      expires_at: new Date(Date.now() + 24 * 60 * 60_000),
       recipient_user_id: uid,
       outing_id: input.outingId,
-      invitation_id: input.invitationId,
-      event_key: `${input.eventKey}:${uid}`,
+      group_invitation_id: input.type === "invitation_resolved" ? input.invitationId : undefined,
+      event_key: `control:${createHash("sha256").update(`${input.eventKey}:${uid}`).digest("hex")}`,
       payload: {
         ...input.data,
         type: input.type,

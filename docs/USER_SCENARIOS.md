@@ -1,5 +1,7 @@
 # Yalla 5roga — User Scenarios
 
+> **V2 backend verification.** Isolated tests cover accepted group membership, pending outing invitations, independent RSVP and ballots, tie resolution, scoped chat, and private meetup and location workflows. Earlier device results remain dated in their individual scenarios. [Application cutover](database-v2/application-impact-report.md).
+
 In Settings → Edit Profile → Delete account, a signed-in user confirms permanent removal. The app signs out once deletion is accepted. The backend cancels that user's active outings, transfers shared group ownership, and retains shared history with redacted attribution. [Account deletion behavior](SYSTEM_DESIGN.md#coordinated-account-deletion)
 
 | Metadata | Value |
@@ -120,7 +122,7 @@ The group owner can open Group Info and use **Edit bio** in the About card. Save
 ### INV-01 Owner invites existing user (outing)
 
 - **API:** `POST /api/outings/:id/guests`  
-- **DB:** `outing_guests` pending/accepted per use case  
+- **DB:** `outing_participants` pending/accepted after the V2 port
 - **Notify:** outing invite event  
 - **Status:** Implemented API; Flutter share UX varies  
 
@@ -133,6 +135,7 @@ The group owner can open Group Info and use **Edit bio** in the About card. Save
 - **Group phone entry (2026-11-14):** Create Group and Group Info → Add people show a country calling-code selector beside the national number, initially Egypt (`+20`). Manual numbers are normalized with the selected code; pasted `+`/`00` international numbers retain their explicit prefix. Arabic-Indic input is accepted. Group Info also opens the same multi-select device contacts page as Create Group, retains selected phones for review/removal, and submits deduplicated invitations through the existing provider. Changing recipients or the manual calling code clears WhatsApp consent so it can be reconfirmed. The add-people sheet scrolls above the keyboard.
 
 - **API:** `POST /api/groups/:id/invitations` adds by phone. A group owner can revoke a still-pending association with `DELETE /api/groups/:id/pending-memberships/:invitationId`.
+- V2 pending lists show live invitations. Verifying the invited phone links the invitation to the inbox. The invitee chooses whether to accept, and acceptance adds the membership.
 - **Flutter:** Create-group member picker loads device contacts (`PickDeviceContactsPage` + `READ_CONTACTS`); manual phone still supported. Create/add flows use the invitation endpoint. The inline checkbox records recipient agreement. The backend queues the consented message when configured; after invitee installs + verifies that phone, `POST /api/users/sync` links pending `group_invitations` to the verified account without membership. Group cover `image_url` is optional.
 - **Special events:** Choose device contacts in the guest picker. Confirm recipient opt-in before creating the event. Phone guests receive the title, time, venue, Google Calendar link and optional app link. When automatic delivery is unavailable, send the prefilled invitations from the new outing’s details. Phone invitees do not become app members.
 - **Status:** Implemented  
@@ -331,7 +334,7 @@ Additional journey diagrams for vote change, candidate reset, attendance, chat, 
 | OUT-02 | Outings | Create special | `POST /api/outings` | outings, outing_attendance | Created | Implemented |
 | GRP-01 | Groups | Create group | `POST /api/groups` | groups, group_members | Creator owner; count 1 | Implemented |
 | INV-02 | Groups | Add by phone | `POST /api/groups/:id/invitations` | group_invitations, group_members | Pending invitation; verified identity linking; explicit acceptance creates membership | Implemented |
-| INV-03 | Outings | Accept invite | `POST /api/outings/:id/invitations/accept` | outing_guests | Member | Partial UI |
+| INV-03 | Outings | Accept invite | `POST /api/outings/:id/invitations/accept` | outing_participants (V2 port) | Member | Partial UI |
 | VOT-05 | Voting | Cast vote | `POST /api/outings/:id/votes` | outing_votes | Upsert | Implemented |
 | VOT-09 | Voting | Replace options | `PUT /api/outings/:id/vote-options` | options, votes | Reset votes | Implemented |
 | VOT-11 | Voting | All voted | (server) | outings | Wait until deadline | Implemented |
@@ -529,8 +532,7 @@ Status: implemented with static verification and unauthenticated Swagger/OpenAPI
 
 ## Multi-branch places — 2026-11-15
 
-Places remain physical branches with stable UUIDs and existing outing/vote, taxonomy, hours, image and price relations. Nullable place_brands association and bilingual aliases identify shared brands. Explicit brand evidence and conservative address/distance matching prevent name-only physical merges; ambiguous matches are logged. Independent places remain supported. Existing source/type/source_id fields provide namespaced external identity, with an additional SQL uniqueness index.
-
+V2 catalog rules and provenance are maintained in the [database architecture](DATABASE_ARCHITECTURE.md). Preserve place identity and provider attribution within V2. Historical place IDs need cache invalidation when the catalog generation changes.
 GET /api/places accepts brand_id; GET /api/place-brands/:id and /:id/branches expose metadata and paginated physical branches. Nearby and detail DTOs carry brand/branch metadata. Flutter reuses catalog Provider/repository/cache queries for explicit branch selection; map pins and outing payloads retain physical IDs and coordinates. No category/vibe defaults are inherited. Existing manual import operation is retained; no weekly scheduler is restored.
 
 Verification: ten requested scenarios passed through served Swagger/HTTP against local PostgreSQL/WASM, migration applied twice, 15 catalog logic tests passed, TypeScript and Prisma validation passed. Targeted Dart analysis has no errors/warnings and three existing style infos. Flutter runtime, themes/locales/sizes/input states and device/realtime behavior were not exercised. See audit/PLACE_BRANCHES_OPENAPI_RESULTS.json and audit/PLACE_BRANCHES_MIGRATION_DEPLOYMENT.json for deployment status.

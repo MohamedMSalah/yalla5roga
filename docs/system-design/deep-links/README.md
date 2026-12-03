@@ -1,3 +1,5 @@
+> **Historical.** Application design for the recorded revision. Storage names, commands and release claims belong to that revision. Use the [Database V2 architecture](../../DATABASE_ARCHITECTURE.md) for current work.
+
 # Invite deep links (hosting)
 
 Flutter handles these URLs in-app via `app_links`:

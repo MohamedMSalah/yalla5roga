@@ -13,9 +13,9 @@ export interface IGroupRepository {
   findMany(): Promise<Group[]>;
   findByUserId(userId: string): Promise<Group[]>;
   create(data: CreateGroupInput): Promise<Group>;
-  update(id: string, data: UpdateGroupInput): Promise<Group>;
+  update(id: string, data: UpdateGroupInput, callerUid: string): Promise<Group>;
   delete(id: string, callerUid: string): Promise<Group>;
-  addMember(data: AddGroupMemberInput): Promise<GroupMember>;
+  addMember(data: AddGroupMemberInput, callerUid: string): Promise<GroupMember>;
   addInvitedMember(
     groupId: string,
     userId: string,

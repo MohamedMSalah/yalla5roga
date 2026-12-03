@@ -81,7 +81,7 @@ export class SmartMeetupRealtimeService {
     });
   }
 
-  async deliver(io: Server, event: MeetupChange): Promise<void> {
+  async deliver(io: Server, event: MeetupChange, recipient?: string): Promise<void> {
     const { sessionId, inputVersion, changeType } = event;
     const room = meetupRealtimeRoom(sessionId);
     const ids = [...(io.sockets.adapter.rooms.get(room) ?? [])];
@@ -98,7 +98,7 @@ export class SmartMeetupRealtimeService {
       if (!this.policy.permits(state, socket.data.uid)) {
         socket.emit(revoked, { sessionId });
         await socket.leave(room);
-      } else if (current) {
+      } else if (current && (recipient === undefined || socket.data.uid === recipient)) {
         socket.emit(events[changeType], event);
         if (closed) await socket.leave(room);
       }
@@ -112,14 +112,15 @@ export class SmartMeetupRealtimeService {
     const [state, search] = await Promise.all([
       this.policy.current(event.sessionId),
       prisma.meetup_discovery_searches.findFirst({ where: {
-        id: event.searchId, meetup_session_id: event.sessionId, requester_id: requester, superseded_at: null,
+        id: event.searchId, meetup_session_id: event.sessionId, requester_id: requester,
+        status: { not: "superseded" }, expires_at: { gt: new Date() },
       }, select: { status: true } }),
     ]);
     if (!search || !state?.active || !this.policy.permits(state, requester) ||
         (event.stage !== "search_cancelled" && state.input_version !== event.inputVersion)) return;
     const processing = ["search_started", "candidates_selected", "routing_started", "routing_progress",
       "expansion_started", "expansion_geometry_ready"].includes(event.stage);
-    if (processing && search.status !== "RUNNING") return;
+    if (processing && search.status !== "running") return;
     for (const id of ids) {
       const socket = io.sockets.sockets.get(id);
       if (socket?.data.uid === requester && socket.rooms.has(room)) {

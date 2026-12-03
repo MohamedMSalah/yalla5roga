@@ -28,8 +28,9 @@ export class ListStandaloneParticipantsUseCase {
 function changeParticipants(flow: MeetupSessionWorkflow, uid: string, sessionId: string,
   change: (tx: Prisma.TransactionClient) => Promise<void>) {
   return flow.withSession(uid, sessionId, async tx => {
-    const session = await flow.repository.invalidateInputs(tx, sessionId);
+    await tx.$queryRaw`SELECT id FROM meetup_sessions WHERE id=${sessionId}::uuid FOR NO KEY UPDATE`;
     await change(tx);
+    const session = await flow.repository.get(tx, sessionId);
     return flow.resolve(tx, session, uid);
   }, { standaloneOnly: true, activeOnly: true });
 }

@@ -1,6 +1,9 @@
-import type { Prisma, PrismaClient, group_role } from "@prisma/client";
+import type { group_members, Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 import { persistNotifications } from "../../services/notifications/persist-notification.js";
+import { entityImageSelect, entityImageUrl, resolveEntityImageId } from "../../services/media/entity-image.js";
+import { enrollGroupMemberInOutings } from "../../services/outings/outing-participants.js";
+import { MeetupEventPublisher } from "../../services/meetups/meetup-event-publisher.js";
 import { addInvitedGroupMember } from "./group-membership.js";
 import { ConflictError, ForbiddenError, NotFoundError,
 } from "../../utils/errors.js";
@@ -14,30 +17,38 @@ import type {
   UpdateGroupInput,
 } from "../../types/groups/group.types.js";
 
-type GroupCountRow = {
-  id: string;
-  name: string;
-  bio: string;
-  image_url: string;
-  created_by: string;
-  created_at: Date;
-  updated_at: Date;
-  _count: { group_members: number };
-  group_members?: Array<{ role: group_role }>;
-};
+const activeMember = { users_ref: { status: "active" } } satisfies Prisma.group_membersWhereInput;
+const groupWithCount = {
+  media_assets_ref: { select: entityImageSelect },
+  _count: { select: { group_members_via_group_id: { where: activeMember } } },
+} satisfies Prisma.groupsInclude;
 
-function mapGroup(row: GroupCountRow): Group {
-  const { _count, group_members, ...group } = row;
+function mapGroup(
+  row: Prisma.groupsGetPayload<{ include: typeof groupWithCount }>,
+  callerId?: string,
+): Group {
+  const { _count, media_assets_ref, profile_media_id, owner_id, bio, ...group } = row;
   return {
     ...group,
-    member_count: _count.group_members,
-    ...(group_members?.[0]?.role ? { my_role: group_members[0].role } : {}),
+    bio: bio ?? "",
+    image_url: entityImageUrl(media_assets_ref) ?? "",
+    created_by: owner_id,
+    member_count: _count.group_members_via_group_id,
+    ...(callerId && { my_role: callerId === owner_id ? "owner" : "member" }),
   };
 }
 
-const groupWithCount = {
-  _count: { select: { group_members: true } },
-} as const;
+function mapMember(member: group_members, ownerId: string): GroupMember {
+  return { ...member, role: member.user_id === ownerId ? "owner" : "member" };
+}
+
+async function lockGroup(tx: Prisma.TransactionClient, id: string) {
+  const [group] = await tx.$queryRaw<Array<{ owner_id: string; profile_media_id: string | null }>>`
+    SELECT owner_id, profile_media_id FROM groups WHERE id = ${id}::uuid FOR UPDATE
+  `;
+  if (!group) throw new NotFoundError("Group");
+  return group;
+}
 
 export class GroupDatasource {
   constructor(private readonly db: PrismaClient | Prisma.TransactionClient = prisma,
@@ -57,37 +68,30 @@ export class GroupDatasource {
         orderBy: { created_at: "desc" },
         include: groupWithCount,
       })
-      .then((rows) => rows.map(mapGroup));
+      .then((rows) => rows.map((row) => mapGroup(row)));
   }
 
   findByUserId(userId: string): Promise<Group[]> {
     return this.db.groups
       .findMany({
-        where: { group_members: { some: { user_id: userId } } },
+        where: { group_members_via_group_id: { some: { user_id: userId, ...activeMember } } },
         orderBy: { updated_at: "desc" },
-        include: {
-          ...groupWithCount,
-          group_members: {
-            where: { user_id: userId },
-            select: { role: true },
-            take: 1,
-          },
-        },
+        include: groupWithCount,
       })
-      .then((rows) => rows.map(mapGroup));
+      .then((rows) => rows.map((row) => mapGroup(row, userId)));
   }
 
   create(data: CreateGroupInput): Promise<Group> {
-    const { created_by, ...profile } = data;
+    const { created_by, image_url, name, bio } = data;
     const create = async (tx: Prisma.TransactionClient) => {
+      const profile_media_id = await resolveEntityImageId(tx, {
+        uid: created_by, purpose: "group", image: image_url ?? null, currentAssetId: null,
+      });
       const row = await tx.groups.create({
-      data: {
-        ...profile,
-        users: { connect: { id: created_by } },
-        group_members: { create: { user_id: created_by, role: "owner" } },
-      },
-      include: groupWithCount,
-    });
+        data: { name, bio, owner_id: created_by, profile_media_id },
+      });
+      // The V2 owner-membership foreign key is deferred until commit.
+      await tx.group_members.create({ data: { group_id: row.id, user_id: created_by } });
       await persistNotifications(tx, {
         recipients: [created_by],
         eventKey: `group_created:${row.id}`,
@@ -97,46 +101,56 @@ export class GroupDatasource {
         body: `You joined ${row.name}.`,
         groupId: row.id,
       });
-      return mapGroup(row);
+      return mapGroup(await tx.groups.findUniqueOrThrow({ where: { id: row.id }, include: groupWithCount }));
     };
     return "$transaction" in this.db
       ? this.db.$transaction(create)
       : create(this.db);
   }
 
-  update(id: string, data: UpdateGroupInput): Promise<Group> {
-    return this.db.groups
-      .update({
-        where: { id },
-        data: { ...data, updated_at: new Date() },
-        include: groupWithCount,
-      })
-      .then(mapGroup);
+  update(id: string, { image_url, ...data }: UpdateGroupInput, callerUid: string): Promise<Group> {
+    const update = async (tx: Prisma.TransactionClient) => {
+      const group = await lockGroup(tx, id);
+      if (group.owner_id !== callerUid) throw new ForbiddenError("Only the group owner can update the group");
+      const profile_media_id = image_url === undefined ? undefined : await resolveEntityImageId(tx, {
+        uid: callerUid, purpose: "group", image: image_url, currentAssetId: group.profile_media_id, groupId: id,
+      });
+      return mapGroup(await tx.groups.update({ where: { id }, data: { ...data, profile_media_id }, include: groupWithCount }));
+    };
+    return "$transaction" in this.db ? this.db.$transaction(update) : update(this.db);
   }
 
   delete(id: string, callerUid: string): Promise<Group> {
     const remove = async (tx: Prisma.TransactionClient) => {
-      await tx.$queryRaw`SELECT id FROM groups WHERE id = ${id}::uuid FOR UPDATE`;
-      const members = await tx.group_members.findMany({ where: { group_id: id } });
-      const caller = members.find((member) => member.user_id === callerUid);
-      if (!caller || caller.role !== "owner") {
+      const group = await lockGroup(tx, id);
+      if (group.owner_id !== callerUid) {
         throw new ForbiddenError("Only the group owner can delete the group");
       }
-      if (members.length !== 1) {
+      if (await tx.group_members.count({ where: { group_id: id, ...activeMember } }) !== 1) {
         throw new ConflictError("Only a group with its owner as the sole member can be deleted");
       }
       if (await tx.outings.findFirst({ where: { group_id: id }, select: { id: true },
         })) {
         throw new ConflictError("A group with outings cannot be deleted");
       }
-      const group = await tx.groups.delete({ where: { id } });
-      return { ...group, member_count: 0 };
+      const deleted = await tx.groups.delete({ where: { id }, include: groupWithCount });
+      return { ...mapGroup(deleted), member_count: 0 };
     };
     return "$transaction" in this.db ? this.db.$transaction(remove) : remove(this.db);
   }
 
-  addMember(data: AddGroupMemberInput): Promise<GroupMember> {
-    return this.db.group_members.create({ data });
+  addMember({ group_id, user_id }: AddGroupMemberInput, callerUid: string): Promise<GroupMember> {
+    const add = async (tx: Prisma.TransactionClient) => {
+      const group = await lockGroup(tx, group_id);
+      if (group.owner_id !== callerUid) throw new ForbiddenError("Only the group owner can add a member");
+      const user = await tx.users.findUnique({ where: { id: user_id, status: "active" }, select: { id: true } });
+      if (!user) throw new NotFoundError("User");
+      const member = await tx.group_members.create({ data: { group_id, user_id } });
+      await enrollGroupMemberInOutings(tx, group_id, user_id);
+      await new MeetupEventPublisher().enqueueGroupReadiness(tx, group_id, user_id);
+      return mapMember(member, group.owner_id);
+    };
+    return "$transaction" in this.db ? this.db.$transaction(add) : add(this.db);
   }
 
   addInvitedMember(
@@ -147,30 +161,31 @@ export class GroupDatasource {
     return addInvitedGroupMember(this.db, groupId, userId, callerId);
   }
 
-  findMember(groupId: string, userId: string): Promise<GroupMember | null> {
-    return this.db.group_members.findUnique({
-      where: { group_id_user_id: { group_id: groupId, user_id: userId } },
+  async findMember(groupId: string, userId: string): Promise<GroupMember | null> {
+    const row = await this.db.group_members.findUnique({
+      where: { group_id_user_id: { group_id: groupId, user_id: userId }, ...activeMember },
+      include: { groups_ref: { select: { owner_id: true } } },
     });
+    if (!row) return null;
+    const { groups_ref, ...member } = row;
+    return mapMember(member, groups_ref.owner_id);
   }
 
   removeMember(groupId: string, userId: string, callerId: string,
   ): Promise<GroupMember> {
     const remove = async (tx: Prisma.TransactionClient) => {
-      await tx.$queryRaw`SELECT id FROM groups WHERE id = ${groupId}::uuid FOR UPDATE`;
+      const { owner_id } = await lockGroup(tx, groupId);
       const caller = await tx.group_members.findUnique({
-        where: { group_id_user_id: { group_id: groupId, user_id: callerId } },
+        where: { group_id_user_id: { group_id: groupId, user_id: callerId }, ...activeMember },
       });
-      if (!caller || (callerId !== userId && caller.role !== "owner")) {
-        throw new ForbiddenError("Only the group owner can remove another member",
-        );
+      if (!caller || (callerId !== userId && callerId !== owner_id)) {
+        throw new ForbiddenError("Only the group owner can remove another member");
       }
       const where = { group_id_user_id: { group_id: groupId, user_id: userId },
       };
       const target = await tx.group_members.findUnique({ where });
       if (!target) throw new NotFoundError("Group member");
-      if (target.role === "owner" &&
-        (await tx.group_members.count({ where: { group_id: groupId, role: "owner" },
-        })) <= 1) {
+      if (target.user_id === owner_id) {
         throw new ForbiddenError("Cannot remove the last owner from the group");
       }
       const user = await tx.users.findUniqueOrThrow({
@@ -180,9 +195,10 @@ export class GroupDatasource {
       await tx.group_invitations.updateMany({
         where: { group_id: groupId, invited_phone: user.phone, status: "pending",
         },
-        data: { status: "revoked" },
+        data: { status: "revoked", resolved_at: new Date() },
       });
       const removed = await tx.group_members.delete({ where });
+      await new MeetupEventPublisher().enqueueGroupReadiness(tx, groupId);
       const group = await tx.groups.findUniqueOrThrow({
         where: { id: groupId },
       });
@@ -190,7 +206,7 @@ export class GroupDatasource {
         where: { id: userId },
       });
       const members = await tx.group_members.findMany({
-        where: { group_id: groupId },
+        where: { group_id: groupId, ...activeMember },
       });
       await persistNotifications(tx, {
         recipients: members.map((m) => m.user_id),
@@ -201,7 +217,7 @@ export class GroupDatasource {
         body: `${person.name} ${callerId === userId ? "left" : "was removed from"} ${group.name}.`,
         groupId,
       });
-      return removed;
+      return mapMember(removed, owner_id);
     };
     return "$transaction" in this.db ? this.db.$transaction(remove) : remove(this.db);
   }
@@ -213,23 +229,24 @@ export class GroupDatasource {
       const invitations = await tx.group_invitations.findMany({
         where: { group_id: groupId },
         select: {
-          id: true, invited_phone: true, status: true, created_at: true,
-          inviter: { select: { name: true } },
-          invitee: { select: { name: true } },
+          id: true, invited_phone: true, status: true, created_at: true, expires_at: true,
+          users_via_invited_by_user_id: { select: { name: true } },
+          users_via_invitee_user_id: { select: { name: true } },
         },
         orderBy: [{ created_at: "desc" }, { id: "asc" }],
       });
+      const now = new Date();
       return {
         members,
         pendingMembers: invitations
           .filter(
-            (row) => row.status === "pending" && !activePhones.has(row.invited_phone),
+            (row) => row.status === "pending" && row.expires_at > now && !activePhones.has(row.invited_phone),
           )
           .map((row) => ({ invitation_id: row.id, phone: row.invited_phone, status: "pending",
           })),
         invitationHistory: invitations.map((row) => ({
           invitation_id: row.id, invited_phone: row.invited_phone,
-          invitee_name: row.invitee?.name ?? null, inviter_name: row.inviter.name,
+          invitee_name: row.users_via_invitee_user_id?.name ?? null, inviter_name: row.users_via_invited_by_user_id.name,
           status: row.status, created_at: row.created_at,
         })),
       };
@@ -243,23 +260,19 @@ export class GroupDatasource {
   listMembers(groupId: string): Promise<GroupMemberView[]> {
     return this.db.group_members
       .findMany({
-        where: { group_id: groupId },
+        where: { group_id: groupId, ...activeMember },
         include: {
-          users: {
-            select: { name: true, phone: true, image_url: true },
-          },
+          users_ref: { select: { name: true, phone: true, media_assets_ref: { select: entityImageSelect } } },
+          groups_ref: { select: { owner_id: true } },
         },
         orderBy: [{ joined_at: "asc" }],
       })
       .then((rows) =>
-        rows.map((row) => ({
-          group_id: row.group_id,
-          user_id: row.user_id,
-          role: row.role,
-          joined_at: row.joined_at,
-          name: row.users.name,
-          phone: row.users.phone,
-          image_url: row.users.image_url,
+        rows.map(({ users_ref, groups_ref, ...member }) => ({
+          ...mapMember(member, groups_ref.owner_id),
+          name: users_ref.name,
+          phone: users_ref.phone,
+          image_url: entityImageUrl(users_ref.media_assets_ref),
         })),
       );
   }

@@ -1,5 +1,7 @@
 # Self-hosted Valhalla routing
 
+> **V2 status.** The routing runbook describes service infrastructure and pre-V2 application integration. The application port must enforce V2 consent and input revisions and check staged route and discovery behavior before exposing them. See the [application cutover](../database-v2/application-impact-report.md).
+
 Yalla 5roga uses Valhalla **3.9.3**, pinned to the official multi-platform image digest. The build consumes the full Geofabrik Egypt OpenStreetMap extract and generates a road graph, administrative data and time zones. The graph includes Cairo, Giza and other Egyptian governorates. Routes can cross city and governorate boundaries wherever the OSM graph connects. Coverage at international extract edges depends on the source. [Pinned release](https://github.com/valhalla/valhalla/releases/tag/3.9.3) · [Official image](https://github.com/valhalla/valhalla/pkgs/container/valhalla/versions?filters%5Bversion_type%5D=tagged) · [Egypt extract](https://download.geofabrik.de/africa/egypt.html)
 
 ## First build and startup
@@ -35,7 +37,7 @@ Set these through `.env.device`, `.env.production`, or the existing production e
 | `VALHALLA_TIMEOUT_MS` | `4000` | End-to-end request and response-read timeout, 100–20,000 ms. |
 | `VALHALLA_MAX_CONCURRENT_REQUESTS` | `4` | Reject overflow immediately, 1–16 in-flight requests per backend adapter. |
 | `ROUTING_MATRIX_BATCH_SIZE` | `100` | Maximum source × target pairs per engine request, 1–2,500. |
-| `ROUTING_CACHE_TTL_SECONDS` | `60` | Lifetime of account-scoped matrix measurements and successful road previews in memory, 0–600 seconds. Zero disables TTL reuse. A preview context can expire sooner. |
+| `ROUTING_CACHE_TTL_SECONDS` | `60` | Lifetime of scoped matrix measurements, road previews and road replay data in memory, 0–600 seconds. Zero disables TTL reuse. A preview context can expire sooner. |
 | `ROUTING_EXPANSION_ENABLED` | `false` | Enable the internal backend expansion adapter. |
 | `ROUTING_EXPANSION_BASE_URL` | empty | Private origin for the dedicated discovery visualization worker. When omitted, Smart Meetup shows its normal search status. |
 | `ROUTING_EXPANSION_MAX_EDGES` | `5000` | Reject expansions above 1–20,000 features, as configured. |
@@ -52,7 +54,7 @@ docker compose -f backend/routing/compose.yml --profile exploration up -d --wait
 docker compose -f backend/routing/compose.yml exec -T valhalla-expansion python3 /opt/yalla/valhalla-graph.py smoke-exploration
 ```
 
-The app calls `/expansion` with `action: "isochrone"`, one coarse origin, one one-minute time contour and bounded location correlation. Engine validation limits the contour and source count. Valhalla 3.9.3 internally pads the cutoff, so the worker has its own request timeout and resource limits. The API accepts one replay at a time, allows up to 2.5 seconds per engine request within a 3.5 second total budget, and caps the display response at approximately 96 KiB. It rebuilds a connected reveal from the engine edge and predecessor IDs, then discards the raw metadata. The map replays that bounded snapshot. Unavailable geometry leaves the interactive map and search-stage feedback available. [Pinned isochrone implementation](https://github.com/valhalla/valhalla/blob/3.9.3/src/thor/isochrone.cc) · [Pinned expansion serializer](https://github.com/valhalla/valhalla/blob/3.9.3/src/tyr/expansion_serializer.cc)
+The backend calls Valhalla's `/expansion` with `action: "isochrone"`, one coarse origin, one one-minute time contour and bounded location correlation. Engine validation limits the contour and source count. Valhalla 3.9.3 internally pads the cutoff, so the worker has its own request timeout and resource limits. The API accepts one replay at a time, allows up to 2.5 seconds per engine request within a 3.5 second total budget, and caps the display response at approximately 96 KiB. The graph identity from the expansion worker's status scopes reuse. The API rebuilds a connected reveal from the engine edge and predecessor IDs, then discards the raw metadata. The map replays that bounded snapshot. Unavailable geometry leaves the map, search-stage feedback and venue discovery available. [Pinned isochrone implementation](https://github.com/valhalla/valhalla/blob/3.9.3/src/thor/isochrone.cc) · [Pinned expansion serializer](https://github.com/valhalla/valhalla/blob/3.9.3/src/tyr/expansion_serializer.cc)
 
 ## Update and recover
 
@@ -64,6 +66,14 @@ docker compose -f backend/routing/compose.yml run --rm -T --interactive=false gr
 docker compose -f backend/routing/compose.yml run --rm -T --interactive=false graph activate <new-id>
 docker compose -f backend/routing/compose.yml up -d --force-recreate --wait --wait-timeout 100 valhalla
 docker compose -f backend/routing/compose.yml exec -T valhalla python3 /opt/yalla/valhalla-graph.py smoke
+```
+
+If exploration is enabled, include both workers in the force-recreate command and verify the replay worker before resuming traffic. Use the same sequence after a rollback.
+
+```sh
+docker compose -f backend/routing/compose.yml --profile exploration up -d --force-recreate --wait --wait-timeout 100 valhalla valhalla-expansion
+docker compose -f backend/routing/compose.yml exec -T valhalla python3 /opt/yalla/valhalla-graph.py smoke
+docker compose -f backend/routing/compose.yml exec -T valhalla-expansion python3 /opt/yalla/valhalla-graph.py smoke-exploration
 ```
 
 3. If cutover fails, run `docker compose -f backend/routing/compose.yml run --rm -T --interactive=false graph rollback` once, then recreate the sidecar and repeat the smoke suite. Use `graph activate <known-good-id>` if you need a specific retained release. A host or volume loss requires restoring the graph volume from a verified snapshot or rebuilding and activating a new release. A Valhalla version change needs a candidate rebuilt with the new image and a retention plan for the old matching graph and image.
@@ -85,7 +95,9 @@ The backend maps `CAR`, `WALKING`, `BICYCLE`, `MOTORCYCLE`, `MOTOR_SCOOTER` and 
 
 ## Hosting and measurements
 
-The Compose service is sized to start at two vCPU and a 3 GiB container memory ceiling. For an initial single-host deployment alongside the existing API, budget four vCPU, 8 GiB RAM and at least 20 GiB of free SSD space as a planning estimate. Allow additional space for Docker image layers, the input PBF, the time zone build, intermediate files, and the active and previous graph releases. Measure simultaneous API and routing load before choosing production capacity. The graph build is a two-thread CPU and disk workload, and can run off-peak. Costs are those of the chosen compute, storage and bandwidth. The routing engine and required data sources have no API subscription.
+The Compose service is sized to start at two vCPU and a 3 GiB container memory ceiling. For an initial single-host deployment alongside the existing API, budget four vCPU, 8 GiB RAM and at least 20 GiB of free SSD space as a planning estimate. The optional exploration worker has separate limits of one vCPU and 768 MiB. Allow space for Docker layers, the input extract, intermediate files and both retained graph releases. Measure simultaneous API and routing load before choosing production capacity. The graph build is a two-thread CPU and disk workload.
+
+Valhalla is MIT licensed. The graph uses ODbL OpenStreetMap data and the required Egypt extract is publicly available. Phase 5 has no paid routing API, AI model API, recommendation service or optimization subscription. Budget separately for compute, storage, graph builds, bandwidth and the existing application services. The Phase 5 graph uses static road data. No traffic provider, GTFS feed or optional paid data dependency was introduced. [Valhalla license](https://github.com/valhalla/valhalla/blob/3.9.3/LICENSE.md) · [OpenStreetMap license and attribution](https://www.openstreetmap.org/copyright) · [Geofabrik Egypt extract](https://download.geofabrik.de/africa/egypt.html)
 
 The manifest records input and retained artifact sizes, scratch bytes at archive packaging, largest build child peak RSS, and elapsed candidate build and smoke time. The following measurements are from one two-thread build on Docker 29.10.1 in Ubuntu WSL2. The dated source was `egypt-261128.osm.pbf`, resolved from Geofabrik on 29 November 2026. [Egypt extract](https://download.geofabrik.de/africa/egypt.html)
 

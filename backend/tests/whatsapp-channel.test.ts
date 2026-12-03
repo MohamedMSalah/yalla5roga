@@ -17,7 +17,7 @@ const input = {
   eventId: "group-event",
   channel: "whatsapp" as const,
   recipientPhone: "+12025550101",
-  recipientUserId: null,
+  recipientUserId: "synthetic-recipient",
   payload: {
     whatsappOptIn: true,
     inviterName: "Mohamed",
@@ -48,6 +48,9 @@ test("WhatsApp never claims delivery without consent or a configured provider", 
   const optedOut = await channel.send({ ...input, payload: { whatsappOptIn: false } });
   assert.equal(optedOut.status, "failed");
   assert.equal(optedOut.retryable, false);
+  const unregistered = await channel.send({ ...input, recipientUserId: null });
+  assert.equal(unregistered.status, "failed");
+  assert.equal(unregistered.retryable, false);
   const disabled = new WhatsAppChannel({ ...defaults, whatsapp: {
     ...defaults.whatsapp, provider: "stub",
   } }, unusedFetch);

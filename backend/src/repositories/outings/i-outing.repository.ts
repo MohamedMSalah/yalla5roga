@@ -20,7 +20,7 @@ import type {
 export interface IOutingRepository {
   findById(id: string): Promise<Outing | null>;
   findMany(): Promise<Outing[]>;
-  findByGroupId(groupId: string): Promise<Outing[]>;
+  findByGroupId(groupId: string, userId?: string): Promise<Outing[]>;
   findByUserId(userId: string): Promise<Outing[]>;
   create(data: CreateOutingInput): Promise<Outing>;
   update(id: string, data: UpdateOutingInput): Promise<Outing>;

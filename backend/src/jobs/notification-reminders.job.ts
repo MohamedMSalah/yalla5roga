@@ -1,6 +1,11 @@
 import { prisma } from "../config/database.js";
 import { notifyOutingParticipants } from "../services/notifications/outing-notifier.js";
 import { listEligibleVoterIds } from "../services/outings/outing-participants.js";
+import { lockOuting } from "../services/outings/outing-v2.js";
+import { DepartureReminderEligibilityPolicy, fingerprint } from "../services/notifications/departure-reminder-eligibility.policy.js";
+import { persistNotifications } from "../services/notifications/persist-notification.js";
+import { emitDataChange } from "../realtime/data-changes.js";
+import { AppError } from "../utils/errors.js";
 import {
   arrivalWindowOpen,
   arrivalWindowEnd,
@@ -15,7 +20,7 @@ export async function enqueueDueNotificationReminders(now = new Date()) {
       where: {
         status: { in: ["voting", "confirmed"] },
         OR: [
-          { vote_closed_at: null, vote_ends_at: { gt: now, lte: hour } },
+          { outing_voting_rounds_ref: { is: { status: "active", ends_at: { gt: now, lte: hour } } } },
           { scheduled_at: { gt: now, lte: hour } },
           {
             status: "confirmed",
@@ -27,15 +32,13 @@ export async function enqueueDueNotificationReminders(now = new Date()) {
         ],
       },
       orderBy: { id: "asc" },
+      select: { id: true },
       take: 100,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     for (const candidate of rows)
       await prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT id FROM outings WHERE id = ${candidate.id}::uuid FOR UPDATE`;
-        const outing = await tx.outings.findUnique({
-          where: { id: candidate.id },
-        });
+        const outing = await lockOuting(tx, candidate.id);
         if (!outing || ["cancelled", "past"].includes(outing.status)) return;
         if (
           outing.status === "voting" &&
@@ -92,18 +95,10 @@ export async function enqueueDueNotificationReminders(now = new Date()) {
               (await tx.places.findFirst({
                 where: {
                   id: outing.location_place_id,
-                  latitude: { not: null },
-                  longitude: { not: null },
                 },
               })));
           if (!venue) return;
-          const ids = outing.group_id
-            ? (
-                await tx.group_members.findMany({
-                  where: { group_id: outing.group_id },
-                })
-              ).map((m) => m.user_id)
-            : await listEligibleVoterIds(outing, tx);
+          const ids = await listEligibleVoterIds(outing, tx);
           const arrived = new Set(
             (
               await tx.outing_arrivals.findMany({
@@ -130,5 +125,47 @@ export async function enqueueDueNotificationReminders(now = new Date()) {
       });
     if (rows.length < 100) break;
     cursor = rows[rows.length - 1]!.id;
+  }
+  await enqueueDueDepartureReminders(now);
+}
+
+export async function enqueueDueDepartureReminders(now = new Date(), policy = new DepartureReminderEligibilityPolicy()) {
+  const candidates = await prisma.departure_reminders.findMany({
+    where: { status: "pending", scheduled_send_at: { lte: now } },
+    orderBy: [{ scheduled_send_at: "asc" }, { id: "asc" }], take: 100,
+    select: { id: true, user_id: true, outing_id: true },
+  });
+  for (const candidate of candidates) {
+    const queued = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id=${candidate.user_id} FOR SHARE`;
+      await tx.$queryRaw`SELECT id FROM outings WHERE id=${candidate.outing_id}::uuid FOR SHARE`;
+      const [lock] = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM departure_reminders WHERE id=${candidate.id}::uuid AND status='pending' FOR UPDATE SKIP LOCKED
+      `;
+      if (!lock) return false;
+      const reminder = await tx.departure_reminders.findUniqueOrThrow({ where: { id: lock.id } });
+      const evaluation = await policy.resolve(tx, reminder.user_id, reminder.outing_id, now).catch((error: unknown) => {
+        if (error instanceof AppError && [403, 404].includes(error.statusCode)) return null;
+        throw error;
+      });
+      const valid = evaluation?.start && evaluation.inputs && evaluation.travelInputVersion === reminder.travel_input_version &&
+        reminder.input_fingerprint === fingerprint([evaluation.inputs, evaluation.view.preparation_buffer_minutes, evaluation.travelInputVersion]);
+      if (!valid || !evaluation?.start) {
+        await tx.departure_reminders.update({ where: { id: reminder.id }, data: { status: "stale" } });
+        return false;
+      }
+      const [event] = await persistNotifications(tx, {
+        recipients: [reminder.user_id], eventKey: `departure_reminder:${reminder.deduplication_key}`,
+        eventType: "departure_reminder", type: "departure_reminder", outingId: reminder.outing_id,
+        title: "Time to get ready", body: "Check your outing for your estimated departure time.",
+        expiresAt: evaluation.start, data: { schedule: evaluation.start.toISOString() },
+      });
+      if (!event) return false;
+      await tx.departure_reminders.update({
+        where: { id: reminder.id }, data: { status: "processing", notification_event_id: event.eventId },
+      });
+      return true;
+    });
+    if (queued) emitDataChange({ kind: "inbox" }, [candidate.user_id]);
   }
 }

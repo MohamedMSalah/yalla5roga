@@ -1,0 +1,299 @@
+import { isolatedDatabase } from "./support/isolated-database.js";
+import assert from "node:assert/strict";
+import { createHash, randomInt, randomUUID } from "node:crypto";
+import { mkdtemp, rmdir, unlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { deleteApp, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import sharp from "sharp";
+import { z } from "zod";
+import { prisma } from "../src/config/database.js";
+import { synchronizePlaces } from "../src/services/places/places-sync.js";
+import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
+
+const record = z.record(z.string(), z.unknown());
+const readRecords = z.array(record);
+const uuid = z.uuid();
+const makeUid = (prefix: string) => `v2-catalog-${prefix}-${randomUUID()}`;
+const makePhone = (prefix: string) => `+201${prefix}${randomInt(10000000,99999999)}`;
+const hash = (data: string) => createHash("sha256").update(data).digest("hex");
+
+test("V2 catalog, reviews, curator media and import use the served API and isolated storage", {
+  skip: !isolatedDatabase || URL.parse(process.env.YALLA_TEST_DATABASE_URL ?? "")?.pathname !== "/yalla_test_v2_catalog",
+  timeout: 90_000,
+}, async t => {
+  const [target] = await prisma.$queryRaw<{db:string}[]>`SELECT current_database() AS db`;
+  assert.equal(target?.db,"yalla_test_v2_catalog");
+  const country = await prisma.countries.findUniqueOrThrow({where:{iso2:"EG"}});
+  const reviewer = makeUid("author"), moderator = makeUid("moderator"), viewer = makeUid("viewer");
+  const firebase = initializeApp({projectId:"demo-yalla-catalog"});
+  const auth = getAuth(firebase);
+  const users = new Map([["reviewer", reviewer],["moderator",moderator],["viewer",viewer]]);
+  t.mock.method(auth,"verifyIdToken",async (token:string) => {
+    const uid = users.get(token);
+    if (!uid) throw new Error("Unknown synthetic bearer token");
+    return {uid,exp:Math.floor(Date.now()/1000)+120,firebase:{sign_in_provider:"custom"}};
+  });
+  process.env.PLACES_CURATOR_UIDS=moderator;
+  process.env.PLACE_REVIEW_MODERATOR_UIDS=moderator;
+  const {default: app} = await import("../src/app.js");
+
+  const id = randomUUID();
+  const gov = randomUUID();
+  const area = randomUUID();
+  const sourceIdentity = randomUUID();
+  const providerId = randomUUID();
+  const ambiguousId = randomUUID();
+  const release = `fixture-v2-${id}`;
+  const name = `Fixture Cafe ${id.slice(0,8)}`;
+  const areaName = `Catalog fixture district ${id.slice(0,8)}`;
+  const areaNormal = areaName.toLowerCase();
+  const brandName = `Fixture Brand ${id.slice(0,8)}`;
+  const directory = await mkdtemp(join(tmpdir(),"yalla-v2-catalog-"));
+  const artifactPath = join(directory,"fixture.ndjson"), boundaryPath = join(directory,"boundary.json"),
+    manifestPath = join(directory,"manifest.json");
+  try {
+    await prisma.users.createMany({data:[
+      {id:reviewer,name:"Synthetic reviewer",phone:makePhone("0")},
+      {id:moderator,name:"Synthetic moderator",phone:makePhone("1")},
+      {id:viewer,name:"Synthetic viewer",phone:makePhone("2")},
+    ]});
+    const existingCairo = await prisma.governorates.findFirst({where:{country_id:country.id,administrative_code:"EG-C"}});
+    const governorateId = existingCairo?.id ?? gov;
+    if (!existingCairo) await prisma.governorates.create({data:{
+      id:governorateId,country_id:country.id,name_en:"Fixture Cairo",name_ar:"Cairo",
+      normalized_name:`fixture cairo ${id.slice(0,8)}`,administrative_code:"EG-C",timezone:"Africa/Cairo",status:"verified",
+    }});
+    await prisma.$executeRaw`INSERT INTO areas (id,governorate_id,name_en,name_ar,normalized_name,area_type,status,boundary)
+      VALUES (${area}::uuid,${governorateId}::uuid,${areaName},${areaName},${areaNormal},'district','verified',
+        ST_Multi(ST_MakeEnvelope(31.29,30.01,31.31,30.03,4326)))`;
+
+    await withApi(app,async base => {
+      const specResponse = await fetch(base+"/api-docs/openapi.json");
+      assert.equal(specResponse.status,200);
+      const spec: OpenApi = await specResponse.json();
+      async function call(method: string, path: string, template: string, status: number,
+        token?: string, data?: unknown) {
+        const response=await fetch(base+path,{method,headers:{
+          ...(token ? {Authorization:`Bearer ${token}`} : {}),
+          ...(data !== undefined ? {"Content-Type":"application/json"} : {}),
+        }, ...(data !== undefined ? {body:JSON.stringify(data)} : {})});
+        const result: unknown=await response.json();
+        assert.equal(response.status,status,`${method} ${path} ${JSON.stringify(result).slice(0,350)}`);
+        const operation=spec.paths[template]?.[method.toLowerCase()];
+        assert.ok(operation,`Swagger documents ${method} ${template}`);
+        responseAssertion(spec,operation,status,response.headers.get("content-type")?.split(";")[0] ?? "",result);
+        return record.parse(result).data;
+      }
+      const places="/api/places";
+      const placeTemplate=places+"/{id}";
+      const reviewTemplate=places+"/{placeId}";
+      await call("POST",places,places,401,undefined,{name});
+      await call("POST",places,places,403,"reviewer",{name});
+      const created=record.parse(await call("POST",places,places,201,"moderator",{
+        name,latitude:30.02,longitude:31.3,area_id:area,category_id:"cafes",source_id:sourceIdentity,
+        brand:{name:brandName,aliases:[]},price_level:"budget",price_min:20,price_max:40,
+      }));
+      const placeId=uuid.parse(created.id);
+      const place=places+"/"+placeId;
+      assert.equal(created.area_id,area);
+      assert.equal(created.price_min,"20.00");
+      assert.equal((await prisma.place_sources.findUnique({where:{
+        source_id_object_type_external_id:{source_id:"manual",object_type:"place",external_id:sourceIdentity},
+      }}))?.place_id,placeId);
+      const patched=record.parse(await call("PATCH",place,placeTemplate,200,"moderator",{description:"Fixture metadata"}));
+      assert.equal(patched.description,"Fixture metadata");
+      const listing=readRecords.parse(await call("GET",places+"?search="+encodeURIComponent(name),places,200));
+      assert.equal(listing[0]?.id,placeId);
+      await call("GET",places+"?sort=top_rated&limit=2",places,200);
+      await call("GET",places+"/nearby?lat=30.02&lng=31.3&radiusKm=5",places+"/nearby",200);
+      const detail=record.parse(await call("GET",place,placeTemplate,200));
+      assert.equal(detail.id,placeId);
+      await call("GET",places+"/categories",places+"/categories",200);
+      await call("GET",places+"/vibes",places+"/vibes",200);
+      await call("GET",places+"/recommendations?limit=2",places+"/recommendations",200);
+      await call("GET",places+"/licenses",places+"/licenses",200);
+      const brandId=uuid.parse(detail.brand_id);
+      await call("GET","/api/place-brands/"+brandId,"/api/place-brands/{id}",200);
+      await call("GET","/api/place-brands/"+brandId+"/branches","/api/place-brands/{id}/branches",200);
+      const markerResponse=await fetch(base+places+"/geojson?bbox=31.29,30.01,31.31,30.03");
+      assert.equal(markerResponse.status,200);
+      const markerBody=record.parse(await markerResponse.json());
+      assert.equal(readRecords.parse(markerBody.features)[0]?.id,placeId);
+      assert.ok(spec.paths[places+"/geojson"]?.get);
+      responseAssertion(spec,spec.paths[places+"/geojson"].get,200,
+        markerResponse.headers.get("content-type")?.split(";")[0] ?? "",markerBody);
+
+      const saved = record.parse(await call("POST",place+"/save",placeTemplate+"/save",201,"reviewer"));
+      assert.equal(saved.place_id,placeId);
+      const transport=record.parse(await call("PATCH",place+"/save",placeTemplate+"/save",200,"reviewer",{
+        preferred_transportation_mode:"WALKING",
+      }));
+      assert.equal(transport.preferred_transportation_mode,"WALKING");
+      assert.equal(readRecords.parse(await call("GET",places+"/saved",places+"/saved",200,"reviewer")).length,1);
+      await call("DELETE",place+"/save",placeTemplate+"/save",200,"reviewer");
+
+      const hours=record.parse(await call("PUT",place+"/hours",placeTemplate+"/hours",200,"moderator",{
+        day:"monday",opens_at:"20:00",closes_at:"01:00",closes_next_day:true,
+      }));
+      assert.equal(hours.closes_next_day,true);
+      assert.equal(readRecords.parse(await call("GET",place+"/hours",placeTemplate+"/hours",200)).length,1);
+      await call("DELETE",place+"/hours/"+uuid.parse(hours.id),placeTemplate+"/hours/{hourId}",200,"moderator");
+      const price=record.parse(await call("POST",place+"/prices",placeTemplate+"/prices",201,"moderator",{label:"Entry",amount:25,pricing_unit:"admission"}));
+      assert.equal(price.pricing_unit,"admission");
+      await call("GET",place+"/prices",placeTemplate+"/prices",200);
+      await call("DELETE",place+"/prices/"+uuid.parse(price.id),placeTemplate+"/prices/{priceId}",200,"moderator");
+
+      await call("GET",place+"/my-rating",reviewTemplate+"/my-rating",200,"reviewer");
+      const submitted=record.parse(await call("PUT",place+"/my-rating",reviewTemplate+"/my-rating",200,"reviewer",{
+        rating:4,reviewText:"An isolated catalog review",
+      }));
+      const reviewId=uuid.parse(record.parse(submitted.review).id);
+      assert.equal(record.parse(submitted.statistics).averageRating,4);
+      const edited=record.parse(await call("PATCH",place+"/my-rating",reviewTemplate+"/my-rating",200,"reviewer",{
+        rating:5,reviewText:"Updated fixture",
+      }));
+      assert.equal(record.parse(edited.statistics).averageRating,5);
+      await call("GET",place+"/ratings",reviewTemplate+"/ratings",200);
+      assert.equal(readRecords.parse(record.parse(await call("GET",place+"/reviews",reviewTemplate+"/reviews",200,"viewer")).items).length,1);
+      const review=place+"/reviews/"+reviewId;
+      const reviewPath=reviewTemplate+"/reviews/{reviewId}";
+      const reported=record.parse(await call("POST",review+"/report",reviewPath+"/report",200,"viewer",{reason:"other"}));
+      assert.equal(reported.status,"open");
+      await call("GET",places+"/review-reports",places+"/review-reports",200,"moderator");
+      await call("PATCH",places+"/review-reports/"+uuid.parse(reported.id)+"/dismiss",places+"/review-reports/{id}/dismiss",200,"moderator");
+      const block=record.parse(await call("PUT",review+"/block",reviewPath+"/block",200,"viewer"));
+      assert.equal(await prisma.place_review_blocks.count({where:{viewer_id:viewer,author_id:reviewer}}),1);
+      assert.equal(readRecords.parse(record.parse(await call("GET",place+"/reviews",reviewTemplate+"/reviews",200,"viewer")).items).length,0);
+      const blocks=record.parse(await call("GET",places+"/review-blocks",places+"/review-blocks",200,"viewer"));
+      assert.equal(readRecords.parse(blocks.items)[0]?.id,block.id);
+      await call("DELETE",places+"/review-blocks/"+uuid.parse(block.id),places+"/review-blocks/{id}",200,"viewer");
+      const hidden=record.parse(await call("PATCH",review+"/moderation",reviewPath+"/moderation",200,"moderator",{moderationStatus:"hidden"}));
+      assert.equal(record.parse(hidden.statistics).ratingCount,0);
+      await call("PATCH",review+"/moderation",reviewPath+"/moderation",200,"moderator",{moderationStatus:"visible"});
+      await call("DELETE",place+"/my-rating",reviewTemplate+"/my-rating",200,"reviewer");
+
+      const image=await sharp({create:{width:48,height:24,channels:3,background:"#343da1"}}).jpeg().toBuffer();
+      const uploadPath="/api/media/upload-url";
+      await call("POST",uploadPath,uploadPath,403,"viewer",{purpose:"place",mime_type:"image/jpeg",file_size:image.length});
+      const upload=record.parse(await call("POST",uploadPath,uploadPath,201,"moderator",{
+        purpose:"place",mime_type:"image/jpeg",file_size:image.length,
+      }));
+      assert.equal(upload.visibility,"private");
+      const presigned=new URL(z.string().parse(upload.upload_url));
+      assert.ok(["localhost","127.0.0.1"].includes(presigned.hostname));
+      const stored=await fetch(base+presigned.pathname+presigned.search,{
+        method:"PUT",headers:{"Content-Type":"image/jpeg"},body:new Uint8Array(image),
+      });
+      assert.equal(stored.status,200);
+      const assetId=uuid.parse(upload.media_id);
+      const asset="/api/media/"+assetId;
+      const assetPath="/api/media/{id}";
+      await call("POST",asset+"/confirm",assetPath+"/confirm",200,"moderator");
+      await call("GET",asset+"/url",assetPath+"/url",403,"viewer");
+      const imageUrl=z.string().parse(upload.media_reference);
+      const images=place+"/images";
+      const imagesPath=placeTemplate+"/images";
+      const draft=record.parse(await call("POST",images,imagesPath,201,"moderator",{image_url:imageUrl,caption:"test photo"}));
+      assert.equal(draft.publication_status,"draft");
+      assert.equal(readRecords.parse(await call("GET",images,imagesPath,200)).length,0);
+      const published=record.parse(await call("POST",images,imagesPath,201,"moderator",{
+        image_url:imageUrl,rights:{source_url:"https://example.test/rights",license:"Fixture rights",attribution:"Synthetic fixture"},
+      }));
+      assert.equal(published.id,draft.id);
+      assert.equal(published.publication_status,"published");
+      assert.equal(readRecords.parse(await call("GET",images,imagesPath,200)).length,1);
+      await call("GET",asset+"/url",assetPath+"/url",200,"viewer");
+      await call("POST","/api/media/signed-urls","/api/media/signed-urls",200,"viewer",{media_ids:[assetId]});
+      await call("DELETE",images+"/"+uuid.parse(published.id),imagesPath+"/{imageId}",200,"moderator");
+      await call("GET",asset+"/url",assetPath+"/url",403,"viewer");
+      await call("DELETE",asset,assetPath,200,"moderator");
+      assert.equal(await prisma.media_assets.count({where:{id:assetId}}),0);
+
+      const syncPath=places+"/sync";
+      await call("GET",syncPath+"/status",syncPath+"/status",200,"moderator");
+      await call("GET",syncPath+"/history",syncPath+"/history",200,"moderator");
+      await call("POST",syncPath,syncPath,403,"viewer",{dryRun:true});
+
+      // Publish a checksum-verified synthetic provider artifact through the same V2 import service used by the curator route.
+      const providerRecord={
+        id:providerId,names:{primary:`Provider ${id}`},latitude:30.025,longitude:31.305,
+        basic_category:"cafe",confidence:.98,operating_status:"open",version:1,
+        taxonomy:{primary:"cafe",hierarchy:["food_and_drink","cafe"]},
+        sources:[{dataset:"synth",license:"CDLA-Permissive-2.0"}],
+      };
+      const ambiguous={...providerRecord,id:ambiguousId,taxonomy:{...providerRecord.taxonomy,alternates:["bar"]}};
+      const artifact=[providerRecord,ambiguous].map(record=>JSON.stringify({region:"EG-C",record})).join("\n")+"\n";
+      const boundary=JSON.stringify({features:[{properties:{region:"EG-C"},geometry:{
+        type:"Polygon",coordinates:[[[31.29,30.01],[31.31,30.01],[31.31,30.03],[31.29,30.03],[31.29,30.01]]],
+      }}]});
+      await Promise.all([writeFile(artifactPath,artifact),writeFile(boundaryPath,boundary)]);
+      await writeFile(manifestPath,JSON.stringify({source:"overture",city:"cairo",complete:true,path:artifactPath,
+        boundary_path:boundaryPath,sha256:hash(artifact),boundary_sha256:hash(boundary),release,
+        fetched_at:new Date().toISOString(),records:{"EG-C":2},
+      }));
+      const {CatalogUseCase}=await import("../src/usecases/places/catalog.usecase.js");
+      t.mock.method(CatalogUseCase.prototype,"sync",(options:Parameters<CatalogUseCase["sync"]>[0]) =>
+        synchronizePlaces({...options,manifest:manifestPath}));
+      const planned=record.parse(await call("POST",syncPath,syncPath,200,"moderator",{city:"cairo",dryRun:true}));
+      assert.equal(planned.inserted,1);
+      assert.equal(await prisma.place_sync_runs.count({where:{source_release:release}}),0);
+      const imported=record.parse(await call("POST",syncPath,syncPath,200,"moderator",{city:"cairo"}));
+      assert.equal(imported.inserted,1);
+      assert.equal((await synchronizePlaces({city:"cairo",manifest:manifestPath})).inserted,0);
+      const runId=uuid.parse(imported.run_id);
+      const staged=await prisma.place_import_candidates.findFirst({where:{run_id:runId,external_id:providerId}});
+      assert.equal(staged?.status,"imported");
+      assert.equal(staged?.matched_area_id,area);
+      assert.ok(staged?.matched_place_id);
+      const reviewCandidate=await prisma.place_import_candidates.findFirst({where:{run_id:runId,external_id:ambiguousId}});
+      assert.equal(reviewCandidate?.status,"review");
+      assert.equal(reviewCandidate?.reason,"mixed_or_ambiguous");
+      assert.equal(reviewCandidate?.matched_place_id,null);
+      await call("GET",places+"/"+staged.matched_place_id,placeTemplate,200);
+      await call("GET",syncPath+"/history",syncPath+"/history",200,"moderator");
+
+      const changes=places+"/changes";
+      let cursor:string|undefined, checkpoint:string|undefined;
+      const bootstrapped:string[]=[];
+      for(let i=0;i<10;i++) {
+        const next=record.parse(await call("GET",changes+(cursor?"?cursor="+encodeURIComponent(cursor):""),changes,200));
+        bootstrapped.push(...readRecords.parse(next.changes).filter(row=>row.kind==="place").map(row=>uuid.parse(row.id)));
+        cursor=z.string().parse(next.cursor);
+        if(!next.has_more){checkpoint=cursor;break;}
+      }
+      assert.ok(checkpoint);
+      assert.ok(bootstrapped.includes(placeId));
+      const version=record.parse(await call("GET",places+"/version",places+"/version",200));
+      assert.ok(version.generation);
+      await call("DELETE",place,placeTemplate,200,"moderator");
+      await call("GET",place,placeTemplate,404);
+      const delta=record.parse(await call("GET",changes+"?cursor="+encodeURIComponent(checkpoint),changes,200));
+      assert.deepEqual(delta.changes,[{kind:"place",id:placeId,record:null}]);
+      const old=Buffer.from(JSON.stringify({revision:"1",kind:"",id:""})).toString("base64url");
+      const reset=record.parse(await call("GET",changes+"?cursor="+old,changes,200));
+      assert.equal(reset.reset_required,true);
+      assert.equal(reset.generation,version.generation);
+    });
+  } finally {
+    try {
+      await prisma.$transaction(async tx => {
+        await tx.place_sync_runs.deleteMany({where:{source_release:release}});
+        await tx.place_suppressions.deleteMany({where:{source_id:"overture",external_id:{in:[providerId,ambiguousId]}}});
+        await tx.places.deleteMany({where:{area_id:area}});
+        await tx.brands.deleteMany({where:{name:brandName}});
+        await tx.areas.deleteMany({where:{id:area}});
+        await tx.governorates.deleteMany({where:{id:gov}});
+        await tx.media_assets.deleteMany({where:{owner_user_id:{in:[reviewer,moderator,viewer]}}});
+        await tx.users.deleteMany({where:{id:{in:[reviewer,moderator,viewer]}}});
+      });
+    } finally {
+      await deleteApp(firebase);
+      await Promise.all([artifactPath,boundaryPath,manifestPath].map(path=>unlink(path).catch(()=>undefined)));
+      await rmdir(directory).catch(()=>undefined);
+      await prisma.$disconnect();
+    }
+  }
+});

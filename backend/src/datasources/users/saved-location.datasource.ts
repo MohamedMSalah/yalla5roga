@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 import type { SavedLocationInput } from "../../types/users/saved-location.types.js";
+import { discoverableCatalogIds } from "../../repositories/users/location-privacy.repository.js";
 
 const locationFields = {
   id: true,
@@ -11,10 +12,10 @@ const locationFields = {
   approximate_area: true,
   address: true,
   place_id: true,
-  preferred_transportation_mode: true,
+  preferred_transport_mode: true,
   created_at: true,
   updated_at: true,
-  _count: { select: { defaults: true } },
+  _count: { select: { default_starting_locations_via_user_id_saved_location_id: true } },
 } satisfies Prisma.saved_locationsSelect;
 
 const pointFields = {
@@ -29,14 +30,14 @@ const personalPointFields = {
   approximate_area: true,
   location_type: true,
   place_id: true,
-  preferred_transportation_mode: true,
+  preferred_transport_mode: true,
 } as const;
 
 const bookmarkPointFields = {
   place_id: true,
-  preferred_transportation_mode: true,
-  places: {
-    select: { ...pointFields, district: true, area: true },
+  preferred_transport_mode: true,
+  places_ref: {
+    select: { ...pointFields, areas_ref: { select: { name_en: true, name_ar: true } } },
   },
 } as const;
 
@@ -47,9 +48,9 @@ export class SavedLocationDataSource {
     return this.db.places.findUnique({ where: { id }, select: { id: true } });
   }
 
-  create(userId: string, input: SavedLocationInput) {
+  create(userId: string, { preferred_transportation_mode, ...input }: SavedLocationInput) {
     return this.db.saved_locations.create({
-      data: { ...input, user_id: userId },
+      data: { ...input, preferred_transport_mode: preferred_transportation_mode, user_id: userId },
       select: locationFields,
     });
   }
@@ -69,10 +70,10 @@ export class SavedLocationDataSource {
     });
   }
 
-  update(userId: string, id: string, input: Partial<SavedLocationInput>) {
+  update(userId: string, id: string, { preferred_transportation_mode, ...input }: Partial<SavedLocationInput>) {
     return this.db.saved_locations.update({
       where: { user_id_id: { user_id: userId, id } },
-      data: input,
+      data: { ...input, preferred_transport_mode: preferred_transportation_mode },
       select: locationFields,
     });
   }
@@ -81,14 +82,15 @@ export class SavedLocationDataSource {
     return this.db.saved_locations.deleteMany({ where: { id, user_id: userId } });
   }
 
-  getDefault(userId: string) {
-    return this.db.default_starting_locations.findUnique({
+  async getDefault(userId: string) {
+    const row = await this.db.default_starting_locations.findUnique({
       where: { user_id: userId },
       select: {
-        saved_location: { select: personalPointFields },
-        saved_place: { select: bookmarkPointFields },
+        saved_locations_ref: { select: personalPointFields },
+        saved_places_ref: { select: bookmarkPointFields },
       },
     });
+    return row && { saved_location: row.saved_locations_ref, saved_place: row.saved_places_ref };
   }
 
   transaction<T>(execute: (tx: Prisma.TransactionClient) => Promise<T>) {
@@ -102,11 +104,13 @@ export class SavedLocationDataSource {
     });
   }
 
-  getBookmarkPoint(tx: Prisma.TransactionClient, userId: string, placeId: string) {
-    return tx.saved_places.findUnique({
+  async getBookmarkPoint(tx: Prisma.TransactionClient, userId: string, placeId: string) {
+    const saved = await tx.saved_places.findUnique({
       where: { user_id_place_id: { user_id: userId, place_id: placeId } },
       select: bookmarkPointFields,
     });
+    if (!saved) return null;
+    return { ...saved, discoverable: (await discoverableCatalogIds(tx, [placeId])).has(placeId) };
   }
 
   async upsertDefault(
