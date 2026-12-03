@@ -5,7 +5,7 @@ import { wireCalculationStatus, type CalculationStatus, type wireSessionStatus }
 
 export type MeetupCalculation = meetup_calculations;
 export type MeetupRecommendation = meetup_recommendations;
-export const meetupOptimizationPolicyVersion = "3";
+export const meetupOptimizationPolicyVersion = "4";
 export { meetupDiscoveryLimit, meetupRecommendationLimit } from "../../config/meetup-discovery.js";
 
 export const catalogExplanationCodes = [
@@ -30,6 +30,9 @@ type MeetupPlaceSummary = {
   branch_id: string;
   brand_name: string | null;
   branch_count: number;
+  area_id?: string;
+  governorate_id?: string;
+  country_id?: string;
   vibes: string[];
   city: { id: string; name_en: string; name_ar: string };
 };
@@ -47,7 +50,23 @@ export interface PublicMeetupRecommendation {
   myTravelTimeSeconds: number | null;
   myRoadDistanceMeters: number | null;
   estimateStatus: TravelEstimate["status"];
+  routingMetrics?: MeetupRoutingMetrics;
 }
+
+export type MeetupRoutingMetrics = {
+  participantCount: number;
+  averageTravelTimeSeconds: number;
+  maximumTravelTimeSeconds: number;
+  totalTravelTimeSeconds: number;
+  averageTravelDistanceMeters: number;
+  maximumTravelDistanceMeters: number;
+  totalTravelDistanceMeters: number;
+  travelTimeSpreadSeconds: number;
+  travelTimeStdDevSeconds: number;
+  fairnessScore: number;
+  bayesianRating: number | null;
+  matchScore: number;
+};
 
 export type MeetupResult = {
   status: CalculationStatus;
@@ -62,6 +81,7 @@ export type MeetupResult = {
     status: "MORE_POSSIBLE" | "EXHAUSTED" | "LIMIT_REACHED";
   };
   preferences: MeetupPreferences;
+  sharedGeometry?: import("../../repositories/meetups/meetup-spatial.repository.js").ReachableGeometry | null;
   calculation: {
     id: string;
     inputVersion: number;
@@ -74,11 +94,7 @@ export type MeetupResult = {
   recommendations: readonly PublicMeetupRecommendation[];
 };
 export function catalogCalculationStatus(
-  record: Pick<MeetupCalculation, "status" | "candidate_count" | "completed_at" | "included_participant_count" | "intended_participant_count">,
+  record: Pick<MeetupCalculation, "status">,
 ): CalculationStatus {
-  if (record.status === "routing_unavailable" && record.completed_at && record.candidate_count > 0) {
-    return record.included_participant_count > 0 && record.included_participant_count < record.intended_participant_count
-      ? "PARTIAL" : "READY";
-  }
   return wireCalculationStatus[record.status];
 }

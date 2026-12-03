@@ -8,9 +8,9 @@ export const profileKey = ({ mode, costingOptions, departure }: RoutingProfile) 
 ]);
 
 export function routingKey(operation: string, scope: string, graphVersion: string, profile: RoutingProfile,
-  a: RoutingPoint, b: RoutingPoint) {
+  a: RoutingPoint, b?: RoutingPoint) {
   return createHmac("sha256", secret).update(JSON.stringify([
-    operation, scope, graphVersion, profileKey(profile), a.latitude, a.longitude, b.latitude, b.longitude,
+    operation, scope, graphVersion, profileKey(profile), a.latitude, a.longitude, b?.latitude, b?.longitude,
   ])).digest("hex");
 }
 

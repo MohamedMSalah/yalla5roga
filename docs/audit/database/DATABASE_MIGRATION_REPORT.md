@@ -8,8 +8,8 @@ Both migrations were applied on November 10, 2026 to the owner-confirmed Neon de
 
 | Migration | State | SHA-256 |
 | --- | --- | --- |
-| [20261110130000_harden_database_integrity](../../../backend/prisma/migrations/20261110130000_harden_database_integrity/migration.sql) | Applied | `ebf626fd7b3d29fc64727f0c19552005928768b83b55a1a017680dc9ac39d98c` |
-| [20261110140000_remove_obsolete_schema](../../../backend/prisma/migrations/20261110140000_remove_obsolete_schema/migration.sql) | Owner approved and applied | `07eddd83e1eb10521dba2ba727c355f03642fdd8b0579a3a88047bf296a4350b` |
+| `20261110130000_harden_database_integrity` (historical path) | Applied | `ebf626fd7b3d29fc64727f0c19552005928768b83b55a1a017680dc9ac39d98c` |
+| `20261110140000_remove_obsolete_schema` (historical path) | Owner approved and applied | `07eddd83e1eb10521dba2ba727c355f03642fdd8b0579a3a88047bf296a4350b` |
 
 Before each deployment, a private logical backup captured the live schema and all table rows. Both backups restored 24 tables with matching per-table SHA-256 digests and recreated keys and indexes. The first snapshot contained five Prisma history records, and the second contained six. The migration SQL ran on the reconstructed schema within rolled-back transactions. An initial rehearsal exposed an enum default dependency. The reviewed version drops the old default before recasting and restores the push default afterward.
 

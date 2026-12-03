@@ -1,6 +1,6 @@
 # Observability and API verification
 
-> **V2 status.** The monitoring commands below describe pre-V2 application tooling. Port database fixture builders and queries before running the relevant checks on isolated V2. A passing SQL probe does not establish app compatibility. See the [application cutover](../database-v2/application-impact-report.md).
+> Use the [V2 test targets](TESTING.md) when running checks. Confirm that a benchmark or fixture builder supports V2 before running it. Hosted evidence and application compatibility are tracked in the [cutover report](../database-v2/application-impact-report.md).
 
 ## Backend and dashboards
 

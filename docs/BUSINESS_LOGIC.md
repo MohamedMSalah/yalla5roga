@@ -306,17 +306,17 @@ Only the owner can grant or withdraw consent to the current policy or exclude an
 
 ## Group Smart Meetup
 
-Incremental discovery appends at most 10 previously unseen venues per batch, up to 50 per requester search. Partial batches keep the remaining slots available and advance a seeded catalog scan. The search confirms exhaustion after walking the remaining selected governorate ranges. Cancellation preserves prior committed venues. An unavailable matrix still permits a new eligible batch and leaves its missing travel measurements empty. City and filter changes supersede discovery. Starting-location or transportation changes preserve committed eligible venues and refresh affected estimates.
+Group and standalone discovery publish up to ten unseen, fully routed places per batch and up to 50 per requester search. Cancellation preserves committed batches. A change to the roster, permission, starting point, travel mode or stored preference supersedes searches that used the earlier inputs.
 
-Current group membership determines the roster automatically. Changes to a member's effective starting point, transportation or consent refresh the affected planning views. Group exclusions apply to that group. Input changes advance the session version, and changes to evaluated candidate facts can invalidate an individual calculation at its current version.
+The search uses a separate Valhalla reachable region for each participant with a valid, explicitly authorized origin and transportation mode. PostGIS intersects those regions. An administrative area is a catalog relationship and optional filter. A venue branch qualifies spatially when its own point is inside or on the resulting geometry. Sparse and initially disjoint results trigger bounded expansion. Routing failures and empty results have explicit states.
+
+Balanced is the default. The ranking favors lower times and distances and considers the longest trip and travel-time spread across participants. Shortest total time, shortest distance and maximum fairness use different weights. Top Rated uses the catalog's Bayesian estimate, and Budget Friendly gives a preference to known lower budget tiers. Optional hard filters remain in force on every contour. Each eligible physical branch is evaluated independently.
 
 ### Recommendation eligibility and privacy
 
-Only an authorized session viewer can read outcomes. The server recomputes the input version from the current roster, location authorization, starting points, transportation and preferences. Legacy attempts and stored estimate snapshots expire within 30 minutes of publication and no later than session expiry. Committed incremental venues remain available within their current search. Handoff always rechecks current catalog eligibility.
+Group viewers can read published venue facts, ranks and their own road estimates. A group shared geometry or routing aggregate is available when only the caller's authorized origin contributed. The standalone owner can see geometry and aggregates calculated with their own and planner-entered guest origins. Each result reports which participant count the search could include. Legacy calculations and estimate snapshots expire within 30 minutes and at context expiry. Current incremental pins can survive estimate expiry and are rechecked against the catalog. Handoff also checks the exact current calculation.
 
-The shared response permits readiness counts, current catalog facts, ranks and catalog explanations. Each authenticated participant can see their own road-network duration, distance and estimate status. Group aggregates and other participant rows stay private, including measurements for temporary guests. The batch stores only normalized estimate fields until invalidation or expiry.
-
-Any accepted member opens a shared session with all current members. General planning and each existing outing have independent sessions. A session expires 24 hours after creation. The creator can change the balanced default optimization or cancel while still a member. Usable starts require an authorized, valid saved default. A missing point is represented as setup required. Routing availability and readiness are independent.
+A group or outing has an independent 24-hour planning session with current participation requirements. The session creator can change shared preferences or cancel while still authorized. Participants can opt in to Valhalla in their own context. A participant without a routable input appears as excluded from the result count.
 
 ## Quick Meetup
 

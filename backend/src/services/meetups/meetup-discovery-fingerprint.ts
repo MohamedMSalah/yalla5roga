@@ -8,6 +8,8 @@ export function discoveryPreferenceKey(preferences: MeetupPreferences) {
     [...preferences.cityIds].sort(), [...preferences.categoryIds].sort(), [...preferences.budgetLevels].sort(),
     [...preferences.additionalPriorities].sort(), preferences.minimumRating,
     preferences.requireOpenAtMeetupTime, preferences.plannedMeetupAt,
+    preferences.countryId ?? null, [...preferences.governorateIds ?? []].sort(),
+    [...preferences.areaIds ?? []].sort(), preferences.optimization ?? "BALANCED",
   ];
 }
 

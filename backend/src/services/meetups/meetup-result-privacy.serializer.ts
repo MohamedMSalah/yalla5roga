@@ -3,7 +3,7 @@ import type { MeetupRecommendationRepository } from "../../repositories/meetups/
 import type { MeetupCandidate } from "./meetup-candidate-filter.service.js";
 import type { RoutingParticipant, TravelEstimate } from "../../types/routing/routing-provider.js";
 import { catalogExplanationCodes, type MeetupCalculation, type MeetupResult,
-  type PublicMeetupRecommendation } from "../../types/meetups/meetup-result.js";
+  type MeetupRoutingMetrics, type PublicMeetupRecommendation } from "../../types/meetups/meetup-result.js";
 
 type RankedPlace = Awaited<ReturnType<MeetupRecommendationRepository["list"]>>[number];
 
@@ -14,16 +14,19 @@ export class MeetupResultPrivacySerializer {
       id: record.id, inputVersion: record.input_version, attempt: record.attempt,
       optimizationPolicyVersion: record.optimization_policy_version,
       calculatedAt: record.completed_at, expiresAt,
-      safeFailureCode: status === "FAILED" ? "CALCULATION_FAILED" : null,
+      safeFailureCode: status === "STALE" ? null : record.failure_code ?? (status === "FAILED" ? "CALCULATION_FAILED" : null),
     };
   }
 
-  recommendation(row: RankedPlace, eligible: MeetupCandidate, uid: string, caller?: RoutingParticipant): PublicMeetupRecommendation {
+  recommendation(row: RankedPlace, eligible: MeetupCandidate, uid: string, caller?: RoutingParticipant,
+    exposeMetrics = false): PublicMeetupRecommendation {
     const { recommendation, place, rating, city, estimates } = row;
     const { averageRating, ratingCount } = ratingStatistics(rating);
     const own = estimates.find(estimate => estimate.participant_id === uid) ??
       (caller?.id === uid ? this.unavailableEstimate(caller, recommendation.place_id, recommendation.created_at) : undefined);
     const travelEstimates = own ? [own] : [];
+    const details = recommendation.ranking_details;
+    const routingMetrics = details && typeof details === "object" && !Array.isArray(details) && details.routingMetrics;
     return {
       placeId: recommendation.place_id, place: { ...place, city }, rank: recommendation.rank, averageRating, ratingCount,
       budgetLevel: eligible.budgetLevel,
@@ -31,6 +34,7 @@ export class MeetupResultPrivacySerializer {
       discoveryBatchId: recommendation.calculation_id,
       travelEstimates, myTravelTimeSeconds: own?.duration_seconds ?? null, myRoadDistanceMeters: own?.distance_meters ?? null,
       estimateStatus: own?.status ?? "TEMPORARILY_UNAVAILABLE",
+      ...(exposeMetrics && routingMetrics && { routingMetrics: routingMetrics as MeetupRoutingMetrics }),
     };
   }
 

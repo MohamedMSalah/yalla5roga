@@ -2,10 +2,13 @@ import { transportation_mode } from "@prisma/client";
 import { catalogExplanationCodes } from "../types/meetups/meetup-result.js";
 import { travelEstimateStatuses } from "../types/routing/routing-provider.js";
 import { discoveryStages } from "../types/meetups/meetup-discovery.js";
+import { meetupOptimizations } from "../types/meetups/meetup-session.js";
 import {
   defaultMeetupPreferences, minimumRatings, OptimizationPriority,
   searchRegionIdPattern, selectableBudgetLevels,
 } from "../types/meetups/meetup-preferences.js";
+import { meetupFilterSelectionLimit } from "../validators/meetups/meetup-preferences.validator.js";
+import { meetupSearchCommandsPerMinute } from "../middleware/meetup-search-rate-limit.middleware.js";
 
 type Schema = Record<string, unknown>;
 // The existing mobile contract uses these values independently of storage enums.
@@ -35,40 +38,48 @@ export function extendMeetupOpenApi(spec: {
   }, ["display_name", "is_self", "status", "district"]);
   const readiness = object({ intended: count, usable: count, requiring_setup: count,
     status: choices(["READY", "PARTIAL", "INSUFFICIENT_DATA"]), participants: { type: "array", items: participant } });
-  const optimization = choices(["BALANCED", "SHORTEST_TOTAL_TIME"]);
+  const optimization = choices(meetupOptimizations);
   spec.components.schemas.MeetupReadiness = readiness;
   const unique = (items: Schema) => ({ type: "array", items, uniqueItems: true });
+  const filterValues = (items: Schema) => ({ ...unique(items), maxItems: meetupFilterSelectionLimit });
   const ratings = { type: "number", enum: minimumRatings };
   const budgets = choices(selectableBudgetLevels);
   const priorities = choices(Object.values(OptimizationPriority));
   const categoryId = { type: "string", minLength: 1, maxLength: 64 };
   const cityId = { type: "string", pattern: searchRegionIdPattern.source,
-    description: "ISO 3166-2 governorate identifier from the active filter options, e.g. EG-C or EG-GZ." };
+    description: "Legacy ISO 3166-2 governorate code from filter options, e.g. EG-C or EG-GZ." };
+  const areaIds = { ...filterValues(uuid),
+    description: "Optional verified administrative area IDs, fixed for this search. Empty accepts all areas in the selected geography." };
   const preferences = ref("MeetupPreferences");
   spec.components.schemas.MeetupPreferences = {
     ...object({
-      cityIds: unique(cityId),
-      categoryIds: unique(categoryId),
-      budgetLevels: unique(budgets),
+      countryId: { ...uuid, description: "Country from the active filter options." },
+      governorateIds: { ...filterValues(uuid), description: "Verified governorate UUIDs. Empty accepts all governorates in scope." },
+      cityIds: { ...filterValues(cityId), deprecated: true },
+      categoryIds: filterValues(categoryId),
+      budgetLevels: filterValues(budgets),
       minimumRating: { ...ratings, nullable: true, enum: [...minimumRatings, null] },
-      additionalPriorities: unique(priorities),
+      additionalPriorities: filterValues(priorities),
       plannedMeetupAt: { type: "string", format: "date-time", nullable: true },
       requireOpenAtMeetupTime: flag,
-    }),
+      optimization,
+    }, ["cityIds", "categoryIds", "budgetLevels", "minimumRating", "additionalPriorities", "plannedMeetupAt", "requireOpenAtMeetupTime"]),
     example: defaultMeetupPreferences(),
   };
   spec.components.schemas.MeetupPreferencesUpdate = {
     ...spec.components.schemas.MeetupPreferences,
-    example: { ...defaultMeetupPreferences(), cityIds: ["EG-C", "EG-GZ"] },
-    properties: {
-      ...spec.components.schemas.MeetupPreferences.properties as Record<string, Schema>,
-      cityIds: { ...unique(cityId), minItems: 1 },
-    },
+    required: [],
+    example: { optimization: "BALANCED" },
   };
   const categoryName = { type: "string" };
   spec.components.schemas.MeetupFilterOptions = object({
     categories: unique(object({ id: categoryId, name_ar: categoryName, name_en: categoryName })),
-    cities: unique(object({ id: cityId, name_ar: categoryName, name_en: categoryName })),
+    countries: unique(object({ id: uuid, iso2: { type: "string", pattern: "^[A-Z]{2}$" }, name_ar: categoryName, name_en: categoryName })),
+    governorates: unique(object({ id: uuid, country_id: uuid, administrative_code: { type: "string", nullable: true },
+      name_ar: categoryName, name_en: categoryName })),
+    areas: unique(object({ id: uuid, governorate_id: uuid, name_ar: categoryName, name_en: categoryName })),
+    cities: { ...unique(object({ id: cityId, name_ar: categoryName, name_en: categoryName })), deprecated: true },
+    optimizations: unique(optimization),
     budgetLevels: unique(budgets), minimumRatings: unique(ratings), additionalPriorities: unique(priorities), defaults: preferences,
   });
   const sessionFields = { id: uuid, outing_id: { ...uuid, nullable: true }, status: choices(sessionStatuses),
@@ -101,11 +112,12 @@ export function extendMeetupOpenApi(spec: {
   const session = { oneOf: [groupSession, standaloneSession] };
   function operation(operationId: string, summary: string, params: string[], data: Schema, body?: Schema,
     required = false, status = 200) {
-    const responses: Record<string, Schema> = { [status]: { description: "Current private state", content: {
+    const responses: Record<string, Schema> = { [status]: { description: "Current private state",
+      headers: { "Cache-Control": { schema: { type: "string", example: "private, no-store" } } }, content: {
       "application/json": { schema: object({ success: flag, data }) },
     } } };
     for (const [code, name] of Object.entries({ 400: "BadRequest", 401: "Unauthorized", 403: "Forbidden",
-      404: "NotFound", 409: "Conflict", 500: "InternalServerError" })) responses[code] = { $ref: "#/components/responses/" + name };
+      404: "NotFound", 409: "Conflict", 429: "TooManyRequests", 500: "InternalServerError" })) responses[code] = { $ref: "#/components/responses/" + name };
     return { operationId, summary, tags: ["Smart Meetup"], security: [{ bearerAuth: [] }],
       parameters: params.map(name => ({ in: "path", name, required: true, schema: uuid })), responses,
       ...(body && { requestBody: { required, content: { "application/json": { schema: body } } } }) };
@@ -119,15 +131,51 @@ export function extendMeetupOpenApi(spec: {
   const dateTime = { type: "string", format: "date-time", nullable: true };
   const version = { type: "integer", minimum: 1 };
   const rank = { type: "integer", minimum: 1, maximum: 10 };
+  const position = { type: "array", minItems: 2, maxItems: 2, items: coordinate(180),
+    description: "WGS84 [longitude, latitude], with latitude in [-90, 90]." };
+  const ring = { type: "array", minItems: 4, items: position, description: "Closed linear ring." };
+  const polygonRings = { type: "array", minItems: 1, items: ring,
+    description: "Exterior ring followed by interior rings that define holes." };
+  spec.components.schemas.MeetupReachableGeometry = {
+    oneOf: [
+      object({ type: choices(["Polygon"]), coordinates: polygonRings }),
+      object({ type: choices(["MultiPolygon"]), coordinates: { type: "array", minItems: 1, items: polygonRings } }),
+    ],
+    description: "Valid GeoJSON reachable geometry in WGS84. Polygon holes and disconnected parts are retained.",
+  };
+  const reachableGeometry = ref("MeetupReachableGeometry");
+  const optionalGeometry = {
+    oneOf: [reachableGeometry, { type: "object", nullable: true, enum: [null] }],
+    description: "Null when there is no common coverage or a participant's privacy settings prevent display.",
+  };
+  spec.components.schemas.MeetupReachableContour = object({
+    step: version, contourMinutes: version, sharedGeometry: optionalGeometry,
+    participantRegions: { type: "array", items: object({
+      participantId: { type: "string", description: "Requester or owner-entered guest identifier." },
+      geometry: reachableGeometry,
+    }) },
+  });
   spec.components.schemas.MeetupPlaceSummary = object({
     id: uuid, branch_id: uuid, brand_id: { ...uuid, nullable: true }, brand_name: nullableString,
     branch_name: nullableString, branch_count: count, name: { type: "string" }, name_ar: nullableString,
     name_en: nullableString, area: { type: "string" }, address: nullableString, category_id: nullableString,
     vibe: { type: "string" }, vibes: unique({ type: "string" }), status: choices(["active"]),
     latitude, longitude, price_level: nullableString, cover_image_url: { type: "string" }, source: { type: "string" },
-    city: object({ id: cityId, name_ar: categoryName, name_en: categoryName }),
+    area_id: uuid, governorate_id: uuid, country_id: uuid,
+    city: { ...object({ id: { type: "string", description: "Governorate code if assigned, otherwise its UUID." },
+      name_ar: categoryName, name_en: categoryName }), deprecated: true },
   });
   const measurement = { type: "number", minimum: 0, nullable: true };
+  const knownMeasurement = { type: "number", minimum: 0 };
+  spec.components.schemas.MeetupRoutingMetrics = object({
+    participantCount: version, averageTravelTimeSeconds: knownMeasurement, maximumTravelTimeSeconds: knownMeasurement,
+    totalTravelTimeSeconds: knownMeasurement, averageTravelDistanceMeters: knownMeasurement,
+    maximumTravelDistanceMeters: knownMeasurement, totalTravelDistanceMeters: knownMeasurement,
+    travelTimeSpreadSeconds: knownMeasurement, travelTimeStdDevSeconds: knownMeasurement,
+    fairnessScore: { ...knownMeasurement, maximum: 1 },
+    bayesianRating: { type: "number", minimum: 1, maximum: 5, nullable: true },
+    matchScore: { ...knownMeasurement, maximum: 1 },
+  });
   spec.components.schemas.MeetupRecommendation = object({
     placeId: uuid, place: ref("MeetupPlaceSummary"), rank,
     averageRating: { type: "number", minimum: 1, maximum: 5, nullable: true }, ratingCount: count,
@@ -137,7 +185,10 @@ export function extendMeetupOpenApi(spec: {
     travelEstimates: { ...unique(ref("MeetupTravelEstimate")), maxItems: 1, description: "Caller-only estimate." },
     myTravelTimeSeconds: measurement, myRoadDistanceMeters: measurement,
     estimateStatus: choices([...travelEstimateStatuses]),
-  });
+    routingMetrics: { ...ref("MeetupRoutingMetrics"),
+      description: "Only supplied when the requester may see every contributing participant’s metrics." },
+  }, ["placeId", "place", "rank", "averageRating", "ratingCount", "budgetLevel", "explanationCodes",
+    "discoveryBatchId", "travelEstimates", "myTravelTimeSeconds", "myRoadDistanceMeters", "estimateStatus"]);
   spec.components.schemas.MeetupCalculation = object({
     id: uuid, inputVersion: version, attempt: version, optimizationPolicyVersion: { type: "string" },
     calculatedAt: dateTime, expiresAt: dateTime, safeFailureCode: nullableString,
@@ -150,25 +201,34 @@ export function extendMeetupOpenApi(spec: {
       preferences,
       calculation: { ...spec.components.schemas.MeetupCalculation, nullable: true },
       recommendations: { ...unique(ref("MeetupRecommendation")), maxItems: 10 },
+      sharedGeometry: optionalGeometry,
       discovery: object({
         discoveredPlaceCount: { ...count, maximum: 50 },
         status: { ...choices(["MORE_POSSIBLE", "EXHAUSTED", "LIMIT_REACHED"]),
           description: "MORE_POSSIBLE includes a bounded sample with no matches. EXHAUSTED means that the remaining matching pool was checked." },
       }),
-    }),
-    description: "Recommendations are a single batch. Authorized callers see their own road estimates, which are informational and can be unavailable.",
+    }, ["status", "sessionStatus", "inputVersion", "isPartial", "intendedParticipantCount", "includedParticipantCount",
+      "unavailableParticipantCount", "preferences", "calculation", "recommendations", "discovery"]),
+    description: "Recommendations are a single ranked batch. Authorized callers receive their own travel estimates.",
   };
   const result = ref("MeetupResult");
   spec.paths[path + "/results"] = {
     get: operation("getMeetupResults", "Read the current smart meetup result status and recommendations", bySession, result),
   };
+  const calculate = operation("refreshMeetupResults", "Discover a batch of reachable places or read the current batch", bySession,
+    result, object({ after_batch_id: uuid }, []));
+  calculate.responses["504"] = {
+    description: "The calculation exceeded its operational deadline.",
+    content: { "application/json": { schema: ref("ErrorResponse"),
+      example: { success: false, message: "Smart Meetup calculation exceeded its deadline", code: "DEADLINE_EXCEEDED" } } },
+  };
   spec.paths[path + "/calculate"] = {
     post: {
-      ...operation("refreshMeetupResults", "Discover up to ten places in the selected governorates", bySession,
-        result, object({ after_batch_id: uuid }, [])),
+      ...calculate,
       description: "Omit after_batch_id to start or read the current batch. Supply the latest batch ID to discover more. "
         + "Retrying a cursor returns the same successor while it is current. Up to 50 unique places may be discovered per input version. "
-        + "A stale cursor, exhausted pool or completed limit returns 409. Travel estimates do not affect selection or order.",
+        + "A stale cursor, exhausted pool or completed limit returns 409. The account search command limit is "
+        + meetupSearchCommandsPerMinute + " per minute.",
     },
   };
   spec.paths[path + "/calculations/{calculationId}"] = {
@@ -186,53 +246,60 @@ export function extendMeetupOpenApi(spec: {
     searchId: uuid, sessionId: uuid, status: searchStatus, resultCount: { ...count, maximum: 50 }, preferences,
     inputVersion: { ...version, description: "Current meetup inputs. The batch retains the version used when it was reserved." },
     createdAt, expiresAt: createdAt, batchSize: { ...version, maximum: 10 }, maxResults: { ...version, maximum: 50 },
-    latestBatchId: uuid, batch: ref("MeetupDiscoveryBatch"),
+    latestBatchId: uuid, batch: ref("MeetupDiscoveryBatch"), areaIds,
+  };
+  const progressFields = { batchId: uuid, inputVersion: version,
+    stage: choices(discoveryStages), candidateCount: count, routedCount: count };
+  spec.components.schemas.MeetupDiscoveryProgress = {
+    ...object({ sessionId: uuid, searchId: uuid, ...progressFields }),
+    description: "Requester-only Socket.IO payload for smart_meetup:<stage> after an authorized meetup:join.",
   };
   spec.components.schemas.MeetupDiscoveryBatch = object({
-    batchId: uuid, sequence: version, inputVersion: version,
-    status: searchStatus, stage: choices([...discoveryStages]),
-    candidateCount: { ...count, maximum: 10 }, routedCount: { ...count, maximum: 10 },
-    placeIds: { ...unique(uuid), maxItems: 10 }, createdAt, finishedAt: dateTime,
-  });
-  spec.components.schemas.MeetupDiscoveryStatus = object(searchFields);
+    ...progressFields, sequence: version, status: choices([...searchStatuses, "QUEUED"]),
+    placeIds: { ...unique(uuid), maxItems: 10 }, createdAt, finishedAt: dateTime, failureCode: nullableString,
+  }, ["batchId", "sequence", "inputVersion", "status", "stage", "candidateCount", "routedCount",
+    "placeIds", "createdAt", "finishedAt"]);
+  const searchRequired = Object.keys(searchFields);
+  spec.components.schemas.MeetupDiscoveryStatus = object(searchFields, searchRequired);
   spec.components.schemas.MeetupDiscoveryResults = object({
     ...searchFields, recommendations: { ...unique(ref("MeetupRecommendation")), maxItems: 50 },
-  });
+    sharedGeometry: optionalGeometry, routingParticipantCount: count, excludedParticipantCount: count,
+  }, [...searchRequired, "recommendations"]);
   const searches = path + "/searches";
   const search = searches + "/{searchId}";
   const bySearch = ["sessionId", "searchId"];
   const discovery = ref("MeetupDiscoveryStatus");
   spec.paths[searches] = { post: {
     ...operation("startMeetupDiscovery", "Start a private incremental search", bySession,
-      discovery, object({ idempotency_key: requestKey }), true, 202),
-    description: "Uses the selected governorates and catalog preferences. Origins can be outside these governorates. "
-      + "Travel time, distance and routing availability do not determine venue eligibility or order. "
-      + "Poll for status or join the meetup Socket.IO room for requester-only stages. Retries replay the reserved first batch.",
+      discovery, object({ idempotency_key: requestKey, area_ids: areaIds }, ["idempotency_key"]), true, 202),
+    "x-socket-io": { join: "meetup:join", event: "smart_meetup:<stage>", payload: ref("MeetupDiscoveryProgress") },
+    description: "Builds common reachability from authorized participant isochrones, then applies area, governorate and catalog filters to venues. "
+      + "Actual road-network cost determines ranking. Poll for status or join the meetup Socket.IO room for requester-only stages. "
+      + "Retries replay the reserved first batch. Start, restart, more and calculate share an account limit of "
+      + meetupSearchCommandsPerMinute + " commands per minute.",
   } };
   spec.paths[searches + "/current"] = {
     get: operation("currentMeetupDiscovery", "Recover the caller’s latest search after reconnecting", bySession, discovery),
   };
   spec.paths[searches + "/restart"] = { post: {
     ...operation("restartMeetupDiscovery", "Start a fresh search and supersede the caller’s prior search", bySession, discovery,
-      object({ idempotency_key: requestKey, preferences: ref("MeetupPreferencesUpdate") }, ["idempotency_key"]), true, 202),
-    description: "Uses saved preferences by default. Restart after an input or consent change makes the search stale. A session manager can supply new shared preferences in the same operation.",
+      object({ idempotency_key: requestKey, preferences: ref("MeetupPreferencesUpdate"), area_ids: areaIds }, ["idempotency_key"]), true, 202),
+    description: "Uses saved preferences by default. An input or consent change supersedes the existing search. A session manager can supply new shared preferences in the same operation.",
   } };
   spec.paths[search] = {
     get: operation("getMeetupDiscoveryStatus", "Read durable search and latest batch status", bySearch, discovery),
   };
-  const replay = operation("getMeetupDiscoveryExpansion", "Read the optional road-network replay for the current batch", bySearch,
-    object({ networks: { type: "array", maxItems: 6, items: object({
-      slot: { ...count, maximum: 5 }, batches: { type: "array", maxItems: 12, items: {
-        type: "array", maxItems: 6, items: object({ id: count, coordinates: {
-          type: "array", minItems: 2, maxItems: 32,
-          items: { type: "array", minItems: 2, maxItems: 2, items: { type: "number" } },
-          description: "Road LineString positions in longitude, latitude order.",
-        } }),
-      } },
-    }) } }));
+  const replay = operation("getMeetupDiscoveryExpansion", "Read available reachable contours for the current batch", bySearch,
+    object({
+      networks: { type: "array", maxItems: 0, items: { type: "object" }, deprecated: true,
+        description: "Compatibility field. Always empty." },
+      contours: { type: "array", items: ref("MeetupReachableContour") },
+    }));
   spec.paths[search + "/expansion"] = { get: {
     ...replay, parameters: [...replay.parameters, { in: "query", name: "batch_id", required: true, schema: uuid }],
-    description: "Requester-only. Connected road batches start from authorized coarse inputs. Shared edges reuse an opaque response-local ID. Empty when unavailable or no longer current. Independent of recommendations.",
+    description: "Requester-only progressive Valhalla isochrones. The caller receives their own contours and, for Quick Meetup, "
+      + "contours for owner-entered guests. The shared region is withheld unless all contributing contours can be shown to this caller. "
+      + "Empty contours mean unavailable or no longer current. Retrieve selected full route lines through the personal route preview endpoint.",
   } };
   const accumulated = operation("getMeetupDiscoveryResults", "Read committed recommendations in discovery order", bySearch,
     ref("MeetupDiscoveryResults"));
@@ -240,8 +307,8 @@ export function extendMeetupOpenApi(spec: {
     ...accumulated,
     parameters: [...accumulated.parameters, { in: "query", name: "batch_id", schema: uuid,
       description: "Return only this batch's recommendations. Omit to read all committed batches." }],
-    description: "Only the caller’s estimates are returned. Venues remain discoverable when travel measurements are unavailable. "
-      + "Current searches revalidate catalog availability and refresh estimates after cache expiry. "
+    description: "Only the caller’s estimates are returned. New recommendations require confirmed reachability for all included participants. "
+      + "Current searches revalidate catalog eligibility. "
       + "A changed input version supersedes the search and clears its recommendations from the response.",
   } };
   spec.paths[search + "/more"] = { post: {
@@ -322,15 +389,15 @@ export function extendMeetupOpenApi(spec: {
   spec.paths[path + "/readiness"] = { get: operation("getGroupMeetupReadiness", "Read current participant readiness", bySession, ref("MeetupReadiness")) };
   spec.paths[path + "/refresh"] = { post: operation("refreshMeetupSession", "Revalidate planning inputs", bySession, session) };
   spec.paths["/api/smart-meetups/filter-options"] = {
-    get: operation("getMeetupFilterOptions", "List active governorates, catalog categories and supported preference options", [], ref("MeetupFilterOptions")),
+    get: operation("getMeetupFilterOptions", "List countries, governorates, administrative areas, categories and optimization options", [], ref("MeetupFilterOptions")),
   };
   spec.paths[path + "/preferences"] = {
     get: operation("getMeetupPreferences", "Read shared session preferences", bySession, preferences),
-    put: operation("updateMeetupPreferences", "Replace preferences for a session you manage. Select at least one active governorate.", bySession, session,
+    put: operation("updateMeetupPreferences", "Replace preferences for a session you manage", bySession, session,
       ref("MeetupPreferencesUpdate"), true),
-    patch: { ...operation("updateLegacyMeetupOptimization", "Update the deprecated optimization field for older clients", bySession, session, object({ optimization }), true), deprecated: true },
+    patch: { ...operation("updateLegacyMeetupOptimization", "Update the session optimization strategy for older clients", bySession, session, object({ optimization }), true), deprecated: true },
   };
   spec.paths[path + "/preferences/reset"] = {
-    post: operation("resetMeetupPreferences", "Restore catalog filter defaults and retain active governorate selections", bySession, session),
+    post: operation("resetMeetupPreferences", "Restore Balanced and catalog filter defaults and keep the geographic selections", bySession, session),
   };
 }

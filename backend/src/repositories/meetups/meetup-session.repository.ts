@@ -47,6 +47,15 @@ export class MeetupSessionRepository {
     }
   }
 
+  spatialSearch<T>(signal: AbortSignal, run: (tx: Prisma.TransactionClient) => Promise<T>) {
+    return this.transaction(async tx => {
+      signal.throwIfAborted();
+      await tx.$queryRaw`SELECT set_config('statement_timeout','8000',true)`;
+      signal.throwIfAborted();
+      return run(tx);
+    });
+  }
+
   async expireDue(tx: Prisma.TransactionClient, scope: Prisma.meetup_sessionsWhereInput) {
     await tx.meetup_sessions.updateMany({ where: { ...scope, status: "active", expires_at: { lte: new Date() } },
       data: { status: "expired", input_fingerprint: null } });

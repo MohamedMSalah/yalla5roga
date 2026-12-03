@@ -12,19 +12,19 @@ import { bindChatEmitter } from "../src/realtime/chat-emitter.js";
 import { attachRealtime } from "../src/realtime/socket-server.js";
 import { MeetupSessionRepository } from "../src/repositories/meetups/meetup-session.repository.js";
 import { MeetupCandidateFilterService } from "../src/services/meetups/meetup-candidate-filter.service.js";
-import { TravelMatrixService } from "../src/services/routing/travel-matrix.service.js";
-import { RoadNetworkExpansionService } from "../src/services/routing/road-network-expansion.service.js";
 import { defaultMeetupPreferences } from "../src/types/meetups/meetup-preferences.js";
 import { discoveryStages, type DiscoveryEvent } from "../src/types/meetups/meetup-discovery.js";
 import type { PublicMeetupRecommendation } from "../src/types/meetups/meetup-result.js";
-import type { RoutingDestination, RoutingParticipant, TravelEstimate } from "../src/types/routing/routing-provider.js";
+import type { MeetupContour } from "../src/services/meetups/meetup-network-search.service.js";
 import { isolatedDatabase } from "./support/isolated-database.js";
-import { createFixtureGroups, createFixturePlaces } from "./support/meetups-v2-fixtures.js";
+import { clearFixtureAccounts, createFixtureGroups, createFixturePlaces } from "./support/meetups-v2-fixtures.js";
+import { allowMeetupFixtureCategories, mockMeetupFixtureRouting, meetupFixtureGraph, removeMeetupFixtureCategories }
+  from "./support/meetup-routing-fixture.js";
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
 
 type State = {
   searchId: string; status: string; latestBatchId: string; resultCount: number; inputVersion: number;
-  batch: { batchId: string; status: string; placeIds: string[]; inputVersion: number };
+  batch: { batchId: string; status: string; placeIds: string[]; inputVersion: number; failureCode: string | null };
   recommendations: PublicMeetupRecommendation[];
 };
 const session = "/api/smart-meetups/{sessionId}";
@@ -43,43 +43,24 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
     uid: ids[token], firebase: { sign_in_provider: "custom" },
   }));
   let routingFailure = false;
-  let expansionFailure = false;
   let failScan = false;
-  const scan = MeetupCandidateFilterService.prototype.scan;
-  t.mock.method(MeetupCandidateFilterService.prototype, "scan", async function (
+  const scan = MeetupCandidateFilterService.prototype.withinSharedArea;
+  t.mock.method(MeetupCandidateFilterService.prototype, "withinSharedArea", async function (
     this: MeetupCandidateFilterService, ...args: Parameters<typeof scan>
   ) {
     if (failScan) throw new Error("Catalog fixture failure");
     return scan.apply(this, args);
   });
   let routeGate: { entered: () => void; wait: Promise<void> } | undefined;
-  const routed: RoutingParticipant[][] = [];
-  t.mock.getter(RoadNetworkExpansionService.prototype, "enabled", () => true);
-  const replay = t.mock.method(RoadNetworkExpansionService.prototype, "expand", async (_key, origins, signal) => {
-    assert.equal(signal.aborted, false);
-    if (expansionFailure) return { networks: [] };
-    assert.deepEqual(origins, [{ slot: 0, point: { latitude: 30.04, longitude: 31.22 }, profile: { mode: "CAR" } }]);
-    return { networks: [{ slot: 0, batches: [[{ id: 0, coordinates: [[31.22, 30.04], [31.221, 30.04]] }]] }] };
-  });
-  const routing = t.mock.method(TravelMatrixService.prototype, "estimate", async (
-    participants: RoutingParticipant[], venues: RoutingDestination[], signal?: AbortSignal,
-  ): Promise<TravelEstimate[]> => {
-    routed.push(participants);
-    const gate = routeGate;
-    if (gate) {
+  const { matrices: routing } = mockMeetupFixtureRouting(t, {
+    beforeMatrix: async () => {
+      const gate = routeGate;
+      if (!gate) return;
       routeGate = undefined;
       gate.entered();
       await gate.wait;
-    }
-    signal?.throwIfAborted();
-    return participants.flatMap(person => venues.map(venue => ({
-      participant_id: person.id, place_id: venue.id, transportation_mode: person.profile?.mode ?? null,
-      duration_seconds: routingFailure || !person.routingAuthorized ? null : person.profile?.mode === "WALKING" ? 200 : 100,
-      distance_meters: routingFailure || !person.routingAuthorized ? null : 500,
-      status: !person.routingAuthorized ? "STARTING_LOCATION_REQUIRED" : routingFailure ? "TEMPORARILY_UNAVAILABLE" : "REACHABLE",
-      reason_code: null, estimate_quality: routingFailure || !person.routingAuthorized ? null : "ESTIMATED",
-      calculated_at: new Date().toISOString(), routing_graph_version: routingFailure ? null : "fixture-v2-graph",
-    })));
+    },
+    unavailable: () => routingFailure,
   });
   const marker = (value: number) => value.toString(16).padStart(8, "0");
   const place = { name: "Incremental fixture", latitude: 30.0459, longitude: 31.236, opening_hours: "24/7" };
@@ -100,6 +81,7 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
     await prisma.place_categories.createMany({ data: categories.map(id => ({
       id, name_en: "Incremental fixture", name_ar: "اختبار", category_group_id: "activities", icon_key: "test", map_pin_asset_key: "test",
     })) });
+    await allowMeetupFixtureCategories(categories);
     for (let index = 0; index < fixtures.length; index += 200) {
       await prisma.$transaction(tx => createFixturePlaces(tx, fixtures.slice(index, index + 200)));
     }
@@ -153,20 +135,36 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         const entered = Promise.withResolvers<void>();
         const released = Promise.withResolvers<void>();
         routeGate = { entered: () => entered.resolve(), wait: released.promise };
-        return { entered: entered.promise, release: () => { routeGate = undefined; released.resolve(); } };
+        return {
+          async waitForMatrix() {
+            const timeout = new AbortController();
+            try {
+              await Promise.race([entered.promise, delay(15_000, undefined, { signal: timeout.signal }).then(async () => {
+                assert.fail("The fixture never reached the matrix stage. Last state " + JSON.stringify(await call("GET", search)));
+              })]);
+            } finally {
+              timeout.abort();
+            }
+          },
+          release: () => { routeGate = undefined; released.resolve(); },
+        };
       }
 
       try {
         sessionId = (await call<{ id: string }>("POST", "/api/groups/{groupId}/smart-meetup")).id;
         await call("PUT", session + "/preferences", prefs(dense));
         const startLocation = session + "/my-starting-location";
-        const versions = await call<{ consent_policy_version: string; routing_consent_policy_version: string }>("GET", startLocation);
-        const setPoint = (mode: string, latitude = 30.04) => call("PUT", startLocation, {
-          location_source: "MANUAL_POINT", latitude, longitude: 31.22, transportation_mode: mode,
-          consent_policy_version: versions.consent_policy_version,
-          routing_consent_policy_version: versions.routing_consent_policy_version,
-        });
+        const setPoint = async (mode: string, latitude = 30.04, token: keyof typeof ids = "owner") => {
+          const versions = await call<{ consent_policy_version: string; routing_consent_policy_version: string }>(
+            "GET", startLocation, undefined, 200, token);
+          return call("PUT", startLocation, {
+            location_source: "MANUAL_POINT", latitude, longitude: 31.22, transportation_mode: mode,
+            consent_policy_version: versions.consent_policy_version,
+            routing_consent_policy_version: versions.routing_consent_policy_version,
+          }, 200, token);
+        };
         await setPoint("CAR");
+        await setPoint("BICYCLE", 30.06, "observer");
         for (const [index, socket] of sockets.entries()) {
           for (const stage of discoveryStages) socket.on("smart_meetup:" + stage, event =>
             (index === 0 ? ownerEvents : observerEvents).push(event));
@@ -186,17 +184,20 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         assert.equal(duplicate.batch.batchId, started.batch.batchId);
         const expansion = "/expansion";
         const selector = "?batch_id=" + started.latestBatchId;
-        const roads = await call<{ networks: unknown[] }>("GET", search + expansion, undefined, 200, "owner", selector);
-        assert.equal(roads.networks.length, 1);
-        assert.equal(replay.mock.callCount(), 1);
+        await firstGate.waitForMatrix();
+        const coverage = await call<{ networks: unknown[]; contours: MeetupContour[] }>(
+          "GET", search + expansion, undefined, 200, "owner", selector);
+        assert.deepEqual(coverage.networks, []);
+        assert.ok(coverage.contours.length >= 1);
+        assert.equal(coverage.contours[0].sharedGeometry, null);
+        assert.deepEqual(coverage.contours[0].participantRegions.map(region => region.participantId), [ids.owner]);
         await call("GET", search + expansion, undefined, 404, "observer", selector);
-        assert.deepEqual(await call("GET", search + expansion, undefined, 200, "owner", "?batch_id=" + randomUUID()), { networks: [] });
-        await firstGate.entered;
+        await call("GET", search + expansion, undefined, 404, "owner", "?batch_id=" + randomUUID());
         await next(started, "too-early", 409);
         await call("GET", search, undefined, 404, "observer");
         firstGate.release();
         let state = await terminal("COMPLETED");
-        assert.equal(routing.mock.callCount(), 1);
+        assert.ok(routing.mock.callCount() >= 1);
         assert.equal(state.resultCount, 10);
         const firstIds = state.batch.placeIds;
         calculationId = state.batch.batchId;
@@ -204,8 +205,9 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         const firstBatch = await call("GET", search + "/results", undefined, 200, "owner", "?batch_id=" + state.batch.batchId);
         assert.deepEqual(firstBatch.recommendations.map(row => row.placeId), firstIds);
         assert.ok(firstBatch.recommendations.every(row => row.myTravelTimeSeconds === 100 &&
+          row.routingMetrics === undefined &&
           row.travelEstimates.every(estimate =>
-            estimate.participant_id === ids.owner && estimate.routing_graph_version === "fixture-v2-graph")));
+            estimate.participant_id === ids.owner && estimate.routing_graph_version === meetupFixtureGraph)));
         assert.equal((await call("POST", searches, startKey, 202)).batch.batchId, state.batch.batchId);
 
         owner.disconnect();
@@ -217,36 +219,45 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         assert.equal((await owner.timeout(2000).emitWithAck("meetup:join", { sessionId })).ok, true);
 
         routingFailure = true;
-        expansionFailure = true;
         const blockedRouting = holdRouting();
         const failed = await next(state, "failed");
-        await blockedRouting.entered;
-        assert.deepEqual(await call("GET", search + expansion, undefined, 200, "owner",
-          "?batch_id=" + failed.batch.batchId), { networks: [] });
+        await blockedRouting.waitForMatrix();
         blockedRouting.release();
-        state = await terminal("COMPLETED");
-        assert.equal(state.resultCount, 20);
+        state = await terminal();
+        assert.ok(["FAILED", "TEMPORARY_ROUTING_FAILURE"].includes(state.status), state.status);
+        assert.equal(state.batch.failureCode, "MATRIX_PARTIAL");
+        assert.equal(state.resultCount, 10);
         const withUnavailable = await all();
         const preserved = withUnavailable.recommendations.map(row => row.placeId);
-        assert.deepEqual(preserved.slice(0, 10), firstIds);
-        assert.ok(withUnavailable.recommendations.slice(10).every(row =>
-          row.estimateStatus === "TEMPORARILY_UNAVAILABLE" && row.myTravelTimeSeconds === null &&
-          row.myRoadDistanceMeters === null));
+        assert.deepEqual(preserved, firstIds);
         assert.equal((await next({ ...state, latestBatchId: started.latestBatchId }, "failed")).batch.batchId, failed.batch.batchId);
         routingFailure = false;
-        expansionFailure = false;
 
         const secondGate = holdRouting();
         const pending = await next(state, "cancel");
-        await secondGate.entered;
+        await secondGate.waitForMatrix();
+        const groupSession = { sessionId, searchId };
+        sessionId = (await call<{ id: string }>("POST", "/api/smart-meetups/standalone")).id;
+        await call("PUT", session + "/preferences", prefs(dense));
+        await setPoint("MOTORCYCLE");
+        const standaloneGate = holdRouting();
+        searchId = (await call<State>("POST", searches, { idempotency_key: "independent" }, 202)).searchId;
+        const standaloneSession = { sessionId, searchId };
+        await standaloneGate.waitForMatrix();
+        ({ sessionId, searchId } = groupSession);
         const cancelBody = { batch_id: pending.batch.batchId };
         const cancelled = await call("POST", search + "/cancel", cancelBody);
         assert.equal(cancelled.status, "CANCELLED");
         assert.equal(cancelled.batch.batchId, pending.batch.batchId);
         assert.deepEqual((await all()).recommendations.map(row => row.placeId), preserved);
         secondGate.release();
+        standaloneGate.release();
+        ({ sessionId, searchId } = standaloneSession);
+        const independentlyCommitted = await terminal("COMPLETED");
+        assert.equal(independentlyCommitted.resultCount, 10);
+        ({ sessionId, searchId } = groupSession);
         state = await terminal("CANCELLED");
-        assert.equal(state.resultCount, 20);
+        assert.equal(state.resultCount, 10);
         const repeatedCancel = await call("POST", search + "/cancel", cancelBody);
         assert.equal(repeatedCancel.batch.batchId, pending.batch.batchId);
         assert.equal(repeatedCancel.batch.status, "CANCELLED");
@@ -266,8 +277,9 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         state = await terminal("COMPLETED");
         assert.equal(state.resultCount, 10);
         assert.ok((await all()).recommendations.every(row => row.myTravelTimeSeconds === 200));
-        assert.equal(routed.at(-1)?.length, 1);
-        assert.equal(routed.at(-1)?.[0].origin?.latitude, 30.05);
+        const lastOrigins = routing.mock.calls.at(-1)?.arguments[0] ?? [];
+        assert.equal(lastOrigins.length, 2);
+        assert.equal(lastOrigins.find(origin => origin.id === ids.owner)?.origin?.latitude, 30.05);
         calculationId = state.batch.batchId;
         const newFirst = state.batch.placeIds;
         const selected = newFirst[0];
@@ -288,7 +300,7 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         const finalGate = holdRouting();
         const beforeLast = state;
         const last = await next(state, "last");
-        await finalGate.entered;
+        await finalGate.waitForMatrix();
         const [repeated] = await Promise.all([next(state, "last"), next(state, "competing", 409)]);
         assert.equal(repeated.batch.batchId, last.batch.batchId);
         await call("POST", search + "/cancel", cancelBody, 404);
@@ -298,6 +310,28 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         const full = await all();
         assert.equal(full.recommendations.length, 50);
         assert.equal(new Set(full.recommendations.map(row => row.placeId)).size, 50);
+        const originalPinIds = full.recommendations.map(row => row.placeId);
+        assert.equal(full.recommendations.filter(row => row.discoveryBatchId === calculationId).length, 10);
+        await prisma.$transaction(async tx => {
+          await tx.$executeRaw`
+            UPDATE meetup_calculations SET expires_at = '1970-01-01'::timestamptz, shared_area = NULL, status = 'stale'
+            WHERE id = ${calculationId}::uuid AND meetup_session_id = ${sessionId}::uuid
+          `;
+          await tx.$executeRaw`
+            DELETE FROM meetup_travel_estimates e USING meetup_recommendations r
+            WHERE e.recommendation_id = r.id AND r.calculation_id = ${calculationId}::uuid
+          `;
+        });
+        const retainedPins = await all();
+        assert.deepEqual(retainedPins.recommendations.map(row => row.placeId), originalPinIds);
+        assert.ok(retainedPins.recommendations.filter(row => row.discoveryBatchId === calculationId)
+          .every(row => row.myTravelTimeSeconds === null && row.myRoadDistanceMeters === null && row.routingMetrics === undefined &&
+            row.travelEstimates.every(estimate => estimate.routing_graph_version === null && estimate.status !== "REACHABLE")));
+        const moved = retainedPins.recommendations[0];
+        await prisma.places.update({ where: { id: moved.placeId }, data: { latitude: moved.place.latitude + 0.001 } });
+        const revalidated = await all();
+        assert.deepEqual(revalidated.recommendations.map(row => row.placeId), originalPinIds.slice(1));
+        assert.equal(revalidated.resultCount, 50);
         assert.equal((await next(beforeLast, "last")).batch.batchId, state.batch.batchId);
         assert.equal((await next(state)).status, "LIMIT_REACHED");
         const existing = await prisma.meetup_discovery_results.findFirstOrThrow({ where: { search_id: searchId } });
@@ -310,14 +344,16 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
 
         const priorSearch = searchId;
         const sparseSearch = await restart(sparse, "sparse");
-        assert.equal((await call("GET", search)).status, "SUPERSEDED");
+        const supersededSearch = await call<State>("GET", search);
+        assert.equal(supersededSearch.status, "SUPERSEDED");
+        assert.deepEqual(supersededSearch.batch.placeIds, []);
         assert.deepEqual((await all()).recommendations, []);
         assert.notEqual(sparseSearch.searchId, priorSearch);
         assert.equal((await restart(sparse, "sparse")).searchId, sparseSearch.searchId);
         await call("POST", searches + "/restart", { idempotency_key: "sparse", preferences: prefs(tiny) }, 409);
         searchId = sparseSearch.searchId;
-        state = await terminal("PARTIAL");
-        assert.ok(state.resultCount > 0 && state.resultCount < 10);
+        state = await terminal("COMPLETED");
+        assert.equal(state.resultCount, 10);
         for (let attempt = 0; attempt < 10 && state.status !== "LIMIT_REACHED"; attempt++) {
           const previousCount = state.resultCount;
           await next(state);
@@ -354,7 +390,7 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
 
         const staleGate = holdRouting();
         const staleBatch = await next(workerFailed);
-        await staleGate.entered;
+        await staleGate.waitForMatrix();
         const replacement = await restart(tiny);
         staleGate.release();
         const superseded = await terminal("SUPERSEDED");
@@ -367,12 +403,11 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
 
         await delay(30);
         assert.deepEqual(observerEvents, []);
-        for (const stage of discoveryStages) {
+        for (const stage of discoveryStages.filter(stage => stage !== "search_deadline_reached")) {
           assert.ok(ownerEvents.some(event => event.stage === stage), stage);
         }
-        assert.ok(ownerEvents.some(event => event.geometry?.some(region => region.cityId === "EG-C")));
         assert.ok(ownerEvents.every(event => event.searchId && event.batchId && event.sessionId === sessionId &&
-          !("percentage" in event)));
+          !("percentage" in event) && !("geometry" in event)));
 
         await prisma.meetup_sessions.update({ where: { id: sessionId }, data: { expires_at: new Date(1) } });
         await new MeetupSessionRepository().cleanupExpired();
@@ -388,8 +423,9 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
   } finally {
     await prisma.outings.deleteMany({ where: { created_by: ids.owner, group_id: groupId } });
     await prisma.groups.deleteMany({ where: { id: groupId } });
-    await prisma.users.deleteMany({ where: { id: { in: Object.values(ids) } } });
+    await clearFixtureAccounts(Object.values(ids));
     await prisma.places.deleteMany({ where: { category_id: { in: categories } } });
+    await removeMeetupFixtureCategories(categories);
     await prisma.place_categories.deleteMany({ where: { id: { in: categories } } });
     await prisma.$disconnect();
     await deleteApp(firebase);

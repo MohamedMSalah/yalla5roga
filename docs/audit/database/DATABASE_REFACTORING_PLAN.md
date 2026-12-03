@@ -28,7 +28,7 @@ Group creation writes its owner membership atomically. Owner removals lock the g
 
 ## Approved and applied cleanup
 
-Review [migration.sql](backend/prisma/migrations/20261110140000_remove_obsolete_schema/migration.sql), SHA-256 `07eddd83e1eb10521dba2ba727c355f03642fdd8b0579a3a88047bf296a4350b`. The owner explicitly approved this SQL after the initial restore rehearsal. The file was moved into the active migrations directory after a second verified backup.
+Review `migration.sql` (historical path), SHA-256 `07eddd83e1eb10521dba2ba727c355f03642fdd8b0579a3a88047bf296a4350b`. The owner explicitly approved this SQL after the initial restore rehearsal. The file was moved into the active migrations directory after a second verified backup.
 
 | Object | Cleanup effect |
 |---|---|

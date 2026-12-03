@@ -8,16 +8,13 @@
 **Scope:** `backend/` (Node.js + Express + Prisma + PostgreSQL/Neon) and `flutter/` (Dart Clean Architecture)  
 **Method:** Source-code verification only. No application code, schemas, or packages were modified.
 
-## Document index
+Current diagrams and request paths are maintained in [system architecture](../SYSTEM_ARCHITECTURE.md), [backend architecture](../BACKEND_ARCHITECTURE.md), [Flutter architecture](../FLUTTER_ARCHITECTURE.md), [API contracts](../API_CONTRACTS.md), and the [V2 ERD](../database-v2/ERD.md). The original snapshots remain in Git history.
+
+## Historical document index
 
 | File | Contents |
 |------|----------|
-| [01-high-level-architecture.md](./01-high-level-architecture.md) | System context diagram |
-| [02-backend-internal-architecture.md](./02-backend-internal-architecture.md) | Request lifecycle & layers |
-| [03-flutter-architecture.md](./03-flutter-architecture.md) | Client Clean Architecture |
 | [04-authentication-flow.md](./04-authentication-flow.md) | Firebase + Neon auth flows |
-| [05-database-erd.md](./05-database-erd.md) | Full Prisma ERD |
-| [06-api-request-lifecycle.md](./06-api-request-lifecycle.md) | Sequence for a real endpoint |
 | [07-critical-business-workflows.md](./07-critical-business-workflows.md) | Core domain workflows |
 | [api-contract-matrix.md](./api-contract-matrix.md) | Endpoint-by-endpoint contract matrix |
 | [openapi-contract-freeze.md](./openapi-contract-freeze.md) | Phase A frozen OpenAPI conventions |

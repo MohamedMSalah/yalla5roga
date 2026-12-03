@@ -42,12 +42,6 @@ export class MeetupSessionWorkflow {
     private readonly events = new MeetupEventPublisher(),
   ) {}
 
-  async readRoutingParticipants(tx: Prisma.TransactionClient, session: MeetupSession, uid: string) {
-    const resolved = session.session_type === "standalone"
-      ? await this.standaloneResolver.execute(tx, session, false) : await this.participants.resolve(tx, session, uid, true);
-    return resolved.routingParticipants;
-  }
-
   async resolve(tx: Prisma.TransactionClient, session: MeetupSession, uid: string, currentPreferences?: MeetupPreferences,
     captureRoutingParticipants?: (participants: RoutingParticipant[]) => void) {
     const preferences = currentPreferences ?? await this.preferences.get(tx, session);
@@ -56,7 +50,19 @@ export class MeetupSessionWorkflow {
     const standalone = session.session_type === "standalone"
       ? await this.standaloneResolver.execute(tx, session) : null;
     const { readiness, inputs, routingParticipants } = standalone ?? await this.participants.resolve(tx, session, uid);
-    captureRoutingParticipants?.(routingParticipants);
+    if (captureRoutingParticipants) {
+      const canRoute = routingParticipants.some(person => person.routingAuthorized);
+      const allowed = canRoute ? await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT coalesce(p.user_id,p.id::text) AS id
+        FROM meetup_participants p LEFT JOIN user_location_privacy pr ON pr.user_id=p.user_id
+        WHERE p.meetup_session_id=${session.id}::uuid AND v2_routing_allowed(p.id)
+          AND (p.user_id IS NULL OR pr.authorization_revision IS NOT NULL)
+      ` : [];
+      const authorized = new Set(allowed.map(person => person.id));
+      captureRoutingParticipants(routingParticipants.map(person => (
+        person.routingAuthorized && !authorized.has(person.id) ? { ...person, routingAuthorized: false } : person
+      )));
+    }
     const digest = this.versions.digest(session.id, preferences, inputs);
     session = await this.repository.get(tx, session.id);
     const changed = digest !== session.input_fingerprint;
@@ -84,9 +90,8 @@ export class MeetupSessionWorkflow {
       let session = await this.repository.get(tx, id);
       if (options.standaloneOnly || session.session_type === "standalone") {
         this.standalonePolicy.requireOwner(session, uid);
-      } else {
-        await this.policy.requireAccess(tx, session, uid);
       }
+      await this.policy.requireAccess(tx, session, uid);
       if (options.managerOnly) this.policy.requireManager(session, uid);
       if (session.status === "active" && session.expires_at <= new Date()) {
         session = await this.close(tx, session, "expired");

@@ -1,3 +1,5 @@
+import type { MeetupOptimization } from "./meetup-session.js";
+
 export const selectableBudgetLevels = ["AFFORDABLE", "MODERATE", "EXPENSIVE"] as const;
 export const BudgetLevel = { AFFORDABLE: "AFFORDABLE", MODERATE: "MODERATE", EXPENSIVE: "EXPENSIVE", UNKNOWN: "UNKNOWN" } as const;
 export type BudgetLevel = typeof BudgetLevel[keyof typeof BudgetLevel];
@@ -9,6 +11,10 @@ export const searchRegionIdPattern = /^[A-Z]{2}-[A-Z0-9]{1,12}$/;
 
 export interface MeetupPreferences {
   cityIds: string[];
+  countryId?: string;
+  governorateIds?: string[];
+  areaIds?: string[];
+  optimization?: MeetupOptimization;
   categoryIds: string[];
   budgetLevels: (typeof selectableBudgetLevels)[number][];
   minimumRating: typeof minimumRatings[number] | null;

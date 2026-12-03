@@ -1,6 +1,6 @@
 # Yalla 5roga — Product Scenarios (Source of Truth)
 
-> **V2 status.** Product requirements in this document govern the application cutover. V2 implements the persistence contract. Recorded implementation status refers to pre-V2 clients unless indicated. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
+> This document defines approved product requirements. Current behavior and acceptance evidence are covered by the [user scenarios](USER_SCENARIOS.md) and [application cutover report](database-v2/application-impact-report.md).
 
 **Status:** Approved product behavior. Any conflicting implementation is a compliance issue until the product owner updates this document.
 
@@ -403,9 +403,9 @@ The owner controls district visibility independently of automatic calculation co
 
 Accepted members can open Smart Meetup directly from Group Details and see everyone currently in the group. The page shows who has an authorized starting point, how many members need setup, and whether routing is available. It provides a copyable setup request and links to the signed-in member's location and privacy settings.
 
-Group and Quick Meetup both offer **View recommendations** after the planner selects Cairo Governorate, Giza Governorate or both. Discovery returns up to 10 venues per batch from the selected areas and supports optional category, budget, rating and opening-hours filters. The API supports more batches up to 50 unique venues for the current setup. The planner can open place details or start an outing with one venue or multiple voting options. Each participant’s authorized travel estimates are informational.
+Group and Quick Meetup can search for venues inside a shared reachable region calculated from consented road-network trips. Planners can search with the default Balanced strategy or select geographic and venue preferences. Country, governorate and area selections constrain eligible venues. Category, budget, rating and opening hours remain optional. The API returns up to ten ranked venues by default and appends up to 50 distinct venues for the same inputs.
 
-The incremental discovery API gives each planner a private search they can recover after reconnecting. Additional batches append new places. Cancelling a running batch preserves earlier batches. Changing the eligible catalog scope starts a new search, and changing travel inputs refreshes estimates for the existing venues.
+The requester can recover an incremental search after reconnecting. Cancelling a running batch preserves earlier pins. Changing participant inputs or preferences supersedes results based on the earlier version. The intended map experience animates permitted contours, then renders ranked venues. Server contour output is implemented. Mobile contour rendering is a client integration item. Route previews are available for selected places. Unsupported modes, absent routing coverage and empty searches have explicit outcomes.
 
 ## Quick Meetup
 

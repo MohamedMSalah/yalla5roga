@@ -16,6 +16,8 @@ export class MeetupInvalidationService {
 
   async invalidate(tx: Prisma.TransactionClient, calculation: MeetupCalculation) {
     if (calculation.status === "stale") return;
-    await tx.meetup_calculations.update({ where: { id: calculation.id }, data: { status: "stale" } });
+    await tx.$executeRaw`
+      UPDATE meetup_calculations SET status='stale', shared_area=NULL WHERE id=${calculation.id}::uuid
+    `;
   }
 }

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { observeSocketAck } from "../../monitoring/socket.js";
 import { meetupRealtimeRoom } from "../../realtime/rooms.js";
 import { MeetupSubscriptionAuthorizationPolicy } from "./meetup-subscription-authorization.policy.js";
-import type { DiscoveryEvent } from "../../types/meetups/meetup-discovery.js";
+import type { DiscoveryEvent, DiscoveryStage } from "../../types/meetups/meetup-discovery.js";
 import { prisma } from "../../config/database.js";
 
 const version = z.number().int().positive();
@@ -24,6 +24,11 @@ const events = {
   CALCULATION_COMPLETED: "smart_meetup:calculation_completed",
 } as const;
 const revoked = "smart_meetup:subscription_revoked";
+const processingStages = new Set<DiscoveryStage>([
+  "search_started", "participant_validation", "reachable_regions_calculating", "shared_region_calculating",
+  "expansion_started", "expansion_geometry_ready", "candidates_selected", "routing_started", "routing_progress",
+  "recommendations_ranking",
+]);
 
 export class SmartMeetupRealtimeService {
   constructor(private readonly policy = new MeetupSubscriptionAuthorizationPolicy()) {}
@@ -106,25 +111,26 @@ export class SmartMeetupRealtimeService {
   }
 
   async deliverDiscovery(io: Server, requester: string, event: DiscoveryEvent) {
-    const room = meetupRealtimeRoom(event.sessionId);
+    const { sessionId, searchId, batchId, inputVersion, stage, candidateCount, routedCount } = event;
+    const room = meetupRealtimeRoom(sessionId);
     const ids = [...(io.sockets.adapter.rooms.get(room) ?? [])];
     if (!ids.length) return;
+    const processing = processingStages.has(stage);
     const [state, search] = await Promise.all([
-      this.policy.current(event.sessionId),
+      this.policy.current(sessionId),
       prisma.meetup_discovery_searches.findFirst({ where: {
-        id: event.searchId, meetup_session_id: event.sessionId, requester_id: requester,
-        status: { not: "superseded" }, expires_at: { gt: new Date() },
+        id: searchId, meetup_session_id: sessionId, requester_id: requester, input_version: inputVersion,
+        status: processing ? "running" : { notIn: ["superseded", "expired"] }, expires_at: { gt: new Date() },
+        meetup_discovery_batches_via_search_id: { some: { id: batchId, ...(processing && { status: "running" }) } },
       }, select: { status: true } }),
     ]);
     if (!search || !state?.active || !this.policy.permits(state, requester) ||
-        (event.stage !== "search_cancelled" && state.input_version !== event.inputVersion)) return;
-    const processing = ["search_started", "candidates_selected", "routing_started", "routing_progress",
-      "expansion_started", "expansion_geometry_ready"].includes(event.stage);
-    if (processing && search.status !== "running") return;
+        (stage !== "search_cancelled" && state.input_version !== inputVersion)) return;
+    const payload = { sessionId, searchId, batchId, inputVersion, stage, candidateCount, routedCount };
     for (const id of ids) {
       const socket = io.sockets.sockets.get(id);
       if (socket?.data.uid === requester && socket.rooms.has(room)) {
-        socket.emit("smart_meetup:" + event.stage, event);
+        socket.emit("smart_meetup:" + stage, payload);
       }
     }
   }

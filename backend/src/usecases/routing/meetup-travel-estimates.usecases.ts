@@ -26,7 +26,8 @@ export class GetMyMeetupTravelEstimatesUseCase {
         const point = { latitude: place.latitude, longitude: place.longitude, name: null, name_ar: null };
         return { id: placeId, point: isRoutePoint(point) ? { latitude: point.latitude, longitude: point.longitude } : null };
       });
-      return { own, participants, destinations, expiresAt: calculation.expiresAt };
+      return { own: { ...own, scope: JSON.stringify([uid, sessionId, own.scope]) }, destinations,
+        expiresAt: calculation.expiresAt };
     }, { activeOnly: true });
   }
 
@@ -35,16 +36,13 @@ export class GetMyMeetupTravelEstimatesUseCase {
     const prepared = await this.prepare(uid, sessionId, calculationId, inputVersion);
     if (!prepared) throw stale();
     signal?.throwIfAborted();
-    // A caller who cannot request their own estimate does not initiate routing for other participants.
-    const matrix = this.matrix();
-    const cohort = matrix.canEstimate(prepared.own) ? prepared.participants : [prepared.own];
-    const estimates = await matrix.estimate(cohort, prepared.destinations, signal);
+    const estimates = await this.matrix().estimate([prepared.own], prepared.destinations, signal);
     const current = await this.prepare(uid, sessionId, calculationId, inputVersion);
     if (!current || JSON.stringify(current.destinations) !== JSON.stringify(prepared.destinations)) throw stale();
     signal?.throwIfAborted();
     return {
       calculation_id: calculationId, input_version: inputVersion, expires_at: current.expiresAt.toISOString(),
-      estimates: estimates.filter(estimate => estimate.participant_id === uid),
+      estimates,
     };
   }
 }

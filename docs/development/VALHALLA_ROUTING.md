@@ -1,6 +1,6 @@
 # Self-hosted Valhalla routing
 
-> **V2 status.** The routing runbook describes service infrastructure and pre-V2 application integration. The application port must enforce V2 consent and input revisions and check staged route and discovery behavior before exposing them. See the [application cutover](../database-v2/application-impact-report.md).
+Smart Meetup uses the main Valhalla sidecar to calculate participant isochrones and time-distance matrices. The backend intersects the contours and filters the Database V2 catalog before ranking venues. The optional exploration sidecar can run the separate graph-edge diagnostics.
 
 Yalla 5roga uses Valhalla **3.9.3**, pinned to the official multi-platform image digest. The build consumes the full Geofabrik Egypt OpenStreetMap extract and generates a road graph, administrative data and time zones. The graph includes Cairo, Giza and other Egyptian governorates. Routes can cross city and governorate boundaries wherever the OSM graph connects. Coverage at international extract edges depends on the source. [Pinned release](https://github.com/valhalla/valhalla/releases/tag/3.9.3) · [Official image](https://github.com/valhalla/valhalla/pkgs/container/valhalla/versions?filters%5Bversion_type%5D=tagged) · [Egypt extract](https://download.geofabrik.de/africa/egypt.html)
 
@@ -34,27 +34,30 @@ Set these through `.env.device`, `.env.production`, or the existing production e
 | --- | --- | --- |
 | `VALHALLA_ENABLED` | `false` | Opt in for this backend. |
 | `VALHALLA_BASE_URL` | empty | Required when enabled. Use a private bare HTTP(S) origin with no credentials, query, or path. Supports loopback, private IPs, Compose names, and `.internal` or `.local` DNS names. |
-| `VALHALLA_TIMEOUT_MS` | `4000` | End-to-end request and response-read timeout, 100–20,000 ms. |
-| `VALHALLA_MAX_CONCURRENT_REQUESTS` | `4` | Reject overflow immediately, 1–16 in-flight requests per backend adapter. |
+| `VALHALLA_TIMEOUT_MS` | `4000` | End-to-end request timeout, including queue wait, retries and response reads. Range 100–20,000 ms. |
+| `VALHALLA_ISOCHRONE_TIMEOUT_MS` | At least `12000` | Own timeout for isochrones with the same 100–20,000 ms range. The default is the greater of 12 seconds and `VALHALLA_TIMEOUT_MS`. |
+| `VALHALLA_MAX_CONCURRENT_REQUESTS` | `4` | Range 1–16 active requests per backend adapter. Up to four times this number may wait and overflow fails fast. |
 | `ROUTING_MATRIX_BATCH_SIZE` | `100` | Maximum source × target pairs per engine request, 1–2,500. |
 | `ROUTING_CACHE_TTL_SECONDS` | `60` | Lifetime of scoped matrix measurements, road previews and road replay data in memory, 0–600 seconds. Zero disables TTL reuse. A preview context can expire sooner. |
 | `ROUTING_EXPANSION_ENABLED` | `false` | Enable the internal backend expansion adapter. |
-| `ROUTING_EXPANSION_BASE_URL` | empty | Private origin for the dedicated discovery visualization worker. When omitted, Smart Meetup shows its normal search status. |
+| `ROUTING_EXPANSION_BASE_URL` | empty | Private origin supported by the legacy graph exploration adapter. |
 | `ROUTING_EXPANSION_MAX_EDGES` | `5000` | Reject expansions above 1–20,000 features, as configured. |
 | `ROUTING_EXPANSION_MAX_PAYLOAD_BYTES` | `1048576` | Cap the decoded response body at 1,024–4,194,304 bytes, as configured. |
 
-The Valhalla process uses a service concurrency of two, a 20-second engine request timeout, and Compose CPU and memory limits. The engine retains a straight-line request ceiling sized to cover the full Egypt extract. Backend guards cover request count, processing time, response bytes and edges. The app adds no travel-distance or duration filter. Preview overload and timeout give `ROUTING_UNAVAILABLE`. The adapter makes at most one retry for transient transport or upstream HTTP failures inside the configured request timeout. A matrix returns an explicit status for each pair. Whole-batch coverage or correlation errors use a bounded split recovery to preserve reachable pairs. Timeouts and malformed responses leave measurements null. Expansion rejects oversize responses before exposing any result. The engine can allocate the expansion before the backend receives it, so keep the sidecar's timeout and memory limit enabled.
+The Valhalla process uses a service concurrency of two, a 20-second engine request timeout, and Compose CPU and memory limits. Its matrix configuration allows up to 2,500 origin × destination pairs and a 2,000 km straight-line service guard per pair for each road profile. The pinned isochrone defaults allow four contours per request, up to 120 minutes per contour, and one origin. Smart Meetup requests one contour from each participant at a time and sets the engine's denoising and generalization tolerances to zero. These are operational limits and users can search without entering a maximum travel time. [Pinned service limits](https://github.com/valhalla/valhalla/blob/3.9.3/scripts/valhalla_build_config)
 
-### Enable Smart Meetup road exploration
+The backend caps each isochrone response at 4 MiB and the full expansion round at 200,000 geometry positions. Other routing responses have a 2 MiB cap, with a separate limit for road replay. The adapter retries transient transport and upstream failures at most once within the same deadline. The shared queue honors cancellation and the operation deadline. The matrix returns an explicit status for each pair and preserves usable cells in a partial response. Missing measurements remain null and genuine zero-valued cells remain reachable. Whole-batch coverage or correlation errors use a bounded split recovery. Graph identity changes invalidate reuse. Matrix measurements live in bounded memory, keyed by a secret digest of the inputs and their authorization scope. The personal estimate endpoint only refreshes the caller's travel rows. Identical in-flight contour requests can share a result within their scope. Completed participant contours are excluded from the routing cache.
 
-Start `valhalla-expansion` with the `exploration` Compose profile alongside `valhalla`. The visualization worker opens the active Egypt graph read-only and has one Valhalla service worker, one CPU and a 768 MiB memory ceiling. Use `ROUTING_EXPANSION_ENABLED=true` and `ROUTING_EXPANSION_BASE_URL=http://valhalla-expansion:8002` on the API. The device overlay maps the separate worker to `127.0.0.1:8003`. Recreate both services when activating a graph release.
+### Run optional graph-edge diagnostics
+
+The optional `exploration` Compose profile opens the active Egypt graph read-only with one Valhalla worker, one CPU and a 768 MiB memory ceiling. The device overlay maps this diagnostic worker to `127.0.0.1:8003`. Recreate both services when activating a graph release if both were running.
 
 ```sh
 docker compose -f backend/routing/compose.yml --profile exploration up -d --wait valhalla valhalla-expansion
 docker compose -f backend/routing/compose.yml exec -T valhalla-expansion python3 /opt/yalla/valhalla-graph.py smoke-exploration
 ```
 
-The backend calls Valhalla's `/expansion` with `action: "isochrone"`, one coarse origin, one one-minute time contour and bounded location correlation. Engine validation limits the contour and source count. Valhalla 3.9.3 internally pads the cutoff, so the worker has its own request timeout and resource limits. The API accepts one replay at a time, allows up to 2.5 seconds per engine request within a 3.5 second total budget, and caps the display response at approximately 96 KiB. The graph identity from the expansion worker's status scopes reuse. The API rebuilds a connected reveal from the engine edge and predecessor IDs, then discards the raw metadata. The map replays that bounded snapshot. Unavailable geometry leaves the map, search-stage feedback and venue discovery available. [Pinned isochrone implementation](https://github.com/valhalla/valhalla/blob/3.9.3/src/thor/isochrone.cc) · [Pinned expansion serializer](https://github.com/valhalla/valhalla/blob/3.9.3/src/tyr/expansion_serializer.cc)
+The diagnostic probes Valhalla's `/expansion` endpoint with `action: "isochrone"`, one origin and one one-minute contour. The Smart Meetup API returns the main router's permitted contour polygons for animation. [Pinned isochrone implementation](https://github.com/valhalla/valhalla/blob/3.9.3/src/thor/isochrone.cc) · [Pinned expansion serializer](https://github.com/valhalla/valhalla/blob/3.9.3/src/tyr/expansion_serializer.cc)
 
 ## Update and recover
 
@@ -89,9 +92,9 @@ docker compose -f backend/routing/compose.yml exec -T valhalla-expansion python3
 | `POST /route` | Send `locations` as `{lat,lon}` objects, `costing` and `units: "kilometers"`. Success has `trip.status: 0`, `trip.summary.time` in seconds, `trip.summary.length` in km, and a polyline6 per leg. The backend converts the two-point request's leg to a GeoJSON `[longitude, latitude]` line. |
 | `POST /sources_to_targets` | Send `sources`, `targets`, `costing`, `units: "kilometers"` and `verbose: false`. `sources_to_targets.distances` and `.durations` are source-major grids in km and seconds. Unreachable cells are null. |
 | `POST /expansion` | Send `action: "route"` with route inputs, `dedupe: true` and `expansion_properties: ["distance", "duration"]`. Returns a GeoJSON FeatureCollection of LineStrings with accumulated meters and seconds on each edge. The upstream endpoint is beta. |
-| `POST /isochrone` | Send `locations`, `costing` and `contours` with `time` in minutes or `distance` in km. Returns a GeoJSON FeatureCollection. Available for internal verification. |
+| `POST /isochrone` | Send one `locations` entry, `costing`, `contours: [{time: minutes}]`, `polygons: true`, `denoise: 0`, `generalize: 0` and `show_locations: false`. Returns a GeoJSON FeatureCollection with Polygon or MultiPolygon geometry. Preserve interior rings and every disconnected component. |
 
-The backend maps `CAR`, `WALKING`, `BICYCLE`, `MOTORCYCLE`, `MOTOR_SCOOTER` and `TAXI` to `auto`, `pedestrian`, `bicycle`, `motorcycle`, `motor_scooter` and `taxi` respectively. Taxi costing measures in-vehicle routing. Pickup time, fares and ride-sharing dispatch are outside the estimate. The road-only graph build has no GTFS, live traffic or elevation feed. The adapter verifies transit tiles using verbose status and requires a metro segment in `multimodal` previews. The pinned matrices exclude multimodal transit, and this deployment serves static road matrices. Departure reminder scheduling remains a separate workflow. [Valhalla HTTP API](https://valhalla.github.io/valhalla/api/) · [Pinned matrix documentation](https://github.com/valhalla/valhalla/blob/3.9.3/docs/docs/api/matrix.md) · [Pinned expansion serializer](https://github.com/valhalla/valhalla/blob/3.9.3/src/tyr/expansion_serializer.cc)
+The backend maps `CAR`, `WALKING`, `BICYCLE`, `MOTORCYCLE`, `MOTOR_SCOOTER` and `TAXI` to `auto`, `pedestrian`, `bicycle`, `motorcycle`, `motor_scooter` and `taxi` respectively. Taxi costing measures in-vehicle routing. Pickup time, fares and ride-sharing dispatch are outside the estimate. The road-only graph build has no GTFS, live traffic or elevation feed. The adapter verifies transit tiles using verbose status and requires a metro segment in `multimodal` previews. Smart Meetup reports Metro as unsupported because the pinned matrix engine rejects multimodal costing even with transit tiles installed. Departure reminder scheduling remains a separate workflow. [Pinned matrix documentation](https://github.com/valhalla/valhalla/blob/3.9.3/docs/docs/api/matrix.md) · [Pinned contour serializer](https://github.com/valhalla/valhalla/blob/3.9.3/src/tyr/isochrone_serializer.cc)
 
 ## Hosting and measurements
 
@@ -132,12 +135,14 @@ Production networking, authenticated application requests and phone rendering re
 
 In a disposable backend environment, open `/api-docs` and authorize with a test account. Use a group with two consenting members using the same mode and a third using a different mode. In each account’s **my-starting-location** operation, read the current policy versions, then submit an authorized point and the separate routing consent after reviewing the disclosure. Choose a governorate, calculate recommendations, and copy the returned calculation ID and input version into **getMyMeetupTravelEstimates**. Repeat with another authorized member and compare the cache timestamp. Only the requester’s rows should appear. Run **getMyMeetupRoute** for one listed venue to inspect its GeoJSON LineString. Check Metro with **getRoutingCapabilities** and the same estimates operation.
 
-The repeatable contract test reads served OpenAPI and sends the corresponding HTTP requests. Set `YALLA_TEST_DATABASE_URL` to a migrated disposable loopback `yalla_test*` database. Optionally set `YALLA_TEST_VALHALLA_URL=http://127.0.0.1:8002` to forward the normal requests to a live sidecar. Without that variable, the test uses a controlled loopback engine fixture.
+The repeatable contract test reads served OpenAPI and sends the corresponding HTTP requests. Set `YALLA_TEST_DATABASE_URL` to a migrated disposable loopback `yalla_test*` database. Optionally set `YALLA_TEST_VALHALLA_URL=http://127.0.0.1:8002` to forward the healthy route and matrix requests to a live sidecar from the HTTP fixture. The Swagger fixture keeps reproducible contours for its API and fault tests. The live composition test uses the real sidecar and PostGIS throughout. Without the sidecar setting, the routing adapter tests still run with controlled responses.
 
 ```sh
 cd backend
-pnpm exec tsx --test --import ./tests/support/isolated-database.ts tests/routing-swagger.test.ts tests/valhalla.test.ts
+pnpm exec tsx --test --import ./tests/support/isolated-database.ts tests/routing-swagger.test.ts tests/valhalla.test.ts tests/meetup-network-live.test.ts
 ```
+
+The adapter suite verifies request shaping, concurrency, cancellation, retries, transportation mapping and partial results. With `YALLA_TEST_VALHALLA_URL` set to a private reachable 3.9.3 origin, the live test checks real Cairo and Giza polygons and matrix measurements for all six road profiles. Without the variables, the live and database checks are reported as skipped.
 
 [Recorded Phase 5.3 verification](../audit/ROUTING_TRAVEL_ESTIMATES_VERIFICATION.md)
 

@@ -4,30 +4,35 @@ import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.j
 import { meetupPreferencesBody } from "../../validators/meetups/meetup-preferences.validator.js";
 
 export type DiscoverySearch = SearchRow;
-export type DiscoveryBatch = BatchRow & { place_ids: string[] };
-type BatchSelection = BatchRow & { meetup_discovery_results_via_search_id_batch_id: Array<{ place_id: string }> };
+export type DiscoveryBatch = BatchRow & { place_ids: string[]; failureCode?: string | null };
+type BatchSelection = BatchRow & { meetup_discovery_results_via_search_id_batch_id: Array<{ place_id: string }>;
+  meetup_calculations_ref?: { failure_code: string | null } | null };
 
 const batchResults = {
   meetup_discovery_results_via_search_id_batch_id: { select: { place_id: true }, orderBy: { position: "asc" } },
 } satisfies Prisma.meetup_discovery_batchesInclude;
 
-export function projectDiscoveryBatch({ meetup_discovery_results_via_search_id_batch_id: rows, ...batch }: BatchSelection): DiscoveryBatch {
-  return { ...batch, place_ids: rows.map(row => row.place_id) };
+export function projectDiscoveryBatch({ meetup_discovery_results_via_search_id_batch_id: rows,
+  meetup_calculations_ref: calculation, ...batch }: BatchSelection): DiscoveryBatch {
+  return { ...batch, place_ids: rows.map(row => row.place_id), failureCode: calculation?.failure_code };
 }
 
 export function discoveryConfiguration(search: DiscoverySearch) {
   const value = search.configuration_snapshot;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return { command: null, preferences: null };
+    return { command: null, preferences: null, areaIds: [] };
   }
   const result = meetupPreferencesBody.safeParse(value.preferences);
+  const areaIds = Array.isArray(value.areaIds) ? value.areaIds.filter((id): id is string => typeof id === "string") : [];
   return { command: typeof value.command === "string" ? value.command : null,
-    preferences: result.success ? result.data : null };
+    preferences: result.success ? result.data : null, areaIds };
 }
 
-export function saveDiscoveryConfiguration(command: string, preferences: MeetupPreferences): Prisma.InputJsonObject {
-  return { command, preferences: {
-    ...preferences, plannedMeetupAt: preferences.plannedMeetupAt?.toISOString() ?? null,
+export function saveDiscoveryConfiguration(command: string, { areaIds = [], ...preferences }: MeetupPreferences): Prisma.InputJsonObject {
+  const { plannedMeetupAt, countryId, governorateIds, optimization, ...filters } = preferences;
+  return { command, areaIds, preferences: {
+    ...filters, plannedMeetupAt: plannedMeetupAt?.toISOString() ?? null,
+    ...(countryId && { countryId }), ...(governorateIds && { governorateIds }), ...(optimization && { optimization }),
   } };
 }
 
@@ -40,7 +45,8 @@ export class MeetupDiscoveryRepository {
 
   async latest(tx: Prisma.TransactionClient, search_id: string) {
     const row = await tx.meetup_discovery_batches.findFirst({
-      where: { search_id }, orderBy: { sequence: "desc" }, include: batchResults,
+      where: { search_id }, orderBy: { sequence: "desc" },
+      include: { ...batchResults, meetup_calculations_ref: { select: { failure_code: true } } },
     });
     return row && projectDiscoveryBatch(row);
   }
@@ -49,7 +55,7 @@ export class MeetupDiscoveryRepository {
     const rows = await tx.meetup_discovery_batches.findMany({
       where, orderBy: { sequence: "asc" }, include: { ...batchResults, meetup_calculations_ref: true },
     });
-    return rows.map(({ meetup_calculations_ref: calculation, ...row }) => ({ batch: projectDiscoveryBatch(row), calculation }));
+    return rows.map(row => ({ batch: projectDiscoveryBatch(row), calculation: row.meetup_calculations_ref }));
   }
 
   async count(tx: Prisma.TransactionClient, searchId: string) {
@@ -70,7 +76,7 @@ export class MeetupDiscoveryRepository {
     stage: DiscoveryStage, data: Prisma.meetup_discovery_batchesUncheckedUpdateInput = {}) {
     return projectDiscoveryBatch(await tx.meetup_discovery_batches.update({ where: { id: batch.id }, data: {
       ...data, status, stage, finished_at: new Date(), lease_token: null, lease_expires_at: null,
-    }, include: batchResults }));
+    }, include: { ...batchResults, meetup_calculations_ref: { select: { failure_code: true } } } }));
   }
 
   async discover(tx: Prisma.TransactionClient, search_id: string, batch_id: string, priorCount: number,

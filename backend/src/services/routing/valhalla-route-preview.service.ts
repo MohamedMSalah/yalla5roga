@@ -1,5 +1,6 @@
 import { getValhallaConfig } from "../../config/valhalla.js";
 import { routingCapabilities } from "../../types/users/transportation.types.js";
+import { ReachableRegionService } from "./reachable-region.service.js";
 import { RouteService } from "./route.service.js";
 import { UnavailableRoutePreviewService, type RoutePreviewService } from "./route-preview.service.js";
 import { RoutingHealthService } from "./routing-health.service.js";
@@ -12,12 +13,14 @@ function createRoutingServices() {
   if (!config) return {
     route: new UnavailableRoutePreviewService(),
     matrix: new TravelMatrixService(null, null, 0),
+    regions: new ReachableRegionService(null, null),
   };
   const provider = new ValhallaRoutingProvider(new ValhallaClient(config), config.matrixBatchSize);
   const health = new RoutingHealthService(provider);
   return {
     route: new RouteService(provider, health, config.cacheTtlSeconds),
     matrix: new TravelMatrixService(provider, health, config.cacheTtlSeconds),
+    regions: new ReachableRegionService(provider, health, config.maxConcurrentRequests),
   };
 }
 
@@ -30,6 +33,10 @@ export function getRoutePreviewService(): RoutePreviewService {
 
 export function getTravelMatrixService(): TravelMatrixService {
   return routingServices().matrix;
+}
+
+export function getReachableRegionService(): ReachableRegionService {
+  return routingServices().regions;
 }
 
 export function configuredRoutingCapabilities(signal?: AbortSignal) {
