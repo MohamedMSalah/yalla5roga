@@ -1,6 +1,6 @@
 # Yalla 5roga database architecture
 
-Database V2 is the persistence contract for this checkout. The repository contains 94 Prisma models, the `20261202000000_database_v2_initial` baseline, and six forward migrations. The baseline verification recorded two restored accounts and a rebuilt provider catalog on Neon PostgreSQL 18.7 with PostGIS 3.6.4. See the dated [baseline verification](database-v2/verification-report.md) and [account preservation evidence](database-v2/user-preservation-report.md).
+Database V2 is the persistence contract for this checkout. The repository contains 94 Prisma models, the `20261202000000_database_v2_initial` baseline, and eight forward migrations. The baseline verification recorded two restored accounts and a rebuilt provider catalog on Neon PostgreSQL 18.7 with PostGIS 3.6.4. See the dated [baseline verification](database-v2/verification-report.md) and [account preservation evidence](database-v2/user-preservation-report.md).
 
 The separately developed `codex/geographical-restructuring` checkout has its own schema and migration chain built around `geographical_entities`. Use the schema and migrations from the checkout you are running. The two implementations have distinct area foreign keys and migration histories.
 
@@ -18,7 +18,7 @@ The separately developed `codex/geographical-restructuring` checkout has its own
 | Media and reviews | Entity asset keys resolve through `media_assets`. Place images have identity, rights, availability and publication controls. Review summaries and Bayesian ranking derive from eligible first-party reviews. External ratings retain independent provenance. |
 | Membership and outings | `groups.owner_id` references a group member through a deferred constraint. `outing_participants` owns outing participation. Attendance and arrival use separate rows. Composite foreign keys scope ballot options and winners to the correct outing and round. Chat is outing-scoped and uses client message IDs and tombstones. |
 | Meetup and delivery | Meetup preferences use governorate, category and budget joins. Consent and input versions govern calculation and recommendation visibility. Discovery results are capped at 50 positions per search. The outbox uses scoped idempotency, leases and checked delivery state. Departure reminders are invalidated when their inputs change. |
-| Synchronization | The backend exposes a catalog generation, commit-ordered revisions and an opaque head cursor. Flutter reconciles bounded changes for previously cached rows and rebuilds server-derived viewport coverage when the changes feed signals reset. |
+| Synchronization | The backend exposes a catalog generation, commit-ordered revisions and an opaque head cursor. Compact changes update Flutter's installed SQLite public catalog and its spatial and text indexes. A generation change or expired cursor triggers verified snapshot recovery. [Discover synchronization](development/DISCOVER_LOCAL_CATALOG.md) |
 
 ## Smart Meetup spatial discovery
 
@@ -28,8 +28,12 @@ A shared reachable region comes from the intersection of participants' routed po
 
 Nationwide ingestion uses the existing `governorates`, `areas`, source identities and GiST indexes. The forward migration `20261203010000_catalog_outdoor_and_learning_categories` adds six localized taxonomy rows and extends the active Egyptian eligibility policies with those category IDs. It adds no Prisma models or columns. [Place catalog runbook](development/PLACE_CATALOG.md)
 
+The compact catalog dependency migration extends the existing revision feed to cover related publication inputs, brand aliases and media changes. Trigger routines with a fixed search path can append dependency revisions for a restricted writer. Direct execution of the private bulk routine remains restricted. The migration retains the V2 public-eligibility projection and canonical ID hierarchy. SQLite adds device-local search and spatial indexes. PostgreSQL keeps its existing PostGIS discovery path for Smart Meetup and legacy fallback.
+
 ## Migration and application cutover
 
 Create future forward migrations after the V2 baseline. Rehearse the exact SQL and recovery on an isolated PostgreSQL/PostGIS database, then verify the target and deployed catalog. Keep application startup separate from schema changes. Follow the [production runbook](development/PRODUCTION_DEPLOYMENT.md) and [database verification procedure](database-v2/verification-report.md).
 
 The application port includes forward migrations for private chat erasure, catalog updates, notification settings, invitation decision time, voting eligibility, and the manual catalog source. The baseline rollout and isolated backend compatibility checks have separate evidence. Check actual migration status on the intended target before any release. The [application cutover report](database-v2/application-impact-report.md) records the remaining release gates.
+
+The Discover dependency migration completed on Neon Database V2 on 4 December 2026. The nine migration checksums matched the deployed history. Prisma reported an empty schema diff, and PostgreSQL-only object definitions matched the local replay and the Neon snapshot rehearsal. Counts and row fingerprints matched across all 94 application tables before and after deployment. [Database deployment receipt](audit/DISCOVER_LOCAL_CATALOG_DATABASE_DEPLOYMENT.json)

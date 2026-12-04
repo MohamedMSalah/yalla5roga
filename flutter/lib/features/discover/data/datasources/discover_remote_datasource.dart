@@ -1,3 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:yalla_5roga/features/discover/data/datasources/catalog_snapshot.dart';
+import 'package:yalla_5roga/features/discover/data/datasources/ios_catalog_transfer.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/saved_places_remote_datasource.dart';
 import 'package:dio/dio.dart';
 import 'package:yalla_5roga/features/discover/data/models/suggested_place_model.dart';
@@ -10,7 +18,18 @@ import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.da
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 
-typedef CatalogVersion = ({String version, String generation, String? cursor});
+typedef CatalogVersion = ({
+  String version,
+  String generation,
+  String? cursor,
+  String? revision,
+  String? manifestUrl,
+  int? compactSchemaVersion,
+  int? ratingPriorWeight,
+});
+
+Map<String, dynamic> _decodeCatalogManifest(Uint8List bytes) =>
+    jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
 
 abstract class DiscoverDataSource {
   Future<List<SuggestedPlace>> getNearbyPlaces({
@@ -64,6 +83,10 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
       version: version,
       generation: generation,
       cursor: apiString(data['cursor']),
+      revision: apiString(data['revision']),
+      manifestUrl: apiString(data['manifest_url']),
+      compactSchemaVersion: data['compact_schema_version'] as int?,
+      ratingPriorWeight: data['rating_prior_weight'] as int?,
     );
   }
 
@@ -102,6 +125,97 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
       useSnapshots: false,
     );
     return apiPayload(response.data);
+  }
+
+  Future<Map<String, dynamic>> compactCatalogChanges(String? cursor) async {
+    final response = await _client.get<Map<String, dynamic>>(
+      '${ApiConstants.places}/changes',
+      queryParameters: {'format': 'compact', 'cursor': ?cursor, 'limit': 500},
+      publicRead: true,
+      useSnapshots: false,
+    );
+    return apiPayload(response.data);
+  }
+
+  Future<Map<String, dynamic>> catalogManifest(Uri uri) async {
+    final response = await catalogSnapshot(uri, 0);
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response.bytes) {
+      if (bytes.length + chunk.length > 1024 * 1024) {
+        throw const FormatException('Catalog manifest exceeds size limit');
+      }
+      bytes.add(chunk);
+    }
+    return compute(_decodeCatalogManifest, bytes.takeBytes());
+  }
+
+  Future<CatalogSnapshotResponse> catalogSnapshot(
+    Uri uri,
+    int offset, {
+    String? etag,
+    Future<void>? cancelled,
+    CatalogSnapshotDescriptor? artifact,
+    void Function(int)? onProgress,
+  }) async {
+    final cancelToken = CancelToken();
+    unawaited(cancelled?.then((_) => cancelToken.cancel()));
+    try {
+      if (artifact != null &&
+          !kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.iOS) {
+        return await fetchIosCatalogResponse(
+          uri,
+          offset: offset,
+          etag: etag,
+          expectedBytes: artifact.byteCount,
+          sha256: artifact.sha256,
+          cancelToken: cancelToken,
+          onProgress: onProgress,
+        );
+      }
+      final response = await _client.get<ResponseBody>(
+        uri.toString(),
+        publicRead: true,
+        useSnapshots: false,
+        cancelToken: cancelToken,
+        options: Options(
+          responseType: ResponseType.stream,
+          followRedirects: false,
+          validateStatus: (status) =>
+              status == 200 || status == 206 || (offset > 0 && status == 416),
+          headers: {
+            'Accept-Encoding': 'identity',
+            if (offset > 0) 'Range': 'bytes=$offset-',
+            if (offset > 0 && etag != null) 'If-Range': etag,
+          },
+        ),
+      );
+      final body = response.data;
+      if (body == null) throw const ParseException();
+      return (
+        bytes: body.stream,
+        contentLength: int.tryParse(
+          response.headers.value('content-length') ?? '',
+        ),
+        status: response.statusCode ?? 0,
+        contentRange: response.headers.value('content-range'),
+        etag: response.headers.value('etag'),
+      );
+    } on PlatformException catch (error) {
+      if (error.code == 'catalog_storage') throw const CatalogStorageFull();
+      rethrow;
+    } on DioException catch (error) {
+      if (CancelToken.isCancel(error)) throw const CatalogTransferCancelled();
+      throw _unwrap(error);
+    }
+  }
+
+  Future<void> discardCatalogTransport(
+    CatalogSnapshotDescriptor artifact,
+  ) async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      await discardIosCatalogResponse(artifact);
+    }
   }
 
   Future<List<Map<String, dynamic>>> definitionRecords(String kind) async {

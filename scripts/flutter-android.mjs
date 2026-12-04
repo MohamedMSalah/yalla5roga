@@ -10,7 +10,7 @@ let temporaryDirectory;
 try {
   const [mode, command, deviceId, ...extra] = process.argv.slice(2);
   if (!["apk", "run"].includes(command) || (command === "run" &&
-    (mode !== "device" || !/^[\w.:\-]+$/.test(deviceId ?? ""))) ||
+    (mode !== "device" || !/^[\w.:\-]+$/.test(deviceId ?? "") || /^emulator-\d+$/i.test(deviceId))) ||
     (command === "apk" && deviceId) || extra.length) {
     throw new Error("Use device apk, production apk, or device run <device-id>.");
   }
@@ -25,6 +25,7 @@ try {
   const env = { ...process.env };
   for (const key of excluded) delete env[key];
   let executable = "flutter";
+  const flutterPrefix = [];
   if (process.platform === "win32") {
     // Pass argv directly to Dart. Invoking flutter.bat through cmd would reparse
     // define values as shell syntax (for example & in an attribution URL).
@@ -36,9 +37,28 @@ try {
     executable = join(bin, "cache", "dart-sdk", "bin", "dart.exe");
     const snapshot = join(bin, "cache", "flutter_tools.snapshot");
     if (!existsSync(executable) || !existsSync(snapshot)) throw new Error("Initialize the Flutter SDK with flutter --version first.");
-    flutterArgs.unshift(snapshot);
+    flutterPrefix.push(snapshot);
   }
-  const result = spawnSync(executable, flutterArgs, { env, cwd: rootPath("flutter/"), stdio: "inherit" });
+  const options = { env, cwd: rootPath("flutter/") };
+  if (command === "run") {
+    const inventory = spawnSync(executable, [...flutterPrefix, "devices", "--machine"], {
+      ...options, encoding: "utf8", timeout: 30_000,
+    });
+    let devices;
+    try {
+      if (inventory.status === 0) devices = JSON.parse(inventory.stdout);
+    } catch {
+      // A failed or unparseable device query cannot authorize a launch.
+    }
+    if (!Array.isArray(devices)) {
+      throw new Error("Could not verify connected Android devices. Check flutter devices and adb devices -l.");
+    }
+    if (!devices.some(device => device.id === deviceId && device.isSupported === true &&
+      /^android-/.test(device.targetPlatform) && device.emulator === false)) {
+      throw new Error("Select the exact ID of an authorized physical Android device from flutter devices.");
+    }
+  }
+  const result = spawnSync(executable, [...flutterPrefix, ...flutterArgs], { ...options, stdio: "inherit" });
   if (result.error) throw new Error("Could not start Flutter.");
   process.exitCode = result.status ?? 1;
   if (result.status === 0 && command === "apk") {

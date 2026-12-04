@@ -288,6 +288,8 @@ The existing places route remains canonical. `catalog.controller` → `CatalogUs
 
 `catalog-notifications.ts` publishes transactional PostgreSQL NOTIFY and maintains one direct LISTEN session per API process. It forwards public revision invalidations through the existing Socket.IO connection, including CLI imports and multiple API instances; reconnect revision reads repair missed signals. Listener reconnect timers only recover transport, never schedule imports. Existing chat/group replay remains process-local. Operations: [Places Management](audit/PLACES_MANAGEMENT.md).
 
+Public Discover distribution uses one compact projection for snapshot and change-feed consumers. The publisher reads a consistent Database V2 view, verifies immutable gzip snapshots and available deltas through the CDN, and conditionally replaces the generation's manifest. Version checks can advertise the current manifest and the API bridges differences between CDN and database revisions. Ordinary local Discover reads place no work on Neon. Existing Places APIs serve incomplete clients and explicit venue detail requests. [Catalog distribution](development/PLACE_CATALOG.md) · [API contracts](API_CONTRACTS.md)
+
 
 ## Saved place cards and filter — 2026-11-14
 

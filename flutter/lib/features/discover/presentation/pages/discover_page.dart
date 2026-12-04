@@ -1,13 +1,10 @@
-import 'package:latlong2/latlong.dart';
-import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/private_place_sheet.dart';
-
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:yalla_5roga/features/place_reviews/presentation/widgets/ratings_summary_widget.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yalla_5roga/core/config/app_config.dart';
@@ -17,9 +14,8 @@ import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
-import 'package:yalla_5roga/core/widgets/app_offline_indicator.dart';
-import 'package:yalla_5roga/core/widgets/map_controls.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
+import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_details_page.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_map_provider.dart';
@@ -29,6 +25,9 @@ import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_view.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_place_carousel.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_places_bottom_panel.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/discover_results_status.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/private_place_sheet.dart';
+import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
 
 class DiscoverPage extends StatelessWidget {
@@ -57,37 +56,86 @@ class _AccountDiscover extends StatefulWidget {
   State<_AccountDiscover> createState() => _DiscoverPageState();
 }
 
-class _DiscoverPageState extends State<_AccountDiscover> {
+class _DiscoverPageState extends State<_AccountDiscover>
+    with WidgetsBindingObserver {
   late final DiscoverMapProvider _catalog;
+  late final AppSyncProvider? _sync = context.read<AppSyncProvider?>();
   bool _panelExpanded = false;
+  bool _tabVisible = false;
+  bool _routeVisible = false;
+  bool _foreground = true;
+  bool _active = false;
+  bool _retained = false;
   DiscoverBasemap _basemap = DiscoverBasemap.automatic;
 
   @override
   void initState() {
     super.initState();
+    final state = WidgetsBinding.instance.lifecycleState;
+    _foreground = state == null || state == AppLifecycleState.resumed;
+    WidgetsBinding.instance.addObserver(this);
+    final config = context.read<AppConfig?>();
     _catalog = DiscoverMapProvider(
       context.read<DiscoverProvider>().repository,
       location: widget.location,
-      preferences: context.read<SharedPreferences?>(),
+      preferences: config == null ? null : context.read<SharedPreferences?>(),
       preferenceKey:
-          'discover.map.${AppConfig.instance.apiBaseUrl}.${widget.owner ?? 'guest'}',
+          'discover.map.${config?.apiBaseUrl}.${widget.owner ?? 'guest'}',
     );
     _catalog.privateOwner = widget.owner;
     _catalog.restore();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _catalog.loadDefinitions();
       context.read<DiscoverProvider>().loadSavedPlaces();
-      _catalog.locate(
-        requestPermission: false,
-        recenter: !_catalog.hasSavedCamera,
-      );
-      // First native idle supplies bounds; avoid an unbounded duplicate fetch.
     });
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _tabVisible = TickerMode.valuesOf(context).enabled;
+    _routeVisible = ModalRoute.isCurrentOf(context) ?? true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updateVisibility();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _updateVisibility();
+  }
+
+  void _updateVisibility() {
+    final active = _tabVisible && _foreground;
+    if (active && !_active) {
+      unawaited(_catalog.activate());
+      if (_catalog.userLocation == null) {
+        unawaited(
+          _catalog.locate(
+            requestPermission: false,
+            recenter: !_catalog.hasSavedCamera,
+          ),
+        );
+      }
+    } else if (!active && _active) {
+      _catalog.deactivate();
+    }
+    _active = active;
+    final retain = active && _routeVisible;
+    if (retain == _retained) return;
+    _retained = retain;
+    if (retain) {
+      _sync?.retainRealtime(this, revalidate: false);
+    } else {
+      _sync?.releaseRealtime(this);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (_retained) _sync?.releaseRealtime(this);
     _catalog.dispose();
     super.dispose();
   }
@@ -205,6 +253,10 @@ class _DiscoverPageState extends State<_AccountDiscover> {
 
   Widget _buildMap(BuildContext context, DiscoverMapProvider catalog) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final offline = context.select(
+      (AppSyncProvider? provider) => provider?.status == SyncStatus.offline,
+    );
+    final status = _resultsStatus(catalog, offline: offline);
     // Scaffold.extendBody exposes the measured navigation bar and safe inset.
     final navInset = keyboard ? 0.0 : MediaQuery.paddingOf(context).bottom;
     final darkBasemap = switch (_basemap) {
@@ -218,14 +270,27 @@ class _DiscoverPageState extends State<_AccountDiscover> {
         final textScale = MediaQuery.textScalerOf(context);
         final collapsed = math.min(
           156 + textScale.scale(36),
-          math.max(128.0, space * .52),
+          math.max(128.0, space * (keyboard ? .68 : .52)),
         );
         final expanded = math.min(collapsed + 72, space * .66);
+        final statusHeight = status == null
+            ? 0.0
+            : math.min(space, math.max(48.0, textScale.scale(28) + 12));
         final showCards =
-            !keyboard && catalog.places.isNotEmpty && space >= 192;
-        final canExpand = expanded > collapsed + 16;
-        final height = _panelExpanded && canExpand ? expanded : collapsed;
-        final bottom = navInset + (showCards ? height : 0);
+            catalog.places.isNotEmpty &&
+            space - statusHeight >= (keyboard ? 108 : 164);
+        final canExpand = !keyboard && expanded > collapsed + 16;
+        final desiredCardHeight = _panelExpanded && canExpand
+            ? expanded
+            : collapsed;
+        final cardHeight = showCards
+            ? math.min(
+                math.max(108.0, desiredCardHeight - statusHeight),
+                space - statusHeight,
+              )
+            : 0.0;
+        final height = cardHeight + statusHeight;
+        final bottom = navInset + height;
         final availableMap = math.max(0.0, constraints.maxHeight - bottom);
         return Stack(
           fit: StackFit.expand,
@@ -257,7 +322,9 @@ class _DiscoverPageState extends State<_AccountDiscover> {
                         maxWidth: 440,
                         maxHeight: availableMap - 24,
                       ),
-                      child: _DiscoverMapMessages(catalog: catalog),
+                      child: _DiscoverLocationMessage(
+                        issue: catalog.locationIssue,
+                      ),
                     ),
                   ),
                 ),
@@ -293,7 +360,7 @@ class _DiscoverPageState extends State<_AccountDiscover> {
                   ),
                 ),
               ),
-            if (showCards)
+            if (height > 0)
               PositionedDirectional(
                 start: 0,
                 end: 0,
@@ -306,30 +373,47 @@ class _DiscoverPageState extends State<_AccountDiscover> {
                         constraints: BoxConstraints(
                           maxWidth: Responsive.contentMaxWidth,
                         ),
-                        child: AnimatedContainer(
-                          duration: AppMotion.of(context, AppMotion.standard),
-                          curve: AppMotion.settle,
+                        child: SizedBox(
                           height: height,
                           child: DiscoverPlacesBottomPanel(
                             expanded: _panelExpanded && canExpand,
                             expandable: canExpand,
+                            showHandle: showCards && !keyboard,
                             onExpanded: (value) =>
                                 setState(() => _panelExpanded = value),
-                            child: DiscoverPlaceCarousel(
-                              catalog: catalog,
-                              onCreate: _create,
-                              onDetails: (place) =>
-                                  place.id.startsWith('private:')
-                                  ? _point(
-                                      LatLng(place.latitude!, place.longitude!),
-                                      existing: place,
-                                    )
-                                  : Get.to(
-                                      () => DiscoverPlaceDetailsPage(
-                                        placeId: place.id,
-                                        initialPlace: place,
-                                      ),
+                            child: Column(
+                              children: [
+                                if (status != null)
+                                  SizedBox(
+                                    height: statusHeight,
+                                    child: _CatalogResultsStatus(
+                                      status: status,
+                                      catalog: catalog,
                                     ),
+                                  ),
+                                if (showCards)
+                                  Expanded(
+                                    child: DiscoverPlaceCarousel(
+                                      catalog: catalog,
+                                      onCreate: _create,
+                                      onDetails: (place) =>
+                                          place.id.startsWith('private:')
+                                          ? _point(
+                                              LatLng(
+                                                place.latitude!,
+                                                place.longitude!,
+                                              ),
+                                              existing: place,
+                                            )
+                                          : Get.to(
+                                              () => DiscoverPlaceDetailsPage(
+                                                placeId: place.id,
+                                                initialPlace: place,
+                                              ),
+                                            ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),
@@ -350,136 +434,117 @@ class _DiscoverPageState extends State<_AccountDiscover> {
   }
 }
 
-class _DiscoverMapMessages extends StatelessWidget {
-  const _DiscoverMapMessages({required this.catalog});
+class _CatalogResultsStatus extends StatelessWidget {
+  const _CatalogResultsStatus({required this.status, required this.catalog});
 
+  final DiscoverResultsStatus status;
   final DiscoverMapProvider catalog;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final issue = catalog.locationIssue;
-    final failed = catalog.error != null;
-    final rankingUnavailable =
-        !catalog.loading && catalog.ratingRankingAvailable == false;
-    final message = failed
-        ? l10n.mapLookupFailed
-        : switch (issue) {
-            MapLocationIssue.disabled => l10n.locationDisabled,
-            MapLocationIssue.denied ||
-            MapLocationIssue.deniedForever => l10n.locationPermissionDenied,
-            MapLocationIssue.unavailable => l10n.couldNotGetLocation,
-            null => null,
-          };
-    final onlineStatus = context.select(
-      (AppSyncProvider? provider) => provider?.status,
+    final control = catalog.installationControl;
+    if (status != DiscoverResultsStatus.updating || control == null) {
+      return DiscoverResultsStatusRow(
+        status: status,
+        installation: status == DiscoverResultsStatus.updating
+            ? catalog.catalogInstallation
+            : null,
+        onRetry: () => catalog.load(force: true),
+      );
+    }
+    return StreamBuilder<CatalogInstallationProgress?>(
+      stream: control.catalogInstallation,
+      initialData: control.currentCatalogInstallation,
+      builder: (context, snapshot) => DiscoverResultsStatusRow(
+        status: status,
+        installation: snapshot.data,
+        onPause: control.pauseCatalog,
+        onRetry: control.retryCatalog,
+      ),
     );
-    final showSuggestions =
-        catalog.filters.search.trim().isNotEmpty &&
-        catalog.selectedPlaceId == null &&
-        catalog.places.isNotEmpty;
-    final radius = BorderRadius.circular(Responsive.radiusMd);
-    final surface = context.palette.surface;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Flexible(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppOfflineIndicator(
-                  isOffline: onlineStatus == SyncStatus.offline,
-                ),
-                if (message != null)
-                  Material(
-                    color: surface,
-                    borderRadius: radius,
-                    child: ListTile(
-                      dense: true,
-                      title: Semantics(liveRegion: true, child: Text(message)),
-                      trailing: failed
-                          ? IconButton(
-                              tooltip: l10n.catalogRetry,
-                              icon: const Icon(Icons.refresh),
-                              onPressed: () => catalog.load(force: true),
-                            )
-                          : issue == MapLocationIssue.deniedForever
-                          ? TextButton(
-                              onPressed: Geolocator.openAppSettings,
-                              child: Text(l10n.openAppSettings),
-                            )
-                          : null,
-                    ),
-                  ),
-                if (rankingUnavailable)
-                  Material(
-                    color: surface,
-                    borderRadius: radius,
-                    child: ListTile(
-                      dense: true,
-                      title: Semantics(
-                        liveRegion: true,
-                        child: Text(l10n.placeRatingRankingUnavailable),
-                      ),
-                    ),
-                  ),
-                if (catalog.hasQueried &&
-                    !catalog.loading &&
-                    !failed &&
-                    catalog.places.isEmpty)
-                  Material(
-                    color: surface,
-                    borderRadius: radius,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          catalog.filters.minRating == null
-                              ? l10n.mapNoResults
-                              : l10n.discoverNoMinimumRatingResults,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+  }
+}
+
+DiscoverResultsStatus? _resultsStatus(
+  DiscoverMapProvider catalog, {
+  required bool offline,
+}) {
+  final empty = catalog.places.isEmpty;
+  final progress = catalog.catalogInstallation;
+  if (!catalog.privateOnly &&
+      !catalog.catalogComplete &&
+      progress?.initial == true &&
+      progress?.phase != CatalogInstallationPhase.ready) {
+    return DiscoverResultsStatus.updating;
+  }
+  if (offline) {
+    if (!catalog.hasLocalCatalog && !catalog.privateOnly && empty) {
+      return DiscoverResultsStatus.offlineUnavailable;
+    }
+    if (!catalog.catalogComplete && !catalog.privateOnly) {
+      return DiscoverResultsStatus.offlinePartial;
+    }
+    if (catalog.error != null && empty) return DiscoverResultsStatus.failed;
+    if (!catalog.loading && catalog.ratingRankingAvailable == false) {
+      return DiscoverResultsStatus.offlineRatingUnavailable;
+    }
+    if (empty && catalog.hasQueried && !catalog.loading) {
+      return DiscoverResultsStatus.offlineEmpty;
+    }
+    return DiscoverResultsStatus.offline;
+  }
+  if (catalog.catalogSynchronizing && !catalog.privateOnly) {
+    return DiscoverResultsStatus.updating;
+  }
+  if (catalog.error != null && empty) return DiscoverResultsStatus.failed;
+  if (empty && (catalog.loading || !catalog.hasQueried)) {
+    return DiscoverResultsStatus.loading;
+  }
+  if (!catalog.catalogComplete && !catalog.privateOnly) {
+    return DiscoverResultsStatus.partial;
+  }
+  if (!catalog.loading && catalog.ratingRankingAvailable == false) {
+    return DiscoverResultsStatus.ratingUnavailable;
+  }
+  if (empty) {
+    return catalog.filters.minRating == null
+        ? DiscoverResultsStatus.empty
+        : DiscoverResultsStatus.ratingEmpty;
+  }
+  return null;
+}
+
+class _DiscoverLocationMessage extends StatelessWidget {
+  const _DiscoverLocationMessage({required this.issue});
+
+  final MapLocationIssue? issue;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final message = switch (issue) {
+      MapLocationIssue.disabled => l10n.locationDisabled,
+      MapLocationIssue.denied ||
+      MapLocationIssue.deniedForever => l10n.locationPermissionDenied,
+      MapLocationIssue.unavailable => l10n.couldNotGetLocation,
+      null => null,
+    };
+    if (message == null) return const SizedBox.shrink();
+    return Material(
+      color: context.palette.surface,
+      borderRadius: BorderRadius.circular(Responsive.radiusMd),
+      child: SingleChildScrollView(
+        child: ListTile(
+          dense: true,
+          title: Semantics(liveRegion: true, child: Text(message)),
+          trailing: issue == MapLocationIssue.deniedForever
+              ? TextButton(
+                  onPressed: Geolocator.openAppSettings,
+                  child: Text(l10n.openAppSettings),
+                )
+              : null,
         ),
-        if (showSuggestions)
-          Flexible(
-            flex: 2,
-            child: Material(
-              color: surface,
-              borderRadius: radius,
-              clipBehavior: Clip.antiAlias,
-              child: ListView.builder(
-                shrinkWrap: true,
-                padding: EdgeInsets.zero,
-                itemCount: catalog.places.length,
-                itemBuilder: (context, index) {
-                  final place = catalog.places[index];
-                  return MapSelectedLocationCard(
-                    title: place.localizedName(l10n),
-                    subtitle: place.localizedSummary(l10n),
-                    metadata: RatingsSummaryWidget(
-                      placeId: place.id,
-                      statistics: place.ratingStatistics,
-                      compact: true,
-                    ),
-                    imageUrl: place.coverImageUrl,
-                    onTap: () {
-                      FocusScope.of(context).unfocus();
-                      catalog.select(place);
-                    },
-                  );
-                },
-              ),
-            ),
-          ),
-      ],
+      ),
     );
   }
 }

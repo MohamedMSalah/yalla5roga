@@ -61,6 +61,14 @@ class AppNetworkImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final finiteWidth = width != null && width!.isFinite ? width! : null;
     final finiteHeight = height != null && height!.isFinite ? height! : null;
+    final legacy = YallaOfflineImages.instance;
+    Widget imageAt(BuildContext context, double? w, double? h) =>
+        (_isRemote || _isMedia) && legacy.restoring
+        ? ListenableBuilder(
+            listenable: legacy,
+            builder: (context, _) => _image(context, w, h),
+          )
+        : _image(context, w, h);
     final needsLayout =
         (_isRemote || _isMedia) &&
         url.trim().isNotEmpty &&
@@ -75,11 +83,11 @@ class AppNetworkImage extends StatelessWidget {
           final h =
               finiteHeight ??
               (constraints.maxHeight.isFinite ? constraints.maxHeight : null);
-          return _image(context, w, h);
+          return imageAt(context, w, h);
         },
       );
     }
-    return _image(context, finiteWidth, finiteHeight);
+    return imageAt(context, finiteWidth, finiteHeight);
   }
 
   /// Decode at display size, not the source CDN original. Full-res decode of
@@ -121,17 +129,7 @@ class AppNetworkImage extends StatelessWidget {
     final pinned = _isRemote || _isMedia
         ? YallaOfflineImages.instance.pathFor(url.trim())
         : null;
-    final image = pinned != null
-        ? Image.file(
-            File(pinned),
-            width: width,
-            height: height,
-            fit: fit,
-            cacheWidth: memW,
-            cacheHeight: memH,
-            errorBuilder: (_, _, _) => fallback,
-          )
-        : url.trim().isEmpty
+    final regularImage = url.trim().isEmpty
         ? fallback
         : _isMedia
         ? _MediaNetworkImage(
@@ -169,6 +167,17 @@ class AppNetworkImage extends StatelessWidget {
             cacheWidth: memW,
             cacheHeight: memH,
             errorBuilder: (_, _, _) => fallback,
+          );
+    final image = pinned == null
+        ? regularImage
+        : Image.file(
+            File(pinned),
+            width: width,
+            height: height,
+            fit: fit,
+            cacheWidth: memW,
+            cacheHeight: memH,
+            errorBuilder: (_, _, _) => regularImage,
           );
 
     if (radius == null) return image;

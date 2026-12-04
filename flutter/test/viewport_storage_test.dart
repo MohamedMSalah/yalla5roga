@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:geolocator/geolocator.dart';
@@ -12,6 +13,7 @@ import 'package:yalla_5roga/core/network/network_info.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_markers.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/places_local_store.dart';
+import 'package:yalla_5roga/features/discover/data/datasources/catalog_snapshot.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/discover_remote_datasource.dart';
 import 'package:yalla_5roga/features/discover/data/repositories/discover_repository_impl.dart';
 import 'package:yalla_5roga/features/discover/data/models/suggested_place_model.dart';
@@ -30,12 +32,28 @@ class _Remote extends Fake implements DiscoverRemoteDataSource {
   final pages = <String?>[];
   final deltaCursors = <String?>[];
   final deltaPages = <Map<String, dynamic>>[];
-  CatalogVersion head = (version: 'g1:0', generation: 'g1', cursor: 'head');
+  final compactCursors = <String?>[];
+  final compactPages = <Map<String, dynamic>>[];
+  CatalogVersion head = (
+    version: 'g1:0',
+    generation: 'g1',
+    cursor: 'head',
+    revision: null,
+    manifestUrl: null,
+    compactSchemaVersion: null,
+    ratingPriorWeight: null,
+  );
   int snapshotInvalidations = 0;
   bool fail = false;
 
   @override
   Future<CatalogVersion> catalogVersion() async => head;
+
+  @override
+  Future<Map<String, dynamic>> compactCatalogChanges(String? cursor) async {
+    compactCursors.add(cursor);
+    return compactPages.removeAt(0);
+  }
 
   @override
   Future<Map<String, dynamic>> catalogChanges(String? cursor) async {
@@ -105,6 +123,75 @@ class _Gps extends GeolocatorPlatform {
   }
 }
 
+class _CdnRemote extends _Remote {
+  final requests = <String>[];
+  final files = <String, List<int>>{};
+  late Map<String, dynamic> manifest;
+
+  @override
+  Future<Map<String, dynamic>> catalogManifest(Uri uri) async {
+    requests.add(uri.path);
+    return manifest;
+  }
+
+  @override
+  Future<CatalogSnapshotResponse> catalogSnapshot(
+    Uri uri,
+    int offset, {
+    String? etag,
+    Future<void>? cancelled,
+    CatalogSnapshotDescriptor? artifact,
+    void Function(int)? onProgress,
+  }) async {
+    requests.add(uri.path);
+    expect(offset, 0);
+    final archive = files[uri.path]!;
+    return (
+      bytes: Stream.value(archive),
+      contentLength: archive.length,
+      status: 200,
+      contentRange: null,
+      etag: null,
+    );
+  }
+
+  @override
+  Future<void> discardCatalogTransport(
+    CatalogSnapshotDescriptor artifact,
+  ) async {}
+
+  Map<String, dynamic> archive(
+    String path,
+    String revision,
+    List<Map<String, dynamic>> rows, {
+    String? from,
+    bool corrupt = false,
+  }) {
+    final header = _page(revision, const [])
+      ..remove('changes')
+      ..remove('has_more');
+    if (from != null) header['from_revision'] = from;
+    final archive = gzip.encode(
+      utf8.encode('${[header, ...rows].map(jsonEncode).join('\n')}\n'),
+    );
+    files[path] = archive;
+    return {
+      'url': path,
+      'record_count': rows.length,
+      'place_count': rows
+          .where((row) => row['kind'] == 'place' && row['record'] != null)
+          .length,
+      'byte_count': archive.length,
+      'compression': 'gzip',
+      'sha256': corrupt
+          ? List.filled(64, '0').join()
+          : sha256.convert(archive).toString(),
+      'governorate_ids': ['giza'],
+      if (from != null) ...{'from_revision': from, 'to_revision': revision},
+    };
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const filter = PlaceFilters(bounds: '0,0,2,2');
@@ -155,6 +242,511 @@ void main() {
     ]);
     expect(await store.missing(filter.bounds!), isNotEmpty);
   });
+
+  for (final extensions in [true, false]) {
+    test(
+      'complete catalog combines search and filters (extensions: $extensions)',
+      () async {
+        final store = PlacesLocalStore(
+          'complete',
+          useIndexExtensions: extensions,
+        );
+        await store.replaceCompactCatalog(
+          Stream.fromIterable([
+            _record('category', 'mall', {
+              'name_en': 'Malls',
+              'name_ar': 'مولات',
+            }),
+            _record('governorate', 'giza', {
+              'name_en': 'Giza',
+              'name_ar': 'الجيزة',
+            }),
+            _record('governorate', 'alex', {
+              'name_en': 'Alexandria',
+              'name_ar': 'الإسكندرية',
+            }),
+            _record('vibe', 'family', {
+              'name_en': 'Family',
+              'name_ar': 'عائلي',
+            }),
+            _record('place', 'giza-mall', {
+              ..._venue('giza-mall'),
+              'name': 'Pyramids Mall',
+              'name_ar': 'بيراميدز مول',
+              'category_id': 'mall',
+              'category_group_id': 'shopping',
+              'governorate_id': 'giza',
+              'vibes': ['family'],
+              'price_level': 'budget',
+              'rating_statistics': {'ratingCount': 8, 'ratingSum': 35},
+            }),
+            _record('place', 'alex-mall', {
+              ..._venue('alex-mall'),
+              'name': 'Pyramids Mall',
+              'name_ar': 'بيراميدز مول',
+              'category_id': 'mall',
+              'category_group_id': 'shopping',
+              'governorate_id': 'alex',
+              'vibes': ['family'],
+              'price_level': 'moderate',
+              'rating_statistics': {'ratingCount': 2, 'ratingSum': 10},
+              'latitude': 31.2,
+              'longitude': 29.9,
+            }),
+            _record('place', 'unrated', {
+              ..._venue('unrated'),
+              'name': 'Pyramids Cafe',
+              'price_level': null,
+            }),
+          ]),
+          checkpoint: () => _state('1'),
+        );
+        final remote = _Remote();
+        final repository = DiscoverRepositoryImpl(
+          remote: remote,
+          networkInfo: _Network()..online = false,
+          local: store,
+        );
+        final coverage = await repository.catalogCoverage();
+        expect(coverage.complete, isTrue);
+        expect(
+          (await PlacesLocalStore(
+            'complete',
+            useIndexExtensions: extensions,
+          ).catalogCoverage()).revision,
+          '1',
+        );
+        final matches = await repository.localPlaces(
+          const PlaceFilters(
+            search: 'Piramids Mall',
+            geography: (countryId: null, governorateId: 'alex', areaId: null),
+            categoryGroups: {'shopping'},
+            vibes: {'family'},
+            budgets: {'medium'},
+            minRating: 4.5,
+          ),
+        );
+        expect(matches.places.map((place) => place.id), ['alex-mall']);
+        final arabic = await store.places(
+          const PlaceFilters(search: 'بيراميدز مول', minRating: 4),
+        );
+        expect(arabic.map((place) => place['id']).toSet(), {
+          'giza-mall',
+          'alex-mall',
+        });
+        final prefix = await store.places(const PlaceFilters(search: 'pyr'));
+        expect(prefix.map((place) => place['id']), contains('giza-mall'));
+        final viewport = await repository
+            .viewport(
+              const PlaceFilters(bounds: '29,30,31,32'),
+              cancelled: Completer<void>().future,
+            )
+            .toList();
+        expect(viewport.single.map((place) => place.id), ['alex-mall']);
+        expect(remote.pages, isEmpty);
+        expect(remote.compactCursors, isEmpty);
+      },
+    );
+  }
+
+  test(
+    'compact bootstrap deduplicates sync and applies only the subsequent delta',
+    () async {
+      final store = PlacesLocalStore('sync');
+      final remote = _Remote()
+        ..head = (
+          version: 'g1:2',
+          generation: 'g1',
+          cursor: 'cursor-2',
+          revision: '2',
+          manifestUrl: null,
+          compactSchemaVersion: 1,
+          ratingPriorWeight: null,
+        )
+        ..compactPages.addAll([
+          _page('1', [_record('place', 'a', _venue('a'))], more: true),
+          _page('2', [_record('place', 'b', _venue('b'))]),
+        ]);
+      final repository = DiscoverRepositoryImpl(
+        remote: remote,
+        networkInfo: _Network(),
+        local: store,
+        allowReplayBootstrap: true,
+      );
+      await store.savePrivate('owner', 'private:keep', 'Keep', 1, 1, '', '');
+      await Future.wait([
+        repository.checkCatalogVersion(),
+        repository.checkCatalogVersion(),
+      ]);
+      expect(remote.compactCursors, [null, 'cursor-1']);
+      expect((await store.catalogCoverage()).revision, '2');
+      remote.head = (
+        version: 'g1:3',
+        generation: 'g1',
+        cursor: 'cursor-3',
+        revision: '3',
+        manifestUrl: null,
+        compactSchemaVersion: 1,
+        ratingPriorWeight: null,
+      );
+      remote.compactPages.add(
+        _page('3', [
+          _record('place', 'a', null),
+          _record('place', 'b', {..._venue('b'), 'name': 'Renamed'}),
+          _record('place', 'c', _venue('c')),
+        ]),
+      );
+      await repository.checkCatalogVersion(force: true);
+      expect(remote.compactCursors, [null, 'cursor-1', 'cursor-2']);
+      expect(await store.place('a'), isNull);
+      expect((await store.place('b'))?['name'], 'Renamed');
+      expect((await store.place('c'))?['name'], 'Venue c');
+      expect((await store.catalogCoverage()).revision, '3');
+      expect(
+        (await store.privatePlaces('owner', filter)).single['id'],
+        'private:keep',
+      );
+    },
+  );
+
+  test(
+    'interrupted or incomplete snapshot never replaces the installed catalog',
+    () async {
+      final store = PlacesLocalStore('interrupted');
+      final old = _state('1');
+      await store.replaceCompactCatalog(
+        Stream.value(_record('place', 'old', _venue('old'))),
+        checkpoint: () => old,
+        expectedRecords: 1,
+        expectedPlaces: 1,
+      );
+      Stream<Map<String, dynamic>> interrupted() async* {
+        yield _record('place', 'new', _venue('new'));
+        throw const FormatException('Interrupted transfer');
+      }
+
+      await expectLater(
+        store.replaceCompactCatalog(
+          interrupted(),
+          checkpoint: () => _state('2'),
+        ),
+        throwsFormatException,
+      );
+      await expectLater(
+        store.replaceCompactCatalog(
+          Stream.value(_record('place', 'new', _venue('new'))),
+          checkpoint: () => _state('2'),
+          expectedRecords: 2,
+          expectedPlaces: 2,
+        ),
+        throwsFormatException,
+      );
+      expect((await store.catalogCoverage()).revision, '1');
+      expect(await store.place('old'), isNotNull);
+      expect(await store.place('new'), isNull);
+    },
+  );
+
+  test('a stale replacement preserves the newer committed catalog', () async {
+    final store = PlacesLocalStore('stale-replacement');
+    await store.replaceCompactCatalog(
+      Stream.value(_record('place', 'new', _venue('new'))),
+      checkpoint: () => _state('3'),
+    );
+    await expectLater(
+      store.replaceCompactCatalog(
+        Stream.value(_record('place', 'old', _venue('old'))),
+        checkpoint: () => _state('2'),
+      ),
+      throwsFormatException,
+    );
+    expect((await store.catalogCoverage()).revision, '3');
+    expect(await store.place('new'), isNotNull);
+    expect(await store.place('old'), isNull);
+  });
+
+  test(
+    'rebuilds a corrupt public database without losing private places',
+    () async {
+      const origin = 'corrupt-public-catalog';
+      final store = PlacesLocalStore(origin);
+      await store.replaceCompactCatalog(
+        Stream.value(_record('place', 'old', _venue('old'))),
+        checkpoint: () => _state('1'),
+      );
+      await store.savePrivate('owner', 'private:keep', 'Keep', 1, 1, '', '');
+      final db = (await store.open())!;
+      final path = db.path;
+      await db.close();
+      await File(path).writeAsString('unreadable public catalog', flush: true);
+
+      final reopened = PlacesLocalStore(origin);
+      expect((await reopened.catalogCoverage()).complete, isFalse);
+      await reopened.replaceCompactCatalog(
+        Stream.value(_record('place', 'new', _venue('new'))),
+        checkpoint: () => _state('2'),
+      );
+      expect((await reopened.catalogCoverage()).revision, '2');
+      expect(await reopened.place('new'), isNotNull);
+      expect(
+        (await reopened.privatePlaces('owner', filter)).single['id'],
+        'private:keep',
+      );
+    },
+  );
+
+  for (final interrupted in [
+    CatalogArtifactPhase.decompressing,
+    CatalogArtifactPhase.installing,
+    CatalogArtifactPhase.indexing,
+    CatalogArtifactPhase.validating,
+    CatalogArtifactPhase.activating,
+  ]) {
+    test(
+      'recovers the SQLite activation checkpoint after ${interrupted.name}',
+      () async {
+        const origin = 'recover-staging';
+        final store = PlacesLocalStore(origin);
+        await store.replaceCompactCatalog(
+          Stream.value(_record('place', 'old', _venue('old'))),
+          checkpoint: () => _state('1'),
+        );
+        await store.savePrivate('owner', 'private:keep', 'Keep', 1, 1, '', '');
+        final row = _record('place', 'new', _venue('new'));
+        await expectLater(
+          store.replaceCompactCatalog(
+            Stream.value(row),
+            checkpoint: () => _state('2'),
+            stagedIdentity: 'verified-artifact',
+            expectedRecords: 1,
+            expectedPlaces: 1,
+            onPhase: (phase) async {
+              if (phase == interrupted) {
+                throw StateError('simulated interruption');
+              }
+            },
+          ),
+          throwsStateError,
+        );
+        await (await store.open())!.close();
+
+        final reopened = PlacesLocalStore(origin);
+        expect((await reopened.catalogCoverage()).revision, '1');
+        expect(await reopened.place('old'), isNotNull);
+        expect(await reopened.place('new'), isNull);
+        var reads = 0;
+        Stream<Map<String, dynamic>> records() async* {
+          reads++;
+          yield row;
+        }
+
+        await reopened.replaceCompactCatalog(
+          records(),
+          checkpoint: () => _state('2'),
+          stagedIdentity: 'verified-artifact',
+          expectedRecords: 1,
+          expectedPlaces: 1,
+        );
+        expect(
+          reads,
+          interrupted == CatalogArtifactPhase.decompressing ||
+                  interrupted == CatalogArtifactPhase.installing
+              ? 1
+              : 0,
+        );
+        expect((await reopened.catalogCoverage()).revision, '2');
+        expect(await reopened.place('old'), isNull);
+        expect(await reopened.place('new'), isNotNull);
+        expect(
+          (await reopened.privatePlaces('owner', filter)).single['id'],
+          'private:keep',
+        );
+      },
+    );
+  }
+
+  test('continues indexing after an already committed stage batch', () async {
+    const origin = 'recover-index-batch';
+    const total = 800;
+    final store = PlacesLocalStore(origin);
+    final rows = [
+      for (var i = 0; i < total; i++)
+        _record('place', 'place-$i', _venue('place-$i')),
+    ];
+    var committed = 0;
+    await expectLater(
+      store.replaceCompactCatalog(
+        Stream.fromIterable(rows),
+        checkpoint: () => _state('2'),
+        stagedIdentity: 'verified-artifact',
+        expectedPlaces: total,
+        onIndexed: (places) {
+          expect(places, inExclusiveRange(0, total));
+          committed = places;
+          throw StateError('simulated interruption after the first batch');
+        },
+      ),
+      throwsStateError,
+    );
+    expect((await store.catalogCoverage()).complete, isFalse);
+    final db = (await store.open())!;
+    final indexed = await db.rawQuery(
+      'SELECT count(*) AS count FROM catalog_index',
+    );
+    expect(indexed.single['count'], committed);
+    await db.close();
+    final reopened = PlacesLocalStore(origin);
+    final progress = <int>[];
+    await reopened.replaceCompactCatalog(
+      const Stream.empty(),
+      checkpoint: () => throw StateError('should use the staged state'),
+      stagedIdentity: 'verified-artifact',
+      expectedPlaces: total,
+      onIndexed: progress.add,
+    );
+    expect(progress.first, greaterThan(committed));
+    expect(progress.last, total);
+    expect((await reopened.catalogCoverage()).revision, '2');
+  });
+
+  for (final corrupt in [false, true]) {
+    test(
+      'skipped versions use CDN deltas or a verified full fallback (corrupt: $corrupt)',
+      () async {
+        const channel = MethodChannel('plugins.flutter.io/path_provider');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(
+          channel,
+          (_) async => directory.path,
+        );
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        final store = PlacesLocalStore('cdn');
+        await store.replaceCompactCatalog(
+          Stream.value(_record('place', 'old', _venue('old'))),
+          checkpoint: () => _state('1'),
+        );
+        await store.savePrivate('owner', 'private:keep', 'Keep', 1, 1, '', '');
+        final remote = _CdnRemote()
+          ..head = (
+            version: 'g1:5',
+            generation: 'g1',
+            cursor: 'cursor-5',
+            revision: '5',
+            manifestUrl: 'https://catalog.example/manifest.json',
+            compactSchemaVersion: 1,
+            ratingPriorWeight: null,
+          );
+        final category = _record('category', 'cafes', {'name_en': 'Cafés'});
+        final newPlace = _record('place', 'new', {
+          ..._venue('new'),
+          'governorate_id': 'giza',
+          'category_id': 'cafes',
+          'cover_image_url': 'https://catalog.example/image.jpg',
+        });
+        remote.manifest = {
+          'schema_version': 1,
+          'generation': 'g1',
+          'revision': '5',
+          'cursor': 'cursor-5',
+          'full': remote.archive('/full.gz', '5', [category, newPlace]),
+          'deltas': [
+            remote.archive('/from-1.gz', '3', [
+              _record('place', 'old', null),
+              category,
+            ], from: '1'),
+            remote.archive(
+              '/from-3.gz',
+              '5',
+              [newPlace],
+              from: '3',
+              corrupt: corrupt,
+            ),
+          ],
+        };
+        final repository = DiscoverRepositoryImpl(
+          remote: remote,
+          networkInfo: _Network(),
+          local: store,
+        );
+        await repository.checkCatalogVersion();
+        expect((await store.compactState())?.revision, '5');
+        expect(await store.place('old'), isNull);
+        expect(
+          (await store.place('new'))?['cover_image_url'],
+          'https://catalog.example/image.jpg',
+        );
+        expect(
+          (await store.privatePlaces('owner', filter)).single['id'],
+          'private:keep',
+        );
+        expect(remote.compactCursors, isEmpty);
+        expect(remote.requests, [
+          '/manifest.json',
+          '/from-1.gz',
+          '/from-3.gz',
+          if (corrupt) '/full.gz',
+        ]);
+      },
+    );
+  }
+
+  test(
+    'a temporary closure survives full and incremental catalog installs',
+    () async {
+      final store = PlacesLocalStore('temporary-closure');
+      Map<String, dynamic> closed(String id) => {
+        ..._venue(id),
+        'status': 'temporarily_closed',
+      };
+      await store.replaceCompactCatalog(
+        Stream.value(_record('place', 'a', closed('a'))),
+        checkpoint: () => _state('1'),
+        expectedRecords: 1,
+        expectedPlaces: 1,
+      );
+      await store.applyCompactChanges(_state('1'), _state('2'), [
+        _record('place', 'b', closed('b')),
+      ]);
+      expect((await store.place('a'))?['status'], 'temporarily_closed');
+      expect((await store.place('b'))?['status'], 'temporarily_closed');
+    },
+  );
+
+  test(
+    'an interrupted compact API feed persists an inexact checkpoint',
+    () async {
+      final store = PlacesLocalStore('partial-api');
+      await store.replaceCompactCatalog(
+        Stream.value(_record('place', 'a', _venue('a'))),
+        checkpoint: () => _state('1'),
+      );
+      final remote = _Remote()
+        ..head = (
+          version: 'g1:3',
+          generation: 'g1',
+          cursor: 'cursor-3',
+          revision: '3',
+          manifestUrl: null,
+          compactSchemaVersion: 1,
+          ratingPriorWeight: null,
+        )
+        ..compactPages.add(
+          _page('2', [_record('place', 'a', null)], more: true),
+        );
+      final repository = DiscoverRepositoryImpl(
+        remote: remote,
+        networkInfo: _Network(),
+        local: store,
+      );
+      await repository.checkCatalogVersion();
+      await (await store.open())!.close();
+      final reopened = PlacesLocalStore('partial-api');
+      expect((await reopened.compactState())?.revision, '2');
+      expect((await reopened.compactState())?.exact, isFalse);
+      expect(await reopened.place('a'), isNull);
+    },
+  );
 
   test(
     'an unpublished venue is removed after forced online revalidation',
@@ -237,7 +829,15 @@ void main() {
         _venue('updated'),
         _venue('keep'),
       ]);
-      remote.head = (version: 'g1:1', generation: 'g1', cursor: 'second');
+      remote.head = (
+        version: 'g1:1',
+        generation: 'g1',
+        cursor: 'second',
+        revision: null,
+        manifestUrl: null,
+        compactSchemaVersion: null,
+        ratingPriorWeight: null,
+      );
       remote.deltaPages.addAll([
         {
           'generation': 'g1',
@@ -288,7 +888,15 @@ void main() {
       );
       await repository.checkCatalogVersion();
       await store.seed('place', [_venue('stale')]);
-      remote.head = (version: 'g1:2', generation: 'g1', cursor: 'current');
+      remote.head = (
+        version: 'g1:2',
+        generation: 'g1',
+        cursor: 'current',
+        revision: null,
+        manifestUrl: null,
+        compactSchemaVersion: null,
+        ratingPriorWeight: null,
+      );
       remote.deltaPages.add({
         'generation': 'g1',
         'reset_required': true,
@@ -529,4 +1137,31 @@ Map<String, dynamic> _venue(String id) => {
   'latitude': 1.0,
   'longitude': 1.0,
   'status': 'active',
+};
+
+CompactCatalogState _state(String revision) =>
+    CompactCatalogState.fromWire(_page(revision, const []));
+
+Map<String, dynamic> _page(
+  String revision,
+  List<Map<String, dynamic>> changes, {
+  bool more = false,
+}) => {
+  'schema_version': 1,
+  'generation': 'g1',
+  'revision': revision,
+  'cursor': 'cursor-$revision',
+  'has_more': more,
+  'changes': changes,
+  'rating_prior': {'weight': 20, 'sum': 42, 'count': 10},
+};
+
+Map<String, dynamic> _record(
+  String kind,
+  String id,
+  Map<String, dynamic>? data,
+) => {
+  'kind': kind,
+  'id': id,
+  'record': data == null ? null : {...data, 'id': id},
 };

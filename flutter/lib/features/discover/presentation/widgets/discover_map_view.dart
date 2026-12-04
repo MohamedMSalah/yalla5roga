@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_camera_manager.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
+import 'package:yalla_5roga/core/network/diagnostics/request_diagnostics.dart';
 import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_map_provider.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
@@ -58,6 +59,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
             x.nameAr,
             x.nameEn,
             x.categoryId,
+            x.mapPinAssetKey,
             x.latitude,
             x.longitude,
           ) !=
@@ -67,6 +69,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
             y.nameAr,
             y.nameEn,
             y.categoryId,
+            y.mapPinAssetKey,
             y.latitude,
             y.longitude,
           )) {
@@ -79,12 +82,15 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
   @override
   Widget build(BuildContext context) {
     final catalog = widget.catalog;
-    if (!identical(_source, catalog.places)) {
-      _source = catalog.places;
+    if (!identical(_source, catalog.markerPlaces)) {
+      _source = catalog.markerPlaces;
       final public = <Place>[], private = <Place>[];
-      for (final p in catalog.places) {
+      for (final p in catalog.markerPlaces) {
         (p.id.startsWith('private:') ? private : public).add(p.toOutingPlace());
       }
+      int byId(Place a, Place b) => a.id.compareTo(b.id);
+      public.sort(byId);
+      private.sort(byId);
       if (!_sameFeatures(_places, public)) _places = public;
       if (!_sameFeatures(_privatePlaces, private)) _privatePlaces = private;
     }
@@ -132,7 +138,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
           selected: [?widget.pending],
         ),
         onPlaceTap: (place) {
-          final match = catalog.places
+          final match = catalog.markerPlaces
               .where((p) => p.id == place.id)
               .firstOrNull;
           if (match != null) {
@@ -143,6 +149,14 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
         onTap: widget.onPoint,
         onUserMove: catalog.cameraMoving,
         onViewportChanged: catalog.viewportChanged,
+        onMarkerUpdate: RequestDiagnostics.enabled
+            ? (duration, count) =>
+                  RequestDiagnostics.instance.recordDiscoverOperation(
+                    DiscoverOperation.markerUpdate,
+                    duration,
+                    items: count,
+                  )
+            : null,
       ),
     );
   }

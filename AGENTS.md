@@ -137,9 +137,12 @@ Dependencies point `presentation → domain ← data`; reuse existing interfaces
   ChatSendQueue and AppSyncProvider. Do not add a second cache/connectivity layer.
 - Scope cached data to account and backend origin, retain size/retention bounds,
   ignore old-generation responses, and evict unauthorized snapshots.
-- Use the catalog version's opaque head cursor for bounded cache reconciliation.
-  Clear server-derived coverage on a generation or feed reset. Preserve local-only
-  private map pins and native MapLibre packs.
+- Keep Discover's public catalog in the existing origin-scoped SQLite store.
+  Camera, ordinary search and filters read installed coverage locally. Use the
+  version endpoint and compact opaque cursor for background reconciliation.
+  Verify replacement snapshots before committing them. Keep committed catalog
+  rows readable during recovery. Private pins and native MapLibre packs have
+  independent storage lifecycles.
 - Cached views hydrate before authenticated REST revalidation. Foreground sync
   remains silent globally; chat owns its local connection/pending/failed feedback.
 - Only existing durable chat sends and explicitly documented draft/notification
@@ -195,6 +198,11 @@ that an MCP connection or hook is authenticated/enabled.
 
 - Run relevant checks after implementation, subject to the current task's
   explicit restrictions. Historical task restrictions are not permanent policy.
+- For Android development and runtime tests, use an explicitly selected
+  physical device over USB or wireless ADB. Use the Galaxy A56 on the Windows
+  development laptop. Skip device-dependent tests if it is unavailable.
+  Never create or launch an AVD. Follow the [Android setup](docs/development/FLUTTER_ANDROID_SETUP.md)
+  for headless builds, Gradle memory settings and safe daemon cleanup.
 - Use read-only/unauthenticated HTTP checks when no authorized disposable session
   exists; report authenticated and realtime/device behavior as unverified.
 - Keep server startup separate from the target-checked V2 migration release step.

@@ -10,11 +10,13 @@ class DiscoverPlacesBottomPanel extends StatefulWidget {
     required this.expandable,
     required this.onExpanded,
     required this.child,
+    this.showHandle = true,
   });
 
   final bool expanded, expandable;
   final ValueChanged<bool> onExpanded;
   final Widget child;
+  final bool showHandle;
 
   @override
   State<DiscoverPlacesBottomPanel> createState() =>
@@ -50,49 +52,50 @@ class _DiscoverPlacesBottomPanelState extends State<DiscoverPlacesBottomPanel> {
       ),
       child: Column(
         children: [
-          SizedBox(
-            height: 24,
-            // The handle shares its hit region with the space above the cards.
-            child: Semantics(
-              button: canExpand,
-              label: expanded
-                  ? l10n.discoverCollapsePlaces
-                  : l10n.discoverExpandPlaces,
-              onTap: canExpand ? toggle : null,
-              child: GestureDetector(
-                excludeFromSemantics: true,
-                behavior: HitTestBehavior.opaque,
+          if (widget.showHandle)
+            SizedBox(
+              height: 24,
+              // The handle shares its hit region with the space above the cards.
+              child: Semantics(
+                button: canExpand,
+                label: expanded
+                    ? l10n.discoverCollapsePlaces
+                    : l10n.discoverExpandPlaces,
                 onTap: canExpand ? toggle : null,
-                onVerticalDragStart: canExpand ? (_) => _dragDelta = 0 : null,
-                onVerticalDragUpdate: canExpand
-                    ? (details) => _dragDelta += details.primaryDelta ?? 0
-                    : null,
-                onVerticalDragEnd: canExpand
-                    ? (details) {
-                        final velocity = details.primaryVelocity ?? 0;
-                        if (_dragDelta.abs() >= 16) {
-                          widget.onExpanded(_dragDelta < 0);
-                        } else if (velocity.abs() > 250) {
-                          widget.onExpanded(velocity < 0);
+                child: GestureDetector(
+                  excludeFromSemantics: true,
+                  behavior: HitTestBehavior.opaque,
+                  onTap: canExpand ? toggle : null,
+                  onVerticalDragStart: canExpand ? (_) => _dragDelta = 0 : null,
+                  onVerticalDragUpdate: canExpand
+                      ? (details) => _dragDelta += details.primaryDelta ?? 0
+                      : null,
+                  onVerticalDragEnd: canExpand
+                      ? (details) {
+                          final velocity = details.primaryVelocity ?? 0;
+                          if (_dragDelta.abs() >= 16) {
+                            widget.onExpanded(_dragDelta < 0);
+                          } else if (velocity.abs() > 250) {
+                            widget.onExpanded(velocity < 0);
+                          }
                         }
-                      }
-                    : null,
-                child: SizedBox(
-                  width: 96,
-                  child: Center(
-                    child: Container(
-                      width: 32,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: palette.textSecondary.withValues(alpha: .58),
-                        borderRadius: BorderRadius.circular(4),
+                      : null,
+                  child: SizedBox(
+                    width: 96,
+                    child: Center(
+                      child: Container(
+                        width: 32,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: palette.textSecondary.withValues(alpha: .58),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
           Expanded(child: widget.child),
         ],
       ),

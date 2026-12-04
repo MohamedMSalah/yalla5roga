@@ -37,6 +37,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     this.savedOutings,
     this.onNotificationRecovery,
     this.onCatalogRecovery,
+    this.onCatalogForeground,
   }) {
     auth.addListener(_accountChanged);
     WidgetsBinding.instance.addObserver(this);
@@ -63,6 +64,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   final InvitationsProvider invitations;
   final Future<void> Function()? onNotificationRecovery;
   final Future<void> Function({bool force})? onCatalogRecovery;
+  final void Function(bool foreground)? onCatalogForeground;
 
   final _realtimeConsumers = <Object, ({String? groupId, String? outingId})>{};
 
@@ -143,6 +145,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   final _activeGroupIds = <String>{};
   final _activeOutingIds = <String>{};
   Timer? _debounce;
+  Timer? _catalogNotice;
   Timer? _retry;
   Timer? _syncRetry;
   int _syncAttempt = 0;
@@ -175,6 +178,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _working = false;
     _sending = false;
     _debounce?.cancel();
+    _catalogNotice?.cancel();
+    _catalogNotice = null;
     _retry?.cancel();
     _retry = null;
     _syncRetry?.cancel();
@@ -225,7 +230,11 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _profileDirty = true;
     notifyListeners();
     if (!_online || !_foreground) return;
-    await RequestScope.run(_recoverData, origin: 'AppSyncProvider', trigger: 'initial_load');
+    await RequestScope.run(
+      _recoverData,
+      origin: 'AppSyncProvider',
+      trigger: 'initial_load',
+    );
     if (_disposed || generation != _generation) return;
     await _sync('initial_load');
     if ((_uid == uid && generation == _generation)) sendsChanged();
@@ -233,7 +242,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _networkChanged(bool online) {
     if (_disposed) return;
-    if (online && (_uid == null || !_foreground)) {
+    if (online && _foreground) {
       unawaited(onCatalogRecovery?.call() ?? Future<void>.value());
     }
     if (_online == online) return;
@@ -262,8 +271,13 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       _needsSocketCatchUp = true;
       return;
     }
-    unawaited(RequestScope.run(() => _recoverData(recoverSession: false),
-      origin: 'AppSyncProvider', trigger: 'socket_event'));
+    unawaited(
+      RequestScope.run(
+        () => _recoverData(recoverSession: false),
+        origin: 'AppSyncProvider',
+        trigger: 'socket_event',
+      ),
+    );
     if (_retry != null) sendsChanged();
   }
 
@@ -297,7 +311,6 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         final synchronized = await auth.synchronizeRestoredAccount();
         if (_disposed || (_uid != uid || generation != _generation)) return;
         await onNotificationRecovery?.call();
-        unawaited(onCatalogRecovery?.call() ?? Future<void>.value());
         if (_disposed || (_uid != uid || generation != _generation)) return;
         _inboxDirty = true;
         if (synchronized) {
@@ -340,7 +353,9 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (_foreground) return;
       _foreground = true;
       socket.setForeground(true);
-      if (_uid == null) {
+      if (onCatalogForeground != null) {
+        onCatalogForeground!.call(true);
+      } else {
         unawaited(onCatalogRecovery?.call() ?? Future<void>.value());
       }
       unawaited(_resume());
@@ -349,6 +364,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         state == AppLifecycleState.detached ||
         state == AppLifecycleState.hidden) {
       _foreground = false;
+      onCatalogForeground?.call(false);
       socket.setForeground(false);
       _debounce?.cancel();
       _retry?.cancel();
@@ -377,7 +393,13 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   void _recover([String trigger = 'background_sync']) {
     if (!_foreground || !_online || _uid == null) return;
     _syncAttempt = 0;
-    unawaited(RequestScope.run(_recoverData, origin: 'AppSyncProvider', trigger: trigger));
+    unawaited(
+      RequestScope.run(
+        _recoverData,
+        origin: 'AppSyncProvider',
+        trigger: trigger,
+      ),
+    );
     sendsChanged();
   }
 
@@ -389,13 +411,18 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (_syncAttempt > 5) _syncAttempt = 0;
     switch (event.kind) {
       case 'catalog':
-        unawaited(
-          RequestScope.run(
-            () => onCatalogRecovery?.call(force: true) ?? Future<void>.value(),
-            origin: 'AppSyncProvider',
-            trigger: 'socket_event',
-          ),
-        );
+        _catalogNotice ??= Timer(const Duration(seconds: 1), () {
+          _catalogNotice = null;
+          if (_disposed || !_online || !_foreground) return;
+          unawaited(
+            RequestScope.run(
+              () =>
+                  onCatalogRecovery?.call(force: true) ?? Future<void>.value(),
+              origin: 'AppSyncProvider',
+              trigger: 'socket_event',
+            ),
+          );
+        });
       case 'membership':
         _chatDirty = true;
         _outingsDirty = true;
@@ -459,12 +486,17 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     _debounce = Timer(
       const Duration(milliseconds: 250),
-      () => unawaited(_sync(trigger ?? RequestScope.current?.trigger ?? 'background_sync')),
+      () => unawaited(
+        _sync(trigger ?? RequestScope.current?.trigger ?? 'background_sync'),
+      ),
     );
   }
 
-  Future<void> _sync([String trigger = 'background_sync']) =>
-      RequestScope.run(_syncResources, origin: 'AppSyncProvider', trigger: trigger);
+  Future<void> _sync([String trigger = 'background_sync']) => RequestScope.run(
+    _syncResources,
+    origin: 'AppSyncProvider',
+    trigger: trigger,
+  );
 
   Future<void> _syncResources() async {
     final uid = _uid;
@@ -656,6 +688,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _catalogNotice?.cancel();
     _disposed = true;
     for (final owner in _realtimeConsumers.keys.toList()) {
       socket.release(owner);

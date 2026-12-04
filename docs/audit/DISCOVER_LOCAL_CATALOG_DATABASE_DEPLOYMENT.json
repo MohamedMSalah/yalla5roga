@@ -1,0 +1,151 @@
+{
+  "snapshot": "snap-sparkling-mud-avuiysyf",
+  "target": "yalla5roga_database_v2.public",
+  "checked_at": "2026-12-04T12:09:32.013Z",
+  "before": {
+    "invariants": {
+      "database": "yalla5roga_database_v2",
+      "app_tables": 94,
+      "postgis": "3.6.4",
+      "foreign_keys": 164,
+      "invalid_constraints": 0,
+      "invalid_indexes": 0,
+      "gist_indexes": 4,
+      "public_places": 8028,
+      "public_governorates": 3,
+      "invalid_public_geometry": 0
+    },
+    "structure": [
+      {
+        "kind": "column",
+        "objects": 867,
+        "hash": "65d3c72912b0c46f8e4a91686c4626fb"
+      },
+      {
+        "kind": "constraint",
+        "objects": 1057,
+        "hash": "cf522f9f4b7b62c873197822d2d42305"
+      },
+      {
+        "kind": "enum",
+        "objects": 288,
+        "hash": "cad781629f1c7577a43d49b64bedc397"
+      },
+      {
+        "kind": "index",
+        "objects": 185,
+        "hash": "222572c25f2094b12d0e3b2d036478bb"
+      },
+      {
+        "kind": "routine",
+        "objects": 52,
+        "hash": "eb4375e7820e6046e26350ef504a8a87"
+      },
+      {
+        "kind": "trigger",
+        "objects": 175,
+        "hash": "2906e5c0d91b53979eca17f418049915"
+      },
+      {
+        "kind": "view",
+        "objects": 4,
+        "hash": "e3f1651fad7caa6523a2c676974ee465"
+      }
+    ],
+    "applied_migrations": 8,
+    "last_migration": {
+      "name": "20261203010000_catalog_outdoor_and_learning_categories",
+      "checksum": "e527a44f7ad71bf131742bd9962f3ef393173bf3ce60a4628a28ab66bc18daf7",
+      "completed": true
+    }
+  },
+  "after": {
+    "invariants": {
+      "database": "yalla5roga_database_v2",
+      "app_tables": 94,
+      "postgis": "3.6.4",
+      "foreign_keys": 164,
+      "invalid_constraints": 0,
+      "invalid_indexes": 0,
+      "gist_indexes": 4,
+      "public_places": 8028,
+      "public_governorates": 3,
+      "invalid_public_geometry": 0
+    },
+    "structure": [
+      {
+        "kind": "column",
+        "objects": 867,
+        "hash": "65d3c72912b0c46f8e4a91686c4626fb"
+      },
+      {
+        "kind": "constraint",
+        "objects": 1057,
+        "hash": "cf522f9f4b7b62c873197822d2d42305"
+      },
+      {
+        "kind": "enum",
+        "objects": 288,
+        "hash": "cad781629f1c7577a43d49b64bedc397"
+      },
+      {
+        "kind": "index",
+        "objects": 185,
+        "hash": "222572c25f2094b12d0e3b2d036478bb"
+      },
+      {
+        "kind": "routine",
+        "objects": 58,
+        "hash": "8b310449f3e07b4c7b84825ae591d1a7"
+      },
+      {
+        "kind": "trigger",
+        "objects": 192,
+        "hash": "52ad161562e9cbc4b63626420c7fc38d"
+      },
+      {
+        "kind": "view",
+        "objects": 4,
+        "hash": "e3f1651fad7caa6523a2c676974ee465"
+      }
+    ],
+    "applied_migrations": 9,
+    "last_migration": {
+      "name": "20261204000000_compact_catalog_change_dependencies",
+      "checksum": "89d34d581f3f5c4f2bd5fe98ee2fcc717b07602e56e9e5b2b266127286c39e39",
+      "completed": true
+    }
+  },
+  "application_tables_checked": 94,
+  "application_tables_changed": [],
+  "outcome": "verified",
+  "project": "rough-mountain-69896781",
+  "branch": "br-fragrant-heart-avfm4h2t",
+  "compute": "ep-misty-glitter-av3zwlzf",
+  "postgres": "18.7",
+  "migration_finished_at": "2026-12-04T12:10:10.478Z",
+  "transport": "Direct Neon TLS with certificate and endpoint validation via a loopback Prisma relay",
+  "backup": {
+    "name": "discover-local-first-pre-migration-20261204",
+    "created_at": "2026-12-04T11:30:37Z",
+    "bytes": 124076032,
+    "verified_restore_branch": "br-quiet-meadow-avrhc55r",
+    "finalized": false
+  },
+  "rehearsal": {
+    "snapshot_exact_sql": "passed",
+    "snapshot_application_tables_unchanged": 94,
+    "snapshot_restricted_role": "passed",
+    "loopback_postgres": "18.7",
+    "loopback_postgis": "3.7.0",
+    "loopback_prisma_upgrade": "passed",
+    "loopback_v2_rollback_integrity": "passed",
+    "loopback_restricted_runtime_rollback": "passed"
+  },
+  "verification": {
+    "prisma_status": "up to date",
+    "prisma_schema_diff": "empty",
+    "postgres_object_definitions_match_rehearsals": true,
+    "live_postgis_viewport_index": "places_location_idx"
+  }
+}

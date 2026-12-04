@@ -23,6 +23,8 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
   final _pages = PageController(viewportFraction: .92);
   String? _scrollTarget;
   String? _centeredId;
+  String? _criteria;
+  bool _dragging = false;
   int _scrollRevision = 0;
 
   @override
@@ -38,9 +40,30 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
   }
 
   void _syncSelection() {
-    final selected = widget.catalog.selectedPlaceId;
-    final index = widget.catalog.places.indexWhere((p) => p.id == selected);
-    if (index < 0) return;
+    final catalog = widget.catalog;
+    final next =
+        '${catalog.privateOnly}:${catalog.filters.copyWith(clearBounds: true, clearRankingLocation: true, pageSize: 1).key(0)}';
+    final changed = _criteria != null && _criteria != next;
+    _criteria = next;
+    final selected = catalog.selectedPlaceId;
+    final index = catalog.places.indexWhere((place) => place.id == selected);
+    if (index < 0) {
+      if (changed) {
+        _scrollRevision++;
+        _scrollTarget = null;
+        _centeredId = null;
+        _dragging = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              _pages.hasClients &&
+              _criteria == next &&
+              widget.catalog.selectedPlaceId == null) {
+            _pages.jumpToPage(0);
+          }
+        });
+      }
+      return;
+    }
     // A swipe already owns snapping. Do not start another scroll animation
     // while its final scroll notification updates the shared selection.
     if (selected == _centeredId &&
@@ -48,19 +71,18 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
         _pages.page?.round() == index) {
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _focus(index, selected!),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focus(selected!));
   }
 
-  Future<void> _focus(int index, String id) async {
+  Future<void> _focus(String id) async {
     if (!mounted ||
         !_pages.hasClients ||
         _scrollTarget == id ||
-        widget.catalog.selectedPlaceId != id ||
-        _pages.page?.round() == index) {
+        widget.catalog.selectedPlaceId != id) {
       return;
     }
+    final index = widget.catalog.places.indexWhere((place) => place.id == id);
+    if (index < 0 || _pages.page?.round() == index) return;
     final revision = ++_scrollRevision;
     _scrollTarget = id;
     try {
@@ -94,13 +116,18 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
         if (event.depth != 0 || event.metrics.axis != Axis.horizontal) {
           return false;
         }
-        if (event is ScrollUpdateNotification &&
-            event.dragDetails != null &&
-            _scrollTarget != null) {
-          _scrollRevision++;
-          _scrollTarget = null;
+        if ((event is ScrollStartNotification && event.dragDetails != null) ||
+            (event is ScrollUpdateNotification && event.dragDetails != null)) {
+          _dragging = true;
+          if (_scrollTarget != null) {
+            _scrollRevision++;
+            _scrollTarget = null;
+          }
         }
-        if (event is ScrollEndNotification && _scrollTarget == null) {
+        if (event is ScrollEndNotification &&
+            _dragging &&
+            _scrollTarget == null) {
+          _dragging = false;
           final index = _pages.page?.round();
           if (index != null && index >= 0 && index < places.length) {
             _centeredId = places[index].id;
@@ -112,6 +139,11 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
       child: PageView.builder(
         controller: _pages,
         padEnds: false,
+        findChildIndexCallback: (key) {
+          if (key is! ValueKey<String>) return null;
+          final index = places.indexWhere((place) => place.id == key.value);
+          return index < 0 ? null : index;
+        },
         itemCount: places.length + (catalog.hasMore ? 1 : 0),
         onPageChanged: (index) {
           if (index >= places.length - 4 &&
@@ -165,7 +197,10 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
                   catalog.revealBranch(branch);
                 }
               },
-              onSelect: () => catalog.select(place),
+              onSelect: () {
+                FocusScope.of(context).unfocus();
+                catalog.select(place);
+              },
               onDetails: () => widget.onDetails(place),
               onCreate: () => widget.onCreate(place),
             ),

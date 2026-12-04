@@ -1,12 +1,17 @@
 import { CatalogDatasource } from "../../datasources/places/catalog.datasource.js";
 import type { CatalogQuery } from "../../validators/places/catalog.validator.js";
-import { readCatalogChanges } from "../../datasources/places/catalog-changes.datasource.js";
-import { encodeChangeCursor, type ChangeCursor } from "../../services/places/catalog-cursor.js";
+import { readCatalogChanges, readCompactCatalogChanges } from "../../datasources/places/catalog-changes.datasource.js";
+import { encodeChangeCursor, type CatalogChangesCursor, type ChangeCursor,
+  type CompactChangeCursor } from "../../services/places/catalog-cursor.js";
 import { ratingStatistics } from "./place-rating-statistics.repository.js";
 import { listVerifiedGeography } from "../geography/verified-geography.js";
 import { prisma } from "../../config/database.js";
+import { compactCatalogSchemaVersion } from "../../datasources/places/catalog-compact.datasource.js";
+import { publicCatalogManifestUrl } from "../../services/places/catalog-snapshot-config.js";
+import { BayesianRatingService } from "../../services/places/bayesian-rating.service.js";
 
 export class CatalogRepository {
+  private versionRequest?: ReturnType<CatalogRepository["readVersion"]>;
   syncHistory(limit: number, offset: number) {
     return this.source.syncHistory(limit, offset);
   }
@@ -47,12 +52,20 @@ export class CatalogRepository {
   geography() {
     return listVerifiedGeography(prisma);
   }
-  changes(cursor: ChangeCursor | "legacy" | null, limit: number) {
-    return readCatalogChanges(cursor, limit);
+  changes(cursor: CatalogChangesCursor, limit: number, compact = false) {
+    return compact ? readCompactCatalogChanges(cursor as CompactChangeCursor | "legacy" | null, limit) :
+      readCatalogChanges(cursor as ChangeCursor | "legacy" | null, limit);
   }
-  async version() {
+  version() {
+    this.versionRequest ??= this.readVersion().finally(() => { this.versionRequest = undefined; });
+    return this.versionRequest;
+  }
+  private async readVersion() {
     const current = await this.source.version();
     const { generation, revision } = current;
-    return { ...current, cursor: encodeChangeCursor({ generation, revision }) };
+    return { ...current, cursor: encodeChangeCursor({ generation, revision }),
+      compact_schema_version: compactCatalogSchemaVersion, manifest_url: publicCatalogManifestUrl(generation),
+      rating_prior_weight: BayesianRatingService.configuredPriorWeight(),
+    };
   }
 }

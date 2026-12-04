@@ -75,7 +75,7 @@ class _SavedLocationMapPageState extends State<SavedLocationMapPage> {
                           listenable: _controller,
                           builder: (context, _) => Text(
                             _controller.failed
-                                ? l.offlineMapsUnavailable
+                                ? l.mapBasemapUnavailable
                                 : l.startingTapMap,
                             textAlign: TextAlign.center,
                           ),

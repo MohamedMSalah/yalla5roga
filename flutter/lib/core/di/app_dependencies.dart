@@ -22,10 +22,11 @@ import 'package:yalla_5roga/features/smart_meetup/domain/smart_meetup_realtime.d
 import 'package:yalla_5roga/features/route_preview/domain/route_preview_repository.dart';
 import 'package:yalla_5roga/features/starting_location/domain/repositories/starting_location_repository.dart';
 import 'package:yalla_5roga/core/localization/locale_provider.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_offline.dart';
+import 'package:yalla_5roga/core/maps/yalla_map_resources.dart';
 import 'package:yalla_5roga/core/media/media_upload_service.dart';
 import 'package:yalla_5roga/core/media/media_url_resolver.dart';
 import 'package:yalla_5roga/core/media/media_url_store.dart';
+import 'package:yalla_5roga/core/monitoring/startup_trace.dart';
 import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/diagnostics/request_diagnostics.dart';
 import 'package:yalla_5roga/core/network/diagnostics/request_diagnostics_interceptor.dart';
@@ -38,6 +39,7 @@ import 'package:yalla_5roga/features/auth/data/datasources/firebase_auth_service
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_socket_client.dart';
 import 'package:yalla_5roga/features/chat/presentation/providers/outing_chat_provider.dart';
+import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/invites/presentation/providers/invite_deep_link_provider.dart';
@@ -81,6 +83,7 @@ class AppDependencies {
     required this.shell,
     required this.groups,
     required this.discover,
+    required this.catalogInstallation,
     required this.placeReviews,
     required this.placeRatingUpdates,
     required this.settings,
@@ -115,6 +118,7 @@ class AppDependencies {
   final ShellProvider shell;
   final GroupsProvider groups;
   final DiscoverProvider discover;
+  final CatalogInstallationControl catalogInstallation;
   final PlaceReviewsRepository placeReviews;
   final PlaceRatingUpdates placeRatingUpdates;
   final SettingsProvider settings;
@@ -135,11 +139,7 @@ class AppDependencies {
     final appConfig = config ?? AppConfig.instance;
     final prefs = await SharedPreferences.getInstance();
     final networkInfo = NetworkInfoImpl(Connectivity());
-    final offlineMaps = YallaMapOffline.instance
-        .initialize(prefs, networkInfo)
-        .catchError((Object _) {
-          // The interactive map can still use the inline style.
-        });
+    YallaMapResources.instance.initialize(networkInfo);
 
     final firebaseAuth = FirebaseAuthService();
     String? uid() => firebaseAuth.currentUser?.uid;
@@ -208,6 +208,8 @@ class AppDependencies {
     final outingsRepository = repos.outings();
     final groupsRepository = repos.groups();
     final discoverRepository = repos.discover();
+    StartupTrace.mark('catalog_scheduled');
+    unawaited(discoverRepository.checkCatalogVersion());
     final savedOutingsRepository = repos.savedOutings(
       mediaUploads: mediaUploads,
     );
@@ -368,6 +370,7 @@ class AppDependencies {
     });
     sync = AppSyncProvider(
       onCatalogRecovery: discoverRepository.checkCatalogVersion,
+      onCatalogForeground: discoverRepository.catalogForegroundChanged,
       chat: outingChat,
       savedOutings: savedOutings,
       auth: auth,
@@ -384,10 +387,10 @@ class AppDependencies {
       onNotificationRecovery: notificationActions.retryPending,
     );
     activeSync = sync;
-    await offlineMaps;
     final meetup = repos.smartMeetup();
     return AppDependencies(
       sync: sync,
+      catalogInstallation: discoverRepository,
       config: appConfig,
       theme: ThemeProvider(prefs),
       locale: LocaleProvider(prefs),

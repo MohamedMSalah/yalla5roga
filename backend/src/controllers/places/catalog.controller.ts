@@ -6,8 +6,26 @@ import { CATALOG_ATTRIBUTION } from "../../services/places/import-normalization.
 import { NotFoundError } from "../../utils/errors.js";
 import { z } from "zod";
 import { catalogLicenses } from "../../services/places/data-licenses.js";
-import { decodeChangeCursor } from "../../services/places/catalog-cursor.js";
+import { decodeChangeCursor, decodeCompactChangeCursor } from "../../services/places/catalog-cursor.js";
 import { currentRequest, measure } from "../../monitoring/context.js";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
+import { createHash } from "node:crypto";
+
+const compress = promisify(gzip);
+const changesQuery = z.object({
+  format: z.literal("compact").optional(),
+  cursor: z.string().max(256).optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(250),
+}).strict().transform(({ format, cursor, limit }, ctx) => {
+  try {
+    const compact = format === "compact";
+    return { cursor: compact ? decodeCompactChangeCursor(cursor) : decodeChangeCursor(cursor), limit, compact };
+  } catch {
+    ctx.addIssue({ code: "custom", message: "Invalid catalog cursor" });
+    return z.NEVER;
+  }
+});
 
 const recommendationQuery = z.object({
   limit: z.coerce.number().int().min(1).max(CatalogUseCase.maxRecommendations).default(8),
@@ -100,15 +118,7 @@ export class CatalogController {
     }
   };
   changes = async (req: Request, res: Response, next: NextFunction) => {
-    const query = z.object({
-      cursor: z.string().max(256).optional().transform((value, ctx) => {
-        try { return decodeChangeCursor(value); } catch {
-          ctx.addIssue({ code: "custom", message: "Invalid catalog cursor" });
-          return z.NEVER;
-        }
-      }),
-      limit: z.coerce.number().int().min(1).max(500).default(250),
-    }).strict().safeParse(req.query);
+    const query = changesQuery.safeParse(req.query);
     if (!query.success) {
       res.status(400).json({ success: false, message: "Invalid catalog changes query" });
       return;
@@ -116,7 +126,17 @@ export class CatalogController {
     try {
       res.setHeader("Link", '</api/places/licenses>; rel="license"');
       res.set("Cache-Control", "no-store");
-      res.json({ success: true, data: await this.catalog.changes(query.data.cursor, query.data.limit) });
+      const { cursor, limit, compact } = query.data;
+      const data = { success: true, data: await this.catalog.changes(cursor, limit, compact) };
+      if (compact) {
+        res.vary("Accept-Encoding");
+        if (req.acceptsEncodings("gzip", "identity") === "gzip") {
+          const body = await compress(JSON.stringify(data));
+          res.set("Content-Encoding", "gzip").type("application/json").send(body);
+          return;
+        }
+      }
+      res.json(data);
     } catch (error) { next(error); }
   };
   geography = async (_req: Request, res: Response, next: NextFunction) => {
@@ -124,13 +144,17 @@ export class CatalogController {
       res.json({ success: true, data: await this.catalog.geography() });
     } catch (error) { next(error); }
   };
-  version = async (_req: Request, res: Response, next: NextFunction) => {
+  version = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      res.set("Cache-Control", "no-store");
-      res.json({
-        success: true,
-        data: await this.catalog.version(),
-      });
+      const data = await this.catalog.version();
+      const tag = `"${createHash("sha256").update(JSON.stringify(data)).digest("base64url")}"`;
+      res.set({ "Cache-Control": "public, max-age=0, must-revalidate", ETag: `W/${tag}` });
+      const validators = req.get("If-None-Match")?.split(",").map(value => value.trim().replace(/^W\//, ""));
+      if (validators?.some(value => value === tag || value === "*")) {
+        res.status(304).end();
+        return;
+      }
+      res.json({ success: true, data });
     } catch (e) {
       next(e);
     }

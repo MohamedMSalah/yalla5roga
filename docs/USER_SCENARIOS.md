@@ -249,12 +249,22 @@ With a matching Firebase session, cached profile, groups/outings, previously ope
 
 ## 14.10 Discover and suggestions
 
-### DIS-01 Browse places — `GET /api/places` — Implemented  
-### DIS-02 Filter by vibe — shared Create Outing chips filter map pins and the accompanying list — Implemented
+### DIS-01 Browse places — local catalog with bounded API fallback
+### DIS-02 Filter place results
+
+Open **Category** or **Vibes** to search the downloaded definitions and select multiple values. Category groups expand to show individual categories. Use **Rating** for a minimum rating or Top Rated order, **Budget** for a price tier, **Location** for a country, governorate or area, **Brand** for a specific brand, or **Distance** for venues within range of your current device location. The active chips show the selected value or count. Tap **All** to clear the filters and keep the search text.
+
 ### DIS-03 Place details — Implemented  
-### DIS-04 Find nearby places — Open **Discover** from bottom navigation. With foreground location already granted, the app loads nearby catalog pins. **Find places near me** requests location access or refreshes the search. The map and horizontal nearby carousel share loaded viewport pages, ordered by distance when location is available; more pages load near the carousel end. General catalog browsing is available before a successful location search. — Implemented
-### DIS-05 Empty results / location denied — UI empty/error — Requires Verification  
-### DIS-06 Plan at a discovered place — tap a map pin to show its preview, then choose **Create outing at …** to open Create Outing with that place preselected. Debounced bilingual database search filters pins and cards, with floating matching results; selecting a result focuses its pin and card. The place details page also links to Create Outing. — Implemented
+### DIS-04 Find places on the map
+
+Open **Discover** to browse available place pins and bottom cards. Once a catalog is installed, map movement reads local places. The location control uses the existing foreground location permission. The Location chip selects a country, governorate or area. The Distance chip uses a device location fix.
+### DIS-05 Empty results and location access
+
+Loading, incomplete or offline catalog coverage, and empty results appear in the bottom panel. Browsing and catalog search remain available with downloaded data if location access is denied or the basemap cannot load.
+
+### DIS-06 Search and plan at a discovered place
+
+Search the installed catalog in Arabic, English or Franco Arabic, including places beyond the visible map. Results appear in the bottom cards and map. Select a card to focus its marker, or select a marker to show its card. **Create outing at …** opens Create Outing with that physical location selected. Details are available from the card when its data can be loaded.
 
 ---
 
@@ -347,7 +357,7 @@ Additional journey diagrams for vote change, candidate reset, attendance, chat, 
 | CHAT-02 | Chat | Send | `POST /api/outings/:outingId/messages` | chat_messages | Stored | Implemented |
 | SAVE-01 | Saved | Save outing | `POST /api/outings/:id/save` | saved_outings | Row | Implemented |
 | SAVE-04 | Saved | Save place | `POST /api/places/:id/save` | saved_places | Row and saved Places filter | Implemented |
-| DIS-01 | Discover | Browse | `GET /api/places` | places | List | Implemented |
+| DIS-01 | Discover | Browse | Local SQLite, with a bounded `GET /api/places` fallback | Public catalog | Map and cards | See [Discover verification](development/DISCOVER_LOCAL_CATALOG.md) |
 | NOT-03 | Notify | Options changed | outbox | notifications, notification_events | Fan-out | Implemented path |
 | NOT-07 | Notify | Receive push | FCM worker | user_fcm_tokens | Device alert | NOT RUN |
 
@@ -411,7 +421,8 @@ The existing five destinations remain Home, Groups, Outings, Discover and Settin
 ## Phase 2 dashboard and groups — 2026-11-13
 
 - Home retains the time-based greeting, profile avatar/name and unread notification bell. Its nearest future dated outing uses a full-cover feature card with a bottom readability scrim, title, optional group, localized schedule and a directional end-aligned Next Up badge; lifecycle status remains exposed to accessibility. The cover uses existing uploaded artwork or the bundled occasion fallback. Pink, blue and violet icon tiles open New Outing, New Group and Special Event in that order, adapting their colors to light/dark themes. Tiles stack for enlarged text or very narrow layouts. Home shows saved content with a local offline indicator and offers retry for initial failures.
-- Home shows up to eight cached backend recommendations. If a foreground location is available, Home can switch to its nearby sample while keeping the general recommendations as a fallback. See All opens Discover. Startup requests notifications before foreground location and denial leaves general browsing available.
+- Home shows up to eight place recommendations. After the public catalog has installed, the general and nearby samples come from SQLite. If a foreground location is available, Home can switch to its nearby sample while keeping the general recommendations as a fallback. See All opens Discover. Startup requests notifications before foreground location and denial leaves general browsing available.
+- The first catalog transfer can begin during onboarding and continue as the user signs in or moves through the app. Discover shows catalog status alongside map controls and navigation. After installation, place search and filters work without connectivity. Basemap and image availability depends on the device's cache.
 - Groups searches names and offers All, Most active (outing-count order), and Created by me filters. GroupCard shows the bio, member count and outing activity. The existing Provider/Socket.IO path updates lists without manual refresh.
 - Create Group composes cover/name/bio and invitee widgets using shared controls. Camera/gallery, device contacts, international/manual phone entry and removable chips remain available. A typed phone is validated/added before submission. Submission locks the form; failed group creation retains selections. The existing create/invite APIs remain authoritative: only the creator is a member initially; invited phones remain pending until explicit acceptance.
 - Group Details shows the group photo or illustration, name, role, counts, Create an outing, and group-scoped voting and upcoming previews. The app bar menu opens Group Info. Active votes has a contextual empty card. Upcoming appears when the group has upcoming outings. See all opens the matching group list when there are additional results. Completed and cancelled outings appear in group-specific history under the existing lifecycle rules.
@@ -615,8 +626,7 @@ On Group Smart Meetup, Quick Meetup or an eligible outing, open **Edit starting 
 
 Open a catalog branch and select **Reviews**. Pick an integer number of stars and optionally write a review. The tab shows the branch average, rating count, distribution and written reviews. The author's own rating includes edit and delete actions when available. The review menu lets readers report a review or hide an author's written reviews across places. The **Blocked reviewers** dialog provides an unblock action. An empty aggregate displays **Not Rated Yet**.
 
-In Discover, select **Top Rated** to browse the visible catalog in confidence-aware order. The **3+**, **4+** and **4.5+** star filters can be used with or without Top Rated. Place cards show the actual average and number of ratings. Unrated catalog venues appear after rated venues when there is no minimum filter. Discover explains when the catalog has no eligible ratings and when the current filter has no matches.
-
+In Discover, open **Rating** to choose **Top Rated**, set a minimum of **3.0**, **3.5**, **4.0**, **4.5** or **5.0**, or apply both. Top Rated uses confidence-aware order. Place cards show the actual average and rating count. Unrated places appear after rated places in Top Rated when there is no minimum filter. Choose **Any rating** to clear this group while keeping the search and other filters.
 
 ## Preview my route
 

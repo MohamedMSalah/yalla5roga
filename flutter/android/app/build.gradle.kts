@@ -81,4 +81,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Exposes the same native SDK used by maplibre_gl 0.27.1 to MapResourceCache.
+    implementation("org.maplibre.gl:android-sdk-opengl:13.5.0")
 }

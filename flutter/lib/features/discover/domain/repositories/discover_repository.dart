@@ -13,6 +13,79 @@ typedef RatingPlacePage = ({
   bool? rankingAvailable,
 });
 
+typedef CatalogCoverage = ({
+  bool complete,
+  bool hasCatalog,
+  String? generation,
+  String? revision,
+});
+
+enum CatalogInstallationPhase {
+  manifest,
+  downloading,
+  resumed,
+  downloaded,
+  verifying,
+  decompressing,
+  preparing,
+  installing,
+  indexing,
+  validating,
+  activating,
+  applyingDelta,
+  waiting,
+  paused,
+  failed,
+  insufficientStorage,
+  ready;
+
+  bool get transferring => this == downloading || this == resumed;
+
+  bool get canRetry => this == failed || this == insufficientStorage;
+
+  bool get active =>
+      this != waiting && this != paused && !canRetry && this != ready;
+}
+
+class CatalogInstallationProgress {
+  const CatalogInstallationProgress({
+    required this.phase,
+    this.fraction,
+    this.downloadedBytes,
+    this.totalBytes,
+    this.eta,
+    this.initial = true,
+  });
+
+  final CatalogInstallationPhase phase;
+  final double? fraction;
+  final int? downloadedBytes;
+  final int? totalBytes;
+  final Duration? eta;
+  final bool initial;
+}
+
+/// Controls the same public catalog job used by app startup and Discover.
+abstract interface class CatalogInstallationControl {
+  CatalogInstallationProgress? get currentCatalogInstallation;
+  Stream<CatalogInstallationProgress?> get catalogInstallation;
+  Future<void> pauseCatalog();
+  Future<void> retryCatalog();
+  void suspendCatalogTransfer();
+}
+
+abstract interface class DiscoverLocalCatalog {
+  Stream<CatalogInstallationProgress?> get catalogInstallation;
+  Future<CatalogCoverage> catalogCoverage();
+  Future<RatingPlacePage> localPlaces(
+    PlaceFilters filters, {
+    String? owner,
+    int offset = 0,
+    int limit = 100,
+    Future<void>? cancelled,
+  });
+}
+
 abstract interface class ViewportCatalog {
   Future<({double lat, double lng, double? accuracy})?> previousFix(
     String owner,
@@ -32,10 +105,6 @@ abstract interface class ViewportCatalog {
   });
   Future<void> savePrivate(String owner, SuggestedPlace place);
   Future<void> deletePrivate(String owner, String id);
-}
-
-abstract interface class OfflinePlaceCatalog {
-  Stream<List<SuggestedPlace>> placesForOfflineRegion(String bounds);
 }
 
 abstract interface class PlaceGeographyCatalog {

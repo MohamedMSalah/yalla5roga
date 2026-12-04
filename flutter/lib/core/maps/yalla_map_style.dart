@@ -23,19 +23,30 @@ abstract final class YallaMapStyle {
   );
   static const lightStyleUrl = String.fromEnvironment('MAP_LIGHT_STYLE_URL');
   static const darkStyleUrl = String.fromEnvironment('MAP_DARK_STYLE_URL');
-  static const offlineAllowed = bool.fromEnvironment(
-    'MAP_OFFLINE_ALLOWED',
-    defaultValue:
-        tileJsonUrl == _defaultTiles &&
-        glyphsUrl == _defaultGlyphs &&
-        lightStyleUrl == '' &&
-        darkStyleUrl == '',
-  );
   static const font = 'Noto Sans Regular';
 
   static final _styles = <(bool, String), String>{};
+  static final _fallbacks = <bool, String>{};
   static String resolve({required bool dark, required String language}) =>
       _styles.putIfAbsent((dark, language), () => _resolve(dark, language));
+
+  /// A local style keeps location picking and app overlays usable when the
+  /// normal style cannot start. Labels can still use any available glyphs.
+  static String fallback({required bool dark}) => _fallbacks.putIfAbsent(
+    dark,
+    () => jsonEncode({
+      'version': 8,
+      'glyphs': glyphsUrl,
+      'sources': const <String, Object>{},
+      'layers': [
+        {
+          'id': 'background',
+          'type': 'background',
+          'paint': {'background-color': dark ? '#0D1424' : '#F7F8F4'},
+        },
+      ],
+    }),
+  );
 
   static String _resolve(bool dark, String language) {
     final override = dark ? darkStyleUrl : lightStyleUrl;

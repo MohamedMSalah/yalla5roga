@@ -145,8 +145,8 @@ Tests: `flutter/test/` (execution depends on task restrictions). Root `AGENTS.md
 | Device configuration | Ignored repository-root `.env.device`. Use `pnpm dev:device` and `pnpm build:apk:device`. |
 | Production configuration | Ignored repository-root `.env.production`. Use `pnpm start:production` and `pnpm build:apk:production`. |
 | Configuration guide | [Environment variables](development/ENVIRONMENT_CONFIGURATION.md) and [service setup](SERVICE_SETUP_GUIDE.md). |
-| Flutter IDE launch | `flutter/.vscode/launch.json` — same configs when the Flutter folder is the workspace |
-| LAN IP helper | `scripts/dev-physical-android.ps1` (`-PrepareOnly` or full `flutter run`) |
+| Flutter device launch | `scripts/dev-physical-android.ps1 -DeviceId DEVICE_ID` or `pnpm run:android:device DEVICE_ID`. Select the authorized physical phone in the IDE for direct launches. |
+| Windows Gradle memory | `flutter/android/gradle.properties` and `scripts/optimize-dev-memory.ps1`. [Android setup](development/FLUTTER_ANDROID_SETUP.md#windows-gradle-memory) |
 | Debug cleartext HTTP | `flutter/android/app/src/debug/AndroidManifest.xml` (`usesCleartextTraffic`) |
 | Device testing report | `docs/audit/PHYSICAL_DEVICE_TESTING_REPORT.md` |
 
@@ -370,9 +370,9 @@ Added discover/presentation/widgets/save_place_button.dart and saved_places_list
 
 ## MapLibre vector maps — 2026-11-14
 
-- `flutter/lib/core/widgets/yalla_map_view.dart`: shared native renderer, interaction, hit testing, attribution, selection animation and offline control.
+- `flutter/lib/core/widgets/yalla_map_view.dart`: shared native renderer, interaction, hit testing, attribution, selection animation and basemap recovery.
 - `flutter/lib/core/maps/yalla_map_{style,controller,camera_manager,markers,clusters,place_selection}.dart`: provider-independent style and map responsibilities.
-- `flutter/lib/core/maps/yalla_map_offline*.dart`: bounded native downloads and conditional local style persistence; web excludes dart:io.
+- `flutter/lib/core/maps/yalla_map_resources.dart`: lazy native ambient cache configuration and map reachability using the existing network service. The conditional legacy style reader reuses compatible map styles, and `yalla_offline_images.dart` reads photos pinned by older releases.
 - DiscoverMapPanel and PickLocationPage adapt their existing providers to the shared widget. PlaceCatalogProvider retains camera state, bounded viewport pagination and cancellation; existing DiscoverRepository/remote datasource/ApiClient retain the networking layers.
 - `flutter/tool/verify_yalla_map_style.dart`, `backend/scripts/maplibre-{style,openapi}-verification.*`: pure style export, official style/data checks and read-only served Swagger HTTP verification.
 - `docs/audit/MAPLIBRE_MAP.md`, `MAPLIBRE_{OPENAPI_RESULTS,STYLE_RESULTS,STYLES}.json`: configuration, limits, evidence and unverified states.

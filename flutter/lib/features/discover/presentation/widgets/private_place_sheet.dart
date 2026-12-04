@@ -120,7 +120,7 @@ class _PrivatePlaceSheetState extends State<PrivatePlaceSheet> {
       if (!mounted || context.read<AuthProvider>().user?.id != widget.owner) {
         return;
       }
-      widget.catalog.load(force: true);
+      widget.catalog.load();
       Navigator.pop(context);
     } catch (_) {
       if (mounted) {

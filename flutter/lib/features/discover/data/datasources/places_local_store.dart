@@ -5,11 +5,18 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:yalla_5roga/features/discover/data/datasources/local_catalog_search.dart';
+import 'package:yalla_5roga/features/discover/data/datasources/catalog_snapshot.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/viewport_region.dart';
+import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing_enums.dart';
 import 'package:yalla_5roga/features/place_reviews/data/models/place_rating_statistics_model.dart';
 import 'package:yalla_5roga/features/place_reviews/domain/entities/place_rating_statistics.dart';
+
+part 'places_catalog_index.dart';
+part 'places_catalog_query.dart';
+part 'places_catalog_ingestion.dart';
 
 typedef CatalogSyncState = ({
   String? generation,
@@ -25,16 +32,35 @@ class PlacesLocalStore {
     this.maxViewportRows = 50000,
     this.bufferFraction = .2,
     this.maxCoverageRegions = 2048,
+    this.maxDetailRows = 2000,
+    this.useIndexExtensions = true,
   }) : _name = sha256.convert(utf8.encode(origin)).toString();
   final Duration freshness;
   final int maxViewportRows;
   final double bufferFraction;
   final int maxCoverageRegions;
+  final int maxDetailRows;
+  final bool useIndexExtensions;
   final String _name;
+  String get catalogStorageScope => _name;
   Future<Database?>? _opening;
   Future<CatalogSyncState?>? _checkpoint;
+  CompactCatalogState? _compactState;
+  bool _replacingCompactCatalog = false;
+  bool _useRTree = false;
+  bool _useFts = false;
+  Future<_CatalogTaxonomy>? _taxonomy;
 
-  Future<Database?> open() => _opening ??= _open();
+  Future<Database?> open() => _opening ??= _open().then(
+    (db) {
+      if (db == null) _opening = null;
+      return db;
+    },
+    onError: (Object error, StackTrace stack) {
+      _opening = null;
+      Error.throwWithStackTrace(error, stack);
+    },
+  );
 
   Future<({DateTime fetchedAt, List<Map<String, dynamic>> places})?>
   recommendations() async {
@@ -100,6 +126,35 @@ class PlacesLocalStore {
             where: "kind = 'place' AND id = ?",
             whereArgs: [placeId],
           );
+          await tx.rawUpdate(
+            '''
+            UPDATE catalog_index SET rating_count=?, rating_sum=?, average_rating=?
+            WHERE place_row IN (SELECT rowid FROM catalog WHERE kind='place' AND id=?)
+          ''',
+            [
+              statistics.ratingCount,
+              _distributionSum(statistics.distribution),
+              statistics.averageRating,
+              placeId,
+            ],
+          );
+          final detail = (await tx.query(
+            'catalog_details',
+            columns: ['data'],
+            where: 'id=?',
+            whereArgs: [placeId],
+          )).firstOrNull;
+          if (detail != null) {
+            final detailed = _decodeRow(detail);
+            if (update(detailed)) {
+              await tx.update(
+                'catalog_details',
+                {'data': jsonEncode(detailed)},
+                where: 'id=?',
+                whereArgs: [placeId],
+              );
+            }
+          }
         }
       }
 
@@ -131,16 +186,57 @@ class PlacesLocalStore {
         }.contains(defaultTargetPlatform)) {
       return null;
     }
+    final String directory;
     try {
-      final directory = await getDatabasesPath();
-      return await openDatabase(
-        '$directory/places-v1-$_name.db',
-        version: 3,
+      directory = await getDatabasesPath();
+    } on Exception {
+      return null;
+    }
+    final path = '$directory/places-v1-$_name.db';
+    try {
+      return await _openPublicDatabase(path);
+    } on DatabaseException catch (error) {
+      if (_catalogDatabaseFull(error)) throw const CatalogStorageFull();
+      if (!_catalogDatabaseCorrupt(error)) return null;
+      // This origin-scoped store is disposable. Private pins and saved locations
+      // live in a separate database and must survive a public catalog repair.
+      try {
+        await deleteDatabase(path);
+        return await _openPublicDatabase(path);
+      } on DatabaseException catch (error) {
+        if (_catalogDatabaseFull(error)) throw const CatalogStorageFull();
+        return null;
+      }
+    } on Exception {
+      return null;
+    }
+  }
+
+  Future<Database> _openPublicDatabase(String path) async {
+    Database? handle;
+    try {
+      final db = handle = await openDatabase(
+        path,
+        version: 6,
+        onDowngrade: onDatabaseDowngradeDelete,
+        onConfigure: (db) async {
+          await db.execute('PRAGMA recursive_triggers = ON');
+        },
         onUpgrade: (db, old, _) async {
           if (old < 2) await _upgrade(db);
           if (old < 3) {
             await _upgradeCheckpoint(db);
             await _addGeographyColumns(db);
+          }
+          if (old < 4) {
+            await _createLocalIndexes(db);
+          } else {
+            if (old < 5) {
+              await db.execute(
+                'ALTER TABLE compact_state ADD COLUMN exact INTEGER NOT NULL DEFAULT 0 CHECK (exact IN (0, 1))',
+              );
+            }
+            if (old < 6) await _upgradeCatalogAreaIndex(db);
           }
         },
         onCreate: (db, _) async {
@@ -166,11 +262,41 @@ class PlacesLocalStore {
             'CREATE TABLE checkpoint (id INTEGER PRIMARY KEY, cursor TEXT NOT NULL, synced_at INTEGER, generation TEXT, version TEXT)',
           );
           await _upgrade(db);
+          await _createLocalIndexes(db);
         },
       );
-    } on Exception {
-      return null;
+      final tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE name IN ('catalog_rtree','catalog_fts')",
+      );
+      _useRTree =
+          useIndexExtensions &&
+          tables.any((row) => row['name'] == 'catalog_rtree');
+      _useFts =
+          useIndexExtensions &&
+          tables.any((row) => row['name'] == 'catalog_fts');
+      _compactState = CompactCatalogState.fromSql(
+        (await db.query('compact_state')).firstOrNull,
+      );
+      if (_compactState == null) await _backfillIndexes(db);
+      return db;
+    } catch (_) {
+      await handle?.close();
+      rethrow;
     }
+  }
+
+  static bool _catalogDatabaseFull(DatabaseException error) {
+    final diagnostic = error.toString().toLowerCase();
+    return diagnostic.contains('sqlite_full') ||
+        diagnostic.contains('database or disk is full');
+  }
+
+  static bool _catalogDatabaseCorrupt(DatabaseException error) {
+    final diagnostic = error.toString().toLowerCase();
+    return diagnostic.contains('sqlite_corrupt') ||
+        diagnostic.contains('sqlite_notadb') ||
+        diagnostic.contains('database disk image is malformed') ||
+        diagnostic.contains('file is not a database');
   }
 
   static Future<void> _upgrade(Database db) async {
@@ -226,6 +352,7 @@ class PlacesLocalStore {
 
   Future<List<ViewportRegion>> missing(String bounds) async {
     final db = (await open())!;
+    if (_compactState != null) return const [];
     final cutoff = DateTime.now().subtract(freshness).millisecondsSinceEpoch;
     final covered = await db.query(
       'coverage',
@@ -256,12 +383,16 @@ class PlacesLocalStore {
     String owner,
     PlaceFilters filters,
   ) async {
-    final [w, s, e, n] = filters.bounds!.split(',').map(double.parse).toList();
+    final [w, s, e, n] = (filters.bounds ?? '-180,-90,180,90')
+        .split(',')
+        .map(double.parse)
+        .toList();
     final rows = await (await _privateDb()).query(
       'private_places',
       where:
           'owner=? AND lat BETWEEN ? AND ? AND ${w < e ? 'lng BETWEEN ? AND ?' : '(lng>=? OR lng<=?)'}',
       whereArgs: [owner, s, n, w, e],
+      limit: 500,
     );
     return [
       for (final r in rows)
@@ -367,12 +498,14 @@ class PlacesLocalStore {
     List<Map<String, dynamic>> records,
   ) async {
     final db = (await open())!;
+    if (_compactState != null) return;
     final stamp = DateTime.now().millisecondsSinceEpoch;
     final rows = await compute(_encodeChanges, [
       for (final row in records)
         {'kind': 'place', 'id': row['id'], 'record': row},
     ]);
     await db.transaction((tx) async {
+      if ((await tx.query('compact_state', limit: 1)).isNotEmpty) return;
       const inside =
           "kind='place' AND lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?";
       final args = [box.south, box.north, box.west, box.east];
@@ -430,6 +563,11 @@ class PlacesLocalStore {
         whereArgs: [stamp - freshness.inMilliseconds],
       );
       await batch.commit(noResult: true);
+      await _reindexRecords(
+        tx,
+        rows.map((row) => row['id'] as String),
+        taxonomy: await _readTaxonomy(tx),
+      );
       await tx.rawDelete(
         'DELETE FROM coverage WHERE region IN (SELECT region FROM coverage ORDER BY synced DESC,region LIMIT -1 OFFSET ?)',
         [maxCoverageRegions],
@@ -439,6 +577,7 @@ class PlacesLocalStore {
 
   Future<void> evictOutside(String bounds) async {
     final db = (await open())!;
+    if (_compactState != null) return;
     final [w, s, e, n] = bounds.split(',').map(double.parse).toList();
     final inside =
         "lat BETWEEN ? AND ? AND ${w < e ? 'lng BETWEEN ? AND ?' : '(lng>=? OR lng<=?)'}";
@@ -512,6 +651,7 @@ class PlacesLocalStore {
       batch.delete('coverage');
       if (reset) {
         batch.delete('catalog');
+        batch.delete('catalog_details');
       } else {
         batch.delete('catalog', where: "kind = 'recommendations'");
         for (final row in rows) {
@@ -531,7 +671,17 @@ class PlacesLocalStore {
         'version': state.version,
       }, conflictAlgorithm: ConflictAlgorithm.replace);
       await batch.commit(noResult: true);
+      if (!reset) {
+        await _reindexRecords(
+          tx,
+          rows
+              .where((row) => row['kind'] == 'place')
+              .map((row) => row['id'] as String),
+          taxonomy: await _readTaxonomy(tx),
+        );
+      }
     });
+    _taxonomy = null;
     _checkpoint = Future.value(state);
   }
 
@@ -543,6 +693,7 @@ class PlacesLocalStore {
         where: "kind='place' AND id=?",
         whereArgs: [id],
       );
+      await tx.delete('catalog_details', where: 'id = ?', whereArgs: [id]);
       await tx.delete('catalog', where: "kind='recommendations'");
       await tx.delete('coverage');
     });
@@ -561,26 +712,53 @@ class PlacesLocalStore {
         if (kind != 'place' || _publicActive(row))
           {'kind': kind, 'id': row['id'], 'record': row},
     ]);
-    final batch = db.batch();
-    for (final row in rows) {
-      if (detailed) {
-        row['viewport_sync'] = null;
-        batch.update(
-          'catalog',
-          row,
-          where: 'kind = ? AND id = ?',
-          whereArgs: [kind, row['id']],
+    await db.transaction((tx) async {
+      final complete = (await tx.query('compact_state', limit: 1)).isNotEmpty;
+      if (detailed && kind == 'place') {
+        final batch = tx.batch();
+        for (final row in rows) {
+          batch.insert('catalog_details', {
+            'id': row['id'],
+            'data': row['data'],
+            'stored_at': DateTime.now().millisecondsSinceEpoch,
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+        await batch.commit(noResult: true);
+        await tx.rawDelete(
+          'DELETE FROM catalog_details WHERE id IN (SELECT id FROM catalog_details ORDER BY stored_at DESC, id LIMIT -1 OFFSET ?)',
+          [maxDetailRows],
         );
       }
-      batch.insert(
-        'catalog',
-        row,
-        conflictAlgorithm: kind == 'place'
-            ? ConflictAlgorithm.ignore
-            : ConflictAlgorithm.replace,
-      );
-    }
-    await batch.commit(noResult: true);
+      if (complete) return;
+      final batch = tx.batch();
+      for (final row in rows) {
+        if (detailed) {
+          row['viewport_sync'] = null;
+          batch.update(
+            'catalog',
+            row,
+            where: 'kind = ? AND id = ?',
+            whereArgs: [kind, row['id']],
+          );
+        }
+        batch.insert(
+          'catalog',
+          row,
+          conflictAlgorithm: kind == 'place'
+              ? ConflictAlgorithm.ignore
+              : ConflictAlgorithm.replace,
+        );
+      }
+      await batch.commit(noResult: true);
+      if (kind == 'place') {
+        await _reindexRecords(
+          tx,
+          rows.map((row) => row['id'] as String),
+          taxonomy: await _readTaxonomy(tx),
+        );
+      }
+    });
+    if (kind != 'place') _taxonomy = null;
   }
 
   Future<List<Map<String, dynamic>>> definitions(String kind) async {
@@ -610,7 +788,16 @@ class PlacesLocalStore {
       'SELECT $_fields FROM catalog p WHERE $_active AND p.id = ?',
       [id],
     );
-    return (await compute(_decodeRows, rows)).firstOrNull;
+    final summary = (await compute(_decodeRows, rows)).firstOrNull;
+    final detail = (await db.query(
+      'catalog_details',
+      columns: ['data'],
+      where: 'id = ?',
+      whereArgs: [id],
+    )).firstOrNull;
+    if (detail == null) return summary;
+    final details = _decodeRow(detail);
+    return {...details, ...?summary};
   }
 
   static const _active = "p.kind = 'place' AND p.data IS NOT NULL";
@@ -628,120 +815,52 @@ class PlacesLocalStore {
     int limit = 50,
     bool featured = false,
     OutingVibe? vibe,
-  }) async {
-    final db = await open();
-    if (db == null) return [];
-    final predicates = <String>[_active];
-    final args = <Object>[];
-    void where(String sql, Iterable<Object> values) {
-      predicates.add(sql);
-      args.addAll(values);
-    }
-
-    if (filters.bounds case final bounds?) {
-      final box = bounds.split(',').map(double.parse).toList();
-      final longitude = box[0] < box[2]
-          ? 'p.lng BETWEEN ? AND ?'
-          : '(p.lng >= ? OR p.lng <= ?)';
-      where('p.lat BETWEEN ? AND ? AND $longitude', [
-        box[1],
-        box[3],
-        box[0],
-        box[2],
-      ]);
-    }
-    if (filters.brandId case final id?) where('p.brand = ?', [id]);
-    if (filters.geography.countryId case final id?) {
-      where('p.country_id = ?', [id]);
-    }
-    if (filters.geography.governorateId case final id?) {
-      where('p.governorate_id = ?', [id]);
-    }
-    if (filters.geography.areaId case final id?) where('p.area_id = ?', [id]);
-    if (filters.categories.isNotEmpty) {
-      final placeholders = List.filled(
-        filters.categories.length,
-        '?',
-      ).join(',');
-      where('p.category IN ($placeholders)', filters.categories);
-    }
-    if (filters.vibes.isNotEmpty) {
-      final clauses = List.filled(
-        filters.vibes.length,
-        'instr(p.vibes, ?) > 0',
-      ).join(' OR ');
-      where('($clauses)', filters.vibes.map((vibe) => '|$vibe|'));
-    }
-    if (filters.search.trim().isNotEmpty) {
-      where('instr(p.terms, ?) > 0', [filters.search.trim().toLowerCase()]);
-    }
-    if (featured) where('p.featured = 1', []);
-    if (vibe != null) where('p.legacy_vibe = ?', [vibe.name]);
-
-    var order = 'p.updated DESC, p.id';
-    if (filters.latitude != null && filters.longitude != null) {
-      final lat = filters.latitude!;
-      final lng = filters.longitude!;
-      final cos = math.cos(lat * math.pi / 180);
-      where('p.lat IS NOT NULL AND p.lng IS NOT NULL', []);
-      if (filters.brandId == null) {
-        final width = filters.radiusKm / 110;
-        where('p.lat BETWEEN ? AND ?', [lat - width, lat + width]);
-        if (cos > 0.1 && lng.abs() + width / cos < 180) {
-          where('p.lng BETWEEN ? AND ?', [
-            lng - width / cos,
-            lng + width / cos,
-          ]);
-        }
-      }
-      order = '(p.lat-?)*(p.lat-?) + (p.lng-?)*(p.lng-?)*?, p.id';
-      args.addAll([lat, lat, lng, lng, cos * cos]);
-    }
-    final conditions = predicates.join(' AND ');
-    final rows = await db.rawQuery(
-      'SELECT $_fields FROM catalog p WHERE $conditions ORDER BY $order LIMIT ? OFFSET ?',
-      [...args, limit, skip],
-    );
-    final decoded = await compute(_decodeRows, rows);
-    if (filters.latitude == null || filters.longitude == null) return decoded;
-    return [
-      for (final row in decoded)
-        if (_setDistance(row, filters)) row,
-    ];
-  }
-
-  static bool _setDistance(Map<String, dynamic> row, PlaceFilters filters) {
-    const radians = math.pi / 180;
-    final lat = (row['latitude'] as num) * radians;
-    final lng = (row['longitude'] as num) * radians;
-    final originLat = filters.latitude! * radians;
-    final originLng = filters.longitude! * radians;
-    final a =
-        math.pow(math.sin((lat - originLat) / 2), 2) +
-        math.cos(originLat) *
-            math.cos(lat) *
-            math.pow(math.sin((lng - originLng) / 2), 2);
-    final distance = 6371.0088 * 2 * math.asin(math.sqrt(a.clamp(0, 1)));
-    row['distance_km'] = distance;
-    return filters.brandId != null || distance <= filters.radiusKm;
-  }
+    bool Function()? cancelled,
+  }) => _findPlaces(
+    filters,
+    skip: skip,
+    limit: limit,
+    featured: featured,
+    legacyVibe: vibe,
+    cancelled: cancelled ?? () => false,
+  );
 }
 
 List<Map<String, Object?>> _encodeChanges(List<Map<String, dynamic>> changes) =>
     [for (final change in changes) _encodeChange(change)];
 
-bool _publicActive(Map row) =>
-    (row['status'] == null || row['status'] == 'active') &&
+int _distributionSum(RatingDistribution value) =>
+    value.one +
+    2 * value.two +
+    3 * value.three +
+    4 * value.four +
+    5 * value.five;
+
+bool _publicActive(Map row, {bool allowTemporaryClosure = false}) =>
+    (row['status'] == null ||
+        row['status'] == 'active' ||
+        (allowTemporaryClosure && row['status'] == 'temporarily_closed')) &&
     row['is_active'] != false &&
+    row['source'] != 'private' &&
+    row['visibility'] != 'private' &&
+    row['is_private'] != true &&
     (row['publication_status'] == null ||
         row['publication_status'] == 'published') &&
     (row['eligibility_status'] == null ||
         row['eligibility_status'] == 'eligible');
 
-Map<String, Object?> _encodeChange(Map<String, dynamic> change) {
+Map<String, Object?> _encodeChange(
+  Map<String, dynamic> change, {
+  bool allowTemporaryClosure = false,
+}) {
   final record = change['record'] as Map?;
   final row =
-      record != null && (change['kind'] != 'place' || _publicActive(record))
+      record != null &&
+          (change['kind'] != 'place' ||
+              _publicActive(
+                record,
+                allowTemporaryClosure: allowTemporaryClosure,
+              ))
       ? record
       : null;
   final vibes = (row?['vibes'] as List? ?? const []).join('|');

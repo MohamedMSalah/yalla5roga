@@ -6,7 +6,7 @@ Database V2 backend verification and the Flutter compatibility release have sepa
 
 ## Startup and architecture
 
-`flutter/lib/main.dart` initializes Flutter, `AppConfig`, Firebase and Crashlytics. `core/di/app_dependencies.dart` wires preferences, the network stack, repositories and providers. It restores the Firebase session and its matching cached profile. `app.dart` installs providers in `MultiProvider` and uses `GetMaterialApp` for imperative GetX navigation. Analytics and Performance initialize after the first frame. Authenticated push handling waits for the shell.
+`flutter/lib/main.dart` initializes Flutter, `AppConfig` and Firebase and starts Crashlytics asynchronously. `core/di/app_dependencies.dart` wires preferences, the network stack, repositories and providers. It starts public catalog recovery as soon as its repository exists and restores the Firebase session and matching cached profile independently. `app.dart` installs providers in `MultiProvider` and uses `GetMaterialApp` for imperative GetX navigation. Analytics, Performance and the catalog notification bridge initialize after the first frame. Authenticated push handling waits for the shell.
 
 ```mermaid
 flowchart LR
@@ -17,6 +17,10 @@ flowchart LR
     Sources --> Client["Dio and ApiClient"]
     Client --> API["Express API"]
     Providers --> Sync["Account-scoped synchronization"]
+    Bootstrap["App startup"] --> Catalog["Public catalog reconciliation"]
+    Sync --> Catalog
+    Catalog --> Local["Committed SQLite catalog"]
+    Catalog --> Progress["Discover and native progress"]
     Sync --> Socket["Shared Socket.IO client"]
     Socket --> API
 ```
@@ -51,16 +55,20 @@ Business rules and user-visible authorization belong in the [product scenarios](
 
 `core/widgets/yalla_map_view.dart` is the shared MapLibre surface for Discover, outing venue selection, Smart Meetup, saved locations and route preview. Workflows supply markers, controls and callbacks. `core/maps/yalla_map_style.dart` generates English and Arabic light and dark styles over OpenFreeMap's OpenMapTiles vector data by default. Hosted styles can use the `{language}` placeholder. Map attribution and client configuration belong in the [environment reference](development/ENVIRONMENT_CONFIGURATION.md).
 
-Offline map packs and catalog persistence have separate lifecycles.
+The public catalog, map cache, image cache and private data have separate storage lifecycles.
 
 | Store | Contents and behavior |
 | --- | --- |
-| `YallaMapOffline` | Explicit Android/iOS MapLibre region downloads use the chosen region, zoom range and style. Source limits are 2,500 tiles, 45 MiB per pack, six packs and four concurrent requests. Alternate sources and styles disable offline packs by default; enable them only where the provider permits downloads. Native packs provide a predictable offline basemap. |
-| `YallaOfflineImages` | Separate optional image storage for offline packs with its own capacity and eviction. |
-| `PlacesLocalStore` | SQLite stores bounded viewport results and coverage, Home recommendations, generation/version/checkpoint, private places and last fixes. Public records are scoped by backend origin. Private records require an account. Offline coverage and the installed basemap can differ. |
+| `YallaMapResources` | Configures MapLibre's native runtime cache and uses resources loaded while viewing a map. The default ambient limit is 50 MiB. Existing native packs remain in the SDK store. |
+| Image cache | Place thumbnails load on demand with disk eviction and category fallbacks. Previously saved images can be reused. |
+| `PlacesLocalStore` | One SQLite store per backend origin holds the installed public catalog, indexed search and spatial state, revision cursor and legacy viewport coverage for fallback. Account-scoped private pins and last fixes use separate tables. |
 | `OfflineSnapshots` and `ChatSendQueue` | Session-scoped fallback payloads and pending chat operations. Connectivity restores reads and attempts authorized chat replay. |
 
-Online map movement can populate provider caches. The client reconciles already cached catalog rows with bounded changes from the V2 head cursor. A generation change or feed reset discards server-derived coverage and snapshots. SQLite device-only pins and native map packs have independent lifecycles. Use an explicit region download and verify it by cold-starting offline on a real device. [Device acceptance](development/TESTING.md#device-acceptance)
+Discover queries buffered geographic bounds from SQLite. Search spans the installed catalog, applying explicit filters and ranking candidates locally. MapLibre keeps its clustered source, and the retained tab keeps its camera and filters. Synchronization leaves usable rows available until a verified replacement commits. Uncached basemaps can be unavailable offline while cards, search and local markers remain available. [Discover architecture and verification](development/DISCOVER_LOCAL_CATALOG.md)
+
+During a full install, bounded index batches reuse normalization and group writes by posting term. Search can bypass the fuzzy shortlist for a complete higher-ranked page of primary-name matches. Other searches retain the weighted token, trigram and FTS channels and the existing scoring. [SQLite performance results](audit/DISCOVER_SQLITE_PERFORMANCE.md)
+
+The shared repository coordinates version checks, resumable CDN snapshot and delta transfers, and verified installation. Full installs stage public rows and indexes before activation. Deltas commit with their revisions. The native notification bridge and Discover observe the same progress. Private locations stay in independent storage. [First install and recovery](development/DISCOVER_LOCAL_CATALOG.md#synchronization-and-storage)
 
 ## Smart Meetup client and compatibility
 

@@ -162,10 +162,29 @@ export class R2StorageAdapter implements MediaStorageAdapter {
   }
 
   async write(key: string, bytes: Buffer, mimeType: string): Promise<void> {
+    await this.put(key, bytes, mimeType,
+      this.privateReads ? "private, no-store" : "public, max-age=31536000, immutable");
+  }
+
+  /** Conditional PUT for a public immutable file or its mutable manifest. */
+  async writeConditional(key: string, bytes: Buffer, mimeType: string, cacheControl: string,
+    expectedEtag: string | null): Promise<boolean> {
+    try {
+      await this.put(key, bytes, mimeType, cacheControl, expectedEtag);
+      return true;
+    } catch (error) {
+      if ((error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 412) return false;
+      throw error;
+    }
+  }
+
+  private async put(key: string, bytes: Buffer, mimeType: string, cacheControl: string,
+    expectedEtag?: string | null): Promise<void> {
     await this.client.send(new PutObjectCommand({
       Bucket: this.bucket, Key: key, Body: bytes, ContentType: mimeType,
-      CacheControl: this.privateReads ? "private, no-store" : "public, max-age=31536000, immutable",
-    }), { abortSignal: AbortSignal.timeout(12000) });
+      CacheControl: cacheControl,
+      ...(expectedEtag === null ? { IfNoneMatch: "*" } : expectedEtag ? { IfMatch: expectedEtag } : {}),
+    }), { abortSignal: AbortSignal.timeout(expectedEtag === undefined ? 12000 : 60000) });
   }
 
   async delete(key: string): Promise<void> {

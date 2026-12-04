@@ -1,2 +1,2 @@
-Future<String> persistMapStyle(String style, String variant) =>
-    throw UnsupportedError('Offline regions require Android or iOS');
+Future<String?> existingLegacyMapStyle(String variant, String style) async =>
+    null;

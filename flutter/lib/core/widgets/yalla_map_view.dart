@@ -14,7 +14,7 @@ import 'package:yalla_5roga/core/maps/yalla_map_clusters.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_markers.dart';
 import 'package:yalla_5roga/core/maps/reachability_map_layer.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_offline.dart';
+import 'package:yalla_5roga/core/maps/yalla_map_resources.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_style.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
@@ -47,7 +47,7 @@ class YallaMapView extends StatefulWidget {
     this.onUserIdle,
     this.onBoundsChanged,
     this.onViewportChanged,
-    this.regionPicker = false,
+    this.onMarkerUpdate,
     this.selectionBottom = 0,
     this.userLocation,
     this.userAccuracy,
@@ -76,7 +76,7 @@ class YallaMapView extends StatefulWidget {
   final ValueChanged<String>? onBoundsChanged;
   final void Function(String bounds, ml.CameraPosition position)?
   onViewportChanged;
-  final bool regionPicker;
+  final void Function(Duration elapsed, int features)? onMarkerUpdate;
   final LatLng? userLocation;
   final double? userAccuracy;
   final bool userLocationApproximate, customControls;
@@ -106,6 +106,7 @@ class _YallaMapViewState extends State<YallaMapView>
   )..addListener(_animationFrame);
   ml.MapLibreMapController? _native;
   String _style = '', _language = 'en';
+  String? _renderStyle;
   List<Place>? _mappedPlaces, _mappedPrivate;
   Map<String, String>? _mappedPrefixes;
   Map<String, dynamic>? _privateData;
@@ -127,6 +128,9 @@ class _YallaMapViewState extends State<YallaMapView>
   int _epoch = 0, _mapKey = 0, _cameraRevision = 0, _styleLoads = 0;
   DateTime _lastFrame = DateTime.fromMillisecondsSinceEpoch(0);
   bool _active = true;
+  bool _usingFallback = false;
+  bool _retryWhenActive = false;
+  final _resources = YallaMapResources.instance;
   Widget? _nativeSurface;
   (String, int, double, double, TextDirection, bool)? _surfaceKey;
 
@@ -134,6 +138,7 @@ class _YallaMapViewState extends State<YallaMapView>
   void initState() {
     super.initState();
     widget.reachability?.addListener(_queueExploration);
+    _resources.connection.addListener(_networkChanged);
   }
 
   @override
@@ -147,6 +152,7 @@ class _YallaMapViewState extends State<YallaMapView>
     final motionChanged = widget.controller.camera.reduceMotion != reduced;
     widget.controller.camera.reduceMotion = reduced;
     _resolveStyle();
+    if (active && _retryWhenActive) _retry();
     if (motionChanged && reduced) {
       _selectionAnimation.stop();
       _queueLayers();
@@ -158,17 +164,60 @@ class _YallaMapViewState extends State<YallaMapView>
         widget.darkBasemap ?? (Theme.of(context).brightness == Brightness.dark);
     final style = YallaMapStyle.resolve(dark: dark, language: _language);
     if (_style != style || _dark != dark) {
-      if (_style == style) _mapKey++;
       _dark = dark;
       _style = style;
-      _epoch++;
-      _pointers.clear();
-      _userMoving = false;
-      _ready = false;
-      _installed = false;
-      widget.controller.ready = false;
-      _startWatchdog();
+      _restartSurface(fallback: false);
     }
+  }
+
+  void _restartSurface({required bool fallback}) {
+    _epoch++;
+    _mapKey++;
+    _pointers.clear();
+    _userMoving = false;
+    _ready = _installed = false;
+    _usingFallback = fallback;
+    _retryWhenActive = false;
+    _watchdog?.cancel();
+    _idle?.cancel();
+    if (identical(widget.controller.camera.native, _native)) {
+      widget.controller.detach();
+    }
+    _native = null;
+
+    if (fallback) {
+      _renderStyle = YallaMapStyle.fallback(dark: _dark);
+      _startWatchdog();
+      return;
+    }
+    final preference = _resources.prepareStyle(_style);
+    _renderStyle = preference == null ? _style : null;
+    if (preference == null) {
+      _startWatchdog();
+      return;
+    }
+    final epoch = _epoch;
+    unawaited(
+      preference.then((resolved) {
+        if (!mounted || epoch != _epoch) return;
+        setState(() => _renderStyle = resolved);
+        _startWatchdog();
+      }),
+    );
+  }
+
+  void _networkChanged() {
+    if (!mounted) return;
+    final online = _resources.connection.value;
+    if (online == true && (_usingFallback || widget.controller.failed)) {
+      if (_active) {
+        _retry();
+        return;
+      }
+      _retryWhenActive = true;
+    }
+    if (online == false && !_ready && _renderStyle != null) _startWatchdog();
+    setState(() {});
   }
 
   @override
@@ -207,8 +256,13 @@ class _YallaMapViewState extends State<YallaMapView>
 
   void _startWatchdog() {
     _watchdog?.cancel();
-    _watchdog = Timer(const Duration(seconds: 18), () {
-      if (mounted && !_ready) widget.controller.reportFailure(true);
+    final delay = _resources.connection.value == false && !_usingFallback
+        ? const Duration(seconds: 3)
+        : const Duration(seconds: 18);
+    _watchdog = Timer(delay, () {
+      if (!mounted || _ready) return;
+      widget.controller.reportFailure(true);
+      if (!_usingFallback) setState(() => _restartSurface(fallback: true));
     });
   }
 
@@ -230,7 +284,7 @@ class _YallaMapViewState extends State<YallaMapView>
     _route.reset();
     _exploration.reset();
     widget.controller.ready = false;
-    widget.controller.reportFailure(false);
+    if (!_usingFallback) widget.controller.reportFailure(false);
     _queueLayers();
   }
 
@@ -423,8 +477,10 @@ class _YallaMapViewState extends State<YallaMapView>
               current: current,
             );
             if (!current()) return;
-            final markerTimer = kDebugMode ? (Stopwatch()..start()) : null;
-            await _markers.update(
+            final markerTimer = kDebugMode || widget.onMarkerUpdate != null
+                ? (Stopwatch()..start())
+                : null;
+            final markersChanged = await _markers.update(
               map,
               dataKey: _mappedKey!,
               privateKey: _privateKey!,
@@ -434,6 +490,12 @@ class _YallaMapViewState extends State<YallaMapView>
               customKey: jsonEncode(custom),
             );
             if (!current()) return;
+            if (markersChanged && markerTimer != null) {
+              widget.onMarkerUpdate?.call(
+                markerTimer.elapsed,
+                places.length + privatePlaces.length,
+              );
+            }
             final startAnimation = await _markers.updateSelection(
               map,
               selected,
@@ -787,22 +849,14 @@ class _YallaMapViewState extends State<YallaMapView>
   }
 
   void _retry() {
-    _epoch++;
-    _pointers.clear();
-    _userMoving = false;
-    _ready = false;
-    _installed = false;
-    if (identical(widget.controller.camera.native, _native)) {
-      widget.controller.detach();
-    }
     widget.controller.reportFailure(false);
-    _startWatchdog();
-    setState(() => _mapKey++);
+    setState(() => _restartSurface(fallback: false));
   }
 
   @override
   void dispose() {
     widget.reachability?.removeListener(_queueExploration);
+    _resources.connection.removeListener(_networkChanged);
     _epoch++;
     _ready = false;
     _idle?.cancel();
@@ -818,6 +872,10 @@ class _YallaMapViewState extends State<YallaMapView>
 
   @override
   Widget build(BuildContext context) {
+    final renderStyle = _renderStyle;
+    if (renderStyle == null) {
+      return ColoredBox(color: context.palette.surface);
+    }
     final epoch = _epoch;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final key = (
@@ -846,7 +904,7 @@ class _YallaMapViewState extends State<YallaMapView>
         },
         child: ml.MapLibreMap(
           key: ValueKey((_mapKey, _style)),
-          styleString: YallaMapOffline.instance.renderStyle(_style),
+          styleString: renderStyle,
           initialCameraPosition:
               widget.controller.camera.position ??
               ml.CameraPosition(
@@ -872,8 +930,6 @@ class _YallaMapViewState extends State<YallaMapView>
             if (epoch == _epoch) unawaited(_tap(screen, point));
           },
           trackCameraPosition: true,
-          rotateGesturesEnabled: !widget.regionPicker,
-          tiltGesturesEnabled: !widget.regionPicker,
           featureTapsTriggersMapClick: true,
           minMaxZoomPreference: const ml.MinMaxZoomPreference(3, 20),
           compassEnabled: !widget.customControls,
@@ -899,7 +955,8 @@ class _YallaMapViewState extends State<YallaMapView>
         _nativeSurface!,
         AnimatedBuilder(
           animation: widget.controller,
-          builder: (_, _) => widget.controller.failed
+          builder: (_, _) =>
+              widget.controller.failed || _resources.connection.value == false
               ? PositionedDirectional(
                   top:
                       MediaQuery.paddingOf(context).top +
@@ -910,11 +967,22 @@ class _YallaMapViewState extends State<YallaMapView>
                   child: Material(
                     color: context.palette.surface,
                     borderRadius: BorderRadius.circular(12),
-                    child: TextButton.icon(
-                      onPressed: _retry,
-                      icon: const Icon(Icons.refresh),
-                      label: Text(context.l10n.mapRetryTiles),
-                    ),
+                    child: _resources.connection.value == false
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            child: Text(
+                              context.l10n.mapOfflineResources,
+                              textAlign: TextAlign.center,
+                            ),
+                          )
+                        : TextButton.icon(
+                            onPressed: _retry,
+                            icon: const Icon(Icons.refresh),
+                            label: Text(context.l10n.mapBasemapUnavailable),
+                          ),
                   ),
                 )
               : const SizedBox.shrink(),

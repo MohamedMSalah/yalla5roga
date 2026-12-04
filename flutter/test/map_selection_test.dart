@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -18,10 +20,13 @@ import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
 import 'package:yalla_5roga/core/widgets/app_map.dart';
+import 'package:yalla_5roga/core/widgets/map_controls.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/discover_page.dart';
+import 'package:yalla_5roga/features/discover/presentation/providers/discover_map_provider.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/discover_filter_chips.dart';
 import 'package:yalla_5roga/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
@@ -30,6 +35,7 @@ import 'package:yalla_5roga/features/outings/domain/repositories/location_reposi
 import 'package:yalla_5roga/features/outings/presentation/pages/pick_location_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/create_outing_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/pick_location_provider.dart';
+import 'package:yalla_5roga/features/place_reviews/domain/entities/place_rating_statistics.dart';
 
 const _cafe = Place(id: 'catalog', name: 'Cairo Cafe', area: 'Downtown');
 const _lobby = Place(name: 'Lobby', area: '', latitude: 30, longitude: 31);
@@ -86,6 +92,9 @@ class _Denied extends MapLocation {
 
 // Native rendering is represented by its platform boundary, never by raster tiles.
 class _MapPlatform extends ml.MapLibrePlatform {
+  _MapPlatform({this.styleLoaded = true});
+
+  final bool styleLoaded;
   bool created = false;
   @override
   Widget buildView(
@@ -97,7 +106,9 @@ class _MapPlatform extends ml.MapLibrePlatform {
       created = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         onCreated(1);
-        scheduleMicrotask(() => onMapStyleLoadedPlatform(null));
+        if (styleLoaded) {
+          scheduleMicrotask(() => onMapStyleLoadedPlatform(null));
+        }
       });
     }
     return const ColoredBox(
@@ -135,7 +146,15 @@ class _NotificationsRepository implements NotificationsRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _DiscoverRepository implements DiscoverRepository, PlaceGeographyCatalog {
+class _DiscoverRepository
+    implements DiscoverRepository, DiscoverLocalCatalog, PlaceGeographyCatalog {
+  @override
+  Stream<CatalogInstallationProgress?> get catalogInstallation =>
+      const Stream.empty();
+
+  final localQueries = <PlaceFilters>[];
+  int remoteQueries = 0;
+
   static const cafe = SuggestedPlace(
     id: 'discover-cafe',
     name: 'Cairo Cafe',
@@ -144,9 +163,24 @@ class _DiscoverRepository implements DiscoverRepository, PlaceGeographyCatalog {
     governorateId: 'cairo',
     areaId: 'downtown',
     latitude: 30,
-    longitude: 31,
+    longitude: 31.09,
     vibe: OutingVibe.food,
     coverImageUrl: '',
+    categoryId: 'coffee',
+    vibeIds: ['quiet'],
+    priceLevel: PriceLevel.moderate,
+    ratingStatistics: PlaceRatingStatistics(
+      averageRating: 4.2,
+      ratingCount: 5,
+      writtenReviewCount: 0,
+      distribution: RatingDistribution(
+        one: 0,
+        two: 0,
+        three: 0,
+        four: 4,
+        five: 1,
+      ),
+    ),
   );
 
   @override
@@ -173,6 +207,7 @@ class _DiscoverRepository implements DiscoverRepository, PlaceGeographyCatalog {
           parentId: 'cairo',
           nameEn: 'Downtown district',
           nameAr: 'وسط البلد',
+          aliases: ['Wust El Balad'],
         ),
       ],
     ),
@@ -185,15 +220,83 @@ class _DiscoverRepository implements DiscoverRepository, PlaceGeographyCatalog {
   Future<Either<Failure, List<CatalogDefinition>>> getDefinitions(
     String kind, {
     bool forceRefresh = false,
-  }) async => const Right([]);
+  }) async => Right(switch (kind) {
+    'category_groups' => const [
+      CatalogDefinition(
+        id: 'food',
+        nameEn: 'Food',
+        nameAr: 'أكل',
+        icon: 'restaurant',
+      ),
+    ],
+    'categories' => const [
+      CatalogDefinition(
+        id: 'coffee',
+        nameEn: 'Coffee shops',
+        nameAr: 'مقاهي',
+        icon: 'coffee',
+        group: 'food',
+      ),
+      CatalogDefinition(
+        id: 'bakery',
+        nameEn: 'Bakeries',
+        nameAr: 'مخابز',
+        icon: 'store',
+        group: 'food',
+      ),
+    ],
+    'vibes' => const [
+      CatalogDefinition(
+        id: 'quiet',
+        nameEn: 'Quiet',
+        nameAr: 'هادئ',
+        icon: 'favorite',
+      ),
+    ],
+    _ => const <CatalogDefinition>[],
+  });
+
+  @override
+  Future<void> checkCatalogVersion({bool force = false}) async {}
+
+  @override
+  Future<CatalogCoverage> catalogCoverage() async =>
+      (complete: true, hasCatalog: true, generation: 'local', revision: '1');
+
+  @override
+  Future<RatingPlacePage> localPlaces(
+    PlaceFilters filters, {
+    String? owner,
+    int offset = 0,
+    int limit = 100,
+    Future<void>? cancelled,
+  }) async {
+    localQueries.add(filters);
+    final minimum = filters.minRating;
+    return (
+      places:
+          offset == 0 &&
+              (minimum == null || minimum <= 4.2) &&
+              (filters.budgets.isEmpty || filters.budgets.contains('medium')) &&
+              filters.matches(cafe.toOutingPlace())
+          ? [cafe]
+          : <SuggestedPlace>[],
+      rankingAvailable: true,
+      nextCursor: null,
+    );
+  }
+
   @override
   Future<Either<Failure, List<SuggestedPlace>>> queryPlaces(
     PlaceFilters filters, {
     int offset = 0,
     bool forceRefresh = false,
     Future<void>? cancelled,
-  }) async =>
-      Right(offset == 0 && filters.matches(cafe.toOutingPlace()) ? [cafe] : []);
+  }) async {
+    remoteQueries++;
+    return const Right([]);
+  }
+
   @override
   Future<Either<Failure, List<SuggestedPlace>>> getPlaces({
     OutingVibe? vibe,
@@ -230,6 +333,31 @@ void main() {
     final original = ml.MapLibrePlatform.createInstance;
     ml.MapLibrePlatform.createInstance = _MapPlatform.new;
     addTearDown(() => ml.MapLibrePlatform.createInstance = original);
+  });
+  testWidgets('basemap timeout falls back to a local map style', (
+    tester,
+  ) async {
+    var views = 0;
+    ml.MapLibrePlatform.createInstance = () =>
+        _MapPlatform(styleLoaded: views++ > 0);
+    final controller = YallaMapController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      _app(Scaffold(body: YallaMapView(controller: controller))),
+    );
+    await tester.pumpAndSettle();
+    expect(views, 1);
+    await tester.pump(const Duration(seconds: 18));
+    await tester.pumpAndSettle();
+
+    final renderer = tester.widget<ml.MapLibreMap>(find.byType(ml.MapLibreMap));
+    final style = jsonDecode(renderer.styleString) as Map<String, dynamic>;
+    expect(style['sources'], isEmpty);
+    expect(style['layers'], isNotEmpty);
+    expect(views, 2);
+    expect(find.text(_l10n.mapBasemapUnavailable), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
   testWidgets('debounces input and cancels stale search and reverse requests', (
     tester,
@@ -450,60 +578,174 @@ void main() {
     },
   );
 
-  testWidgets('Discover filters its map and selects a place preview', (
+  testWidgets(
+    'Discover combines grouped local filters and selects a bottom card',
+    (tester) async {
+      final repository = _DiscoverRepository();
+      final discover = DiscoverProvider(repository: repository);
+      addTearDown(discover.dispose);
+      await discover.load();
+      await tester.binding.setSurfaceSize(const Size(420, 1040));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: discover),
+            ChangeNotifierProvider(
+              create: (_) =>
+                  NotificationsProvider(repository: _NotificationsRepository()),
+            ),
+          ],
+          child: _app(Scaffold(body: DiscoverPage(location: const _Denied()))),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.pumpAndSettle();
+      expect(find.byType(YallaMapView), findsOneWidget);
+      final location = find.byKey(const ValueKey('discover-location-filter'));
+      await tester.ensureVisible(location);
+      await tester.tap(location);
+      await tester.pumpAndSettle();
+      for (final label in ['Egypt', 'Cairo']) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(find.byType(TextField).last, 'Wust El Balad');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Downtown district'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_l10n.catalogApplyGeography));
+      await tester.pumpAndSettle();
+      expect(find.text('Location: Downtown district'), findsOneWidget);
+
+      final category = find.byKey(const ValueKey('discover-category-filter'));
+      await tester.ensureVisible(category);
+      await tester.tap(category);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Food'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Coffee shops').last);
+      await tester.tap(find.text('Bakeries'));
+      await tester.tap(find.text(_l10n.catalogApplyGeography));
+      await tester.pumpAndSettle();
+      expect(find.text('Category: 2'), findsOneWidget);
+
+      final rating = find.byKey(const ValueKey('discover-rating-filter'));
+      await tester.ensureVisible(rating);
+      await tester.tap(rating);
+      await tester.pumpAndSettle();
+      expect(find.text('3.5+ stars'), findsOneWidget);
+      expect(find.text('5.0 stars'), findsOneWidget);
+      await tester.tap(find.text('4.0+ stars'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rating: 4.0+'), findsOneWidget);
+      expect(find.text('4.0+ stars'), findsNothing);
+
+      final budget = find.byKey(const ValueKey('discover-budget-filter'));
+      await tester.ensureVisible(budget);
+      await tester.tap(budget);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(r'$$'));
+      await tester.pumpAndSettle();
+      expect(find.text(r'Budget: $$'), findsOneWidget);
+      expect(find.text('Cairo Cafe'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Unknown');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Cairo Cafe'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'Cairo');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text('Cairo Cafe'), findsOneWidget);
+      expect(find.byType(MapSelectedLocationCard), findsNothing);
+      expect(
+        tester.widget<YallaMapView>(find.byType(YallaMapView)).places.single.id,
+        _DiscoverRepository.cafe.id,
+      );
+      await tester.ensureVisible(budget);
+      await tester.tap(budget);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_l10n.discoverAnyBudget));
+      await tester.pumpAndSettle();
+      final filters = repository.localQueries.last;
+      expect(filters.search, 'Cairo');
+      expect(filters.geography.areaId, 'downtown');
+      expect(filters.categories, {'coffee', 'bakery'});
+      expect(filters.minRating, 4.0);
+      expect(filters.budgets, isEmpty);
+      expect(repository.remoteQueries, 0);
+      await tester.ensureVisible(find.text('Cairo Cafe'));
+      await tester.tap(find.text('Cairo Cafe'));
+      await tester.pumpAndSettle();
+      expect(find.text(_l10n.discoverCreateOutingHere), findsOneWidget);
+    },
+  );
+
+  testWidgets('Discover filter choices fit a narrow dark Arabic layout', (
     tester,
   ) async {
-    final discover = DiscoverProvider(repository: _DiscoverRepository());
-    addTearDown(discover.dispose);
-    await discover.load();
-    await tester.binding.setSurfaceSize(const Size(420, 1040));
+    const locale = Locale('ar');
+    const l10n = L10n(locale);
+    final catalog = DiscoverMapProvider(
+      _DiscoverRepository(),
+      location: const _Denied(),
+    );
+    addTearDown(catalog.dispose);
+    await catalog.loadDefinitions(force: true);
+    await tester.binding.setSurfaceSize(const Size(320, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider.value(value: discover),
-          ChangeNotifierProvider(
-            create: (_) =>
-                NotificationsProvider(repository: _NotificationsRepository()),
-          ),
+      MaterialApp(
+        theme: AppPalette.discoverTheme(ThemeData.dark()),
+        locale: locale,
+        supportedLocales: const [Locale('en'), locale],
+        localizationsDelegates: const [
+          L10n.delegate,
+          ...GlobalMaterialLocalizations.delegates,
         ],
-        child: _app(Scaffold(body: DiscoverPage(location: const _Denied()))),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.3)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Align(
+            alignment: AlignmentDirectional.topStart,
+            child: ListenableBuilder(
+              listenable: catalog,
+              builder: (_, _) => DiscoverFilterChips(catalog: catalog),
+            ),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
-    expect(find.byType(YallaMapView), findsOneWidget);
-    await tester.tap(find.text(_l10n.catalogGeography));
-    await tester.pumpAndSettle();
-    final fields = find.byType(DropdownButtonFormField<String>);
-    expect(
-      tester.widget<DropdownButtonFormField<String>>(fields.at(1)).onChanged,
-      isNull,
+    expect(find.byType(DiscoverFilterChips), findsOneWidget);
+    final rating = find.byKey(
+      const ValueKey('discover-rating-filter'),
+      skipOffstage: false,
     );
-    for (final (index, label) in [
-      (0, 'Egypt'),
-      (1, 'Cairo'),
-      (2, 'Downtown district'),
-    ]) {
-      await tester.tap(fields.at(index));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(label).last);
-      await tester.pumpAndSettle();
-    }
-    await tester.tap(find.text(_l10n.catalogApplyGeography));
+    await tester.ensureVisible(rating);
+    expect(Directionality.of(tester.element(rating)), TextDirection.rtl);
+    await tester.tap(rating);
     await tester.pumpAndSettle();
-    expect(find.text('Cairo Cafe'), findsWidgets);
-    expect(find.text(_l10n.catalogClearFilters), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'Unknown');
-    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(l10n.discoverAnyRating), findsOneWidget);
+    await tester.tapAt(const Offset(160, 610));
     await tester.pumpAndSettle();
-    expect(find.text('Cairo Cafe'), findsNothing);
-    await tester.enterText(find.byType(TextField), 'Cairo');
-    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(l10n.discoverAnyRating), findsNothing);
+
+    final category = find.byKey(const ValueKey('discover-category-filter'));
+    await tester.ensureVisible(category);
+    await tester.tap(category);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Cairo Cafe').first);
-    await tester.tap(find.text('Cairo Cafe').first);
+    await tester.enterText(find.byType(TextField), 'مخابز');
     await tester.pumpAndSettle();
-    expect(find.text(_l10n.discoverCreateOutingHere), findsOneWidget);
+    expect(find.widgetWithText(CheckboxListTile, 'مخابز'), findsOneWidget);
+    expect(find.text('مقاهي'), findsNothing);
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'مخابز'));
+    await tester.tap(find.text(l10n.catalogApplyGeography));
+    await tester.pumpAndSettle();
+    expect(catalog.filters.categories, {'bakery'});
+    expect(tester.takeException(), isNull);
   });
 }

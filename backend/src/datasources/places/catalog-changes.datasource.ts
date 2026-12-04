@@ -1,8 +1,12 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
-import { encodeChangeCursor, type ChangeCursor } from "../../services/places/catalog-cursor.js";
+import { encodeChangeCursor, type ChangeCursor, type CompactChangeCursor } from "../../services/places/catalog-cursor.js";
 import { ratingStatistics } from "../../repositories/places/place-rating-statistics.repository.js";
 import { CatalogDatasource } from "./catalog.datasource.js";
+import {
+  compactCatalogEntries, compactCatalogSchemaVersion, projectCompactCatalog, readCatalogRatingPrior,
+  type CompactCatalogEntry,
+} from "./catalog-compact.datasource.js";
 
 type Kind = "brand" | "category" | "place" | "vibe";
 type Entry = { kind: Kind; id: string };
@@ -94,6 +98,76 @@ export async function readCatalogChanges(cursor: ChangeCursor | "legacy" | null,
     return {
       changes: await project(tx, placeIds.map(id => ({ kind: "place", id }))),
       cursor: encodeChangeCursor({ generation, revision: checkpoint }), has_more, generation, reset_required: false,
+    };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+}
+
+export async function readCompactCatalogChanges(cursor: CompactChangeCursor | "legacy" | null, limit: number) {
+  return prisma.$transaction(async tx => {
+    const state = await tx.catalog_state.findUniqueOrThrow({ where: { catalog_key: "places" } });
+    const generation = state.generation_id;
+    const head = { generation, revision: state.revision.toString() };
+    const bootstrap = { ...head, kind: "", id: "", format: "compact" } satisfies CompactChangeCursor;
+    const common = {
+      generation, schema_version: compactCatalogSchemaVersion, rating_prior: await readCatalogRatingPrior(tx, head),
+    };
+    const restart = {
+      ...common, revision: head.revision,
+      changes: [], cursor: encodeChangeCursor(bootstrap), has_more: true, reset_required: true,
+    };
+    if (cursor === "legacy" || (cursor && (cursor.generation !== generation || BigInt(cursor.revision) > state.revision))) {
+      return restart;
+    }
+    const current = cursor ?? bootstrap;
+    if ("kind" in current) {
+      const entries = await compactCatalogEntries(tx, current, limit + 1);
+      const page = entries.slice(0, limit);
+      const last = page.at(-1);
+      const next = entries.length > limit && last ? { ...current, ...last } : { generation, revision: current.revision };
+      return {
+        ...common, revision: next.revision,
+        changes: await projectCompactCatalog(tx, page, head.revision), cursor: encodeChangeCursor(next),
+        has_more: entries.length > limit || BigInt(current.revision) < state.revision,
+        reset_required: false,
+      };
+    }
+
+    const previous = BigInt(current.revision);
+    const rows = await tx.catalog_changes.findMany({
+      where: { generation_id: generation, revision: { gt: previous } },
+      select: { entity_type: true, entity_id: true, revision: true },
+      orderBy: [{ revision: "asc" }, { id: "asc" }],
+      take: limit + 1,
+    });
+    const page = rows.slice(0, limit);
+    // The generation may still match when older change rows have been pruned.
+    const end = page.at(-1)?.revision ?? previous;
+    const has_more = rows.length > limit;
+    if (end - previous !== BigInt(page.length) ||
+        page.some((row, index) => row.revision !== previous + BigInt(index + 1)) ||
+        !has_more && end !== state.revision) {
+      return restart;
+    }
+    const oldImageIds = page.filter(row => row.entity_type === "image").map(row => row.entity_id);
+    const oldImages = oldImageIds.length ? await tx.place_images.findMany({
+      where: { id: { in: oldImageIds } }, select: { id: true, place_id: true },
+    }) : [];
+    const parentIds = new Map(oldImages.map(({ id, place_id }) => [id, place_id]));
+    if (oldImageIds.some(id => !parentIds.has(id))) return restart;
+    const entries = new Map<string, CompactCatalogEntry>();
+    for (const row of page) {
+      const type = row.entity_type;
+      // Opening hours are detail-only. The cursor still advances over them.
+      if (type === "opening_hours") continue;
+      const kind = type === "rating" || type === "budget" || type === "image" ? "place" : type;
+      const id = type === "image" ? parentIds.get(row.entity_id)! : row.entity_id;
+      entries.set(`${kind}:${id}`, { kind, id });
+    }
+    const next = { generation, revision: end.toString() };
+    return {
+      ...common, revision: next.revision,
+      changes: await projectCompactCatalog(tx, [...entries.values()], head.revision),
+      cursor: encodeChangeCursor(next), has_more, reset_required: false,
     };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }

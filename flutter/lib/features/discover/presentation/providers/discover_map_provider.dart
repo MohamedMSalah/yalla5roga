@@ -1,31 +1,51 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_camera_manager.dart';
+import 'package:yalla_5roga/core/network/diagnostics/request_diagnostics.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
+import 'package:yalla_5roga/features/discover/domain/entities/discover_viewport.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
 
-/// Mounted Discover state, sharing the existing cancellable catalog/cache path.
+/// Maintains Discover state while the shell keeps the map mounted.
 class DiscoverMapProvider extends PlaceCatalogProvider {
   DiscoverMapProvider(
     super.repository, {
     required this.location,
     this.preferences,
     this.preferenceKey = 'discover.map',
-  }) : super() {
+  }) : super(
+         searchAcrossBounds: true,
+         maxPlaces: 160,
+         retainCatalogOnChange: true,
+       ) {
     filters = const PlaceFilters(compact: true);
     mapController.addListener(_mapStateChanged);
+    catalogInstallation = installationControl?.currentCatalogInstallation;
+    _installationListener = _local?.catalogInstallation.listen((progress) {
+      if (!_alive) return;
+      final phaseChanged = catalogInstallation?.phase != progress?.phase;
+      catalogInstallation = progress;
+      if (phaseChanged) notifyListeners();
+    });
   }
 
   void _mapStateChanged() {
     // A basemap failure must not prevent cached database cards from loading.
     if (!mapController.failed || hasQueried) return;
+    _seedBounds();
+  }
+
+  void _seedBounds() {
     final camera = mapController.camera.position;
     final lat =
         (camera?.target.latitude ??
@@ -46,6 +66,158 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
       ].map((coordinate) => coordinate.toStringAsFixed(4)).join(','),
       zoom: camera?.zoom,
     );
+  }
+
+  DiscoverLocalCatalog? get _local => repository is DiscoverLocalCatalog
+      ? repository as DiscoverLocalCatalog
+      : null;
+  CatalogInstallationControl? get installationControl =>
+      repository is CatalogInstallationControl
+      ? repository as CatalogInstallationControl
+      : null;
+
+  final _diagnostics = RequestDiagnostics.instance;
+  CatalogCoverage? _coverage;
+  StreamSubscription<CatalogInstallationProgress?>? _installationListener;
+  CatalogInstallationProgress? catalogInstallation;
+  Future<void>? _synchronization;
+  Timer? _scheduledQuery;
+  Completer<void>? _localCancellation;
+  int _queryEpoch = 0;
+  bool _measuringFrames = false;
+  Stopwatch? _startup;
+  DiscoverViewport? _loadedViewport;
+  DiscoverViewport? _queriedViewport;
+  int? _queriedLimit;
+  int _cardPageSize = 40;
+  int _markerLimit = 192;
+  List<SuggestedPlace>? _localPage;
+  List<SuggestedPlace> get markerPlaces => _localPage ?? places;
+  bool get catalogComplete => _coverage?.complete ?? false;
+  bool get catalogSynchronizing => _synchronization != null;
+  bool get hasLocalCatalog => _coverage?.hasCatalog ?? false;
+  double? get activeDistanceKm =>
+      filters.latitude == null ? null : filters.radiusKm;
+  List<CatalogDefinition> categoryGroups = const [], brands = const [];
+  Future<void>? _facets;
+
+  Future<void> activate() async {
+    _startup ??= Stopwatch()..start();
+    if (RequestDiagnostics.enabled && !_measuringFrames) {
+      _measuringFrames = true;
+      SchedulerBinding.instance.addTimingsCallback(_recordFrames);
+    }
+    final previous = _coverage;
+    await _readCoverage();
+    if (!_alive) return;
+    if (_local != null && installationControl == null) unawaited(_sync());
+    if (_visibleBounds == null && hasLocalCatalog) _seedBounds();
+    if ((_visibleBounds != null ||
+            filters.search.trim().isNotEmpty ||
+            filters.hasGeography) &&
+        (!hasQueried || previous?.revision != _coverage?.revision)) {
+      unawaited(load());
+    } else if (places.isNotEmpty) {
+      _recordStartup();
+    }
+    unawaited(loadDefinitions());
+  }
+
+  void deactivate() {
+    if (_measuringFrames) {
+      SchedulerBinding.instance.removeTimingsCallback(_recordFrames);
+      _measuringFrames = false;
+    }
+  }
+
+  void _recordFrames(List<FrameTiming> frames) {
+    for (final frame in frames) {
+      _diagnostics.recordDiscoverOperation(
+        DiscoverOperation.frame,
+        frame.totalSpan,
+      );
+    }
+  }
+
+  void _recordStartup() {
+    final timer = _startup;
+    if (timer == null) return;
+    _startup = null;
+    _diagnostics.recordDiscoverOperation(
+      hasLocalCatalog
+          ? DiscoverOperation.warmStartup
+          : DiscoverOperation.coldStartup,
+      timer.elapsed,
+      items: places.length,
+      usedLocalCatalog: hasLocalCatalog,
+    );
+  }
+
+  Future<void> _readCoverage() async {
+    try {
+      final coverage = await _local?.catalogCoverage();
+      if (_alive) _coverage = coverage;
+    } catch (_) {
+      // The existing bounded repository remains available if the store fails.
+    }
+  }
+
+  Future<void> _sync({bool force = false}) {
+    final running = _synchronization;
+    if (running != null) return running;
+    final pending = _synchronization = _synchronize(force);
+    if (_alive) notifyListeners();
+    return pending;
+  }
+
+  Future<void> _synchronize(bool force) async {
+    try {
+      await repository.checkCatalogVersion(force: force);
+      await _readCoverage();
+    } catch (_) {
+      // The catalog and the map can continue from the committed local data.
+    } finally {
+      _synchronization = null;
+      if (_alive) notifyListeners();
+    }
+  }
+
+  @override
+  void catalogDidChange() {
+    _loadedViewport = null;
+    unawaited(_catalogCommitted());
+  }
+
+  Future<void> _catalogCommitted() async {
+    await _readCoverage();
+    if (!_alive) return;
+    if (_visibleBounds == null && hasLocalCatalog) _seedBounds();
+    notifyListeners();
+  }
+
+  @override
+  Future<void> loadDefinitions({bool force = false}) {
+    final running = _facets;
+    if (running != null) {
+      return force
+          ? running.then((_) => loadDefinitions(force: true))
+          : running;
+    }
+    if (!_alive) return Future.value();
+    return _facets = _loadFacets(force).whenComplete(() => _facets = null);
+  }
+
+  Future<void> _loadFacets(bool force) async {
+    await super.loadDefinitions(force: force);
+    if (!_alive || _local == null || !force && !hasLocalCatalog) return;
+    final results = await Future.wait([
+      repository.getDefinitions('category_groups', forceRefresh: force),
+      repository.getDefinitions('brands', forceRefresh: force),
+    ]);
+    if (!_alive) return;
+    results[0].fold((_) {}, (values) => categoryGroups = values);
+    results[1].fold((_) {}, (values) => brands = values);
+    notifyListeners();
   }
 
   final MapLocation location;
@@ -72,12 +244,25 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         compact: true,
         categories: (data['categories'] as List).cast<String>().toSet(),
         vibes: (data['vibes'] as List).cast<String>().toSet(),
+        categoryGroups:
+            (data['categoryGroups'] as List?)?.cast<String>().toSet() ?? {},
+        budgets: (data['budgets'] as List?)?.cast<String>().toSet() ?? {},
+        brandId: data['brandId'] as String?,
+        topRated: data['topRated'] == true,
+        minRating: (data['minRating'] as num?)?.toDouble(),
+        geography: (
+          countryId: data['countryId'] as String?,
+          governorateId: data['governorateId'] as String?,
+          areaId: data['areaId'] as String?,
+        ),
         search: data['search'] as String? ?? '',
       );
+      searchController.text = filters.search;
       final bounds = data['bounds'] as String?;
       _persisted = raw;
       if (bounds != null) {
-        setBounds(bounds, zoom: zoom);
+        _visibleBounds = bounds;
+        _setZoomLimits(zoom);
       }
     } on FormatException {
       // Ignore malformed preferences from interrupted or older installations.
@@ -103,6 +288,14 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
       'bounds': _visibleBounds,
       'categories': filters.categories.toList(),
       'vibes': filters.vibes.toList(),
+      'categoryGroups': filters.categoryGroups.toList(),
+      'budgets': filters.budgets.toList(),
+      'brandId': filters.brandId,
+      'topRated': filters.topRated,
+      'minRating': filters.minRating,
+      'countryId': filters.geography.countryId,
+      'governorateId': filters.geography.governorateId,
+      'areaId': filters.geography.areaId,
       'search': filters.search,
     });
     if (raw == _persisted) return;
@@ -127,14 +320,21 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
 
   void revealBranch(SuggestedPlace place) {
     cancelPending();
+    final available = _localPage;
+    if (available != null && !available.any((item) => item.id == place.id)) {
+      _localPage = [place, ...available];
+    }
     if (!places.any((p) => p.id == place.id)) {
-      places = [...places, place];
+      places = [place, ...places];
     }
     select(place);
   }
 
   void toggleMarker(SuggestedPlace place) {
     if (selectedPlaceId != place.id) {
+      if (!places.any((item) => item.id == place.id)) {
+        places = [place, ...places];
+      }
       select(place);
       return;
     }
@@ -159,45 +359,40 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   @override
   void cameraMoving() {
     _manualMoves++;
-    super.cameraMoving();
+    if (filters.search.trim().isEmpty && !filters.hasGeography) cancelPending();
   }
 
   @override
   void setBounds(String value, {double? zoom}) {
-    final bounds = _parseBounds(value);
+    final bounds = DiscoverViewport.parse(value);
     if (bounds == null) return;
     _visibleBounds = value;
-
-    super.setBounds(value, zoom: zoom);
+    if (filters.search.trim().isNotEmpty || filters.hasGeography) return;
+    _setZoomLimits(zoom ?? 13);
+    final previous = _queriedViewport;
+    if (_loadedViewport?.contains(bounds) == true &&
+        _queriedLimit == _markerLimit &&
+        previous != null &&
+        bounds.width >= previous.width * .55 &&
+        bounds.height >= previous.height * .55) {
+      return;
+    }
+    cancelPending();
+    _scheduledQuery = Timer(const Duration(milliseconds: 120), load);
   }
 
-  List<double>? _parseBounds(String value) {
-    final coordinates = value.split(',').map(double.tryParse).toList();
-    if (coordinates.length != 4 ||
-        coordinates.any((number) => number == null || !number.isFinite)) {
-      return null;
-    }
-    final bounds = coordinates.cast<double>();
-    final [west, south, east, north] = bounds;
-    if (west.abs() > 180 ||
-        east.abs() > 180 ||
-        south < -90 ||
-        north > 90 ||
-        south >= north ||
-        west == east ||
-        (west == 180 && east == -180)) {
-      return null;
-    }
-    return bounds;
+  void _setZoomLimits(double zoom) {
+    _markerLimit = zoom < 10
+        ? 384
+        : zoom < 14
+        ? 256
+        : 128;
+    _cardPageSize = zoom < 10 ? 48 : 32;
   }
 
   void search(String value) {
     if (value == filters.search) return;
-    selectedPlaceId = null;
-    update(
-      filters.copyWith(search: value, bounds: _visibleBounds),
-      debounce: true,
-    );
+    update(filters.copyWith(search: value), debounce: true);
   }
 
   @override
@@ -205,16 +400,55 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     PlaceFilters value, {
     bool debounce = false,
     bool retainPlaces = false,
-  }) {
-    // A changed search/filter is a new result set; camera focus isn't one.
-    if (!retainPlaces) selectedPlaceId = null;
-    final result = super.update(
-      value.copyWith(compact: true),
-      debounce: debounce,
-      retainPlaces: retainPlaces,
-    );
+  }) async {
+    if (!_alive) return;
+    cancelPending();
+    filters = value.copyWith(compact: true, clearBounds: true);
+    _loadedViewport = null;
+    hasMore = false;
+    if (searchController.text != value.search) {
+      searchController.value = TextEditingValue(
+        text: value.search,
+        selection: TextSelection.collapsed(offset: value.search.length),
+      );
+    }
     _savePreferences();
-    return result;
+    if (debounce) {
+      loading = true;
+      notifyListeners();
+      _scheduledQuery = Timer(const Duration(milliseconds: 220), load);
+    } else {
+      await load();
+    }
+  }
+
+  @override
+  void cancelPending() {
+    super.cancelPending();
+    _queryEpoch++;
+    _scheduledQuery?.cancel();
+    final cancelled = _localCancellation;
+    if (cancelled != null && !cancelled.isCompleted) cancelled.complete();
+    _localCancellation = null;
+  }
+
+  Future<void> setDistance(double? radius) async {
+    if (radius == null) {
+      await update(filters.copyWith(clearLocation: true));
+      return;
+    }
+    if (userLocation == null || locationApproximate) {
+      await locate(recenter: false);
+    }
+    final point = userLocation;
+    if (!_alive || point == null || locationApproximate) return;
+    await update(
+      filters.copyWith(
+        latitude: point.latitude,
+        longitude: point.longitude,
+        radiusKm: radius,
+      ),
+    );
   }
 
   double? distanceKm(SuggestedPlace place) {
@@ -234,25 +468,179 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
 
   @override
   Future<void> load({bool more = false, bool force = false}) async {
-    if (filters.bounds == null) return;
+    if (!_alive) return;
+    final available = _localPage;
+    if (more && available != null) {
+      if (!hasMore || loading) return;
+      _publishPage(available, count: places.length + _cardPageSize);
+      notifyListeners();
+      return;
+    }
+    final currentFilters = filters;
+    final searching = currentFilters.search.trim().isNotEmpty;
+    final catalogWide = searching || currentFilters.hasGeography;
+    final visible = DiscoverViewport.parse(_visibleBounds ?? '');
+    if (visible == null && !catalogWide) return;
+    if (more) {
+      await super.load(more: true, force: force);
+      return;
+    }
+    cancelPending();
+    final epoch = _queryEpoch;
+    final cancelled = _localCancellation = Completer<void>();
+    bool current() => _alive && epoch == _queryEpoch;
+    final timer = Stopwatch()..start();
+    final wasLocal = hasLocalCatalog;
+    final buffered = catalogWide ? null : visible?.buffered(.28);
+    final local = _local;
+    final selected = userLocation;
+    final anchor = selected != null && !locationApproximate ? selected : null;
+    final query = currentFilters.copyWith(
+      bounds: buffered?.key,
+      clearBounds: catalogWide,
+      pageSize: _cardPageSize,
+      rankingLatitude: searching
+          ? anchor?.latitude ?? visible?.centerLatitude
+          : visible?.centerLatitude,
+      rankingLongitude: searching
+          ? anchor?.longitude ?? visible?.centerLongitude
+          : visible?.centerLongitude,
+    );
     hasQueried = true;
-    await super.load(more: more, force: force);
+    loading = true;
+    error = null;
+    if (force && local != null && installationControl == null) {
+      unawaited(_sync(force: true));
+    }
+    notifyListeners();
+    try {
+      final source = repository;
+      if (privateOnly) {
+        final hasPublicCriteria =
+            currentFilters.hasRatingCriteria ||
+            currentFilters.budgets.isNotEmpty ||
+            currentFilters.categoryGroups.isNotEmpty;
+        final rows = !hasPublicCriteria && source is ViewportCatalog
+            ? await (source as ViewportCatalog)
+                  .viewport(
+                    query.copyWith(bounds: buffered?.key ?? '-180,-85,180,85'),
+                    owner: privateOwner,
+                    privateOnly: true,
+                    cancelled: cancelled.future,
+                  )
+                  .first
+            : const <SuggestedPlace>[];
+        if (!current()) return;
+        ratingRankingAvailable = null;
+        _loadedViewport = buffered;
+        _queriedViewport = visible;
+        _queriedLimit = _markerLimit;
+        _publishPage(rows, count: _cardPageSize);
+        return;
+      }
+      if (local != null) {
+        await _readCoverage();
+        if (!current()) return;
+        final page = await local.localPlaces(
+          query,
+          owner: privateOwner,
+          limit: catalogWide ? 384 : _markerLimit,
+          cancelled: cancelled.future,
+        );
+        if (!current()) return;
+        final items = page.places;
+        if (catalogComplete || items.isNotEmpty) {
+          ratingRankingAvailable = page.rankingAvailable;
+          _loadedViewport = buffered;
+          _queriedViewport = visible;
+          _queriedLimit = _markerLimit;
+          _publishPage(items, count: _cardPageSize);
+          _diagnostics.recordDiscoverOperation(
+            searching
+                ? DiscoverOperation.search
+                : _hasFilters
+                ? DiscoverOperation.filter
+                : DiscoverOperation.viewport,
+            timer.elapsed,
+            items: items.length,
+            usedLocalCatalog: true,
+          );
+          return;
+        }
+      }
+      // These criteria require fields and combinations unavailable on the
+      // legacy viewport endpoint. The panel can explain incomplete coverage.
+      if (currentFilters.budgets.isNotEmpty ||
+          currentFilters.categoryGroups.isNotEmpty ||
+          currentFilters.brandId != null && currentFilters.latitude != null) {
+        ratingRankingAvailable = null;
+        _publishPage(const [], count: 0);
+        return;
+      }
+      _localPage = null;
+      filters = query;
+      // Incomplete coverage keeps the existing, cancellable API fallback.
+      await super.load(force: force);
+      if (_alive && filters == query) {
+        _loadedViewport = buffered;
+        _queriedViewport = visible;
+        _queriedLimit = _markerLimit;
+        _recordStartup();
+      }
+    } catch (_) {
+      if (current()) error = 'catalog_load_failed';
+    } finally {
+      if (current()) {
+        _localCancellation = null;
+        if (!cancelled.isCompleted) cancelled.complete();
+        loading = false;
+        if (!wasLocal && _startup != null) {
+          _diagnostics.recordDiscoverOperation(
+            DiscoverOperation.coldStartup,
+            _startup!.elapsed,
+            items: places.length,
+            usedLocalCatalog: hasLocalCatalog,
+          );
+          _startup = null;
+        } else {
+          _recordStartup();
+        }
+        notifyListeners();
+      }
+    }
+  }
+
+  bool get _hasFilters =>
+      filters.categories.isNotEmpty ||
+      filters.categoryGroups.isNotEmpty ||
+      filters.vibes.isNotEmpty ||
+      filters.budgets.isNotEmpty ||
+      filters.hasRatingCriteria ||
+      filters.hasGeography ||
+      filters.brandId != null ||
+      activeDistanceKm != null;
+
+  void _publishPage(List<SuggestedPlace> items, {required int count}) {
+    if (selectedPlaceId != null &&
+        !items.any((place) => place.id == selectedPlaceId)) {
+      selectedPlaceId = null;
+    }
+    if (!listEquals(_localPage, items)) _localPage = items;
+    final visible = items.take(count.clamp(0, 160)).toList(growable: false);
+    final selected = items
+        .where((place) => place.id == selectedPlaceId)
+        .firstOrNull;
+    final cards = selected != null && !visible.contains(selected)
+        ? [selected, ...visible.take(159)]
+        : visible;
+    if (!listEquals(places, cards)) places = cards;
+    hasMore = places.length < items.length && places.length < 160;
   }
 
   @override
   List<SuggestedPlace> orderResults(List<SuggestedPlace> results) {
     if (!results.any((place) => place.id == selectedPlaceId)) {
       selectedPlaceId = null;
-    }
-    if (userLocation != null && !filters.topRated) {
-      final distances = {
-        for (final place in results)
-          place.id: distanceKm(place) ?? double.infinity,
-      };
-      results.sort((a, b) {
-        final order = distances[a.id]!.compareTo(distances[b.id]!);
-        return order == 0 ? a.id.compareTo(b.id) : order;
-      });
     }
     return results;
   }
@@ -345,7 +733,6 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
       }
       // Native idle supplies the new bounds. Distance is computed from the
       // actual user, so exploring elsewhere never remains radius-restricted.
-      if (places.isNotEmpty) places = orderResults(List.of(places));
     } else if (userLocation != null) {
       locationApproximate = true;
     }
@@ -355,6 +742,8 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   @override
   void dispose() {
     _alive = false;
+    unawaited(_installationListener?.cancel());
+    deactivate();
     _locationExpiry?.cancel();
     mapController.removeListener(_mapStateChanged);
     super.dispose();

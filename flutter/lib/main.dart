@@ -24,15 +24,8 @@ Future<void> main() async {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
-
-      // Crashlytics stays on the pre-frame path so startup crashes are reported.
-      try {
-        await CrashlyticsService.instance.initialize().timeout(
-          const Duration(seconds: 3),
-        );
-      } catch (_) {
-        if (kDebugMode) debugPrint('[Startup] Crashlytics unavailable');
-      }
+      StartupTrace.mark('firebase_ready');
+      final crashReporting = _startCrashReporting();
 
       FlutterError.onError = (details) {
         FlutterError.presentError(details);
@@ -55,7 +48,17 @@ Future<void> main() async {
 
       final deps = await AppDependencies.create();
       final userId = deps.auth.user?.id;
-      unawaited(CrashlyticsService.instance.setUserId(userId));
+      unawaited(
+        crashReporting.then((_) async {
+          try {
+            await CrashlyticsService.instance.setUserId(userId);
+          } catch (_) {
+            if (kDebugMode) {
+              debugPrint('[Startup] Crashlytics user unavailable');
+            }
+          }
+        }),
+      );
 
       // Analytics and Performance are not needed to choose splash vs home.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -78,6 +81,14 @@ Future<void> main() async {
       );
     },
   );
+}
+
+Future<void> _startCrashReporting() async {
+  try {
+    await CrashlyticsService.instance.initialize();
+  } catch (_) {
+    if (kDebugMode) debugPrint('[Startup] Crashlytics unavailable');
+  }
 }
 
 Future<void> _startMonitoring(String? userId) async {

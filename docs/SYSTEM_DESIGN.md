@@ -578,9 +578,13 @@ Pin or card focus updates presentation selection and camera only. Create Outing'
 The My Locations overlay reads the owner list and effective default independently of the viewport. A marker tap opens location details, whose writes use the existing owner CRUD and bookmark operations. Successful writes update provider state and the personal GeoJSON source. A style reload recreates the graphics from current provider state. An account change drops the old native surface and invalidates pending owner reads.
 
 
-## Discover viewport/search/selection refinement — 2026-11-14
+## Discover local search and selection
 
-DiscoverMapProvider extends the shared catalog provider without a second API/cache path. Global database search drops bbox/location restrictions while retaining taxonomy; current bounds are recorded without querying during search or selection-camera focus. Clearing search restores those current bounds. Panning resumes viewport queries; panning does not cancel global search. Debounced updates expose subtle loading, cancel superseded requests and retain matching cached records. Loaded viewport places sort by current-user distance; new pages append through existing raw offsets and deduplication. Selection survives paging by ID, while changed search/filters clear it. Programmatic carousel scrolling suppresses intermediate callbacks; a centered-card swipe updates selection/camera once and retains native snapping. Create Outing receives the existing SuggestedPlace and performs no immediate mutation. No voting, invitation, attendance or lifecycle rule changed.
+DiscoverMapProvider uses the existing repository and SQLite database. Buffered, debounced viewport reads produce bounded cluster members and bottom cards. Global search retains explicitly selected geography and distance filters. Clearing search restores map browsing with the other filters. Late results from superseded queries cannot replace current content. Card selection focuses the physical place by its stable ID. The bottom panel shows the results and catalog status. [Discover design and verification](development/DISCOVER_LOCAL_CATALOG.md)
+
+Application startup begins public catalog recovery alongside authentication. The repository makes the committed SQLite revision available, checks the published head and serializes full and incremental installation. First-install status reaches Discover and native notifications through one progress stream. MapLibre opens independently and caches eligible resources requested by visible map screens. [Catalog lifecycle and failure recovery](development/DISCOVER_LOCAL_CATALOG.md#synchronization-and-storage)
+
+The version endpoint provides the compact revision and CDN manifest URL. The client verifies and applies available contiguous deltas, uses the full archive for recovery, and uses the API feed to catch up beyond the CDN revision. Ordinary use of installed coverage does not fetch Places data. Basemap tiles and images have independent caches and network behavior.
 
 
 ## Startup permissions and sole-owner leave — 2026-11-14

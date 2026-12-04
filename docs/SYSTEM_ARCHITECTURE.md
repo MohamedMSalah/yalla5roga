@@ -31,7 +31,7 @@ flowchart TB
     Dio[ApiClient / Dio]
     FA[Firebase Auth SDK]
     FM[FCM SDK]
-    Map["MapLibre and offline map packs"]
+    Map["MapLibre and native resource cache"]
   end
 
   subgraph Backend
@@ -286,32 +286,38 @@ flowchart LR
   Signal --> APIs[Direct LISTEN in each API instance]
   APIs --> Socket[Existing Socket.IO connection]
   Socket --> Providers[Shared Flutter catalog providers]
-  Providers --> REST[Existing Dio and offline snapshots]
+  Providers --> REST[Catalog version and compact changes]
   REST --> Neon
 ```
 
 NOTIFY is a public catalog invalidation signal, not a second domain datastore/replay system; clients repair gaps with persisted catalog revision reads. Other existing process-local Socket.IO replay limitations remain. [Operating guide](audit/PLACES_MANAGEMENT.md).
 
 
-## Vector map rendering — 2026-11-14
+## Discover catalog and vector map rendering
 
-MapLibre is the free/open-source Flutter map engine. Free OpenFreeMap OpenMapTiles vector tiles/glyphs are the default basemap; production may supply self-hosted TileJSON/glyph/style/attribution URLs. This external geographic rendering service has no application-place authority. Real active places still flow Neon → existing Express/Prisma places API → Dio datasource → DiscoverRepository → PlaceCatalogProvider → shared YallaMapView. The API exposes a transaction-safe change cursor. Flutter currently uses version and socket invalidation to refetch coverage. It stores the public catalog in SQLite and reads it before fetching missing data. Bounded offline packs use the native map database and pin referenced public photos through the existing image-cache path.
+MapLibre renders vector tiles and glyphs from the configured basemap and retains eligible requested resources in its native store. Neon remains the authority for eligible physical places. App startup launches public catalog reconciliation in parallel with session restore. The API exposes the committed revision and bounded changes. The CDN supplies immutable snapshots and contiguous deltas for resumable transfers. Discover reads SQLite for cards and clustered markers even when the area has no cached basemap.
 
 ```mermaid
 flowchart LR
   Tiles[Free or self-hosted vector tiles and glyphs] --> Map[YallaMapView / MapLibre]
-  Neon[(Neon places)] --> API[Existing Express / Prisma API]
-  API --> Data[Dio datasource / repository]
-  Data --> Catalog[(Local SQLite catalog)]
-  Catalog --> State[Place providers]
+  Neon[(Neon and PostGIS)] --> Export[Read-only catalog export]
+  Export --> CDN[Public R2 CDN snapshot, deltas and manifest]
+  Neon --> API[Places version and compact changes]
+  Startup[App startup] --> Data[Shared catalog job]
+  CDN --> Transfer[Persistent transfer and verification]
+  Transfer --> Data
+  API --> Data
+  Data --> Progress[Discover status and system notification]
+  Data --> Catalog[(Origin-scoped SQLite public catalog)]
+  Catalog --> State[Discover viewport, search and filters]
   State --> Map
   Map --> Discover[Discover cards and focus]
   Map --> Picker[Outing picker explicit confirmation]
-  Map --> Offline[Bounded native offline region]
+  Map <--> Offline[Bounded native runtime cache]
 ```
 
 
-Discover map-first refinement (2026-11-14) adds a route-scoped DiscoverMapProvider extending PlaceCatalogProvider, retaining Provider → repository → datasource → Dio → existing catalog API → Neon. One mounted map/controller and one selectedPlaceId drive native pins and the horizontal carousel. The shared camera supports top/bottom floating chrome; native utility controls accept bottom positioning. No new service, socket, polling, backend endpoint or database schema was introduced. Existing architecture diagrams remain valid.
+Discover retains its map/controller and selected place ID as the user switches tabs. The local query path is independent of Smart Meetup, whose isochrones and matrix-based recommendations run through the backend's PostGIS and Valhalla services. [Implementation and acceptance](development/DISCOVER_LOCAL_CATALOG.md)
 
 ## On-demand realtime ownership — 2026-11-15
 
@@ -399,7 +405,7 @@ The app's reusable starting-location editor reads and writes private, versioned 
 
 PostgreSQL keeps branch reviews and running aggregates in sync using triggers. The ratings API, catalog reads and outing voting reads share the aggregate source. The app displays server-provided values and applies committed mutation responses to its mounted cards. Catalog invalidation uses the existing PostgreSQL notification and Socket.IO recovery channel.
 
-The Places API computes Top Rated pages from the current catalog-wide prior and branch aggregates in PostgreSQL. Discover sends its criteria and renders the server's ordered page with actual rating statistics.
+The Places API computes Top Rated pages from the catalog-wide prior and branch aggregates in PostgreSQL. Installed Discover clients receive the same prior and branch aggregates through the compact catalog. The bounded legacy fallback uses the server's ranked pages.
 
 
 ## Personal route preview
