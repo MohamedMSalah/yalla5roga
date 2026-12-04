@@ -64,6 +64,7 @@ const requiredV2Migrations = [
   "20261202013000_invitation_decision_timestamp",
   "20261202014000_voting_eligibility_at_close",
   "20261202015000_manual_catalog_source",
+  "20261204000000_compact_catalog_change_dependencies",
 ];
 
 export async function assertDatabaseV2(): Promise<void> {

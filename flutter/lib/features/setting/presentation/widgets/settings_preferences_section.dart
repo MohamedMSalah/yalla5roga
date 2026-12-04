@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/localization/locale_provider.dart';
 import 'package:yalla_5roga/features/location_privacy/presentation/pages/location_privacy_page.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/pages/my_locations_page.dart';
-import 'package:yalla_5roga/features/setting/presentation/pages/offline_maps_page.dart';
 import 'package:yalla_5roga/core/theme/theme_provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
@@ -95,13 +94,6 @@ class _SettingsPreferencesSectionState
       icon: Icons.settings_outlined,
       title: l10n.preferences,
       children: [
-        SettingsTile(
-          icon: Icons.download_for_offline_outlined,
-          title: l10n.offlineMaps,
-          subtitle: l10n.offlineMapsHint,
-          trailing: const SettingsChevron(),
-          onTap: () => Get.to(() => const OfflineMapsPage()),
-        ),
         SettingsTile(
           icon: Icons.bookmark_outline,
           title: l10n.mySaved,

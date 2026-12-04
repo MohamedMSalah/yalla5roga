@@ -146,4 +146,36 @@ END $$;
 ROLLBACK;
 \echo 'V2 rollback integrity scenarios passed.'
 
+-- The caller can supply a separate login provisioned by v2-runtime-grants.sql.
+\if :{?runtime_role}
+BEGIN;
+INSERT INTO countries(iso2,iso3,name_en,name_ar,calling_code,default_currency,default_language,supported_languages,default_timezone,supported_timezones,center_latitude,center_longitude,default_zoom,is_active)
+VALUES ('EG','EGY','Fixture','Fixture','+20','EGP','ar',ARRAY['ar'],'Africa/Cairo',ARRAY['Africa/Cairo'],30,31,6,true)
+ON CONFLICT (iso2) DO NOTHING;
+
+SET LOCAL ROLE :"runtime_role";
+SET LOCAL plpgsql.check_asserts=on;
+DO $$
+DECLARE
+ brand uuid;
+ market_country uuid;
+ previous_revision bigint;
+BEGIN
+ ASSERT NOT has_function_privilege(current_user,'v2_log_catalog_batch(catalog_changes_entity_type,text[])','EXECUTE');
+ ASSERT NOT has_function_privilege(current_user,'v2_catalog_public_dependencies()','EXECUTE');
+ INSERT INTO brands(name,normalized_name,identity_key,verification_status)
+ VALUES('Restricted runtime fixture','restricted runtime fixture','v2-restricted-runtime-fixture','verified') RETURNING id INTO brand;
+ SELECT id INTO STRICT market_country FROM countries WHERE iso2='EG';
+ INSERT INTO brand_markets(brand_id,country_id) VALUES(brand,market_country);
+
+ SELECT revision INTO STRICT previous_revision FROM catalog_state WHERE catalog_key='places';
+ UPDATE brands SET name='Renamed restricted runtime fixture' WHERE id=brand;
+ ASSERT (SELECT revision = previous_revision + 1 FROM catalog_state WHERE catalog_key='places');
+ ASSERT EXISTS (SELECT FROM catalog_changes ch JOIN catalog_state st ON st.generation_id=ch.generation_id
+   WHERE st.catalog_key='places' AND ch.revision=st.revision AND ch.entity_type='brand' AND ch.entity_id=brand::text);
+END $$;
+ROLLBACK;
+\echo 'V2 restricted runtime catalog rollback scenario passed.'
+\endif
+
 

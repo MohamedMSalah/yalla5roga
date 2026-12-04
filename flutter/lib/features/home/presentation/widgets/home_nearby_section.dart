@@ -39,6 +39,7 @@ class _HomeNearbySectionState extends State<HomeNearbySection>
   LatLng? _location;
   String? _error;
   Timer? _refresh;
+  StreamSubscription<void>? _catalogChanges;
   Future<void>? _request;
   Future<void>? _locationRequest;
   Future<void>? _nearbyRequest;
@@ -48,6 +49,9 @@ class _HomeNearbySectionState extends State<HomeNearbySection>
     super.initState();
     _repository = context.read<DiscoverProvider>().repository;
     _places = _repository.cachedRecommendations();
+    _catalogChanges = _repository.catalogChanges.listen((_) {
+      unawaited(_refreshCatalog());
+    });
     AppPermissions.locationChanges.addListener(_locationChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -61,6 +65,15 @@ class _HomeNearbySectionState extends State<HomeNearbySection>
       if (_nearby.isEmpty) unawaited(_load());
       if (_location case final location?) unawaited(_loadNearby(location));
     });
+  }
+
+  Future<void> _refreshCatalog() async {
+    await _request;
+    await _nearbyRequest;
+    if (!mounted) return;
+    unawaited(_load(force: true));
+    unawaited(_loadCategories());
+    if (_location case final location?) unawaited(_loadNearby(location));
   }
 
   Future<void> _loadCategories() async {
@@ -150,6 +163,7 @@ class _HomeNearbySectionState extends State<HomeNearbySection>
   @override
   void dispose() {
     AppPermissions.locationChanges.removeListener(_locationChanged);
+    unawaited(_catalogChanges?.cancel());
     _refresh?.cancel();
     super.dispose();
   }

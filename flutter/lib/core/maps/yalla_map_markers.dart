@@ -293,7 +293,7 @@ class YallaMapMarkers {
     );
   }
 
-  Future<void> update(
+  Future<bool> update(
     ml.MapLibreMapController map, {
     required String dataKey,
     required String privateKey,
@@ -302,6 +302,10 @@ class YallaMapMarkers {
     required Map<String, dynamic> custom,
     required String customKey,
   }) async {
+    final changed =
+        _lastData != dataKey ||
+        _lastPrivate != privateKey ||
+        _lastCustom != customKey;
     if (_lastData != dataKey) {
       await map.setGeoJsonSource(YallaMapClusters.source, data);
       _lastData = dataKey;
@@ -314,6 +318,7 @@ class YallaMapMarkers {
       await map.setGeoJsonSource(customSource, custom);
       _lastCustom = customKey;
     }
+    return changed;
   }
 
   Future<bool> updateSelection(

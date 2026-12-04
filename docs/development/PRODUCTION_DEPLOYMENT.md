@@ -27,12 +27,20 @@ Pin the same Node major and compatible Linux ABI for build and runtime. Install 
 ## Database migration and application cutover
 
 1. Review the isolated V2 backend and Flutter evidence, then complete the remaining device, signing and hosted gates against the release candidate. [Cutover report](../database-v2/application-impact-report.md) · [Flutter verification](../audit/FLUTTER_DATABASE_V2_VERIFICATION.md)
-2. Verify the Neon project, branch, database `yalla5roga_database_v2`, schema, database role and direct TLS connection. Rehearse any new migration and recovery using the exact SQL. Keep PostgreSQL-only objects in reviewed migrations.
+2. Verify the Neon project, branch, database `yalla5roga_database_v2`, schema, database role and direct TLS connection. Take a pre-deployment Neon snapshot and confirm it can be restored on an isolated branch. Rehearse the exact SQL on disposable PostgreSQL/PostGIS and keep PostgreSQL-only objects in reviewed migrations.
 3. Inspect Prisma migration status and checksums. Apply approved pending migrations with Prisma `migrate deploy` using the verified direct connection and `backend/prisma/schema.prisma`. The initial V2 migration is already applied. Check status, drift and relevant DB invariants after deployment, following the [verification report](../database-v2/verification-report.md). Use the baseline-specific V2 helper for verifying that release. Future migration chains need a runner that supports their actual history.
 4. Use a separate login for the application. Rehearse the [runtime grants](../../database/v2-runtime-grants.sql) against the approved target with `psql` variables `expected_database` and `runtime_role`. Run the script as the migration owner. The API checks the required migration history at startup.
 5. Update the compatible release configuration as part of cutover and use distinct development and production targets. Start the compatible backend as one long-lived process after the schema and staging gates pass. Check `/health/ready`, ingress and Socket.IO. Enable notification and routing jobs after checking their V2 authorization, consent and lease behavior. Verify Android and other supported clients before reopening access.
 
 Use a service manager that allows at least 25 seconds after SIGTERM. Keep protected metrics and dependency reports behind ingress authentication. Run Swagger acceptance tests on isolated staging.
+
+### Discover catalog migration recovery
+
+The compact catalog dependency migration is transactional and changes catalog feed functions and triggers. The exact SQL replayed on a restored Neon snapshot and through Prisma on loopback PostgreSQL/PostGIS. The restricted writer could append revisions through installed triggers while direct access to the private revision writer remained denied. Production verification matched counts and row fingerprints for every application table. [Database deployment receipt](../audit/DISCOVER_LOCAL_CATALOG_DATABASE_DEPLOYMENT.json)
+
+1. If deployment fails, inspect Prisma history and compare PostgreSQL function and trigger definitions with the pre-deployment receipt before retrying. Verify that the failed transaction rolled back and resolve the failed migration record through the migration recovery procedure.
+2. If behavior regresses after a successful deployment, keep the applied migration immutable. Rehearse a forward corrective migration to restore the affected trigger behavior. Preserve the catalog generation, committed revisions, and application rows.
+3. If data recovery is necessary, restore the saved snapshot into a separate branch. Verify its lineage and reconcile any writes committed after the snapshot before restoring selected data. Keep the live branch in place and leave snapshot finalization disabled.
 
 ## Staging verification and Android release
 

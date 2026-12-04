@@ -18,15 +18,16 @@ export function extendPlacesOpenApi(spec: any) {
   spec.paths["/api/places/changes"] = { get: {
     tags: ["Places"], operationId: "listPlaceCatalogChanges", security: [],
     summary: "Read a page of public place catalog changes",
-    description: "Omit cursor to bootstrap. Commit each page and cursor atomically. Records are current public values; null records are tombstones. When reset_required is true, discard server-derived catalog records before advancing with the returned bootstrap cursor. A cursor with has_more=false is a checkpoint to resume on the next sync.",
+    description: "Omit cursor to bootstrap. Commit each page and cursor atomically. Records are current public values and null records are tombstones. The default response keeps the original place, brand, category and vibe schema. Opt in to compact for the lightweight place projection and additional taxonomy and geography kinds. On reset_required, compact consumers can keep serving the current catalog until a replacement snapshot or staged replay is ready. A cursor with has_more=false is a checkpoint to resume on the next sync.",
     parameters: [
       { in: "query", name: "cursor", schema: { type: "string", maxLength: 256 } },
       { in: "query", name: "limit", schema: { type: "integer", minimum: 1, maximum: 500, default: 250 } },
+      { in: "query", name: "format", schema: { type: "string", enum: ["compact"] }, description: "Opt in to compact catalog schema v1." },
     ],
     responses: {
       200: response({ type: "object", required: ["changes", "cursor", "has_more", "generation", "reset_required"], properties: {
         changes: { type: "array", items: { type: "object", required: ["kind", "id", "record"], properties: {
-          kind: { type: "string", enum: ["place", "brand", "category", "vibe"] },
+          kind: { type: "string", enum: ["place", "brand", "category", "vibe", "category_group", "country", "governorate", "area"] },
           id: { type: "string" },
           record: { type: "object", nullable: true, additionalProperties: true },
         } } },
@@ -34,6 +35,13 @@ export function extendPlacesOpenApi(spec: any) {
         has_more: { type: "boolean" },
         generation: { type: "string", format: "uuid" },
         reset_required: { type: "boolean" },
+        revision: { type: "string", pattern: "^[0-9]+$", description: "Compact page checkpoint revision." },
+        schema_version: { type: "integer", enum: [1] },
+        rating_prior: { type: "object", required: ["weight", "sum", "count"], properties: {
+          weight: { type: "integer", minimum: 1 },
+          sum: { type: "integer", minimum: 0 },
+          count: { type: "integer", minimum: 0 },
+        } },
       } }),
       400: { description: "Invalid cursor or page size" },
       429: { description: "Rate limit exceeded" },
@@ -342,9 +350,13 @@ export function extendPlacesOpenApi(spec: any) {
         generation: { type: "string", format: "uuid" },
         revision: { type: "string", pattern: "^[0-9]+$", description: "Committed V2 revision as a decimal string." },
         cursor: { type: "string", description: "Opaque checkpoint for clients that cache only a subset of the catalog. Submit it to the changes endpoint to read later revisions." },
+        compact_schema_version: { type: "integer", enum: [1] },
+        rating_prior_weight: { type: "integer", minimum: 1 },
+        manifest_url: { type: "string", format: "uri", nullable: true, description: "Configured public CDN manifest for the current generation." },
       } },
     ),
   };
+  spec.paths["/api/places/version"].get.responses[304] = { description: "Catalog version and manifest URL match the request ETag." };
   spec.paths["/api/places/sync/status"] = {
     get: op(
       "getPlacesSyncStatus",

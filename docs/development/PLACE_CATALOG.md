@@ -16,9 +16,48 @@ Database V2 stores each physical venue in `places`. The canonical hierarchy is C
 
 - Public list, detail, nearby, GeoJSON and recommendation reads start from `discoverable_places`, which applies publication, eligibility, verified geography, active taxonomy and suppression rules. List queries default to active venues. Nearby queries narrow candidates by bounds, then calculate Haversine distance.
 - Public search supports multilingual venue and administrative names, address, brand and brand aliases. The public list and branch collection accept a viewport, radius and catalog filters. Public place records expose country, governorate and area IDs. Smart Meetup separately accepts administrative ID filters and uses its calculated shared reachable region to query PostGIS. See the [API reference](../API_CONTRACTS.md) and [Smart Meetup search](SMART_MEETUP_SEARCH.md).
-- Catalog updates use a server-side generation and revision cursor. Flutter starts from the opaque head cursor in `GET /api/places/version` and uses `GET /api/places/changes` to reconcile affected cached rows. On a feed or generation reset it drops server-derived coverage and retains device-only pins and map packs. `GET /api/places/geography` supplies the verified hierarchy for catalog and GeoJSON filters.
+- Catalog updates use a server-side generation and revision cursor. Compact clients start at the snapshot cursor or bootstrap the compact feed and use `GET /api/places/changes?format=compact` to reconcile affected rows. `GET /api/places/geography` continues to supply the legacy hierarchy for catalog and GeoJSON filters.
 - Curator-only operations use Firebase-backed authentication and the `PLACES_CURATOR_UIDS` allowlist. The media import command in [import-catalog-image.ts](../../backend/scripts/import-catalog-image.ts) requires R2 and an authorized HTTPS source host in `PLACE_IMAGE_SOURCE_HOSTS`. Publishing a place image requires a separate attachment with source, rights and attribution evidence.
 - Preserve OpenStreetMap ODbL and Overture upstream attribution. See `GET /api/places/licenses` and the [license notices](../../backend/licenses/). Unknown hours, prices and images should stay unknown until evidence is available.
+
+## Distributed offline catalogue
+
+Run the publisher from `backend/`. Export reads the verified Database V2 target and writes a full gzip NDJSON file and one pack per verified governorate. The geographic registry comes from the database and includes verified governorates with zero venues. The command obtains the catalog generation, revision, public projection and first-party rating prior in one read-only repeatable-read transaction. It verifies the gzip stream, counts, coverage and digest before publishing and allows only the documented public fields. Review and account records, private locations, descriptions, complete hours, menus and import payloads stay out of the archives.
+
+```sh
+pnpm places:snapshot --output=.places-data/snapshots
+```
+
+The local manifest lists compact schema version, generation, revision, cursor, full file, and governorate packs. Each file lists `url`, `record_count`, `place_count`, `byte_count`, `compression: "gzip"`, SHA-256 of the compressed bytes, and `governorate_ids`. The first NDJSON line contains `schema_version`, `generation`, `revision`, `cursor` and `rating_prior`. Remaining lines are the same `{kind, id, record}` records as compact changes without tombstones. `record_count` excludes the header. Country and governorate definitions and narrower area records identify the scope of each regional pack. Definitions precede place records.
+
+When a previous compatible publication exists, the publisher compares the two verified full snapshots. An optional `deltas` array lists up to five contiguous, increasing revision ranges within the same generation. A delta lists `from_revision`, `to_revision` and the same descriptor fields as a full pack. Its NDJSON header adds `from_revision` and its payload carries changed public records and `null` tombstones. Each range carries at most 10,000 changes. The publisher starts a new chain when a delta exceeds that limit or the gzip is at least as large as the full snapshot. For local export comparisons, pass `--previous=DIR` with a preceding verified snapshot directory. Hosted exports use the previous R2 manifest.
+
+### Stage and publish
+
+The command checks the same `PLACES_EXPECTED_TARGET` as the ingestion CLI. A disposable loopback `YALLA_TEST_DATABASE_URL` supports export tests. For an approved hosted release, apply and verify the compact catalogue change-tracking migration with the V2 deployment process. Use `PLACES_ENVIRONMENT=production` with existing R2 credentials, `R2_PUBLIC_BUCKET_NAME`, `EXPECTED_R2_ACCOUNT_ID`, `EXPECTED_R2_PRIVATE_BUCKET`, `EXPECTED_R2_PUBLIC_BUCKET` and the public bucket's `R2_PUBLIC_BASE_URL`. Keep the private media bucket separate, and attach a Cloudflare custom domain to the public bucket. Release the source and attribution notices alongside the catalogue per the share-alike distribution procedure.
+
+```sh
+pnpm places:snapshot --stage
+pnpm places:snapshot --publish --expect-artifact=<staged-manifest-sha256>
+```
+
+Staging writes the immutable archives under `catalog/places/v1/<generation>/<revision>/` and records an immutable `manifest-<sha256>.json` in the same revision directory. It verifies each exact compressed object in R2 and over the anonymous CDN origin, then checks a repeated full download reports a cache hit and supports a byte range. It reports response-header timing, download duration and cache status from the publishing host. Publishing re-exports current data and matches the staged manifest digest when supplied. It updates the generation's `manifest.json` with a single conditional PUT and reads the resulting pointer back through the public CDN. Interrupted and concurrent publishers can reuse staged immutable objects. An older publisher cannot replace a greater revision in the same generation.
+
+Serve `.ndjson.gz` as `application/gzip` and preserve the compressed bytes without a content encoding transformation. Honor the immutable object cache header. Revalidate or bypass the edge cache for the mutable `manifest.json` pointer and avoid caching a missing pointer or missing staging object. A generation-specific pointer isolates a database generation change from older releases. [R2 conditional writes](https://developers.cloudflare.com/r2/api/s3/conditional-operations/) · [Cloudflare R2 custom-domain caching](https://developers.cloudflare.com/cache/interaction-cloudflare-products/r2/)
+
+The mobile recovery path uses a strong `ETag` with `If-Range` and validates a `206 Partial Content` response before appending saved bytes. Check production CDN responses against an immutable full snapshot and one delta. Preserve `Content-Range`, `ETag` and the exact stored gzip bytes on ranged responses. [Client recovery and verification](DISCOVER_LOCAL_CATALOG.md#synchronization-and-storage)
+
+Set `PLACES_CATALOG_SNAPSHOTS_ENABLED=true` on the API after publishing the first manifest for the configured origin. This advertises the current-generation URL in `GET /api/places/version`. Schedule reviewed releases through the existing deployment environment when appropriate. The application server does not generate files on demand. Verify the deployed public manifest and the corresponding immutable objects over the CDN, then confirm compact deltas from the published cursor. Run those same checks after a generation replacement.
+
+### Catalog rollback
+
+Use the archived manifest digest from the last reviewed publication within the current generation and the digest of the currently served manifest. Confirm the archived catalog still meets current publication and revocation requirements. The rollback checks both digests and the availability and checksums of the referenced packs before replacing the pointer conditionally.
+
+```sh
+pnpm places:snapshot --rollback=<revision>:<good-manifest-sha256> --expect-head=<current-manifest-sha256>
+```
+
+Verify the public manifest digest and archive downloads again after rollback. If a Cloudflare Cache Rule serves a stale pointer, correct the rule and purge that pointer URL. Installed SQLite catalogs retain their last committed revision. Clients at a later revision resume forward reconciliation when Database V2 and a verified publication are available.
 
 ## Nationwide synchronization
 

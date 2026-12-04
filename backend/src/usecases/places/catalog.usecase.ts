@@ -5,7 +5,7 @@ import {
   synchronizePlaces,
   type SyncOptions,
 } from "../../services/places/places-sync.js";
-import type { ChangeCursor } from "../../services/places/catalog-cursor.js";
+import type { CatalogChangesCursor } from "../../services/places/catalog-cursor.js";
 export class CatalogUseCase {
   static readonly maxRecommendations = 24;
   private readonly recommendationsCache = new Map<string, {
@@ -65,8 +65,8 @@ export class CatalogUseCase {
   vibes() {
     return this.repository.vibes();
   }
-  changes(cursor: ChangeCursor | "legacy" | null, limit: number) {
-    return this.repository.changes(cursor, limit);
+  changes(cursor: CatalogChangesCursor, limit: number, compact = false) {
+    return this.repository.changes(cursor, limit, compact);
   }
   version() {
     return this.repository.version();

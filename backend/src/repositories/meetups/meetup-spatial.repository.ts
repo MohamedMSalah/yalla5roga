@@ -81,14 +81,19 @@ function openingHoursSql(preferences: MeetupPreferences, evaluatedAt: Date) {
   }
   const instant = preferences.plannedMeetupAt ?? evaluatedAt;
   return {
-    // Look up time-zone names once. Missing names leave the venue ineligible instead of failing the search.
+    // The fallback is evaluated only for venues outside the default Egypt time zone.
     clock: Prisma.sql`meetup_clocks AS MATERIALIZED (
       SELECT lower(name) AS zone, date_trunc('second',timezone(name,${instant}::timestamptz)) AS local_at
       FROM pg_timezone_names
     )`,
-    join: Prisma.sql`JOIN meetup_clocks clock ON clock.zone=lower(coalesce(p.timezone,'Africa/Cairo'))`,
+    join: Prisma.sql`CROSS JOIN LATERAL (
+      SELECT CASE WHEN p.timezone IS NULL OR lower(p.timezone)='africa/cairo'
+        THEN date_trunc('second',timezone('Africa/Cairo',${instant}::timestamptz))
+        ELSE (SELECT local_at FROM meetup_clocks WHERE zone=lower(p.timezone) LIMIT 1)
+      END AS local_at
+    ) clock`,
     predicate: Prisma.sql`
-      AND EXISTS (
+      AND clock.local_at IS NOT NULL AND EXISTS (
         SELECT 1 FROM (VALUES (0),(1)) shift(days_ago)
         LEFT JOIN place_opening_exceptions e ON e.place_id=p.id AND e.local_date=clock.local_at::date-shift.days_ago
         WHERE (shift.days_ago=0 OR NOT EXISTS (

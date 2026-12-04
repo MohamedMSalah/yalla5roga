@@ -10,6 +10,9 @@ Run these from the repository root; project policy is [AGENTS.md](../AGENTS.md).
   consolidated rule sections and moved-document references. Writes only the
   public JSON report under `docs/audit/`; no network, Flutter execution or DB work.
 - `dev-physical-android.ps1` delegates to `pnpm build:apk:device` or, with a device ID, `pnpm run:android:device`. Both read the shared-service device profile through the client allowlist; APK builds are signed device Release ABI splits.
+- `optimize-dev-memory.ps1` reports Windows process memory and Gradle
+  daemon status. Start with `./scripts/optimize-dev-memory.ps1 -DryRun`.
+  See the [Android memory runbook](../docs/development/FLUTTER_ANDROID_SETUP.md#windows-gradle-memory).
 - Use the [V2 release tools](../docs/database-v2/verification-report.md) for deployed migration and catalog verification. Review the environment profile and target before using older database wrappers.
 
 Feature and API scripts remain under `backend/scripts/`; Flutter developer

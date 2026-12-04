@@ -33,6 +33,8 @@ import 'package:yalla_5roga/features/location_privacy/presentation/providers/loc
 import 'package:yalla_5roga/features/transportation/presentation/providers/transportation_preferences_provider.dart';
 import 'package:yalla_5roga/features/chat/presentation/providers/outing_chat_provider.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
+import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
+import 'package:yalla_5roga/features/discover/presentation/catalog_notifications_bootstrap.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
 import 'package:yalla_5roga/features/invites/presentation/providers/invite_deep_link_provider.dart';
@@ -61,7 +63,7 @@ class App extends StatelessWidget {
         ChangeNotifierProvider<AppSyncProvider>.value(value: deps.sync),
         Provider<AppDependencies>.value(value: deps),
         Provider<AppConfig>.value(value: deps.config),
-        Provider<MediaUrlResolver>.value(value: deps.mediaUrls),
+        ChangeNotifierProvider<MediaUrlResolver>.value(value: deps.mediaUrls),
         Provider<MediaUploadService>.value(value: deps.mediaUploads),
         ChangeNotifierProvider<ThemeProvider>.value(value: deps.theme),
         ChangeNotifierProvider<LocaleProvider>.value(value: deps.locale),
@@ -87,6 +89,9 @@ class App extends StatelessWidget {
           value: deps.invitations,
         ),
         ChangeNotifierProvider<DiscoverProvider>.value(value: deps.discover),
+        Provider<CatalogInstallationControl>.value(
+          value: deps.catalogInstallation,
+        ),
         Provider<PlaceReviewsRepository>.value(value: deps.placeReviews),
         ChangeNotifierProvider<PlaceRatingUpdates>.value(
           value: deps.placeRatingUpdates,
@@ -157,9 +162,11 @@ class App extends StatelessWidget {
                       fontSizeFactor: Responsive.fontScale,
                     ),
                   ),
-                  child: _PushBootstrap(
-                    child: _MediaProgress(
-                      child: child ?? const SizedBox.shrink(),
+                  child: CatalogNotificationsBootstrap(
+                    child: _PushBootstrap(
+                      child: _MediaProgress(
+                        child: child ?? const SizedBox.shrink(),
+                      ),
                     ),
                   ),
                 ),

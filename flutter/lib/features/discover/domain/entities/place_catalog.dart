@@ -21,10 +21,12 @@ class CatalogGeographyOption {
     required this.nameEn,
     required this.nameAr,
     this.parentId,
+    this.aliases = const [],
   });
 
   final String id, nameEn, nameAr;
   final String? parentId;
+  final List<String> aliases;
 
   String label(String language) => language == 'ar' ? nameAr : nameEn;
 }
@@ -46,6 +48,9 @@ class CatalogGeography {
           nameEn: row['name_en'] as String,
           nameAr: row['name_ar'] as String,
           parentId: parent == null ? null : row[parent] as String,
+          aliases: (row['aliases'] as List? ?? const [])
+              .whereType<String>()
+              .toList(),
         ),
     ];
     return CatalogGeography(
@@ -69,8 +74,10 @@ class CatalogDefinition {
   factory CatalogDefinition.fromJson(Map<String, dynamic> json) =>
       CatalogDefinition(
         id: json['id'] as String,
-        nameEn: json['name_en'] as String,
-        nameAr: json['name_ar'] as String,
+        nameEn: (json['name_en'] ?? json['name'] ?? json['id']) as String,
+        nameAr:
+            (json['name_ar'] ?? json['name'] ?? json['name_en'] ?? json['id'])
+                as String,
         icon: json['icon'] as String? ?? 'place',
         group: json['group_id'] as String? ?? '',
         mapPinAssetKey: json['map_pin_asset_key'] as String? ?? '',
@@ -82,11 +89,15 @@ class CatalogDefinition {
 class PlaceFilters {
   const PlaceFilters({
     this.categories = const {},
+    this.categoryGroups = const {},
     this.vibes = const {},
+    this.budgets = const {},
     this.search = '',
     this.brandId,
     this.latitude,
     this.longitude,
+    this.rankingLatitude,
+    this.rankingLongitude,
     this.radiusKm = 10,
     this.bounds,
     this.pageSize = 50,
@@ -95,10 +106,11 @@ class PlaceFilters {
     this.minRating,
     this.geography = allCatalogGeography,
   });
-  final Set<String> categories, vibes;
+  final Set<String> categories, categoryGroups, vibes, budgets;
   final String search;
   final String? brandId;
   final double? latitude, longitude;
+  final double? rankingLatitude, rankingLongitude;
   final double radiusKm;
   final int pageSize;
   final bool compact;
@@ -134,14 +146,26 @@ class PlaceFilters {
     if (topRated) 'sort': 'top_rated',
     if (minRating != null) 'minRating': minRating,
   };
-  String key(int offset) => jsonEncode(query(offset: offset));
+  String key(int offset) => jsonEncode({
+    ...query(offset: offset),
+    'local_category_groups': categoryGroups.toList()..sort(),
+    'local_budgets': budgets.toList()..sort(),
+    'ranking_latitude': rankingLatitude,
+    'ranking_longitude': rankingLongitude,
+  });
   PlaceFilters copyWith({
     String? brandId,
+    bool clearBrand = false,
     Set<String>? categories,
+    Set<String>? categoryGroups,
     Set<String>? vibes,
+    Set<String>? budgets,
     String? search,
     double? latitude,
     double? longitude,
+    double? rankingLatitude,
+    double? rankingLongitude,
+    bool clearRankingLocation = false,
     double? radiusKm,
     bool clearLocation = false,
     String? bounds,
@@ -157,12 +181,20 @@ class PlaceFilters {
     compact: compact ?? this.compact,
     topRated: topRated ?? this.topRated,
     minRating: clearMinRating ? null : minRating ?? this.minRating,
-    brandId: brandId ?? this.brandId,
+    brandId: clearBrand ? null : brandId ?? this.brandId,
     categories: categories ?? this.categories,
+    categoryGroups: categoryGroups ?? this.categoryGroups,
     vibes: vibes ?? this.vibes,
+    budgets: budgets ?? this.budgets,
     search: search ?? this.search,
     latitude: clearLocation ? null : latitude ?? this.latitude,
     longitude: clearLocation ? null : longitude ?? this.longitude,
+    rankingLatitude: clearRankingLocation
+        ? null
+        : rankingLatitude ?? this.rankingLatitude,
+    rankingLongitude: clearRankingLocation
+        ? null
+        : rankingLongitude ?? this.rankingLongitude,
     radiusKm: radiusKm ?? this.radiusKm,
     bounds: clearBounds ? null : bounds ?? this.bounds,
     geography: geography ?? this.geography,

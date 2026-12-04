@@ -122,15 +122,17 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage> {
     super.initState();
     final provider = context.read<DiscoverProvider>();
     _place = widget.initialPlace ?? provider.findById(widget.placeId);
-    _changes = provider.repository.catalogChanges.listen((_) => _load());
+    _changes = provider.repository.catalogChanges.listen(
+      (_) => _load(forceRefresh: false),
+    );
     unawaited(_load());
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRefresh = true}) async {
     final revision = ++_loadRevision;
     final result = await context.read<DiscoverProvider>().repository.getPlace(
       widget.placeId,
-      forceRefresh: true,
+      forceRefresh: forceRefresh,
     );
     if (!mounted || revision != _loadRevision) return;
     setState(() {
@@ -374,9 +376,7 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage> {
                             ),
                             if (place.priceLevel case final level?)
                               AppBadge(
-                                label: l10n.priceLevelLabel(
-                                  level.name,
-                                ),
+                                label: l10n.priceLevelLabel(level.name),
                                 color: palette.brandSoft,
                                 textColor: palette.brandStrong,
                               ),

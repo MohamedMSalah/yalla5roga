@@ -161,7 +161,7 @@ The entry point in [main.dart](flutter/lib/main.dart) initializes Firebase and s
 
 Manual L10n, Inter and Cairo fonts, and Material 3 tokens support English, Arabic RTL, light and dark themes, responsive layouts, and reduced motion. Firebase manages the native session. The app persists an account-scoped profile snapshot, obtains fresh ID tokens from the SDK, and clears private state on sign-out or account change. The Dio interceptor can retry one eligible 401 after refreshing the active account token. Typed failures map to localized messages and actionable UI states.
 
-MapLibre supplies the shared map renderer. Discover and location pickers use bounded viewport/catalog caches, GPS permission checks and local private pins. Native offline packs keep basemap tiles, while separately cached catalog rows and images depend on what the app has fetched. One authenticated Socket.IO connection and REST reconciliation support realtime updates. Persistent sends cover supported chat recovery. FCM and the local notification renderer handle foreground delivery and notification taps. Analytics, Crashlytics, Performance and opt-in Dio diagnostics instrument the client. [Flutter architecture](docs/FLUTTER_ARCHITECTURE.md) · [Notifications](docs/NOTIFICATIONS.md)
+MapLibre supplies the shared map renderer and automatically caches eligible resources requested by visible maps. The app starts its public SQLite catalog job during startup alongside session restoration. The same job resumes interrupted transfers and reports first-install progress in Discover and through supported native notifications. Device-only pins remain account-scoped. Location pickers retain explicit selection and confirmation. One authenticated Socket.IO connection and REST reconciliation support realtime updates. Persistent sends cover supported chat recovery. FCM handles account notifications. Analytics, Crashlytics, Performance and opt-in request diagnostics instrument the client. [Flutter architecture](docs/FLUTTER_ARCHITECTURE.md) · [Notifications](docs/NOTIFICATIONS.md)
 
 | Module | Features | Responsibilities | Backend integration | Status |
 | --- | --- | --- | --- | --- |
@@ -172,7 +172,7 @@ MapLibre supplies the shared map renderer. Discover and location pickers use bou
 | `invitations` and `invites` | Pending/history actions and sharing | Accept/decline and phone or WhatsApp share flows | Group and user invitations | Implemented |
 | `outings` | Drafts, occasions, venue voting/revotes, RSVP, arrival, bookmarks | Manage the plan and display server-resolved voting state | Outings, catalog, users and media | Implemented |
 | `chat` | Outing chat, read state, edits, tombstones and queued sends | Merge REST, Socket.IO and scoped local data | Outing chat and authorized socket room | Implemented |
-| `discover` | Map/list, filters, branches, bookmarked venues and offline maps | Browse indexed catalog and manage device-only map data | Catalog, places, place brands and users | Implemented |
+| `discover` | Map/list, filters, branches, bookmarked venues and cached map resources | Automatically recover the public catalog and browse indexed places | Catalog, places, place brands and users | Implemented, device acceptance pending |
 | `place_reviews` | Venue ratings, reviews and reporting | Review state and audience-aware display | Place reviews | Implemented |
 | `saved_locations` | Owned saved places and origins | Manage starting-location records | Saved locations and users | Implemented |
 | `starting_location` | Temporary origin and transport picks | Edit session/outing-specific input and disclose routing consent | Context starting-location API | Implemented |
@@ -433,7 +433,7 @@ Road modes map `CAR` → `auto`, `WALKING` → `pedestrian`, `BICYCLE` → `bicy
 
 ## Place discovery and import pipeline
 
-Discover reads the Database V2 catalog through bounded viewport, nearby, search, filter and branch endpoints. Version and change-feed cursors let clients reconcile cached rows when venues change or a catalog generation resets. Public discovery selects eligible physical places. The presence of a venue in a provider extract alone does not publish it.
+Discover uses an indexed local copy of the Database V2 public catalog for the map, multilingual search and grouped filters. A configured CDN distributes checksummed snapshots and deltas. The client can resume a partial archive with a validated byte-range request. Indexed rows and their revision become visible in one transaction. The version and change endpoints keep installed copies current. Bounded Places API reads cover incomplete installations and on-demand details. Public discovery selects eligible physical branches. [Discover architecture and verification](docs/development/DISCOVER_LOCAL_CATALOG.md)
 
 | Data source | Data provided | Import method | License or terms | Update strategy | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -456,7 +456,9 @@ flowchart LR
     Match -->|"Ambiguous"| Review["Operator review queue"]
     Match -->|"Eligible and approved"| Publish["Catalog write and revision feed"]
     Photos["Approved image evidence"] --> Publish
-    Publish --> Discover["Discover viewport and cached catalog"]
+    Publish --> Revision["Public catalog revision"]
+    Revision --> Export["Versioned catalog snapshot and compact changes"]
+    Export --> Discover["Discover SQLite search, filters and map"]
     Publish --> Meetup["Smart Meetup candidate query"]
 ```
 
@@ -559,7 +561,7 @@ The app also uses native links, contacts, GPS and local notifications. Calendar 
 | Flutter and Dart | Flutter ≥3.47.0 with Dart ≥3.13.3 <4.0.0 | Native app and tests | [Flutter installation](https://docs.flutter.dev/install) |
 | PostgreSQL and PostGIS | V2 migrations require PostGIS. Recorded native rehearsal uses PostgreSQL 18.7. | Application and spatial queries | [PostgreSQL downloads](https://www.postgresql.org/download/) · [PostGIS installation](https://postgis.net/documentation/getting_started/) |
 | Firebase project | Isolated development project and native app registrations | Phone proof, session exchange and optional push/telemetry | [Firebase setup](docs/SERVICE_SETUP_GUIDE.md) |
-| Android SDK, JDK and Gradle | Compile SDK 37, target SDK 36, checked-in Gradle 9.3.1 wrapper. JDK 21 documented for local tooling. | Device/emulator and APKs | [Android setup](docs/development/FLUTTER_ANDROID_SETUP.md) |
+| Android SDK, JDK and Gradle | Compile SDK 37, target SDK 36, checked-in Gradle 9.3.1 wrapper. JDK 21 documented for local tooling. | Physical Android development and APK builds | [Android setup](docs/development/FLUTTER_ANDROID_SETUP.md) |
 | macOS/Xcode | iOS deployment target 15.0 in Xcode. Use Xcode compatible with the selected Flutter SDK. | iOS build and simulator with matching Firebase and signing setup | [Flutter iOS setup](https://docs.flutter.dev/platform-integration/ios/setup) |
 | Docker Engine and Compose | Engine ≥28 and Compose with `up --wait` for the sidecar | Optional routing, local monitoring, test DB and API image | [Docker Engine](https://docs.docker.com/engine/install/) · [Routing setup](docs/development/VALHALLA_ROUTING.md) |
 | Python and pinned packages | Optional for bulk imports. Use [the requirements file](backend/scripts/places-requirements.txt). | OSM/Overture inputs, boundaries and artifacts | [Catalog setup](docs/development/PLACE_CATALOG.md) |
@@ -572,7 +574,7 @@ The app also uses native links, contacts, GPS and local notifications. Calendar 
    cd yalla5roga
    pnpm --dir backend install --frozen-lockfile
    cd flutter
-   flutter doctor -v
+   flutter --version
    flutter pub get
    cd ..
    ```
@@ -635,8 +637,9 @@ The standard Flutter CLI commands that read `CLIENT_DEFINES_JSON` require the pa
 | --- | --- | --- | --- | --- |
 | `flutter pub get` | `flutter/` | Install locked packages | Developer or CI | Compatible Flutter/Dart |
 | `flutter devices` | Any | List available devices | Local | Native device/toolchain setup |
-| `pnpm run:android:device DEVICE_ID` | Root | Run debug `device` flavor on physical device or emulator | Isolated development | Matching native Firebase config and reachable API |
-| `flutter run -d DEVICE_ID --dart-define-from-file=CLIENT_DEFINES_JSON` | `flutter/` | Launch native iOS target, or add `--flavor device` for Android | Local/on device | Compatible SDK, client-only values and platform registration |
+| `pnpm run:android:device DEVICE_ID` | Root | Run the debug `device` flavor on the specified physical Android device | Isolated development | Authorized USB or wireless ADB, matching native Firebase config and reachable API |
+| `flutter run -d DEVICE_ID --flavor device --dart-define-from-file=CLIENT_DEFINES_JSON` | `flutter/` | Run on the verified physical Android device | Local/on device | Compatible SDK, client-only values and platform registration |
+| `./scripts/optimize-dev-memory.ps1 -DryRun` | Root | Inspect Windows JVM memory and eligible idle Gradle daemons | Local | [Gradle memory runbook](docs/development/FLUTTER_ANDROID_SETUP.md#windows-gradle-memory) |
 | `flutter analyze` | `flutter/` | Run Dart analysis and Flutter lints | Developer or CI | Dependencies |
 | `flutter test` / `flutter test integration_test` | `flutter/` | Run host test suite or native integration tests | Test | Dependencies, compatible device for native tests |
 | `dart run flutter_launcher_icons` | `flutter/` | Regenerate configured Android/iOS launcher assets | Asset maintenance | Review generated changes |
@@ -722,13 +725,13 @@ The root [template](.env.example) lists profile settings. Keep populated profile
 
 | Variable | Component | Purpose | Required | Default or safe example |
 | --- | --- | --- | --- | --- |
-| `APP_ENV`, `API_BASE_URL` | Flutter/build | Client profile and bare API origin | Client builds | `development` / `production`; local emulator `http://10.0.2.2:3000` or hosted `https://api.example.org` |
+| `APP_ENV`, `API_BASE_URL` | Flutter/build | Client profile and bare API origin | Client builds | `development` / `production`, for example `http://192.168.1.20:3000` or `https://api.example.org` |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_ANDROID_API_KEY`, `FIREBASE_ANDROID_APP_ID` | Flutter/Auth | Match Android registration | Android wrapper | Firebase development app values |
 | `FIREBASE_IOS_API_KEY`, `FIREBASE_IOS_APP_ID`, `FIREBASE_IOS_BUNDLE_ID`, `FIREBASE_IOS_CLIENT_ID`, `FIREBASE_WEB_CLIENT_ID` | Flutter | Shared native/OAuth options | Android wrapper; platform-specific values for direct builds | Matching Firebase project registration |
 | `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_STORAGE_BUCKET` | Flutter | Firebase options metadata | Android wrapper | Sender/project values from matching registration |
 | `API_CONNECT_TIMEOUT_MS`, `API_RECEIVE_TIMEOUT_MS`, `APP_DOWNLOAD_URL` | Flutter | HTTP timeouts and invite destination | Optional | 15000 ms each, app landing-page default |
 | `API_DIAGNOSTICS`, `API_DIAGNOSTICS_LOG`, `API_DUPLICATE_WINDOW_MS`, `API_TELEMETRY_SAMPLE`, `FIREBASE_TELEMETRY_ENABLED` | Flutter | Diagnostics, bounded telemetry and Firebase collection | Optional | Request diagnostics opt-in; Firebase telemetry defaults on |
-| `MAP_VECTOR_TILEJSON_URL`, `MAP_GLYPHS_URL`, `MAP_ATTRIBUTION`, `MAP_ATTRIBUTION_URL`, `MAP_LIGHT_STYLE_URL`, `MAP_DARK_STYLE_URL`, `MAP_OFFLINE_ALLOWED` | Flutter | Basemap, labeling, attribution and permitted offline packs | Optional | Built-in style from OpenFreeMap by default |
+| `MAP_VECTOR_TILEJSON_URL`, `MAP_GLYPHS_URL`, `MAP_ATTRIBUTION`, `MAP_ATTRIBUTION_URL`, `MAP_LIGHT_STYLE_URL`, `MAP_DARK_STYLE_URL`, `MAP_RUNTIME_CACHE_MIB` | Flutter | Basemap, labeling, attribution and native cache size | Optional | OpenFreeMap style and a 50 MiB ambient cache |
 | `IMAGE_UPLOAD_MAX_EDGE`, `IMAGE_UPLOAD_TARGET_BYTES`, `IMAGE_UPLOAD_QUALITY`, `PLACE_RECOMMENDATIONS_TTL_SECONDS` | Flutter/API | Client image sizing and recommendation caching | Optional | 1600 px, 358400 bytes and quality 80 for upload |
 | `HOST`, `PORT`, `NODE_ENV`, `YALLA_ENVIRONMENT`, `DEPLOYMENT_ENV` | Backend | Listener, launcher profile and hosted environment | Hosted needs deployment environment | `0.0.0.0`, `3000`, launcher-selected runtime, `staging` or `production` |
 | `DATABASE_URL`, `DIRECT_URL` | Backend/Prisma | Runtime DB and explicit migration endpoint | Runtime DB required. Set direct URL for Prisma migration commands. | Private database service references |
@@ -736,6 +739,7 @@ The root [template](.env.example) lists profile settings. Keep populated profile
 | `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `FIREBASE_API_KEY` | Backend/Auth | Firebase Admin and server token exchange | Authenticated development and hosted | Private credential injection |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_ENDPOINT`, `R2_JURISDICTION` | Backend/media | Private S3-compatible storage | Private credentials for hosted, endpoint/region overrides optional | Default Cloudflare account endpoint; local mock when unconfigured |
 | `R2_PUBLIC_BUCKET_NAME`, `R2_PUBLIC_BASE_URL`, `PLACE_IMAGE_SOURCE_HOSTS`, `PLACES_CURATOR_UIDS`, `PLACE_REVIEW_MODERATOR_UIDS` | Backend/catalog | Separate public origin, approved importer hosts and operator roles | Optional | Disabled or empty until configured |
+| `PLACES_CATALOG_SNAPSHOTS_ENABLED` | Backend/catalog | Advertise the versioned public CDN catalog manifest | Set after publishing a verified manifest | Disabled |
 | `MEDIA_MOCK_BASE_URL`, `MEDIA_MAX_UPLOAD_BYTES`, `MEDIA_ALLOWED_MIME_TYPES`, `MEDIA_UPLOAD_URL_TTL_SECONDS`, `MEDIA_SIGNED_URL_TTL_SECONDS`, `MEDIA_CLEANUP_INTERVAL_MS` | Backend/media | Upload limits, signed capabilities and cleanup | Optional | Up to 10 MiB, 900 s upload and 300 s signing |
 | `CORS_ORIGINS`, `TRUST_PROXY` | Backend/ingress | Allowed browser origins and authorized forwarded identity | CORS required in production. Trust proxy as appropriate for ingress. | `https://app.example.org`; no trusted proxies by default |
 | `OUTING_ARRIVAL_MAX_ACCURACY_METERS`, `OUTING_ARRIVAL_RADIUS_METERS`, `OUTING_ARRIVAL_WINDOW_MINUTES` | Backend/arrival | Server-side GPS accuracy, venue distance and arrival time bounds | Optional | Server defaults |
@@ -760,7 +764,6 @@ Keep Android signing in ignored `flutter/android/key.properties` and keep the ke
 | --- | --- | --- |
 | Local API development | Prepare a fresh migrated/seeded V2 DB and device profile. Start any needed routing or monitoring sidecars. Run `pnpm dev:device` and check readiness before testing Swagger. | The API uses the selected database directly and its own server-side provider configuration. |
 | Physical Android phone | Use isolated services and the same LAN, confirm the workstation API is reachable, enable USB debugging, run `flutter devices`, then `pnpm run:android:device DEVICE_ID`. For manual install, choose the device Release APK for the phone ABI. | Device flavor uses `http://WORKSTATION_LAN_IP:3000`. Allow only the intended LAN access. |
-| Android emulator | Start a supported Android virtual device, configure the matching Firebase app, then follow the same API and wrapper steps. | The standard Android emulator reaches host port 3000 through `http://10.0.2.2:3000`. |
 | iOS simulator/device | On macOS, select the configured Runner target, install the matching Firebase plist and set client-only defines. Use the platform build/run commands above. | Use a simulator-accessible or phone-accessible origin consistent with native transport policy. Verify native signing, permissions, links and push separately. |
 | Production application | Verify database/artifact targets and restore readiness. After approved migrations, start the private router if enabled, then the single API process behind HTTPS ingress. Complete staging gates before creating signed public mobile artifacts. | Flutter calls the public bare HTTPS API origin using REST and Socket.IO. Only the backend reaches the application database and Valhalla. |
 
@@ -831,7 +834,7 @@ The default test harness strips ambient provider credentials and skips database-
 | RSVP and verified foreground GPS arrival | Implemented | Implemented | Implemented | Implemented |
 | Outing chat, read state and supported offline send recovery | Implemented | Implemented | Implemented | Implemented |
 | Discover, place brands/branches, catalog delta and reviews | Implemented | Implemented | Implemented | Implemented |
-| Native offline map packs and scoped snapshots | Implemented | Not Configured | Not Configured | Implemented. Native checks pending. |
+| Automatic native map caching and scoped snapshots | Implemented | Not Configured | Not Configured | Cache coverage depends on previously loaded map resources. Native checks pending. |
 | Group and standalone Smart Meetup with incremental batches | Implemented | Implemented | Implemented | Implemented. Hosted/native acceptance pending. |
 | Saved origins, context overrides and private route preferences | Implemented | Implemented | Implemented | Implemented |
 | Isochrones, shared region, matrix and ranked reachable branches | Implemented | Implemented | Implemented | Implemented. Requires configured Valhalla. |
@@ -848,10 +851,10 @@ The default test harness strips ambient provider credentials and skips database-
 | --- | --- | --- |
 | API readiness stays at 503 | Wrong target, pending V2 requirement or missing dependency | Check selected profile and database status. Inspect redacted logs and protected dependency health. |
 | Prisma fails or reports drift | Missing generation, bad URL, insufficient role or applied migration bytes changed | Generate client, validate target/role and inspect ledger checksums. Use the release runbook to repair drift safely. |
-| Flutter/Gradle build fails | SDK/JDK mismatch, rejected Android licenses or network dependency access | Run `flutter doctor -v`, use the checked-in wrapper and resolve the first toolchain/download error. |
+| Flutter/Gradle build fails | SDK/JDK mismatch, rejected Android licenses or network dependency access | Check [Android tooling](docs/development/FLUTTER_ANDROID_SETUP.md), use the checked-in wrapper and resolve the first toolchain/download error. |
 | Production build rejects configuration | Missing public HTTPS origin, signing or matching Firebase registration | Validate ignored profile and keystore. Register signer fingerprints and native app options. |
 | Firebase auth fails | Wrong project, signer, Phone Auth region or server exchange setting | Compare client registration, Admin principal and expected project. Use a dedicated test identity. |
-| Phone/emulator cannot reach API | Wrong origin, port, firewall or host binding | Use LAN IPv4 on a phone or `10.0.2.2:3000` on a standard emulator. Pass a bare origin through the device flavor. |
+| Phone cannot reach API | Wrong origin, port, firewall or host binding | Use the workstation's reachable private LAN IPv4 address. Pass a bare origin through the device flavor. |
 | Docker graph container is unhealthy | Inactive or partial graph, wrong Compose project or insufficient space | Inspect logs and active release. Build and smoke-check a candidate with the correct volume and overlay. |
 | Smart Meetup returns few or no venues | Missing consent, unreachable profiles, sparse catalog or restrictive filters | Review readiness, backend capabilities, graph health and published branch coverage. Adjust supported filter selections. |
 | Map is blank or region is missing offline | Tile/style mismatch, permission, unsupported provider settings or absent downloaded pack | Verify tile/glyph access, provider policy, native connectivity and pack status. Check the separate catalog cache and viewport coverage. |

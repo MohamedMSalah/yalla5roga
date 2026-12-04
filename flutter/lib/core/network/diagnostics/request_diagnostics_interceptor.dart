@@ -152,6 +152,9 @@ class RequestDiagnosticsInterceptor extends Interceptor {
             ? elapsed - server
             : null,
         responseBytes: bytes,
+        requestBytes: int.tryParse(
+          options.headers[Headers.contentLengthHeader]?.toString() ?? '',
+        ),
         cacheStatus: cache,
         retry: attempt.retry,
         error: error != null,

@@ -130,6 +130,7 @@ class RepositoryFactory {
       remote: DiscoverRemoteDataSource(apiClient),
       local: PlacesLocalStore(config.apiBaseUrl),
       networkInfo: networkInfo,
+      catalogPreferences: prefs,
     );
   }
 

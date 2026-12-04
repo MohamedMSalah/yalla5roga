@@ -3,6 +3,30 @@ import 'package:flutter/foundation.dart';
 /// Outcome of a recorded API attempt (debug diagnostics only).
 enum RequestOutcome { network, cache, cacheMiss, stale, deduped }
 
+/// Local work and CDN transfers have their own series, separate from API
+/// requests. Measurements contain no query strings, locations or place IDs.
+enum DiscoverOperation {
+  coldStartup,
+  warmStartup,
+  viewport,
+  search,
+  filter,
+  markerUpdate,
+  frame,
+  snapshotDownload,
+  snapshotImport,
+  deltaSync,
+}
+
+typedef DiscoverMeasurement = ({
+  DiscoverOperation operation,
+  int durationUs,
+  int? bytes,
+  int? items,
+  int? sqliteQueries,
+  bool? usedLocalCatalog,
+});
+
 /// One API attempt captured by [RequestDiagnostics] (no tokens/bodies).
 class RequestDiagnosticEntry {
   const RequestDiagnosticEntry({
@@ -24,6 +48,7 @@ class RequestDiagnosticEntry {
     this.serverMs,
     this.overheadMs,
     this.responseBytes,
+    this.requestBytes,
     this.cacheStatus,
     this.retry = 0,
     this.errorKind,
@@ -49,6 +74,7 @@ class RequestDiagnosticEntry {
   final double? serverMs;
   final double? overheadMs;
   final int? responseBytes;
+  final int? requestBytes;
   final String? cacheStatus;
   final int retry;
   final String? errorKind;
@@ -76,6 +102,34 @@ class RequestDiagnostics {
   );
   static const int maxEntries = 500;
   final List<RequestDiagnosticEntry> _entries = [];
+  final List<DiscoverMeasurement> _discover = [];
+  final List<DiscoverMeasurement> _discoverFrames = [];
+
+  List<DiscoverMeasurement> get discoverMeasurements =>
+      List.unmodifiable([..._discover, ..._discoverFrames]);
+
+  void recordDiscoverOperation(
+    DiscoverOperation operation,
+    Duration elapsed, {
+    int? bytes,
+    int? items,
+    int? sqliteQueries,
+    bool? usedLocalCatalog,
+  }) {
+    if (!enabled) return;
+    final samples = operation == DiscoverOperation.frame
+        ? _discoverFrames
+        : _discover;
+    if (samples.length == maxEntries) samples.removeAt(0);
+    samples.add((
+      operation: operation,
+      durationUs: elapsed.inMicroseconds,
+      bytes: bytes,
+      items: items,
+      sqliteQueries: sqliteQueries,
+      usedLocalCatalog: usedLocalCatalog,
+    ));
+  }
 
   List<RequestDiagnosticEntry> get entries => List.unmodifiable(_entries);
 
@@ -90,7 +144,11 @@ class RequestDiagnostics {
       _entries.where((entry) => entry.requestId != null).length;
   int get errorCount => _entries.where((entry) => entry.error).length;
 
-  void clear() => _entries.clear();
+  void clear() {
+    _entries.clear();
+    _discover.clear();
+    _discoverFrames.clear();
+  }
 
   void record(RequestDiagnosticEntry entry) {
     if (!enabled) return;
@@ -245,6 +303,7 @@ class RequestDiagnostics {
     'vibes',
     'version',
     'changes',
+    'geography',
     'status',
     'history',
     'nearby',

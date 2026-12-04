@@ -15,6 +15,14 @@ pnpm test:contract
 
 The test scripts preload `tests/support/isolated-database.ts`, which removes ambient database and provider credentials. Without an isolated test database, the harness points at an unreachable loopback address and some integration scenarios skip. For V2 database integration, prepare a disposable loopback PostgreSQL/PostGIS database named `yalla_test*`, apply the migrations, then load `database/03_seed_reference_data.sql`. Set `YALLA_TEST_DATABASE_URL` before executing tests. Fixture suites may mutate that database. Use the dedicated `yalla_test_v2_catalog` database for the catalog/curator suite. [V2 acceptance report](../database-v2/application-impact-report.md)
 
+When running several database suites against one disposable catalog database, serialize test files because the suites set up shared geography and eligibility-policy fixtures. Concurrency tests still run several operations inside the same test case. Start a repeat run from a freshly migrated and reference-seeded database when validating the catalog/curator suite. During release verification, the reused fixture withheld the import with `unverified_geography`, and the same case passed against a fresh fixture.
+
+```sh
+pnpm exec tsx --test --test-concurrency=1 --import ./tests/support/isolated-database.ts tests/*.test.ts
+```
+
+Run the reviewed-geography fixture separately against a migrated and reference-seeded `yalla_test_geography` database with no Alexandria governorate. Set `YALLA_RUN_GEOGRAPHY_DATABASE_TEST=1` and run `tests/reviewed-geography.test.ts` with the same preload. Set `YALLA_TEST_VALHALLA_URL` to an available private sidecar to exercise the two live routing tests. [Routing runbook](VALHALLA_ROUTING.md) · [Discover backend QA](../audit/DISCOVER_LOCAL_CATALOG_BACKEND_QA.md)
+
 ### Flutter requests against the V2 API
 
 From `backend`, point `YALLA_TEST_DATABASE_URL` at a freshly migrated and seeded disposable `yalla_test_flutter_smoke` database on loopback. Set `RUN_FLUTTER_V2_SMOKE=1` and run the combined Node and Flutter fixture:
@@ -35,14 +43,13 @@ From `flutter/`:
 flutter pub get
 flutter analyze
 flutter test
-flutter test integration_test
 ```
 
 Pass an existing test path to `flutter test` for a focused run. For example, `test/meetup_discovery_map_test.dart` covers search/map presentation, `test/viewport_storage_test.dart` covers viewport cache behavior, and `test/chat_send_queue_test.dart` covers queued chat sends. Headless tests use substitutes for plugins and cannot exercise native maps, real FCM, or device GPS.
 
 ## Device acceptance
 
-Use a supported Android or iOS device, a compatible staging API and disposable test users. Verify both English and Arabic, theme changes, narrow and large layouts, text scaling and reduced motion when the change affects UI.
+Use a physical Android device for Android acceptance, a compatible staging API and disposable test users. On the Windows development laptop use the Galaxy A56 over USB or wireless ADB. For a device-bound test pass its exact ID, for example `flutter test integration_test -d DEVICE_ID`, only after verifying the Flutter and ADB inventories. Skip Android runtime tests when the phone is unavailable. Verify both English and Arabic, theme changes, narrow and large layouts, text scaling and reduced motion when the change affects UI. [Android setup](FLUTTER_ANDROID_SETUP.md)
 
 - Sign in, restore the session on a cold start, and switch between two accounts. Verify profile, group and map state stay scoped to the current account.
 - Exercise invite accept and decline, create an outing, cast or update a vote and record RSVP independently. Verify the confirmed venue and authorized foreground GPS arrival.

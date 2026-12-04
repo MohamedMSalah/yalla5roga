@@ -241,7 +241,7 @@ test("V2 catalog, reviews, curator media and import use the served API and isola
       t.mock.method(CatalogUseCase.prototype,"sync",(options:Parameters<CatalogUseCase["sync"]>[0]) =>
         synchronizePlaces({...options,manifest:manifestPath}));
       const planned=record.parse(await call("POST",syncPath,syncPath,200,"moderator",{city:"cairo",dryRun:true}));
-      assert.equal(planned.inserted,1);
+      assert.equal(planned.inserted,1,JSON.stringify(planned.diagnostics));
       assert.equal(await prisma.place_sync_runs.count({where:{source_release:release}}),0);
       const imported=record.parse(await call("POST",syncPath,syncPath,200,"moderator",{city:"cairo"}));
       assert.equal(imported.inserted,1);
@@ -294,6 +294,56 @@ test("V2 catalog, reviews, curator media and import use the served API and isola
       const reset=record.parse(await call("GET",changes+"?cursor="+old,changes,200));
       assert.equal(reset.reset_required,true);
       assert.equal(reset.generation,version.generation);
+
+      const compactPath=changes+"?format=compact";
+      const compact=record.parse(await call("GET",compactPath+"&limit=500",changes,200));
+      assert.equal(compact.schema_version,1);
+      const compactRows=readRecords.parse(compact.changes);
+      const publicId=staged.matched_place_id;
+      const publicRow=record.parse(compactRows.find(row=>row.kind==="place"&&row.id===publicId)?.record);
+      assert.equal(publicRow.publication_status,"published");
+      assert.equal(publicRow.category_group_id,"food_drinks");
+      assert.ok(!("description" in publicRow)&&!("source_payload" in publicRow)&&!("place_images" in publicRow));
+      assert.ok(!compactRows.some(row=>row.kind==="place"&&row.id===placeId));
+      assert.ok(compactRows.findIndex(row=>row.kind==="area")<compactRows.findIndex(row=>row.kind==="place"));
+      const conditional=await fetch(base+places+"/version");
+      const etag=conditional.headers.get("etag");
+      assert.ok(etag);
+      const cached=await fetch(base+places+"/version",{headers:{"If-None-Match":etag}});
+      assert.equal(cached.status,304);
+      const current=record.parse(await conditional.json());
+      let compactCursor=z.string().parse(record.parse(current.data).cursor);
+
+      const alias="Compact fixture alias";
+      await prisma.area_aliases.create({data:{area_id:area,locale:"en",name:alias,normalized_name:alias.toLowerCase()}});
+      await prisma.brand_aliases.create({data:{brand_id:brandId,locale:"en",name:alias,normalized_name:alias.toLowerCase()}});
+      await prisma.places.update({where:{id:publicId},data:{brand_id:brandId,category_id:"restaurants"}});
+      await prisma.place_budgets.upsert({where:{place_id:publicId},create:{place_id:publicId,budget_level:"moderate",currency:"EGP",source:"manual"},
+        update:{budget_level:"moderate"}});
+      const changed=new Map<string, Record<string, unknown>>();
+      for(let i=0;i<20;i++) {
+        const page=record.parse(await call("GET",compactPath+"&limit=1&cursor="+encodeURIComponent(compactCursor),changes,200));
+        assert.equal(page.reset_required,false);
+        for(const entry of readRecords.parse(page.changes)) changed.set(`${entry.kind}:${entry.id}`,entry);
+        compactCursor=z.string().parse(page.cursor);
+        if(!page.has_more) break;
+      }
+      assert.deepEqual(record.parse(changed.get("area:"+area)?.record).aliases,[alias]);
+      const brandAliases=z.array(z.string()).parse(record.parse(changed.get("brand:"+brandId)?.record).aliases);
+      assert.deepEqual(new Set(brandAliases),new Set([alias,brandName]));
+      const changedPlace=record.parse(changed.get("place:"+publicId)?.record);
+      assert.equal(changedPlace.category_id,"restaurants");
+      assert.equal(changedPlace.brand_id,brandId);
+      assert.equal(changedPlace.price_level,"moderate");
+
+      const policy=await prisma.place_eligibility_policies.findFirstOrThrow({where:{country_id:country.id,is_active:true}});
+      await prisma.place_suppressions.create({data:{country_id:country.id,source_id:"overture",
+        object_type:"place",external_id:providerId,policy_version:policy.version,reason:"Synthetic compact feed suppression"}});
+      const suppressed=record.parse(await call("GET",compactPath+"&cursor="+encodeURIComponent(compactCursor),changes,200));
+      assert.equal(suppressed.reset_required,false);
+      assert.deepEqual(suppressed.changes,[{kind:"place",id:publicId,record:null}]);
+      const invalidCompact=record.parse(await call("GET",compactPath+"&cursor=invalid%21",changes,200));
+      assert.equal(invalidCompact.reset_required,true);
     });
   } finally {
     try {

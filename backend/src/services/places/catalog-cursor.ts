@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { CatalogQuery } from "../../validators/places/catalog.validator.js";
 import { ValidationError } from "../../utils/errors.js";
+import type { CompactCatalogPosition } from "../../datasources/places/catalog-compact.datasource.js";
 function scope(q: CatalogQuery) {
   const { cursor, offset, limit, ...filters } = q;
   // Keep tokens from before rating filters valid for the same default query.
@@ -50,7 +51,16 @@ const changeCursor = z.union([bootstrap, delta]);
 const legacy = z.strictObject({ revision: z.string().regex(/^\d{1,20}$/), ...position });
 export type ChangeCursor = z.infer<typeof changeCursor>;
 
-export function encodeChangeCursor(cursor: ChangeCursor) {
+const compactPosition = z.strictObject({ generation: z.uuid(), revision, format: z.literal("compact"),
+  kind: z.enum(["", "area", "brand", "category", "category_group", "country", "governorate", "vibe", "place"]),
+  id: position.id,
+}).refine(({ kind, id }) => ["area", "brand", "country", "governorate", "place"].includes(kind)
+  ? z.uuid().safeParse(id).success : kind === "" ? id.length === 0 : id.length > 0);
+export type CompactChangeCursor = z.infer<typeof delta> |
+  (z.infer<typeof delta> & CompactCatalogPosition & { format: "compact" });
+export type CatalogChangesCursor = ChangeCursor | CompactChangeCursor | "legacy" | null;
+
+export function encodeChangeCursor(cursor: ChangeCursor | CompactChangeCursor) {
   return Buffer.from(JSON.stringify(cursor)).toString("base64url");
 }
 
@@ -62,4 +72,16 @@ export function decodeChangeCursor(token: string | undefined): ChangeCursor | "l
   if (parsed.success) return parsed.data;
   if (legacy.safeParse(value).success) return "legacy";
   throw new Error("Invalid catalog cursor");
+}
+
+export function decodeCompactChangeCursor(token: string | undefined): CompactChangeCursor | "legacy" | null {
+  if (!token) return null;
+  if (!/^[a-zA-Z0-9_-]+$/.test(token)) return "legacy";
+  try {
+    const value: unknown = JSON.parse(Buffer.from(token, "base64url").toString("utf8"));
+    const parsed = z.union([compactPosition, delta]).safeParse(value);
+    return parsed.success ? parsed.data : "legacy";
+  } catch {
+    return "legacy";
+  }
 }

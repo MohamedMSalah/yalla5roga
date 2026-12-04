@@ -274,8 +274,10 @@ class L10n {
       _t('Checking who can be included…', 'بنراجع مين ممكن يدخل في الحساب…');
   String get meetupCalculatingReachability =>
       _t('Calculating reachable areas…', 'بنحسب المناطق اللي ممكن نوصل لها…');
-  String get meetupFindingSharedRegion =>
-      _t('Finding common reachability…', 'بنحسب المنطقة اللي الكل ممكن يوصل لها…');
+  String get meetupFindingSharedRegion => _t(
+    'Finding common reachability…',
+    'بنحسب المنطقة اللي الكل ممكن يوصل لها…',
+  );
   String get meetupExpandingReachability =>
       _t('Expanding the reachable area…', 'بنوسّع المنطقة اللي ممكن نوصل لها…');
   String get meetupRankingPlaces =>
@@ -304,10 +306,8 @@ class L10n {
     'Some travel estimates were unavailable.',
     'بعض تقديرات المشاوير مش متاحة.',
   );
-  String get meetupSearchDeadline => _t(
-    'This search timed out. Try again.',
-    'وقت البحث خلص. جرّب تاني.',
-  );
+  String get meetupSearchDeadline =>
+      _t('This search timed out. Try again.', 'وقت البحث خلص. جرّب تاني.');
   String meetupExcludedRoutingParticipants(int count) => _t(
     'Participants missing usable routing inputs: $count',
     'المشاركون اللي بيانات المسار عندهم مش متاحة: ${n(count)}',
@@ -860,61 +860,11 @@ class L10n {
   String get catalogGovernorate => _t('Governorate', 'المحافظة');
   String get catalogArea => _t('Area', 'المنطقة');
   String get catalogApplyGeography => _t('Apply', 'تطبيق');
-  String get offlineMaps => _t('Offline maps', 'خرائط بدون إنترنت');
-  String get offlineMapsHint =>
-      _t('Download areas and places', 'نزّل مناطق وأماكن');
-  String get offlineMapsUnavailable => _t(
-    'Offline map downloads are unavailable on this device or with this map provider.',
-    'تنزيل الخرائط غير متاح على هذا الجهاز أو مع مزوّد الخرائط الحالي.',
-  );
-  String get offlineMapSelect => _t('Select an area', 'اختر منطقة');
-  String get offlineMapInternetRequired => _t(
-    'Connect to the internet to download or resume an area.',
-    'اتصل بالإنترنت لتنزيل منطقة أو استكمال تنزيلها.',
-  );
-  String get offlineMapEmpty =>
-      _t('No downloaded areas', 'لا توجد مناطق منزّلة');
-  String get offlineMapDownloading =>
-      _t('Downloading map tiles', 'جارٍ تنزيل الخريطة');
-  String offlineMapPhotoCount(String count) =>
-      _t('$count photos saved', 'تم حفظ $count صورة');
-  String get offlineMapSavingPlaces =>
-      _t('Saving places and photos', 'جارٍ حفظ الأماكن والصور');
-  String get offlineMapPause => _t('Pause', 'إيقاف مؤقت');
-  String get offlineMapResume =>
-      _t('Resume or retry', 'استكمال أو إعادة المحاولة');
-  String get offlineMapDelete => _t('Delete area', 'حذف المنطقة');
-  String get offlineMapIncomplete => _t('Incomplete', 'غير مكتملة');
-  String get offlineMapLimit =>
-      _t('You can save up to six areas.', 'يمكنك حفظ ست مناطق كحد أقصى.');
-  String get offlineMapStandard => _t('Standard (3–12)', 'عادية (٣–١٢)');
-  String get offlineMapDetailed => _t('Detailed (3–14)', 'مفصّلة (٣–١٤)');
-  String get offlineMapTooLarge =>
-      _t('Zoom in or make the square smaller.', 'قرّب الخريطة أو صغّر المربع.');
-  String offlineMapMegabytes(String count) => _t('$count MB', '$count م.ب.');
-  String offlineMapEstimate(String size, String photos) => _t(
-    'About $size for the map, plus up to $photos for photos',
-    'حوالي $size للخريطة، وحتى $photos للصور',
-  );
-  String offlineMapCoverage(String count) => _t('$count km²', '$count كم²');
-  String offlineMapResize(String count) =>
-      _t('Area square size $count percent', 'حجم مربع المنطقة $count بالمئة');
-  String offlineMapCoordinates(String lat, String lng) =>
-      _t('Area at $lat, $lng', 'منطقة عند $lat، $lng');
-  String offlineMapStorage(String maps, String photos) => _t(
-    'Map packs $maps · Photos $photos',
-    'حزم الخرائط $maps · الصور $photos',
-  );
-
-  String get mapSaveOffline =>
-      _t('Save this area offline', 'احفظ المنطقة بدون إنترنت');
-  String get mapOfflineSaved => _t(
-    'Area saved offline (up to zoom 14)',
-    'تم حفظ المنطقة بدون إنترنت (حتى تكبير ١٤)',
-  );
-  String get mapOfflineFailed => _t(
-    'Could not save this area. Zoom in and retry.',
-    'تعذر حفظ المنطقة. قرّب الخريطة وحاول تاني.',
+  String get mapBasemapUnavailable =>
+      _t('Basemap unavailable', 'خريطة الخلفية غير متاحة');
+  String get mapOfflineResources => _t(
+    'Offline. Showing available map data.',
+    'بدون إنترنت. نعرض بيانات الخريطة المتاحة.',
   );
   String get myPrivatePlaces => _t('My places', 'أماكني');
   String get deviceLocalPlace =>
@@ -2569,6 +2519,126 @@ class L10n {
   String get mapResetNorth => _t('Point map north', 'توجيه الخريطة شمالاً');
   String get discoverViewDetails => _t('View details', 'عرض التفاصيل');
   String get discoverSearchHint => _t('Search places...', 'ابحث عن مكان...');
+  String get discoverCategory => _t('Category', 'التصنيف');
+  String get discoverRating => _t('Rating', 'التقييم');
+  String get discoverBudget => _t('Budget', 'الميزانية');
+  String get discoverBrand => _t('Brand', 'العلامة التجارية');
+  String get discoverLocation => _t('Location', 'الموقع');
+  String get discoverAnyRating => _t('Any rating', 'أي تقييم');
+  String discoverExactRating(String rating) =>
+      _t('$rating stars', '$rating نجوم');
+  String get discoverAnyBudget => _t('Any budget', 'أي ميزانية');
+  String discoverBudgetTier(String id) => switch (id) {
+    'low' => _t('Low budget', 'ميزانية منخفضة'),
+    'high' => _t('High budget', 'ميزانية مرتفعة'),
+    _ => _t('Medium budget', 'ميزانية متوسطة'),
+  };
+  String get discoverAnyDistance => _t('Any distance', 'أي مسافة');
+  String discoverFilterValue(String label, String value) =>
+      _t('$label: $value', '$label: $value');
+  String get discoverSearchOptions => _t('Search options', 'ابحث في الخيارات');
+  String get discoverSearchLocations => _t('Search locations', 'ابحث عن موقع');
+  String get discoverNoFilterOptions =>
+      _t('No matching options', 'لا توجد خيارات مطابقة');
+  String get discoverFilterOptionsUnavailable =>
+      _t('No downloaded options yet', 'لم يتم تنزيل الخيارات بعد');
+  String get discoverCatalogLoading =>
+      _t('Looking for places…', 'جاري البحث عن أماكن…');
+  String get discoverCatalogUpdating =>
+      _t('Updating the place catalog…', 'جاري تحديث دليل الأماكن…');
+  String get discoverCatalogDownloading =>
+      _t('Downloading places…', 'جاري تنزيل الأماكن…');
+  String get discoverCatalogPreparing => _t(
+    'Preparing places for offline use…',
+    'جاري تجهيز الأماكن للاستخدام دون إنترنت…',
+  );
+  String get discoverCatalogIndexing =>
+      _t('Preparing offline search…', 'جاري تجهيز البحث دون إنترنت…');
+  String get catalogStatusTitle => _t('Place catalog', 'دليل الأماكن');
+  String get catalogPreparingDownload => _t(
+    'Preparing Discover for first use…',
+    'جاري تجهيز الاستكشاف لأول استخدام…',
+  );
+  String get catalogResuming =>
+      _t('Resuming download…', 'جاري استئناف التنزيل…');
+  String get catalogDownloaded => _t('Download complete', 'تم التنزيل');
+  String get catalogVerifying =>
+      _t('Verifying the catalog…', 'جاري التحقق من دليل الأماكن…');
+  String get catalogDecompressing =>
+      _t('Extracting the catalog…', 'جاري فك ضغط دليل الأماكن…');
+  String get catalogInstalling =>
+      _t('Installing local place data…', 'جاري تثبيت بيانات الأماكن…');
+  String get catalogValidating =>
+      _t('Checking the local catalog…', 'جاري فحص دليل الأماكن على الجهاز…');
+  String get catalogActivating =>
+      _t('Making Discover available…', 'جاري إتاحة الاستكشاف…');
+  String get catalogApplyingDelta =>
+      _t('Applying place updates…', 'جاري تطبيق تحديثات الأماكن…');
+  String get catalogWaiting =>
+      _t('Waiting for an internet connection', 'في انتظار الاتصال بالإنترنت');
+  String get catalogPaused => _t('Download paused', 'تم إيقاف التنزيل مؤقتًا');
+  String get catalogFailed => _t(
+    'Could not prepare Discover. You can retry.',
+    'تعذّر تجهيز الاستكشاف. يمكنك المحاولة مرة أخرى.',
+  );
+  String get catalogInsufficientStorage => _t(
+    'Free up device storage, then retry.',
+    'وفّر مساحة على الجهاز وحاول مرة أخرى.',
+  );
+  String get catalogReady => _t(
+    'Discover is ready. Explore places and search offline.',
+    'الاستكشاف جاهز. يمكنك تصفح الأماكن والبحث دون إنترنت.',
+  );
+  String get catalogOpenApp => _t('Open app', 'افتح التطبيق');
+  String get catalogPause => _t('Pause', 'إيقاف مؤقت');
+  String get catalogResume => _t('Resume', 'استئناف');
+  String catalogTransferred(int bytes, int? total) {
+    final size = _catalogSize(bytes);
+    return total == null ? size : '$size / ${_catalogSize(total)}';
+  }
+
+  String _catalogSize(int bytes) {
+    if (bytes >= 1024 * 1024) {
+      final size = NumberFormat(
+        '0.0',
+        locale.languageCode,
+      ).format(bytes / (1024 * 1024));
+      return _t('$size MiB', '$size م.ب');
+    }
+    final size = n((bytes / 1024).floor());
+    return _t('$size KiB', '$size ك.ب');
+  }
+
+  String catalogTimeRemaining(Duration duration) {
+    final seconds = duration.inSeconds;
+    if (seconds < 60)
+      return _t('About ${n(seconds)} sec left', 'متبقي حوالي ${n(seconds)} ث');
+    final minutes = n((seconds / 60).ceil());
+    return _t('About $minutes min left', 'متبقي حوالي $minutes د');
+  }
+
+  String get discoverCatalogPartial =>
+      _t('Some places have yet to download.', 'بعض الأماكن لم تُنزّل بعد.');
+  String get discoverCatalogOffline =>
+      _t('Offline · Downloaded places', 'بدون إنترنت · الأماكن المُنزّلة');
+  String get discoverCatalogOfflinePartial => _t(
+    'Offline · Some places haven’t downloaded yet.',
+    'بدون إنترنت · بعض الأماكن لم تُنزّل بعد.',
+  );
+  String get discoverCatalogOfflineEmpty =>
+      _t('Offline · No matching places', 'بدون إنترنت · لا توجد أماكن مطابقة');
+  String get discoverCatalogOfflineUnavailable => _t(
+    'Offline · The place catalog hasn’t downloaded yet.',
+    'بدون إنترنت · لم يُنزّل دليل الأماكن بعد.',
+  );
+  String get discoverCatalogOfflineRatingUnavailable => _t(
+    'Offline · Top Rated needs community ratings.',
+    'بدون إنترنت · الترتيب حسب التقييم يحتاج إلى تقييمات المجتمع.',
+  );
+  String get discoverCatalogNoResults =>
+      _t('No matching places', 'لا توجد أماكن مطابقة');
+  String get discoverCatalogLookupFailed =>
+      _t('Could not load places.', 'تعذّر تحميل الأماكن.');
   String get mapSearchHint => _t('Search places', 'ابحث عن مكان');
   String get mapPinHint => _t(
     'Move the map or tap to place the pin.',

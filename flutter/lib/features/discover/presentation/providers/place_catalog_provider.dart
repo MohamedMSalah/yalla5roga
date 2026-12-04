@@ -12,11 +12,15 @@ class PlaceCatalogProvider extends ChangeNotifier {
     this.repository, {
     this.searchAcrossBounds = false,
     this.maxPlaces,
+    this.retainCatalogOnChange = false,
   }) {
     _changes = repository.catalogChanges.listen((_) {
-      places = places
-          .where((place) => place.id.startsWith('private:'))
-          .toList();
+      if (!retainCatalogOnChange) {
+        places = places
+            .where((place) => place.id.startsWith('private:'))
+            .toList();
+      }
+      catalogDidChange();
       hasMore = false;
       _nextOffset = 0;
       _nextRatingCursor = null;
@@ -46,6 +50,8 @@ class PlaceCatalogProvider extends ChangeNotifier {
 
   final bool searchAcrossBounds;
   final int? maxPlaces;
+  final bool retainCatalogOnChange;
+  void catalogDidChange() {}
   final mapController = YallaMapController();
   final searchController = TextEditingController();
   PlaceFilters filters = const PlaceFilters();
@@ -162,7 +168,7 @@ class PlaceCatalogProvider extends ChangeNotifier {
     filters = value;
     // Clearing chips must not silently discard the map's geographic constraint.
     if (searchAcrossBounds && value.search.trim().isNotEmpty) {
-      filters = value.copyWith(clearBounds: true, clearLocation: true);
+      filters = value.copyWith(clearBounds: true);
     } else if (_viewport != null && value.bounds == null) {
       filters = value.copyWith(bounds: _viewport);
     }

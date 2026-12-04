@@ -52,7 +52,7 @@ const approvedImages = Prisma.sql`
       SELECT FROM media_provenance r WHERE r.media_asset_id=m.id
         AND r.rights_status='approved' AND r.availability_status='available'
     )`;
-const coverImage = Prisma.sql`LEFT JOIN LATERAL (
+export const coverImage = Prisma.sql`LEFT JOIN LATERAL (
   ${approvedImages} ORDER BY image_role, sort_order, id LIMIT 1
 ) image ON true`;
 const recommendationFields = Prisma.sql`p.id,p.name,p.name_ar,p.name_en,a.name_en AS area,

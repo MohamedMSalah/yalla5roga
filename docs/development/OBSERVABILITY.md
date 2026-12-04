@@ -39,6 +39,8 @@ Prometheus uses the host API port 3000 from Docker. Edit `monitoring/prometheus.
 
 ## Isolated API tests and workloads
 
+Discover has an on-device diagnostic series in `RequestDiagnostics.discoverMeasurements`. It records local viewport, filter and search latency, startup, sampled frame durations, MapLibre source update time and instrumented catalog synchronization stages. The local samples come from the existing `API_DIAGNOSTICS` flag and do not contribute to Dio network request counts. Declared HTTP body bytes exclude transport overhead. Use release-equivalent profile builds for frame, memory and CPU measurements. [Discover measurement procedure](DISCOVER_LOCAL_CATALOG.md#verification)
+
 From `backend`:
 
 ```powershell

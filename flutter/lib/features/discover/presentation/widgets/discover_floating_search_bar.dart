@@ -27,6 +27,7 @@ class DiscoverFloatingSearchBar extends StatelessWidget {
             builder: (context, value, _) => TextField(
               controller: controller,
               onChanged: onChanged,
+              onTapOutside: (_) => FocusScope.of(context).unfocus(),
               textInputAction: TextInputAction.search,
               style: context.texts.bodyLarge?.copyWith(
                 color: palette.textPrimary,
@@ -49,8 +50,7 @@ class DiscoverFloatingSearchBar extends StatelessWidget {
                     ? null
                     : IconButton(
                         color: palette.textSecondary,
-                        tooltip: MaterialLocalizations.of(context)
-                            .deleteButtonTooltip,
+                        tooltip: context.l10n.clearGroupSearch,
                         onPressed: () {
                           controller.clear();
                           onChanged('');
