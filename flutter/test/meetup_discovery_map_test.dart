@@ -517,6 +517,8 @@ void main() {
                       groupId: null,
                       onFilters: () {},
                       onList: () {},
+                      onMap: () {},
+                      listView: false,
                     ),
                     SmartMeetupMapPlaceCard(
                       row: row,

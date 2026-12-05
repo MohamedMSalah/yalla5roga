@@ -129,22 +129,28 @@ export function buildNativePush(payload: Record<string, unknown>, control: boole
     ...(!control && { notification: alert }),
     android: {
       priority: control ? "normal" : "high", ttl: Math.max(0, expires - Date.now()),
-      ...(!control && { notification: {
-        ...alert, icon: kind.icon, channelId: `yalla_${kind.channel}_v1`,
-        tag: `push.${createHash("sha256").update(data.recipientUserId ?? "").digest("hex").slice(0, 16)}.${data.notificationId ?? data.eventId}`,
-        color: "#7C3AED", sound: "default",
-        priority: high ? "high" : "default", visibility: preview ? "public" : "secret",
-        ...(Number.isSafeInteger(badge) && badge >= 0 && { notificationCount: badge }),
-      } }),
+      ...(!control && {
+        notification: {
+          ...alert, icon: kind.icon, channelId: `yalla_${kind.channel}_v1`,
+          tag: `push.${createHash("sha256").update(data.recipientUserId ?? "").digest("hex").slice(0, 16)}.${data.notificationId ?? data.eventId}`,
+          color: "#7C3AED", sound: "default",
+          priority: high ? "high" : "default", visibility: preview ? "public" : "secret",
+          ...(Number.isSafeInteger(badge) && badge >= 0 && { notificationCount: badge }),
+        }
+      }),
     },
     apns: {
-      headers: { "apns-push-type": control ? "background" : "alert", "apns-priority": control ? "5" : "10",
-        "apns-expiration": String(Math.floor(expires / 1000)) },
-      payload: { aps: control ? { contentAvailable: true } : {
-        alert: { ...alert, ...(preview && data.conversationTitle && { subtitle: data.conversationTitle }) },
-        sound: "default", category: kind.category, threadId: thread,
-        ...(Number.isSafeInteger(badge) && badge >= 0 && { badge }),
-      } },
+      headers: {
+        "apns-push-type": control ? "background" : "alert", "apns-priority": control ? "5" : "10",
+        "apns-expiration": String(Math.floor(expires / 1000))
+      },
+      payload: {
+        aps: control ? { contentAvailable: true } : {
+          alert: { ...alert, ...(preview && data.conversationTitle && { subtitle: data.conversationTitle }) },
+          sound: "default", category: kind.category, threadId: thread,
+          ...(Number.isSafeInteger(badge) && badge >= 0 && { badge }),
+        }
+      },
     },
   };
   // Prefer a small generic alert over permanently rejecting an oversized private preview.
@@ -154,7 +160,9 @@ export function buildNativePush(payload: Record<string, unknown>, control: boole
     for (const key of ["senderName", "conversationTitle", "groupName", "inviterName", "venueName"]) delete data[key];
     message.notification = safe;
     if (message.android?.notification) Object.assign(message.android.notification, safe, { visibility: "secret" });
-    if (message.apns?.payload.aps) message.apns.payload.aps.alert = safe;
+    if (message.apns?.payload?.aps) {
+      message.apns.payload.aps.alert = safe;
+    }
   }
   return message;
 }
