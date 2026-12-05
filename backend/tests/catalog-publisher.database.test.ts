@@ -43,6 +43,7 @@ test("isolated catalog publisher sees a direct SQL edit, defers active imports a
   let brandId: string | null | undefined;
   let firstId: string | undefined;
   let secondId: string | undefined;
+  let hiddenId: string | undefined;
   try {
     if (!cairo) await prisma.$executeRaw`
       INSERT INTO governorates (id,country_id,name_en,name_ar,normalized_name,administrative_code,timezone,status,boundary)
@@ -57,6 +58,12 @@ test("isolated catalog publisher sees a direct SQL edit, defers active imports a
       category_id: "cafes", latitude: 30.02, longitude: 31.3, brand: { name: `Publisher brand ${id}`, aliases: [] } })).id;
     secondId = (await places.create({ name: `Publisher restaurant ${id}`, area_id: area,
       category_id: "restaurants", latitude: 30.021, longitude: 31.301 })).id;
+    hiddenId = (await places.create({ name: `Publisher hidden cafe ${id}`, area_id: area,
+      category_id: "cafes", latitude: 30.022, longitude: 31.302 })).id;
+    await prisma.$executeRaw`UPDATE places SET publication_status='archived' WHERE id=${hiddenId}::uuid`;
+    await prisma.$executeRaw`
+      INSERT INTO place_rating_statistics(place_id,rating_sum,rating_count,four_star_count,five_star_count)
+      VALUES (${firstId}::uuid,4,1,1,0),(${hiddenId}::uuid,5,1,0,1)`;
     brandId = (await prisma.places.findUniqueOrThrow({ where: { id: firstId } })).brand_id;
     assert.ok(brandId);
     await prisma.media_assets.createMany({ data: [
@@ -82,6 +89,9 @@ test("isolated catalog publisher sees a direct SQL edit, defers active imports a
     await prisma.place_sync_locks.deleteMany({ where: { token: leaseToken } });
 
     const before = await exportCatalogSnapshot(prisma, directory, origin);
+    const full = await readFile(join(before.directory, basename(before.manifest.full.url)));
+    const [header] = gunzipSync(full).toString("utf8").split("\n");
+    assert.deepEqual(JSON.parse(header!).rating_prior, { weight: 20, sum: 4, count: 1 });
     await assert.rejects(prisma.$transaction(async tx => {
       await tx.$executeRaw`UPDATE places SET description='rolled back' WHERE id=${firstId}::uuid`;
       throw new Error("roll back fixture");

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/features/place_reviews/presentation/widgets/ratings_summary_widget.dart';
-import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_pressable.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
