@@ -333,20 +333,24 @@ class _DiscoverPageState extends State<_AccountDiscover>
                     child: DiscoverPlaceCarousel(
                       catalog: catalog,
                       onCreate: _create,
-                      onDetails: (place) => place.id.startsWith('private:')
-                          ? _point(
-                              LatLng(place.latitude!, place.longitude!),
-                              existing: place,
-                            )
-                          : Get.to(
-                              () => DiscoverPlaceDetailsPage(
-                                placeId: place.id,
-                                initialPlace: place,
-                                originLatitude: catalog.userLocation?.latitude,
-                                originLongitude:
-                                    catalog.userLocation?.longitude,
-                              ),
+                      onDetails: (place) {
+                        FocusScope.of(context).unfocus();
+                        if (place.id.startsWith('private:')) {
+                          _point(
+                            LatLng(place.latitude!, place.longitude!),
+                            existing: place,
+                          );
+                        } else {
+                          Get.to(
+                            () => DiscoverPlaceDetailsPage(
+                              placeId: place.id,
+                              initialPlace: place,
+                              originLatitude: catalog.userLocation?.latitude,
+                              originLongitude: catalog.userLocation?.longitude,
                             ),
+                          );
+                        }
+                      },
                     ),
                   ),
                 if (!keyboard && catalog.locationIssue != null)
@@ -373,6 +377,7 @@ class _DiscoverHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
       final search = Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 6),
         child: DiscoverFloatingSearchBar(
@@ -381,7 +386,9 @@ class _DiscoverHeader extends StatelessWidget {
         ),
       );
       final filters = DiscoverFilterChips(catalog: catalog);
-      if (constraints.maxWidth >= 660 && constraints.maxHeight < 440) {
+      if (!keyboardOpen &&
+          constraints.maxWidth >= 660 &&
+          constraints.maxHeight < 440) {
         return Row(
           children: [
             Expanded(child: search),
@@ -391,7 +398,10 @@ class _DiscoverHeader extends StatelessWidget {
       }
       return Column(
         mainAxisSize: MainAxisSize.min,
-        children: [search, filters],
+        children: [
+          search,
+          Offstage(offstage: keyboardOpen, child: filters),
+        ],
       );
     },
   );
@@ -587,12 +597,6 @@ DiscoverResultsStatus? _resultsStatus(
 }) {
   final empty = catalog.cardPlaces.isEmpty;
   final progress = catalog.catalogInstallation;
-  if (!catalog.privateOnly &&
-      !catalog.catalogComplete &&
-      progress?.initial == true &&
-      progress?.phase != CatalogInstallationPhase.ready) {
-    return DiscoverResultsStatus.updating;
-  }
   if (offline) {
     if (!catalog.hasLocalCatalog && !catalog.privateOnly && empty) {
       return DiscoverResultsStatus.offlineUnavailable;
@@ -608,6 +612,12 @@ DiscoverResultsStatus? _resultsStatus(
       return DiscoverResultsStatus.offlineEmpty;
     }
     return DiscoverResultsStatus.offline;
+  }
+  if (!catalog.privateOnly &&
+      !catalog.catalogComplete &&
+      progress?.initial == true &&
+      progress?.phase != CatalogInstallationPhase.ready) {
+    return DiscoverResultsStatus.updating;
   }
   if (catalog.catalogSynchronizing && !catalog.privateOnly) {
     return DiscoverResultsStatus.updating;

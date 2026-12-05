@@ -143,13 +143,32 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => SizedBox(
-      height: math.min(_visibleHeight, constraints.maxHeight),
-      child: _buildPages(context, constraints.maxHeight),
-    ),
+    builder: (context, constraints) {
+      final height = _visibleHeight;
+      final scrollable = height > constraints.maxHeight;
+      final pages = SizedBox(
+        height: height,
+        child: _buildPages(context, scrollable: scrollable),
+      );
+      if (!scrollable) return pages;
+      // Keep the card at its natural size in a short keyboard viewport.
+      // Vertical scrolling exposes the rest without affecting horizontal paging.
+      return SizedBox(
+        height: constraints.maxHeight,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: constraints.maxWidth < 360 ? 12 : 0,
+          ),
+          child: SingleChildScrollView(
+            hitTestBehavior: HitTestBehavior.deferToChild,
+            child: pages,
+          ),
+        ),
+      );
+    },
   );
 
-  Widget _buildPages(BuildContext context, double availableHeight) {
+  Widget _buildPages(BuildContext context, {required bool scrollable}) {
     final catalog = widget.catalog;
     final places = catalog.cardPlaces;
     return NotificationListener<ScrollNotification>(
@@ -222,45 +241,42 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
               .join(' · ');
           return OverflowBox(
             key: ValueKey(place.id),
-            alignment: Alignment.bottomCenter,
+            alignment: scrollable
+                ? Alignment.topCenter
+                : Alignment.bottomCenter,
             minHeight: 0,
-            maxHeight: availableHeight,
+            maxHeight: double.infinity,
             child: _ReportCardHeight(
               onHeight: (height) => _recordHeight(place.id, height),
               child: LayoutBuilder(
                 builder: (context, constraints) => Padding(
                   padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
-                  // A short split-screen or keyboard viewport can be smaller
-                  // than one complete card at its natural text scale.
-                  child: FittedBox(
-                    alignment: Alignment.bottomCenter,
-                    fit: BoxFit.scaleDown,
-                    child: SizedBox(
-                      width: math.max(0, constraints.maxWidth - 8),
-                      child: DiscoverPlaceCard(
-                        place: place,
-                        category: category,
-                        vibes: vibes,
-                        distanceKm: catalog.distanceKm(place),
-                        selected: catalog.selectedPlaceId == place.id,
-                        onBranches: () async {
-                          final branch = await pickPlaceBranch(
-                            context,
-                            place.toOutingPlace(),
-                            latitude: catalog.userLocation?.latitude,
-                            longitude: catalog.userLocation?.longitude,
-                          );
-                          if (context.mounted && branch != null) {
-                            catalog.revealBranch(branch);
-                          }
-                        },
-                        onSelect: () {
-                          FocusScope.of(context).unfocus();
-                          catalog.select(place);
-                        },
-                        onDetails: () => widget.onDetails(place),
-                        onCreate: () => widget.onCreate(place),
-                      ),
+                  child: SizedBox(
+                    width: math.max(0, constraints.maxWidth - 8),
+                    child: DiscoverPlaceCard(
+                      place: place,
+                      category: category,
+                      vibes: vibes,
+                      distanceKm: catalog.distanceKm(place),
+                      selected: catalog.selectedPlaceId == place.id,
+                      onBranches: () async {
+                        FocusScope.of(context).unfocus();
+                        final branch = await pickPlaceBranch(
+                          context,
+                          place.toOutingPlace(),
+                          latitude: catalog.userLocation?.latitude,
+                          longitude: catalog.userLocation?.longitude,
+                        );
+                        if (context.mounted && branch != null) {
+                          catalog.revealBranch(branch);
+                        }
+                      },
+                      onSelect: () {
+                        FocusScope.of(context).unfocus();
+                        catalog.select(place);
+                      },
+                      onDetails: () => widget.onDetails(place),
+                      onCreate: () => widget.onCreate(place),
                     ),
                   ),
                 ),
@@ -273,8 +289,8 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
   }
 }
 
-/// A PageView imposes a height on its pages. Measure each card with the
-/// available screen height so localized content can determine the viewport.
+/// A PageView imposes a height on its pages. Measure each card at its natural
+/// text scale so the carousel can scroll vertically in a short viewport.
 class _ReportCardHeight extends SingleChildRenderObjectWidget {
   const _ReportCardHeight({required this.onHeight, required super.child});
 

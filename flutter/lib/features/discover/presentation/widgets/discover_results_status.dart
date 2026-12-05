@@ -36,6 +36,14 @@ class DiscoverResultsStatusRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final offline = switch (status) {
+      DiscoverResultsStatus.offline ||
+      DiscoverResultsStatus.offlinePartial ||
+      DiscoverResultsStatus.offlineEmpty ||
+      DiscoverResultsStatus.offlineUnavailable ||
+      DiscoverResultsStatus.offlineRatingUnavailable => true,
+      _ => false,
+    };
     final phase = installation?.phase;
     final waiting =
         phase?.active ??
@@ -77,6 +85,8 @@ class DiscoverResultsStatusRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
                   _message(context.l10n),
+                  maxLines: offline ? 1 : null,
+                  overflow: offline ? TextOverflow.ellipsis : null,
                   style: context.texts.bodySmall?.copyWith(
                     color: palette.textSecondary,
                   ),

@@ -904,6 +904,8 @@ void main() {
         addTearDown(discover.dispose);
         final locations = SavedLocationsProvider(_SavedLocations(), 'account');
         addTearDown(locations.dispose);
+        final keyboardInset = ValueNotifier(0.0);
+        addTearDown(keyboardInset.dispose);
         await tester.binding.setSurfaceSize(size);
         addTearDown(() => tester.binding.setSurfaceSize(null));
         final l10n = L10n(locale);
@@ -928,13 +930,17 @@ void main() {
                 GlobalCupertinoLocalizations.delegate,
               ],
               theme: ThemeData(brightness: brightness),
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(scale),
-                  padding: const EdgeInsets.only(top: 20, bottom: 12),
-                  disableAnimations: true,
+              builder: (context, child) => ValueListenableBuilder<double>(
+                valueListenable: keyboardInset,
+                builder: (context, inset, _) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    textScaler: TextScaler.linear(scale),
+                    padding: const EdgeInsets.only(top: 20, bottom: 12),
+                    viewInsets: EdgeInsets.only(bottom: inset),
+                    disableAnimations: true,
+                  ),
+                  child: child!,
                 ),
-                child: child!,
               ),
               home: AppBottomNavLayout(
                 pages: const [
@@ -1028,8 +1034,11 @@ void main() {
         );
         catalog.select(first);
         await tester.pumpAndSettle();
-        final origin = tester.getCenter(firstCard);
         final rect = tester.getRect(carousel);
+        final origin = Offset(
+          tester.getRect(firstCard).center.dx,
+          rect.center.dy,
+        );
         await tester.dragFrom(origin, const Offset(0, -70));
         await tester.pumpAndSettle();
         expect(tester.getRect(carousel), rect);
@@ -1066,6 +1075,34 @@ void main() {
         final controller = tester.widget<PageView>(pageView).controller!;
         expect(controller.page, closeTo(0, .01));
         expect(views, 1);
+        expect(surface.showOfflineResourcesMessage, isFalse);
+        if (size.height > 600) {
+          final cardHeight = tester.getRect(firstCard).height;
+          final camera = catalog.mapController.camera.position;
+          final activeFilters = catalog.filters;
+          final remoteQueries = repository.remoteQueries;
+          keyboardInset.value = 300;
+          await tester.pumpAndSettle();
+          expect(find.byType(AppBottomNav), findsNothing);
+          expect(tester.getRect(firstCard).height, closeTo(cardHeight, .01));
+          expect(
+            tester.getRect(carousel).bottom,
+            lessThanOrEqualTo(size.height - 300),
+          );
+          expect(
+            tester.widget<PageView>(pageView).scrollDirection,
+            Axis.horizontal,
+          );
+          expect(catalog.selectedPlaceId, first.id);
+          expect(catalog.filters, activeFilters);
+          expect(catalog.mapController.camera.position, camera);
+          expect(repository.remoteQueries, remoteQueries);
+          keyboardInset.value = 0;
+          await tester.pumpAndSettle();
+          expect(find.byType(AppBottomNav), findsOneWidget);
+          expect(tester.getRect(firstCard).height, closeTo(cardHeight, .01));
+          expect(catalog.selectedPlaceId, first.id);
+        }
         expect(tester.takeException(), isNull);
       },
     );

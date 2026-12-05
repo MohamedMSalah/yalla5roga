@@ -138,6 +138,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
           userLocationApproximate: catalog.locationApproximate,
           darkBasemap: widget.darkBasemap,
           customControls: true,
+          showOfflineResourcesMessage: false,
           attributionTop: inputs.topInset + 8,
           controlsEndInset: DiscoverMapControls.extent + AppSpacing.sm,
           places: _places,
@@ -156,7 +157,10 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
               catalog.toggleMarker(match);
             }
           },
-          onTap: widget.onPoint,
+          onTap: (point) {
+            FocusScope.of(context).unfocus();
+            widget.onPoint(point);
+          },
           onUserMove: catalog.cameraMoving,
           onViewportChanged: catalog.viewportChanged,
           onMarkerUpdate: RequestDiagnostics.enabled
