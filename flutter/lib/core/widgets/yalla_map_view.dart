@@ -55,6 +55,7 @@ class YallaMapView extends StatefulWidget {
     this.userLocationApproximate = false,
     this.darkBasemap,
     this.customControls = false,
+    this.showOfflineResourcesMessage = true,
     this.controlsTop = 100,
     this.attributionTop,
     this.controlsEndInset = 0,
@@ -84,6 +85,7 @@ class YallaMapView extends StatefulWidget {
   final LatLng? userLocation;
   final double? userAccuracy;
   final bool userLocationApproximate, customControls;
+  final bool showOfflineResourcesMessage;
   final bool? darkBasemap;
   final double controlsTop;
   final double? attributionTop;
@@ -972,7 +974,9 @@ class _YallaMapViewState extends State<YallaMapView>
         AnimatedBuilder(
           animation: widget.controller,
           builder: (_, _) =>
-              widget.controller.failed || _resources.connection.value == false
+              widget.controller.failed ||
+                  (widget.showOfflineResourcesMessage &&
+                      _resources.connection.value == false)
               ? PositionedDirectional(
                   top: widget.attributionTop == null
                       ? attributionTop
@@ -982,7 +986,9 @@ class _YallaMapViewState extends State<YallaMapView>
                   child: Material(
                     color: context.palette.surface,
                     borderRadius: BorderRadius.circular(12),
-                    child: _resources.connection.value == false
+                    child:
+                        widget.showOfflineResourcesMessage &&
+                            _resources.connection.value == false
                         ? Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,

@@ -27,6 +27,7 @@ class DiscoverFloatingSearchBar extends StatelessWidget {
             builder: (context, value, _) => TextField(
               controller: controller,
               onChanged: onChanged,
+              onSubmitted: (_) => FocusScope.of(context).unfocus(),
               onTapOutside: (_) => FocusScope.of(context).unfocus(),
               textInputAction: TextInputAction.search,
               style: context.texts.bodyLarge?.copyWith(

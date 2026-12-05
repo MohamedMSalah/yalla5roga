@@ -266,6 +266,8 @@ Loading, incomplete or offline catalog coverage, and empty results appear in the
 
 Search the installed catalog in Arabic, English or Franco Arabic, including places beyond the visible map. Results appear in the bottom cards and map. Select a card to focus its marker, or select a marker to show its card. **Create outing at …** opens Create Outing with that physical location selected. Details are available from the card when its data can be loaded.
 
+While searching with the keyboard open, the navigation bar and filter strip hide, the map uses the remaining viewport, and result cards stay readable above the keyboard. Closing the keyboard restores those controls without clearing the search, filters, selection or camera. Discover shows one compact, localized catalog status above the cards when offline, including when no catalog is downloaded.
+
 ---
 
 ## 14.11 Notification scenarios

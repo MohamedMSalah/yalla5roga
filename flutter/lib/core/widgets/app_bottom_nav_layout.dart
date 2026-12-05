@@ -33,8 +33,10 @@ class AppBottomNavLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
-      extendBody: true,
+      resizeToAvoidBottomInset: true,
+      extendBody: !keyboardOpen,
       body: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -45,16 +47,18 @@ class AppBottomNavLayout extends StatelessWidget {
           child: _TabSwap(index: currentIndex, pages: pages),
         ),
       ),
-      bottomNavigationBar: Theme(
-        data: currentIndex == 3
-            ? AppPalette.discoverTheme(Theme.of(context))
-            : Theme.of(context),
-        child: AppBottomNav(
-          items: items,
-          currentIndex: currentIndex,
-          onChanged: onChanged,
-        ),
-      ),
+      bottomNavigationBar: keyboardOpen
+          ? null
+          : Theme(
+              data: currentIndex == 3
+                  ? AppPalette.discoverTheme(Theme.of(context))
+                  : Theme.of(context),
+              child: AppBottomNav(
+                items: items,
+                currentIndex: currentIndex,
+                onChanged: onChanged,
+              ),
+            ),
     );
   }
 }
