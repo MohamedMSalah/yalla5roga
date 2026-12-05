@@ -20,7 +20,7 @@ export async function persistOutingTransition(
         eventType,
         body,
         eventKey: `${eventType}:${outing.id}:${revision}`,
-        ...(["outing_created", "outing_updated"].includes(eventType)
+        ...(["outing_created", "outing_updated", "outing_cancelled"].includes(eventType)
           ? { excludeUserId: outing.created_by }
           : {}),
       },
@@ -65,6 +65,15 @@ export async function persistOutingTransition(
     return;
   }
   if (["past", "cancelled"].includes(outing.status)) return;
+  if (before && outing.status === "voting" && before.status === "voting" &&
+      outing.vote_ends_at && outing.vote_ends_at.toISOString() !== before.vote_ends_at?.toISOString()) {
+    await notifyOutingParticipants({
+      outing, type: "vote", eventType: "voting_deadline_updated", excludeUserId: outing.created_by,
+      body: `The voting deadline for ${outing.title} has changed.`,
+      eventKey: `voting_deadline_updated:${outing.id}:${outing.vote_ends_at.toISOString()}`,
+      data: { deadline: outing.vote_ends_at.toISOString() },
+    }, tx);
+  }
   if (outing.status === "voting" && before?.status !== "voting")
     await send(
       "voting_started",

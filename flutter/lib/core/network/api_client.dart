@@ -189,7 +189,7 @@ class ApiClient {
     return dio.patch<T>(path, data: data, options: _writeOptions(options));
   }
 
-  Future<Response<T>> delete<T>(String path, {Options? options}) {
-    return dio.delete<T>(path, options: _writeOptions(options));
+  Future<Response<T>> delete<T>(String path, {Object? data, Options? options}) {
+    return dio.delete<T>(path, data: data, options: _writeOptions(options));
   }
 }

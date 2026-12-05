@@ -16,7 +16,9 @@ import 'package:yalla_5roga/core/widgets/app_alert.dart';
 import 'package:yalla_5roga/core/widgets/app_error_state.dart';
 import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_chrome.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_app_bar.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_menu_action.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_list.dart';
 import 'package:yalla_5roga/features/location_privacy/presentation/pages/location_privacy_page.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/pages/my_locations_page.dart';
 
@@ -28,8 +30,15 @@ import '../../domain/smart_meetup_realtime.dart';
 import '../providers/smart_meetup_provider.dart';
 import '../widgets/manual_participant_card.dart';
 import '../widgets/manual_participant_editor.dart';
-import '../widgets/meetup_preferences_summary.dart';
-import '../widgets/meetup_widgets.dart';
+import '../widgets/meetup_preferences_summary.dart'
+    show MeetupPreferencesSummary;
+import '../widgets/meetup_search_button.dart';
+import '../widgets/meetup_hero_header.dart';
+import '../widgets/meetup_mode_control.dart';
+import '../widgets/meetup_participants_panel.dart';
+import '../widgets/meetup_information_sheet.dart';
+import '../widgets/meetup_entry_selector.dart';
+import '../widgets/meetup_skeleton.dart';
 import '../widgets/smart_meetup_realtime_route.dart';
 import 'smart_meetup_map_page.dart';
 
@@ -192,7 +201,36 @@ class _QuickMeetupPageState extends State<QuickMeetupPage>
           session != null &&
           (locallyExpired || session.status != MeetupSessionStatus.active);
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.quickMeetup)),
+        appBar: GroupPageAppBar(
+          title: l10n.smartMeetup,
+          directAction: GroupPageMenuAction(
+            l10n.smartMeetup,
+            Icons.info_outline_rounded,
+            () => showMeetupInformation(context),
+          ),
+        ),
+        bottomNavigationBar:
+            session != null && _meetup.snapshotIsCurrent && !closed
+            ? SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  child: Center(
+                    heightFactor: 1,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: Responsive.contentMaxWidth,
+                      ),
+                      child: MeetupSearchButton(
+                        session: session,
+                        provider: _meetup,
+                        onPressed: () => _openResults(session),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : null,
         body: (session == null || !_meetup.snapshotIsCurrent) && failure != null
             ? AppErrorState(
                 message: FailureMessageMapper.localize(failure, l10n),
@@ -237,6 +275,7 @@ class _QuickMeetupPageState extends State<QuickMeetupPage>
     Widget row(StandaloneParticipant participant) {
       final point = _point(participant);
       return ManualParticipantCard(
+        compact: true,
         key: ValueKey(participant.id),
         participant: participant,
         onFocus: point == null ? null : () => _map.focus(point, zoom: 14),
@@ -250,8 +289,22 @@ class _QuickMeetupPageState extends State<QuickMeetupPage>
     }
 
     return [
+      const MeetupHeroHeader(),
+      MeetupModeControl(
+        standalone: true,
+        onGroup: widget.selectionLimit == null
+            ? () => MeetupEntrySelector.show(context)
+            : null,
+      ),
+      MeetupParticipantsPanel(
+        count: session.standaloneParticipants.length,
+        children: [
+          if (owner != null) row(owner),
+          for (final guest in guests) row(guest),
+        ],
+      ),
       SizedBox(
-        height: 270,
+        height: 170,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(Responsive.radiusMd),
           child: YallaMapView(controller: _map, personalLocations: _markers),
@@ -270,7 +323,6 @@ class _QuickMeetupPageState extends State<QuickMeetupPage>
         inputVersion: session.inputVersion,
         onChanged: _meetup.reload,
       ),
-      if (owner != null) row(owner),
       if (owner?.latitude == null) ...[
         OutlinedButton(
           onPressed: () => _setup(() => const MyLocationsPage()),
@@ -284,7 +336,6 @@ class _QuickMeetupPageState extends State<QuickMeetupPage>
       const Divider(),
       Text(l10n.meetupGuests, style: context.texts.titleLarge),
       Text(l10n.meetupApproximateHint, style: context.texts.bodyMedium),
-      for (final guest in guests) row(guest),
       FilledButton.icon(
         onPressed: enabled && !atLimit ? () => _edit() : null,
         icon: const Icon(Icons.person_add_alt_1_outlined),
@@ -293,11 +344,6 @@ class _QuickMeetupPageState extends State<QuickMeetupPage>
       if (atLimit) Text(l10n.meetupGuestLimit(session.manualParticipantLimit)),
       const Divider(),
       MeetupPreferencesSummary(session: session, provider: _meetup),
-      MeetupSearchButton(
-        session: session,
-        provider: _meetup,
-        onPressed: () => _openResults(session),
-      ),
       TextButton(
         onPressed: enabled ? _cancel : null,
         child: Text(l10n.meetupCancel),

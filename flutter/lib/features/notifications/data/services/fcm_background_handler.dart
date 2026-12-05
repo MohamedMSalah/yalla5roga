@@ -21,8 +21,16 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       await FcmMessagingService.recordBackgroundCatalogSignal();
       return;
     }
-    if (defaultTargetPlatform == TargetPlatform.android &&
-        message.notification == null) {
+    if (!kIsWeb &&
+        message.notification == null &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS &&
+                const {
+                  'conversation_read',
+                  'invitation_resolved',
+                  'chat_deleted',
+                  'chat_updated',
+                }.contains(message.data['type']))) {
       final runtime = await NotificationBackgroundRuntime.create();
       try {
         await runtime.local.showFromPayload(
@@ -35,11 +43,10 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     if (kDebugMode) {
       debugPrint(
         '[FCM][background] id=${message.messageId} '
-        'type=${message.data['type']} '
-        'title=${message.notification?.title}',
+        'type=${message.data['type']}',
       );
     }
-  } catch (error, stack) {
-    debugPrint('[FCM][background] handler error: $error\n$stack');
+  } catch (_) {
+    debugPrint('[FCM][background] Processing deferred');
   }
 }

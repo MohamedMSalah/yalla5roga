@@ -20,16 +20,23 @@ class PushMessagingRepositoryImpl implements PushMessagingRepository {
   final String? Function()? currentUserId;
   final _registrations = <String, Future<void>>{};
   String? _registeredKey;
+  String? _registeredToken;
+  Timer? _retry;
+  int _retryCount = 0;
+  int _accountEpoch = 0;
   bool _initialized = false;
+  StreamSubscription<String?>? _tokenSubscription;
 
   @override
   Future<void> initialize({
     required void Function(PushNotificationPayload) onOpened,
   }) async {
     if (_initialized) return;
-    _initialized = true;
     await messaging.initialize(onOpened: onOpened);
-    messaging.tokenStream.listen(_syncTokenQuietly);
+    if (!messaging.isInitialized)
+      throw StateError('Push initialization deferred');
+    _initialized = true;
+    _tokenSubscription = messaging.tokenStream.listen(_syncTokenQuietly);
     final current = messaging.token;
     if (current != null) {
       unawaited(_syncTokenQuietly(current));
@@ -70,7 +77,10 @@ class PushMessagingRepositoryImpl implements PushMessagingRepository {
     final remote = tokenRemote;
     final uid = currentUserId?.call();
     if (remote == null || uid == null || token == null || token.isEmpty) return;
-    final key = '$uid|$token';
+    final epoch = _accountEpoch;
+    final language = await remote.notificationLanguage();
+    if (currentUserId?.call() != uid || epoch != _accountEpoch) return;
+    final key = '$uid|$token|$language';
     if (_registeredKey == key) return;
     return _registrations.putIfAbsent(
       key,
@@ -79,6 +89,8 @@ class PushMessagingRepositoryImpl implements PushMessagingRepository {
         token,
         uid,
         key,
+        language,
+        epoch,
       ).whenComplete(() => _registrations.remove(key)),
     );
   }
@@ -88,12 +100,53 @@ class PushMessagingRepositoryImpl implements PushMessagingRepository {
     String token,
     String uid,
     String key,
+    String language,
+    int epoch,
   ) async {
     try {
-      await remote.register(token, expectedUserId: uid);
-      if (currentUserId?.call() == uid) _registeredKey = key;
-    } catch (error, stack) {
-      debugPrint('[FCM] backend token register failed: $error\n$stack');
+      await remote.register(
+        token,
+        expectedUserId: uid,
+        previousToken: messaging.previousToken ?? _registeredToken,
+        language: language,
+      );
+      if (currentUserId?.call() == uid && epoch == _accountEpoch) {
+        _registeredKey = key;
+        _registeredToken = token;
+        _retryCount = 0;
+        _retry?.cancel();
+        _retry = null;
+      }
+    } catch (_) {
+      debugPrint('[FCM] Device registration deferred');
+      if (currentUserId?.call() == uid &&
+          epoch == _accountEpoch &&
+          _retryCount < 5 &&
+          _retry == null) {
+        _retry = Timer(Duration(seconds: 5 * (1 << _retryCount++)), () {
+          _retry = null;
+          if (currentUserId?.call() == uid && epoch == _accountEpoch) {
+            unawaited(_syncTokenQuietly(messaging.token));
+          }
+        });
+      }
     }
+  }
+
+  void resetRegistration() {
+    _accountEpoch++;
+    _registeredKey = null;
+    _registeredToken = null;
+    _retryCount = 0;
+    _retry?.cancel();
+    _retry = null;
+  }
+
+  Future<void> refreshRegistration() => _syncTokenQuietly(messaging.token);
+
+  Future<void> dispose() async {
+    resetRegistration();
+    await _tokenSubscription?.cancel();
+    await messaging.dispose();
   }
 }

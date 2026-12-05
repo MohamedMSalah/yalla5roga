@@ -1,3 +1,4 @@
+import { notifyPasswordChanged } from "../../services/notifications/security-notifier.js";
 import { createHash, randomBytes } from "node:crypto";
 import { UserRepository } from "../../repositories/users/user.repository.js";
 import { PasswordRecoveryRepository, type Recovery } from "../../repositories/auth/password-recovery.repository.js";
@@ -79,6 +80,7 @@ export class PasswordRecoveryUseCase {
     const passwordHash = await hashPassword(input.newPassword);
     // Recheck expiration after slow password hashing and external identity lookup.
     await this.store.consume(row, passwordHash, user.password_hash!, user.phone, new Date(this.clock()));
+    await notifyPasswordChanged(user.id);
     // Existing app sessions intentionally keep their established behavior.
     return { updated: true };
   }

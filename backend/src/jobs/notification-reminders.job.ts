@@ -6,10 +6,13 @@ import { DepartureReminderEligibilityPolicy, fingerprint } from "../services/not
 import { persistNotifications } from "../services/notifications/persist-notification.js";
 import { emitDataChange } from "../realtime/data-changes.js";
 import { AppError } from "../utils/errors.js";
+import { persistInvitationDecision } from "../services/notifications/group-notifier.js";
 import {
   arrivalWindowOpen,
   arrivalWindowEnd,
 } from "../services/outings/arrival-policy.js";
+
+let nextInvitationSweep = 0;
 
 /** Rolling time windows plus durable event keys make multiple workers/restarts safe. */
 export async function enqueueDueNotificationReminders(now = new Date()) {
@@ -127,6 +130,22 @@ export async function enqueueDueNotificationReminders(now = new Date()) {
     cursor = rows[rows.length - 1]!.id;
   }
   await enqueueDueDepartureReminders(now);
+  if (now.getTime() >= nextInvitationSweep) {
+    // Reuse this worker; avoid scanning invitations every five-second dispatch tick.
+    await prisma.$transaction(async tx => {
+      const due = await tx.group_invitations.findMany({
+        where: { status: "pending", expires_at: { lte: now } }, select: { id: true }, take: 100,
+        orderBy: { expires_at: "asc" },
+      });
+      if (!due.length) return;
+      const expired = await tx.group_invitations.updateManyAndReturn({
+        where: { id: { in: due.map(row => row.id) }, status: "pending", expires_at: { lte: now } },
+        data: { status: "expired", resolved_at: now },
+      });
+      for (const invitation of expired) await persistInvitationDecision(tx, invitation);
+    });
+    nextInvitationSweep = now.getTime() + 60_000;
+  }
 }
 
 export async function enqueueDueDepartureReminders(now = new Date(), policy = new DepartureReminderEligibilityPolicy()) {

@@ -54,9 +54,19 @@ export class MeetupEventPublisher implements NotificationChannelSender {
       skipDuplicates: true,
     });
     const groupId = targets[0]?.group_id;
-    if (groupId && notifyResults && changeType === "CALCULATION_COMPLETED") {
+    if (changeType === "SESSION_UPDATED") {
+      const session = await tx.meetup_sessions.findUnique({ where: { id: sessionId }, select: { status: true, created_by_user_id: true } });
+      if (session?.status === "cancelled") await persistNotifications(tx, {
+        recipients: targets.map(target => target.id).filter(id => id !== session.created_by_user_id),
+        eventKey: `smart_meetup_cancelled:${sessionId}:${inputVersion}`, eventType: "smart_meetup_changed",
+        displayType: "smart_meetup_cancelled", type: "smart_meetup", groupId,
+        title: "Smart Meetup cancelled", body: "Your Smart Meetup session was cancelled.",
+        data: { sessionId, inputVersion: String(inputVersion) },
+      });
+    }
+    if (notifyResults && changeType === "CALCULATION_COMPLETED") {
       await persistNotifications(tx, {
-        recipients: targets.map(t => t.id).filter(id => id !== notifyResults.requester),
+        recipients: targets.map(t => t.id),
         eventKey: `smart_meetup_results:${sessionId}:${inputVersion}:${attempt}`,
         eventType: "smart_meetup_changed",
         displayType: "smart_meetup_results",

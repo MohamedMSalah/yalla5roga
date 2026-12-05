@@ -5,6 +5,40 @@ import 'package:intl/intl.dart';
 /// Single source for every on-screen string.
 /// Getter names match the copy they return.
 class L10n {
+  String get groupCreateOutingAction => _t('Create an Outing', 'إنشاء خروجة');
+  String get meetupBatchSizeHint =>
+      _t('10 per search · up to 50 places', '١٠ في كل بحث · حتى ٥٠ مكان');
+  String get meetupRecommendationMode =>
+      _t('Recommendation Mode', 'طريقة الترشيح');
+  String get meetupHeroTitle =>
+      _t('Find the Best Meetup Places', 'اعثر على أفضل أماكن للمقابلة');
+  String get meetupHeroSubtitle => _t(
+    'Find the perfect place for everyone.',
+    'اعثر على المكان المناسب للجميع.',
+  );
+  String get meetupGroupMode => _t('Group Meetup', 'مقابلة الجروب');
+  String get meetupStandaloneMode => _t('Standalone', 'مقابلة مستقلة');
+  String get meetupParticipantsTitle => _t('Participants', 'المشاركون');
+  String get meetupFindAction => _t('Find Meetups', 'ابحث عن أماكن المقابلة');
+  String get meetupResultsTitle => _t('Meetup Results', 'نتائج المقابلة');
+  String get meetupFindingTitle =>
+      _t('Finding the Best Meetup…', 'بنبحث عن أفضل مكان للمقابلة…');
+  String get meetupPreparingResults => _t('Preparing results', 'تجهيز النتائج');
+  String get meetupOptionalFilters => _t('Optional', 'اختياري');
+  String get meetupFiltersTitle => _t('Filters', 'الفلاتر');
+  String get meetupNumberOfPlaces => _t('Number of Places', 'عدد الأماكن');
+  String get meetupMapView => _t('Map', 'الخريطة');
+  String get meetupListView => _t('List', 'القائمة');
+  String get meetupSearchMoreAction =>
+      _t('Search for More Places', 'ابحث عن أماكن إضافية');
+  String meetupSelectedCount(int count) =>
+      _t('${n(count)} selected', '${n(count)} مختار');
+  String meetupCreateSelected(int count) => _t(
+    'Create Outing (${n(count)} Selected)',
+    'إنشاء خروجة (${n(count)} مختار)',
+  );
+  String get groupUpcomingOutingsTitle =>
+      _t('Upcoming Outings', 'الخروجات القادمة');
   String get smartMeetup => _t('Smart Meetup', 'سمارت ميت أب');
   String get requestLocation => _t('Request setup', 'اطلب إعداد الموقع');
   String confirmLocationRequest(String name) => _t(

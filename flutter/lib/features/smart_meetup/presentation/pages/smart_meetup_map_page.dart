@@ -33,8 +33,8 @@ import '../widgets/applied_preferences_bar.dart';
 import '../widgets/meetup_preferences_bottom_sheet.dart';
 import '../widgets/meetup_venue_selection_sheet.dart';
 import '../widgets/smart_meetup_map_canvas.dart';
-import '../widgets/smart_meetup_map_controls.dart';
-import '../widgets/smart_meetup_map_place_card.dart';
+import '../widgets/smart_meetup_map_header.dart';
+import '../widgets/smart_meetup_map_dock.dart';
 import '../widgets/smart_meetup_realtime_route.dart';
 import '../widgets/stale_meetup_result_dialog.dart';
 
@@ -71,6 +71,9 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
   final _exploration = MeetupReachabilityOverlay();
   MeetupSession? _originSession;
   bool _opening = false;
+  bool _listView = false;
+  double _minimumSheetSize = .24;
+  final _sheet = DraggableScrollableController();
 
   @override
   void initState() {
@@ -212,43 +215,22 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     }
   }
 
-  Future<void> _browse() async {
-    final row = await AppBottomSheet.show<MeetupRecommendation>(
-      context: context,
-      builder: (context) => ValueListenableBuilder(
-        valueListenable: _search.recommendations,
-        builder: (context, rows, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.l10n.meetupViewResults,
-              style: context.texts.titleLarge,
-            ),
-            for (final row in rows)
-              ListTile(
-                leading: const Icon(Icons.place_outlined),
-                title: Text(row.place.localizedName(context.l10n)),
-                subtitle: Text(
-                  row.city?.label(context.l10n.locale.languageCode) ?? '',
-                ),
-                selected: row.place.id == _selection.value?.placeId,
-                onTap: () => Navigator.of(context).pop(row),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (row == null ||
-        !_isCurrent ||
-        !_search.recommendations.value.any(
-          (item) =>
-              item.place.id == row.place.id &&
-              item.discoveryBatchId == row.discoveryBatchId,
-        )) {
-      return;
+  void _view(bool list) {
+    setState(() => _listView = list);
+    if (_sheet.isAttached) {
+      final target = list ? 1.0 : .44.clamp(_minimumSheetSize, 1.0);
+      if (AppMotion.reduce(context)) {
+        _sheet.jumpTo(target);
+      } else {
+        unawaited(
+          _sheet.animateTo(
+            target,
+            duration: AppMotion.of(context, AppMotion.standard),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      }
     }
-    _selection.select(row);
-    _map.focusPlace(row.place.toOutingPlace());
   }
 
   Future<void> _showRoute() async {
@@ -365,6 +347,7 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     _exploration.dispose();
     _selection.dispose();
     _map.dispose();
+    _sheet.dispose();
     super.dispose();
   }
 
@@ -386,38 +369,43 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
             SmartMeetupMapHeader(
               groupId: widget.groupId,
               onFilters: _filters,
-              onList: _browse,
+              onList: () => _view(true),
+              onMap: () => _view(false),
+              listView: _listView,
             ),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 800;
-                  return Flex(
-                    direction: wide ? Axis.horizontal : Axis.vertical,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  _minimumSheetSize =
+                      ((120 + MediaQuery.textScalerOf(context).scale(28)) /
+                              constraints.maxHeight)
+                          .clamp(.24, 1.0);
+                  return Stack(
                     children: [
-                      const Expanded(child: SmartMeetupMapCanvas()),
-                      ConstrainedBox(
-                        constraints: wide
-                            ? BoxConstraints.tightFor(
-                                width: (constraints.maxWidth * .36)
-                                    .clamp(320, 420)
-                                    .toDouble(),
-                              )
-                            : BoxConstraints(
-                                maxHeight: constraints.maxHeight * .48,
-                              ),
-                        child: _MeetupMapDock(
-                          account: _account,
-                          onRoute: _showRoute,
-                          onUse: (pick) =>
-                              _use(pick.calculationId, {pick.placeId}),
-                          onDetails: (pick) => _use(pick.calculationId, {
-                            pick.placeId,
-                          }, details: true),
-                          onVoting: _selectForVoting,
-                          selectionLimit: widget.selectionLimit ?? 5,
+                      Positioned.fill(
+                        child: Offstage(
+                          offstage: _listView,
+                          child: const SmartMeetupMapCanvas(),
                         ),
+                      ),
+                      DraggableScrollableSheet(
+                        controller: _sheet,
+                        initialChildSize: .44.clamp(_minimumSheetSize, 1.0),
+                        minChildSize: _minimumSheetSize,
+                        maxChildSize: 1,
+                        builder: (context, scrollController) =>
+                            SmartMeetupMapDock(
+                              scrollController: scrollController,
+                              account: _account,
+                              onRoute: _showRoute,
+                              onUse: (calculation, ids) =>
+                                  _use(calculation, ids),
+                              onDetails: (pick) => _use(pick.calculationId, {
+                                pick.placeId,
+                              }, details: true),
+                              onVoting: _selectForVoting,
+                              selectionLimit: widget.selectionLimit ?? 5,
+                            ),
                       ),
                     ],
                   );
@@ -429,78 +417,4 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
       ),
     ),
   );
-}
-
-class _MeetupMapDock extends StatelessWidget {
-  const _MeetupMapDock({
-    required this.account,
-    required this.onRoute,
-    required this.onUse,
-    required this.onDetails,
-    required this.onVoting,
-    required this.selectionLimit,
-  });
-
-  final String? account;
-  final VoidCallback onRoute, onVoting;
-  final ValueChanged<MeetupPlaceSelection> onUse, onDetails;
-  final int selectionLimit;
-
-  @override
-  Widget build(BuildContext context) {
-    final search = context.read<MeetupSearchProvider>();
-    final canUse = context.select(
-      (MeetupSearchProvider state) => state.canUsePlaces,
-    );
-    final selection = context.watch<MeetupMapSelection>();
-    final picked = selection.value;
-    return Material(
-      color: context.palette.surface,
-      child: SizedBox(
-        width: double.infinity,
-        child: SingleChildScrollView(
-          key: ValueKey(picked),
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.md,
-            AppSpacing.sm,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpacing.sm,
-            children: [
-              SmartMeetupSearchControls(
-                onVoting: onVoting,
-                selectionLimit: selectionLimit,
-              ),
-              if (picked != null)
-                ValueListenableBuilder(
-                  valueListenable: search.recommendations,
-                  builder: (context, rows, _) {
-                    final row = rows
-                        .where(
-                          (row) =>
-                              row.place.id == picked.placeId &&
-                              row.discoveryBatchId == picked.calculationId,
-                        )
-                        .firstOrNull;
-                    if (row == null) return const SizedBox.shrink();
-                    return SmartMeetupMapPlaceCard(
-                      key: ValueKey(picked),
-                      row: row,
-                      account: account,
-                      onDetails: canUse ? () => onDetails(picked) : null,
-                      onRoute: canUse ? onRoute : null,
-                      onSelect: canUse ? () => onUse(picked) : null,
-                      onDismiss: () => selection.value = null,
-                    );
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

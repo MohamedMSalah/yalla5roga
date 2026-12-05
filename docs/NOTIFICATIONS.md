@@ -1,5 +1,7 @@
 # Yalla 5roga — Notifications
 
+> **2026-12-05 source update:** ordinary Android/iOS FCM events use system-displayable alerts; silent controls stay data-only. Only source consistency and formatting were checked. Tests, analysis, builds and device verification were deliberately skipped.
+
 > **V2 implementation.** PostgreSQL stores the inbox, normalized preferences, token registrations, leased outbox and delivery logs. Authenticated HTTP checks and synthetic delivery tests run against isolated PostgreSQL. Device delivery and hosted-provider sign-off remain separate deployment checks. [Application cutover](database-v2/application-impact-report.md).
 
 Account deletion removes the departing recipient's inbox, push registrations and matching outbox events. It deactivates notifications for removed invitations and redacts copied chat previews in other recipients' inboxes while preserving their history. Delivery already accepted by a provider follows that provider's retention.
@@ -26,7 +28,8 @@ flowchart LR
   Worker --> WA[WhatsAppChannel]
   Worker --> Logs[notification_delivery_logs]
   Push --> FCM[Firebase Cloud Messaging]
-  FCM --> Tap[Flutter notification tap]
+  FCM --> OS[Android / APNs native alert]
+  OS --> Tap[Flutter notification tap]
   Inbox --> Tap
   Tap --> Shell[Authenticated MainShell]
   Shell --> Target[Authorized destination]
@@ -83,7 +86,7 @@ The inbox returns the existing display categories and event aliases, including `
 
 ## Push and inbox destinations
 
-FCM sends data-only Android messages to notificationVersion=2 registrations, while legacy Android registrations retain redacted OS-visible delivery; APNs keeps visible alerts for ordinary iOS pushes. The data carries `type`, `pushId`, `recipientUserId`, and the related `groupId`, `outingId`, and `messageId` when applicable. `notificationId` identifies the matching inbox row for mark-read. The worker derives routing metadata from outbox columns and the durable inbox event key, including for queued events written before this contract. The inbox API exposes the specific `eventType` and optional chat `messageId` alongside its existing display category.
+All renderer versions receive ordinary system-displayable Android/APNs alerts with mapped native icons, channel/category, privacy-filtered copy, expiration and routing IDs. Read/edit/delete/resolved controls remain silent. The allowlisted string data carries `schemaVersion`, `eventType`, entity/destination metadata, stable event/inbox IDs and only relevant resource IDs. Flutter uses its own allowlisted event-to-destination mapping and authenticated APIs. `notificationVersion` remains accepted for compatibility. The worker derives metadata from outbox columns and the durable inbox event key, including older queued events.
 
 | Event | Destination |
 |-------|-------------|
@@ -133,7 +136,7 @@ Android small icons trace the project's **Yalla 5roga City Adventure Logo** in w
 | `ic_notification_completed` | Invitation acceptances and committed catalog installations |
 | `ic_notification_error` | Invitation declines and failed catalog or notification actions |
 
-FCM data-only Android deliveries use the same renderer in the foreground and in the Firebase background callback when Android permits it. The app requests the current authorized payload before display, deduplicates by event and notification ID, and groups related cards by conversation or by resource and category. Arabic and English native copy follows the app language, and chat text retains the sender's original language. Legacy registrations keep the generic small-icon fallback. Android notification permissions and category preferences still apply. The app has no per-group notification mute setting.
+Foreground messages use the existing local renderer on both platforms; Firebase foreground presentation is disabled to prevent duplicate iOS alerts. Background/normal terminated visible messages use OS presentation and are never rendered locally a second time. Data-only controls and legacy data-only Android messages use the background handler when permitted. Foreground display revalidates content and groups local cards by conversation/resource. Arabic/English copy uses the recipient's existing account language; token registration synchronizes the effective app language. There is no device-language column or per-conversation mute setting. Existing drawables and resource-shrinking keep rules are preserved.
 
 Group invitation declines notify the inviter. Outing invitation decisions notify the creator. A resolved invitation dismisses the invitee's pending system notification. Ready group Smart Meetup results use the shared outbox and recheck the recipient's current membership, Meetup settings and result version before delivery. Routine Smart Meetup invalidations continue over Socket.IO.
 
@@ -222,8 +225,8 @@ The Android push implementation below supersedes the original Phase 5 foreground
 - PostgreSQL is the notification, history and read-state authority. `notifications.data` stores routing and display metadata. V2 stores delivery preferences in `user_notification_preferences` and the device capability in `user_fcm_tokens.renderer_version`, which defaults to 1. Updated clients send `notificationVersion=2`.
 - `persistNotifications(tx, ...)` writes deterministic inbox/outbox IDs and unique event keys inside the business transaction. Chat insert, invitation link/decision, group create/removal, outing create/update/confirmation/cancellation, candidate reset, RSVP changes and verified arrivals enqueue atomically. FCM failures happen later and cannot roll back these writes.
 - Existing Socket.IO inbox invalidations refresh the existing Provider. Only FCM renders OS alerts; socket/API delivery never independently posts a new system notification. Stable account-scoped notification IDs and bounded persisted event deduplication suppress FCM retries. API reconciliation updates or removes active OS notifications without recreating dismissed ones.
-- `PushChannel` validates current access, current message text, invitation state, preferences and reminder relevance. Action-capable Android v2 registrations have no top-level FCM notification, allowing the background Dart handler to render actions. Version 1 registrations retain ordinary OS-visible pushes (redacted when lock-screen previews are disabled) until the client refreshes its capability. iOS retains APNs alert/category. Transport priority wakes Android for visible rendering; ordinary channels remain default importance and only opted-in direct mentions use high importance.
-- The outbox worker claims with SKIP LOCKED, counts attempts on claim, recovers processing leases after five minutes, dead-letters exhausted attempts and applies 10s/30s/90s exponential retry capped at 15 minutes. Delivery logs keep successful token-row IDs, so partial multicast retries skip successful devices; multicast batches stay within 500 tokens. Only definitive invalid/unregistered token errors delete tokens, scoped to the still-owning account. Generic invalid-argument errors do not erase registrations. Shutdown drains in-flight work.
+- `PushChannel` validates current access, message text, pending invitations, preferences and reminder relevance. Every ordinary Android event includes an FCM notification with the existing drawable name. Invitations, reminders and mentions request high channel importance; chat, group, outing and voting channels use default importance. Existing channel IDs and user/system settings are preserved, so installed channels may retain their prior importance. Silent controls use normal transport priority.
+- The existing leased outbox and bounded exponential retries remain. Logs record `acceptedTokenIds` (FCM submission acceptance, not device delivery/read) and terminal token-row IDs, so partial retries skip completed submissions. Sequential multicast batches contain at most 500 tokens. Only definitive invalid/unregistered errors invalidate still-owned registrations. Invalid payload/credential/APNs configuration failures are terminal for that event and preserve valid tokens. New events can retry after configuration is repaired.
 
 ### Native display and actions
 
@@ -252,6 +255,35 @@ After a preference save, the existing system-display reconciliation persists acc
 
 
 Notifications presentation refinement (2026-11-14): the existing mark-all mutation is exposed as a trailing done-all app-bar icon with English “mark all as read” and localized Arabic tooltips and a centered notification title, disabled while updating or with zero unread. The former body button is removed. Persistence, per-user authorization, native display reconciliation and All/Unread filtering remain unchanged. No notification trigger or delivery policy changes.
+
+## Native FCM source changes — 2026-12-05
+
+The existing outbox now uses `native-push-payload.ts` for English/Arabic content, allowlisted string data, Android drawable/channel selection, APNs categories/threads/badges, bounded expiration and oversized-preview fallback. The renderer shares the event mapping through `PushNotificationPayload`; existing icon XML and `res/raw/keep.xml` were reused without edits. No new icons, provider, table, migration, dependency or scheduler were added.
+
+Additional producers cover semantic group updates, direct member additions/removals, invitation revocation/expiry, voting deadline changes and successful password changes/recovery. The existing reminder worker sweeps up to 100 expired group invitations once per minute. Group creation and accepting one's own membership keep inbox history without self-push. Smart Meetup results include the requester and standalone sessions when authorized; the current foreground session's visible subscription suppresses redundant alerts. Chat remains outing-scoped and text/mention/reply only. Existing outing lifecycle, invitation decisions, voting/tie results, RSVP, arrival and routing-derived departure producers are reused. Individual votes and calculation progress do not produce alerts.
+
+Token registration accepts `previousToken` and `language` without a schema change. Rotation retires only the current account's previous token; other devices remain. Registration retries are bounded and reset on account changes. APNs readiness is checked before FCM token retrieval. Effective app language updates the existing account preference; multiple devices share that preference. Logout uses authenticated body DELETE, token deletion and account display/action cleanup. Offline revocation is best effort: the OS can still receive an already queued alert until token deletion/reassignment reaches the provider. Navigation/actions always recheck the current account and backend authorization.
+
+Android channel IDs remain `yalla_{chat,mentions,invitations,groups,outings,voting,reminders}_v1`. Mentions/invitations/reminders request high importance for newly created channels; others use default. Existing channel importance and user settings are not overridden. The existing catalog channel and native progress/actions remain local and unchanged. Foreground Android cards retain MessagingStyle, reply/read actions, invitation accept/decline, summaries and the violet accent. Background OS-rendered Android cards use the mapped icon/channel and stable account-scoped tag; tapping opens the existing authenticated screen. FCM's stock Android renderer does not supply custom action buttons, MessagingStyle or an explicit per-outing group key. These enhancements remain foreground-local; OS automatic grouping still applies.
+
+iOS categories: `outing_chat` (Reply, Mark as Read), `invitations` (Accept, Decline), and open-only `activity`, `outings`, `voting`, `reminders`, `smart_meetup`. Actions require foreground authentication and reuse existing endpoints. Expired/cancelled invitations use open-only activity. Foreground presentation uses the local plugin with Firebase presentation disabled; background alerts use APNs. Threads group the same resource across both paths, and inbox sync reconciles badges. Preview-disabled iOS alerts remain generic. Silent cleanup is best effort and does not promise force-quit execution.
+
+Required external configuration (not inspected or changed in this task):
+
+1. In Apple Developer → Identifiers, verify the intended App ID (current sources use `com.example.yalla5roga`) has Push Notifications enabled and matches the Firebase iOS app and signing profile. Regenerate profiles after capability changes.
+2. In Xcode Runner → Signing & Capabilities, select the intended team and verify Push Notifications plus Background Modes → Remote notifications. Source entitlements use `APS_ENVIRONMENT`: Debug `development`, Profile/Release `production`; signed profiles must match the chosen distribution method.
+3. In Firebase Console → Project settings → Cloud Messaging → Apple app configuration, upload a valid APNs authentication key and the matching Key ID/Team ID. Keep the `.p8` key out of Flutter and source control. Keep Firebase method swizzling enabled (this repo does not disable it).
+4. In the backend's Firebase project, enable the Firebase Cloud Messaging HTTP v1 API and authorize the existing Admin service account to send messages. Existing `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` remain required; no new backend environment variables were added. Confirm Android/iOS client project IDs match the sender project.
+
+Remaining product/platform limits: there are no group ownership/role transfer flows, voice/image/attachment chat, per-conversation mute, quiet hours, independent sound preferences, device-specific language/time zones, pending-invitation reminder producer, or rich APNs extension in this implementation. Outing dates use the existing Cairo calendar contract. Smart Meetup intermediate readiness/search progress retains realtime behavior. Committed session cancellation notifies the remaining authorized audience and opens Group Details or the inbox; search-failure pushes are not produced. No marketing or announcement system was introduced. Force-stop, force-quit, permission denial, battery policies, Focus/DND and connectivity can restrict presentation. Provider acceptance never proves device delivery.
+
+Changed source files (paths relative to the repository):
+
+- Backend: `src/datasources/groups/{group,group-invitation}.datasource.ts`; `src/jobs/notification-reminders.job.ts`; `src/routes/users/user.fcm.routes.ts`; `src/services/meetups/meetup-event-publisher.ts`; `src/services/notifications/{native-push-payload,security-notifier,dispatch-notification,group-notifier,notification-target,outing-events,persist-notification,resolve-push}.ts`; `src/services/notifications/channels/{notification-channel,push.channel}.ts`; `src/types/notifications/notification-event.types.ts`; `src/usecases/auth/{change-password,password-recovery}.usecase.ts`; `src/usecases/users/fcm-token.usecase.ts`. These paths are under `backend/`; the payload builder and security notifier are new.
+- Flutter: `lib/core/{di/app_dependencies,network/api_client}.dart`; notification `data/datasources/fcm_token_remote_datasource.dart`, `data/repositories/push_messaging_repository_impl.dart`, `data/services/{fcm_background_handler,fcm_messaging_service,local_notifications_service}.dart`, `domain/entities/push_notification_payload.dart`, `presentation/navigation/push_notification_navigator.dart`, `presentation/providers/fcm_provider.dart` under `lib/features/notifications/`; `lib/features/smart_meetup/data/datasources/socket_smart_meetup_realtime.dart`; `ios/Runner/{AppDelegate.swift,Info.plist,Runner.entitlements}`; `ios/Runner.xcodeproj/project.pbxproj`. These paths are under `flutter/`.
+- Documentation Updates: `docs/NOTIFICATIONS.md`, `docs/API_CONTRACTS.md`, `docs/SYSTEM_DESIGN.md`; the notification flow diagram now shows native OS presentation.
+
+Only formatting, diff/whitespace review and source/XML/resource consistency checks were performed. Tests, analysis, builds, emulator/simulator and physical-device verification were skipped as requested. No database migration, deployment, commit, push or production test notification was performed. Concurrent unrelated UI changes were preserved.
 
 
 ## Round-specific voting notifications — 2026-11-15

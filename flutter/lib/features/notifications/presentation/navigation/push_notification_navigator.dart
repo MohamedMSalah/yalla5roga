@@ -30,7 +30,11 @@ class PushNotificationNavigator {
     required bool fromInbox,
   }) async {
     if (!isCurrent()) return;
-    if (payload.type == 'group_invite' ||
+    if (const {
+          'group_invite',
+          'group_invite_cancelled',
+          'group_invite_expired',
+        }.contains(payload.type) ||
         (payload.type == 'invitation' && payload.outingId == null)) {
       Get.to(
         () => InvitationsPage(targetInvitationId: payload.invitationId),

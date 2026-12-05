@@ -9,6 +9,7 @@ import MapLibre
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var chatActions: FlutterMethodChannel?
   private var pendingChatAction: [String: Any]?
+  private var notificationActionsReady = false
   private let catalogNotifications = CatalogNotificationBridge()
   override func application(
     _ application: UIApplication,
@@ -65,6 +66,40 @@ import MapLibre
         if call.method == "takeInitialAction" {
           result(self?.pendingChatAction)
           self?.pendingChatAction = nil
+        } else if call.method == "actionsReady" {
+          self?.notificationActionsReady = true
+          result(nil)
+        } else if call.method == "setBadge", let count = call.arguments as? Int {
+          if #available(iOS 16.0, *) {
+            UNUserNotificationCenter.current().setBadgeCount(max(0, count)) { _ in
+              DispatchQueue.main.async { result(nil) }
+            }
+          } else {
+            UIApplication.shared.applicationIconBadgeNumber = max(0, count)
+            result(nil)
+          }
+        } else if call.method == "clearRemoteNotifications", let data = call.arguments as? [String: String],
+                  let uid = data["recipientUserId"] {
+          let center = UNUserNotificationCenter.current()
+          center.getDeliveredNotifications { notifications in
+            let ids = notifications.filter { item in
+              let info = item.request.content.userInfo
+              guard info["recipientUserId"] as? String == uid else { return false }
+              if data["clearAccount"] == "true" { return true }
+              if let id = data["notificationId"] { return info["notificationId"] as? String == id }
+              if data["readAll"] != "true" {
+                let keys = ["invitationId", "messageId", "outingId"]
+                guard let key = keys.first(where: { data[$0] != nil }),
+                      info[key] as? String == data[key] else { return false }
+              }
+              if let cutoff = data["readAt"] ?? data["createdAt"], let created = info["createdAt"] as? String {
+                return created <= cutoff
+              }
+              return true
+            }.map { $0.request.identifier }
+            center.removeDeliveredNotifications(withIdentifiers: ids)
+            DispatchQueue.main.async { result(nil) }
+          }
         } else { result(FlutterMethodNotImplemented) }
       }
     }
@@ -106,14 +141,19 @@ import MapLibre
     let content = response.notification.request.content
     let action = response.actionIdentifier
     // Local notifications already carry their serialized payload and use the plugin.
-    if content.categoryIdentifier == "outing_chat", content.userInfo["payload"] == nil,
-       action == "reply_action" || action == "mark_read_action" {
+    let supported = ["reply_action": "reply", "mark_read_action": "mark_read", "accept_action": "accept", "decline_action": "decline"]
+    if ["outing_chat", "invitations"].contains(content.categoryIdentifier), content.userInfo["payload"] == nil,
+       let actionType = supported[action] {
       var data: [String: Any] = [:]
       for (key, value) in content.userInfo { if let key = key as? String { data[key] = value } }
-      data["actionType"] = action == "reply_action" ? "reply" : "mark_read"
+      data["actionType"] = actionType
+      let formatter = ISO8601DateFormatter()
+      formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+      data["actionStartedAt"] = formatter.string(from: Date())
       if let reply = response as? UNTextInputNotificationResponse { data["replyText"] = reply.userText }
-      pendingChatAction = data
-      chatActions?.invokeMethod("chatAction", arguments: data)
+      if notificationActionsReady, let channel = chatActions {
+        channel.invokeMethod("chatAction", arguments: data)
+      } else { pendingChatAction = data }
       completionHandler()
       return
     }

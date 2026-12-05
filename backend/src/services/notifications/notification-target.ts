@@ -30,8 +30,11 @@ export function pushNotificationType(eventType: string, targetType: string): str
     case "outing_invite_declined":
       return eventType === "outing_invite" ? targetType : eventType;
     case "group_invite_declined":
+    case "group_invite_cancelled":
+    case "group_invite_expired":
       return eventType === "system" ? targetType : eventType;
     case "smart_meetup_results":
+    case "smart_meetup_cancelled":
       return eventType === "smart_meetup_changed" ? targetType : eventType;
     default:
       return eventType;

@@ -26,6 +26,7 @@ export type ChannelSendInput = {
   recipientPhone: string | null;
   recipientUserId: string | null;
   inboxEventKey?: string | null;
+  expiresAt?: Date;
   payload: Record<string, unknown>;
 };
 

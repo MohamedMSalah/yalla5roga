@@ -106,6 +106,7 @@ export class GroupDatasource {
         title: row.name,
         body: `You joined ${row.name}.`,
         groupId: row.id,
+        push: false,
       });
       return mapGroup(await tx.groups.findUniqueOrThrow({ where: { id: row.id }, include: groupWithCount }));
     };
@@ -121,7 +122,17 @@ export class GroupDatasource {
       const profile_media_id = image_url === undefined ? undefined : await resolveEntityImageId(tx, {
         uid: callerUid, purpose: "group", image: image_url, currentAssetId: group.profile_media_id, groupId: id,
       });
-      return mapGroup(await tx.groups.update({ where: { id }, data: { ...data, profile_media_id }, include: groupWithCount }));
+      const before = await tx.groups.findUniqueOrThrow({ where: { id } });
+      const updated = await tx.groups.update({ where: { id }, data: { ...data, profile_media_id }, include: groupWithCount });
+      if (before.name !== updated.name || before.bio !== updated.bio) {
+        const members = await tx.group_members.findMany({ where: { group_id: id, ...activeMember }, select: { user_id: true } });
+        await persistNotifications(tx, {
+          recipients: members.map(m => m.user_id).filter(uid => uid !== callerUid),
+          eventKey: `group_updated:${id}:${updated.updated_at.toISOString()}`, eventType: "group_updated", type: "group",
+          title: updated.name, body: `${updated.name} has been updated.`, groupId: id, data: { groupName: updated.name },
+        });
+      }
+      return mapGroup(updated);
     };
     return "$transaction" in this.db ? this.db.$transaction(update) : update(this.db);
   }
@@ -154,6 +165,18 @@ export class GroupDatasource {
       const member = await tx.group_members.create({ data: { group_id, user_id } });
       await enrollGroupMemberInOutings(tx, group_id, user_id);
       await new MeetupEventPublisher().enqueueGroupReadiness(tx, group_id, user_id);
+      const details = await tx.groups.findUniqueOrThrow({ where: { id: group_id }, select: { name: true } });
+      const person = await tx.users.findUniqueOrThrow({ where: { id: user_id }, select: { name: true } });
+      const members = await tx.group_members.findMany({ where: { group_id, ...activeMember }, select: { user_id: true } });
+      await persistNotifications(tx, {
+        recipients: [user_id], eventKey: `membership_activated:${group_id}:${user_id}:${member.joined_at.toISOString()}`, eventType: "membership_activated", type: "group",
+        title: details.name, body: `You joined ${details.name}.`, groupId: group_id, data: { groupName: details.name },
+      });
+      await persistNotifications(tx, {
+        recipients: members.map(m => m.user_id).filter(uid => uid !== user_id && uid !== callerUid),
+        eventKey: `member_joined:${group_id}:${user_id}:${member.joined_at.toISOString()}`, eventType: "member_joined", type: "group", title: details.name,
+        body: `${person.name} joined ${details.name}.`, groupId: group_id, data: { groupName: details.name, memberName: person.name },
+      });
       return mapMember(member, group.owner_id);
     };
     return "$transaction" in this.db ? this.db.$transaction(add) : add(this.db);
@@ -215,13 +238,14 @@ export class GroupDatasource {
         where: { group_id: groupId, ...activeMember },
       });
       await persistNotifications(tx, {
-        recipients: members.map((m) => m.user_id),
+        recipients: members.map((m) => m.user_id).filter(uid => uid !== callerId),
         eventKey: `member_left:${groupId}:${userId}:${removed.joined_at.toISOString()}`,
-        eventType: "member_left",
+        eventType: callerId === userId ? "member_left" : "member_removed",
         type: "group",
         title: group.name,
         body: `${person.name} ${callerId === userId ? "left" : "was removed from"} ${group.name}.`,
         groupId,
+        data: { groupName: group.name, memberName: person.name },
       });
       return mapMember(removed, owner_id);
     };

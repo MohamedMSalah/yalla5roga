@@ -2,6 +2,7 @@ import type { IUserRepository } from "../../repositories/users/i-user.repository
 import { UserRepository } from "../../repositories/users/user.repository.js";
 import { hashPassword, verifyPassword } from "../../services/auth/password.js";
 import type { ChangePasswordInput } from "../../types/auth/auth.types.js";
+import { notifyPasswordChanged } from "../../services/notifications/security-notifier.js";
 import {
   NotFoundError,
   UnauthorizedError,
@@ -41,5 +42,6 @@ export class ChangePasswordUseCase {
     await this.users.update(input.userId, {
       password_hash: await hashPassword(newPassword),
     });
+    await notifyPasswordChanged(input.userId);
   }
 }

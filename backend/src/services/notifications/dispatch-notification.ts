@@ -88,12 +88,13 @@ export class NotificationDispatcher {
                 actionType: "open",
               } : payload,
       inboxEventKey,
+      expiresAt: event.expires_at ?? undefined,
     });
     } catch (error) {
       result = {
         provider: event.channel === "realtime" ? "socket.io" : event.channel === "push" ? "fcm" : "whatsapp",
         status: "failed" as const,
-        error: event.channel !== "realtime" && error instanceof Error ? error.message : "Delivery failed",
+        error: event.channel === "whatsapp" && error instanceof Error ? error.message : "Notification dispatch failed",
       };
     }
 

@@ -12,14 +12,16 @@ import 'package:yalla_5roga/features/groups/presentation/pages/group_history_pag
 import 'package:yalla_5roga/features/groups/presentation/pages/group_info_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_skeleton.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_hero_card.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_chrome.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_hero.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_actions.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_app_bar.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_menu_action.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_list.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/lists/group_outings_list.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/features/shell/presentation/shell_route_navigation.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/pages/group_smart_meetup_page.dart';
-import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/meetup_widgets.dart';
 
 class GroupDetailsPage extends StatefulWidget {
   const GroupDetailsPage({super.key, required this.groupId});
@@ -98,8 +100,16 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
     });
     final canParticipate =
         group != null && _groups.canParticipate(group, accountId);
+    final activeVotes = context.select(
+      (OutingsProvider provider) => provider.hasLoaded && group != null
+          ? provider.activeVotes
+                .where((outing) => outing.groupId == group.id)
+                .length
+          : null,
+    );
 
-    return GroupPageBackground(
+    return ColoredBox(
+      color: context.palette.background,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         bottomNavigationBar: group == null
@@ -107,14 +117,13 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
             : ShellRouteNavigation(section: 1, l10n: l10n),
         appBar: GroupPageAppBar(
           title: l10n.groupDetails,
-          actions: [
-            if (group != null)
-              GroupPageMenuAction(
-                l10n.groupInfo,
-                Icons.info_outline,
-                () => Get.to(() => GroupInfoPage(groupId: group.id)),
-              ),
-          ],
+          directAction: group == null
+              ? null
+              : GroupPageMenuAction(
+                  l10n.groupInfo,
+                  Icons.more_vert_rounded,
+                  () => Get.to(() => GroupInfoPage(groupId: group.id)),
+                ),
         ),
         body: group == null
             ? _loading
@@ -125,23 +134,20 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
                     )
             : GroupPageList(
                 children: [
-                  GroupHeroCard(
+                  GroupDetailsHero(
                     group: group,
                     memberCount: group.acceptedMemberCount,
-                    outingCount: outingCount,
+                    outingCount: outingCount ?? group.outingCount,
+                    activeVotes: activeVotes,
                     role: canParticipate
                         ? _groups.roleLabel(group.cuserRole, l10n)
                         : null,
                   ),
                   if (canParticipate) ...[
                     const SizedBox(height: 14),
-                    GroupActionButton(
-                      label: l10n.createOuting,
-                      icon: Icons.add,
-                      onTap: _createOuting,
-                    ),
-                    SmartMeetupButton(
-                      onPressed: () => Get.to(
+                    GroupDetailsActions(
+                      onCreate: _createOuting,
+                      onMeetup: () => Get.to(
                         () => GroupSmartMeetupPage(groupId: widget.groupId),
                       ),
                     ),

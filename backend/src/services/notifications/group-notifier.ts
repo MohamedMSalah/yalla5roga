@@ -40,6 +40,10 @@ export async function persistInvitationDecision(
   invitation: group_invitations,
 ) {
   if (!invitation.invitee_user_id) return;
+  const inbox = await tx.notifications.findFirst({
+    where: { user_id: invitation.invitee_user_id, event_key: `group_invite:${invitation.id}:${invitation.invitee_user_id}` },
+    select: { id: true },
+  });
   await tx.notifications.updateMany({
     where: {
       user_id: invitation.invitee_user_id,
@@ -52,7 +56,17 @@ export async function persistInvitationDecision(
     invitationId: invitation.id,
     type: "invitation_resolved",
     eventKey: `invitation_resolved:${invitation.id}`,
+    data: inbox ? { notificationId: inbox.id } : undefined,
   });
+  if (invitation.status === "revoked" || invitation.status === "expired") {
+    await persistNotifications(tx, {
+      recipients: [invitation.invitee_user_id], eventKey: `group_invite_${invitation.status === "revoked" ? "cancelled" : "expired"}:${invitation.id}`,
+      eventType: "system", displayType: invitation.status === "revoked" ? "group_invite_cancelled" : "group_invite_expired",
+      type: "invitation", invitationId: invitation.id,
+      title: "Invitation updated", body: invitation.status === "revoked" ? "A group invitation was cancelled." : "A group invitation expired.",
+    });
+    return;
+  }
   if (invitation.status !== "accepted" && invitation.status !== "declined") return;
   const group = await tx.groups.findUniqueOrThrow({
     where: { id: invitation.group_id },
@@ -67,6 +81,7 @@ export async function persistInvitationDecision(
       title: group.name,
       body: `A member declined the invitation to ${group.name}.`,
       groupId: group.id,
+      data: { groupName: group.name },
     });
     return;
   }
@@ -84,6 +99,8 @@ export async function persistInvitationDecision(
     title: group.name,
     body: `You joined ${group.name}.`,
     groupId: group.id,
+    push: false,
+    data: { groupName: group.name },
   });
   await persistNotifications(tx, {
     recipients: members.map((m) => m.user_id).filter((id) => id !== user.id),
@@ -93,5 +110,6 @@ export async function persistInvitationDecision(
     title: group.name,
     body: `${user.name} joined ${group.name}.`,
     groupId: group.id,
+    data: { groupName: group.name, memberName: user.name },
   });
 }

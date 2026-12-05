@@ -217,16 +217,22 @@ class AppDependencies {
 
     final auth = AuthProvider(repository: authRepository);
     await auth.restoreSession();
+    final locale = LocaleProvider(prefs);
 
     MemberDisplayName.memberByPhoneLookup = groupsRepository.memberByPhone;
 
     OutingChatProvider? activeChat;
+    SocketSmartMeetupRealtime? activeMeetupRealtime;
     final localNotifications = LocalNotificationsService(
+      language: () => locale.locale.languageCode,
       client: apiClient,
       currentUserId: uid,
       isViewingChat: (id) =>
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
           activeChat?.isViewing(id) == true,
+      isViewingMeetup: (id) =>
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          activeMeetupRealtime?.isViewingSession(id) == true,
     );
     final notificationActions = NotificationActionDispatcher(
       handler: InteractiveNotificationHandler(apiClient),
@@ -255,7 +261,7 @@ class AppDependencies {
       if (token != null) {
         try {
           await FcmTokenRemoteDataSource(apiClient)
-              .unregister(token)
+              .unregister(token, expectedUserId: previous)
               .timeout(const Duration(seconds: 5));
         } catch (_) {
           /* Offline logout still clears local identity. */
@@ -276,12 +282,17 @@ class AppDependencies {
     };
     final pushMessaging = PushMessagingRepositoryImpl(
       messaging: fcmMessaging,
-      tokenRemote: FcmTokenRemoteDataSource(apiClient),
+      tokenRemote: FcmTokenRemoteDataSource(
+        apiClient,
+        language: () => locale.locale.languageCode,
+      ),
       currentUserId: uid,
     );
     // FCM (local notifications + getToken) is deferred until after first frame.
+    locale.addListener(() => unawaited(pushMessaging.refreshRegistration()));
     final fcm = FcmProvider(
       messaging: pushMessaging,
+      onDispose: () => unawaited(pushMessaging.dispose()),
       actionDispatcher: (payload) => notificationActions.dispatch(payload),
     );
 
@@ -365,6 +376,7 @@ class AppDependencies {
       discover.clear();
       final previous = notificationAccount;
       notificationAccount = next;
+      pushMessaging.resetRegistration();
       fcm.bindAccount(next);
       if (previous != null) {
         unawaited(notificationActions.clearAccount(previous));
@@ -377,7 +389,10 @@ class AppDependencies {
       onCatalogRecovery: discoverRepository.checkCatalogVersion,
       onCatalogForeground: (foreground) {
         discoverRepository.catalogForegroundChanged(foreground);
-        if (foreground) unawaited(fcmMessaging.recoverCatalogSignal());
+        if (foreground) {
+          unawaited(fcmMessaging.recoverCatalogSignal());
+          unawaited(fcm.refreshToken());
+        }
       },
       chat: outingChat,
       savedOutings: savedOutings,
@@ -397,12 +412,16 @@ class AppDependencies {
     );
     activeSync = sync;
     final meetup = repos.smartMeetup();
+    activeMeetupRealtime = SocketSmartMeetupRealtime(
+      outingChatSocket,
+      () => auth.isAuthenticated ? auth.user?.id : null,
+    );
     return AppDependencies(
       sync: sync,
       catalogInstallation: discoverRepository,
       config: appConfig,
       theme: ThemeProvider(prefs),
-      locale: LocaleProvider(prefs),
+      locale: locale,
       auth: auth,
       notifications: notifications,
       fcm: fcm,
@@ -427,10 +446,7 @@ class AppDependencies {
       smartMeetup: meetup,
       meetupDiscovery: meetup,
       locationTravelNotifications: repos.locationTravelNotifications(),
-      smartMeetupRealtime: SocketSmartMeetupRealtime(
-        outingChatSocket,
-        () => auth.isAuthenticated ? auth.user?.id : null,
-      ),
+      smartMeetupRealtime: activeMeetupRealtime,
       startingLocation: repos.startingLocation(),
       routePreview: repos.routePreview(),
       prefs: prefs,
