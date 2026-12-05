@@ -8,7 +8,8 @@ export interface PlaceReview {
   createdAt: Date;
   updatedAt: Date;
   isMine: boolean;
-  reviewer: { name: string };
+  reviewer: { name: string; avatarUrl: string | null };
+  images: { mediaId: string; url: string }[];
   moderationStatus?: place_reviews_moderation_status;
 }
 
@@ -20,6 +21,7 @@ export interface PlaceRatingStatistics {
   distribution: Record<1 | 2 | 3 | 4 | 5, number>;
 }
 
-export type PlaceRatingInput = { rating: number; reviewText: string | null };
-export type ReviewPageKey = { createdAt: Date; id: string };
+export type PlaceRatingInput = { rating: number; reviewText: string | null; imageIds?: string[] };
+export type ReviewPageKey = { createdAt: Date; id: string; rating?: number };
+export type ReviewSort = "recent" | "highest" | "lowest";
 export type ReportReason = place_review_reports_reason;

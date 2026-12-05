@@ -139,7 +139,10 @@ export class MediaDatasource {
         { outings_via_cover_media_id: { some: {} } },
         { outing_vote_options_via_cover_media_id: { some: {} } },
       ] } });
-      if (catalogReferenced) throw new ConflictError("Detach the catalog or historical media reference before deleting this asset");
+      const [reviewReference] = await tx.$queryRaw<{ attached: boolean }[]>`
+        SELECT EXISTS(SELECT FROM place_review_images WHERE media_asset_id=${id}::uuid) AS attached`;
+      if (catalogReferenced || reviewReference?.attached)
+        throw new ConflictError("Detach the media reference before deleting this asset");
       await tx.users.updateMany({ where: { profile_media_id: id }, data: { profile_media_id: null } });
       await tx.groups.updateMany({ where: { profile_media_id: id }, data: { profile_media_id: null } });
       await tx.place_images.deleteMany({ where: { media_asset_id: id } });

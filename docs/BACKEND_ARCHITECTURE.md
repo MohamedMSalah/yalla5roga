@@ -164,8 +164,11 @@ Custom errors in `utils/errors.ts` (`ValidationError`, `UnauthorizedError`, `For
 | Meetup expiry | `MeetupSessionRepository.cleanupExpired()` | Periodic expiry and cleanup |
 | Account deletion | `account-deletion.job.ts` | Retries deferred provider cleanup |
 | Catalog listener | `catalog-notifications.ts` | Listens for catalog changes and refreshes process state |
+| Catalog publisher | `catalog-publisher.job.ts` | Checks the catalog every five minutes by default on the opt-in release process. Verifies R2 artifacts before promoting the manifest. |
 
 The API process owns these background components. Keep application startup and migration rollout separate.
+
+The shared development profile probes the public manifest without enabling the publisher or other automatic writers. The protected dependency endpoint reports database connectivity, public and private R2 status, the verified published revision and publisher health. [Catalog publisher and storage checks](development/PLACE_CATALOG.md#stage-and-publish)
 
 ## 13. Notifications
 

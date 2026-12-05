@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
+import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/localization/locale_provider.dart';
 import 'package:yalla_5roga/features/location_privacy/presentation/pages/location_privacy_page.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/pages/my_locations_page.dart';
@@ -8,7 +9,6 @@ import 'package:yalla_5roga/core/theme/theme_provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/app_switch.dart';
-import 'package:yalla_5roga/core/widgets/language_choice.dart';
 import 'package:yalla_5roga/features/invitations/presentation/pages/invitations_page.dart';
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/outing_history_page.dart';
@@ -37,6 +37,33 @@ class SettingsPreferencesSection extends StatefulWidget {
 class _SettingsPreferencesSectionState
     extends State<SettingsPreferencesSection> {
   bool _changingNotifications = false;
+
+  Future<void> _choosePreference<T>({
+    required String title,
+    required T current,
+    required Map<T, String> options,
+    required Future<void> Function(T) save,
+    required String Function(L10n) confirmation,
+  }) async {
+    final selection = await showDialog<MapEntry<T, String>>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(title),
+        children: [
+          for (final option in options.entries)
+            ListTile(
+              title: Text(option.value),
+              selected: option.key == current,
+              trailing: option.key == current ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(context, option),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || selection == null || selection.key == current) return;
+    await save(selection.key);
+    if (mounted) AppSnackBar.show(confirmation(context.l10n));
+  }
 
   Future<void> _setNotifications(bool value) async {
     if (_changingNotifications) return;
@@ -90,6 +117,16 @@ class _SettingsPreferencesSectionState
     final locale = context.watch<LocaleProvider>();
     final theme = context.watch<ThemeProvider>();
     final savedOutings = context.watch<SavedOutingsProvider>();
+    final themes = {
+      ThemeMode.system: l10n.deviceDefault,
+      ThemeMode.light: l10n.lightTheme,
+      ThemeMode.dark: l10n.darkTheme,
+    };
+    final languages = <Locale?, String>{
+      null: l10n.deviceDefault,
+      const Locale('en'): l10n.english,
+      const Locale('ar'): l10n.arabic,
+    };
     return SettingsSection(
       icon: Icons.settings_outlined,
       title: l10n.preferences,
@@ -142,19 +179,20 @@ class _SettingsPreferencesSectionState
           onTap: () => Get.to(() => const OutingHistoryPage()),
         ),
         SettingsTile(
-          icon: theme.isDark
+          icon: context.palette.isDark
               ? Icons.dark_mode_outlined
               : Icons.wb_sunny_outlined,
-          title: l10n.darkTheme,
-          subtitle: l10n.useDarkColors,
+          title: l10n.appTheme,
+          subtitle: themes[theme.themeMode],
           background: context.palette.brandSoft,
           foreground: context.palette.brandStrong,
-          trailing: AppSwitch(
-            value: theme.isDark,
-            onChanged: (value) async {
-              await theme.setDark(value);
-              AppSnackBar.show(l10n.themeChanged);
-            },
+          trailing: const SettingsChevron(),
+          onTap: () => _choosePreference(
+            title: l10n.appTheme,
+            current: theme.themeMode,
+            options: themes,
+            save: theme.setThemeMode,
+            confirmation: (l10n) => l10n.themeChanged,
           ),
         ),
 
@@ -185,10 +223,17 @@ class _SettingsPreferencesSectionState
         SettingsTile(
           icon: Icons.language,
           title: l10n.appLanguage,
-          subtitle: locale.isRtl ? l10n.arabic : l10n.english,
+          subtitle: languages[locale.localeOverride],
           background: context.palette.surfaceMuted,
           foreground: context.palette.textPrimary,
-          trailing: const LanguageChoice(),
+          trailing: const SettingsChevron(),
+          onTap: () => _choosePreference(
+            title: l10n.appLanguage,
+            current: locale.localeOverride,
+            options: languages,
+            save: locale.setLocale,
+            confirmation: (l10n) => l10n.languageChanged,
+          ),
         ),
       ],
     );

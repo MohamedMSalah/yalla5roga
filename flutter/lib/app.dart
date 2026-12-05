@@ -121,6 +121,9 @@ class App extends StatelessWidget {
       ],
       child: Consumer2<ThemeProvider, LocaleProvider>(
         builder: (context, theme, locale, _) {
+          final resolvedLocale = locale.locale;
+          // GetMaterialApp reads Get.locale before its locale parameter.
+          Get.locale = resolvedLocale;
           return GetMaterialApp(
             title: AppConstants.appName,
             debugShowCheckedModeBanner: false,
@@ -129,10 +132,10 @@ class App extends StatelessWidget {
             defaultTransition: AppPageTransition.defaultTransition(),
             customTransition: AppPageTransition(),
             transitionDuration: AppMotion.emphasis,
-            theme: AppTheme.light(locale.locale),
-            darkTheme: AppTheme.dark(locale.locale),
+            theme: AppTheme.light(resolvedLocale),
+            darkTheme: AppTheme.dark(resolvedLocale),
             themeMode: theme.themeMode,
-            locale: locale.locale,
+            locale: resolvedLocale,
             supportedLocales: L10n.supportedLocales,
             localizationsDelegates: const [
               L10n.delegate,

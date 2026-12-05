@@ -311,7 +311,10 @@ export class CatalogDatasource {
     `WITH ${bayesian ? Prisma.sql`rating_prior AS MATERIALIZED (${bayesian.globalStatisticsSql()}),` : Prisma.empty}
       page AS MATERIALIZED (
         SELECT ${markerFields},p.branch_name,b.id AS brand_id,b.name AS brand_name,
+          ${q.details === "true" && !markers ? Prisma.sql`${publicBrandLogo} AS brand_logo_url,
+            (b.verification_status='verified') AS brand_verified,` : Prisma.empty}
           p.area_id,g.id AS governorate_id,g.country_id,c.default_currency,k.icon_key AS category_icon,k.map_pin_asset_key,
+          g.name_en AS governorate_name_en,g.name_ar AS governorate_name_ar,
           ${distance} AS distance_km${pageDetails}
           ${bayesian ? Prisma.sql`,ranking.score AS ranking_score, ranking.count AS ranking_count` : Prisma.empty}
         FROM discoverable_places p JOIN areas a ON a.id=p.area_id
@@ -330,6 +333,8 @@ export class CatalogDatasource {
       )
       SELECT ${fields},p.id AS branch_id,p.branch_name,p.brand_id,
       p.brand_name,coalesce(b.branch_count,0) AS branch_count,p.area_id,p.governorate_id,p.country_id,p.map_pin_asset_key,
+      p.governorate_name_en,p.governorate_name_ar,
+      ${q.details === "true" && !markers ? Prisma.sql`p.brand_logo_url,p.brand_verified,` : Prisma.empty}
       ${compact || markers ? Prisma.empty : Prisma.sql`coalesce(source.source_id,'manual') || ':' ||
         coalesce(source.object_type,'') AS external_source,source.external_id AS external_place_id,`}
       to_char(p.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_updated_at,p.distance_km,

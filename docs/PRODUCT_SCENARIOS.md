@@ -302,7 +302,7 @@ The owner requested explicit group invitation acceptance in this implementation 
 
 ## Presentation foundation — owner-approved Phase 1 (2026-11-13)
 
-The Flutter foundation uses a Modern Social violet design with complete light/dark themes, Cairo for Arabic and Inter for English. Arabic RTL is the first-install default; saved English LTR preferences are retained. The existing Home, Groups, Outings, Discover and Settings destinations use a floating pill navigation bar with persistent visited-tab state. Existing functionality, business rules, routes and deep links retain their contracts. Feature screens are not redesigned in this phase beyond shared foundation composition. Verification is static; visual/device coverage is not asserted.
+The Flutter foundation uses a Modern Social violet design with complete light/dark themes, Cairo for Arabic and Inter for English. The app follows the device language and theme by default, and Settings preserves explicit language and appearance choices. The existing Home, Groups, Outings, Discover and Settings destinations use a floating pill navigation bar with persistent visited-tab state. Existing functionality, business rules, routes and deep links retain their contracts. Feature screens are not redesigned in this phase beyond shared foundation composition. Verification is static; visual/device coverage is not asserted.
 
 
 ## Phase 3 outing presentation — 2026-11-14

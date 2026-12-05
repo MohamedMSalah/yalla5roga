@@ -24,6 +24,7 @@ import 'package:yalla_5roga/core/network/dio_interceptors.dart';
 /// Image cache identities are derived from the stable asset id (and, for
 /// private assets, the account UID) — never from the rotating signed URL.
 class MediaUrlResolver extends ChangeNotifier {
+  static const _guestScope = '__public_review_guest__';
   MediaUrlResolver({
     required this.apiClient,
     required this.store,
@@ -52,8 +53,7 @@ class MediaUrlResolver extends ChangeNotifier {
 
   /// Synchronous lookup from already-loaded metadata (never triggers I/O).
   MediaUrlEntry? peek(String assetId) {
-    final uid = uidProvider();
-    if (uid == null) return null;
+    final uid = uidProvider() ?? _guestScope;
     return store.peek(uid, assetId);
   }
 
@@ -70,8 +70,8 @@ class MediaUrlResolver extends ChangeNotifier {
 
   /// Resolves one media asset id to a delivery URL.
   Future<MediaUrlEntry?> resolve(String assetId) async {
-    final uid = uidProvider();
-    if (uid == null || assetId.isEmpty) return null;
+    final uid = uidProvider() ?? _guestScope;
+    if (assetId.isEmpty) return null;
 
     final generation = _accountGeneration;
     await store.entriesFor(uid);
@@ -89,8 +89,7 @@ class MediaUrlResolver extends ChangeNotifier {
 
   /// Refreshes the capability while retaining the offline fallback.
   Future<MediaUrlEntry?> revalidate(String assetId) async {
-    final uid = uidProvider();
-    if (uid == null) return null;
+    final uid = uidProvider() ?? _guestScope;
     return _fetch(uid, assetId);
   }
 
@@ -110,8 +109,7 @@ class MediaUrlResolver extends ChangeNotifier {
 
   /// Drops a single cached URL and evicts its on-disk image (delete/replace).
   Future<void> invalidate(String assetId, {bool evictImage = true}) async {
-    final uid = uidProvider();
-    if (uid == null) return;
+    final uid = uidProvider() ?? _guestScope;
     final entry = store.peek(uid, assetId);
     await store.remove(uid, assetId);
     if (evictImage && entry != null) {
@@ -212,7 +210,9 @@ class MediaUrlResolver extends ChangeNotifier {
       final response = await apiClient.post<Map<String, dynamic>>(
         ApiConstants.mediaSignedUrls,
         data: {'media_ids': ids},
-        options: Options(extra: {expectedUserIdKey: uid}),
+        options: uid == _guestScope
+            ? null
+            : Options(extra: {expectedUserIdKey: uid}),
       );
       if (!_isCurrent(uid, generation)) {
         for (final request in requests) {
@@ -266,7 +266,7 @@ class MediaUrlResolver extends ChangeNotifier {
   }
 
   bool _isCurrent(String uid, int generation) =>
-      uid == uidProvider() && generation == _accountGeneration;
+      uid == (uidProvider() ?? _guestScope) && generation == _accountGeneration;
 
   static MediaUrlEntry? _entryFromJson(Map<String, dynamic> json) {
     final url = json['url'];

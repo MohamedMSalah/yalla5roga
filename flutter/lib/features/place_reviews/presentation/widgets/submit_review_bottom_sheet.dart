@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/widgets/app_network_image.dart';
+import 'package:yalla_5roga/core/widgets/image_source_sheet.dart';
 
 import '../../domain/entities/place_review.dart';
 import '../providers/place_reviews_provider.dart';
@@ -39,6 +43,8 @@ class SubmitReviewBottomSheet extends StatefulWidget {
 class _SubmitReviewBottomSheetState extends State<SubmitReviewBottomSheet> {
   late int _rating = widget.initial?.rating ?? 0;
   late final _text = TextEditingController(text: widget.initial?.text);
+  late final List<ReviewPhoto> _retained = [...?widget.initial?.images];
+  final List<String> _newPaths = [];
   bool _saving = false;
   String? _error;
 
@@ -52,6 +58,8 @@ class _SubmitReviewBottomSheetState extends State<SubmitReviewBottomSheet> {
     final failure = await widget.provider.save(
       _rating,
       text.isEmpty ? null : text,
+      retainedImageIds: _retained.map((photo) => photo.mediaId).toList(),
+      newImagePaths: List.of(_newPaths),
     );
     if (!mounted) return;
     if (failure == null) {
@@ -114,6 +122,54 @@ class _SubmitReviewBottomSheetState extends State<SubmitReviewBottomSheet> {
                   labelText: l10n.placeReviewOptional,
                 ),
               ),
+              if (_retained.isNotEmpty || _newPaths.isNotEmpty)
+                SizedBox(
+                  height: 92,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final photo in _retained)
+                        _ReviewPhotoPreview(
+                          image: AppNetworkImage(
+                            url: photo.url,
+                            width: 72,
+                            height: 72,
+                          ),
+                          onRemove: _saving
+                              ? null
+                              : () => setState(() => _retained.remove(photo)),
+                        ),
+                      for (final path in _newPaths)
+                        _ReviewPhotoPreview(
+                          image: Image.file(
+                            File(path),
+                            width: 72,
+                            height: 72,
+                            fit: BoxFit.cover,
+                            cacheWidth: 256,
+                          ),
+                          onRemove: _saving
+                              ? null
+                              : () => setState(() => _newPaths.remove(path)),
+                        ),
+                    ],
+                  ),
+                ),
+              if (_retained.length + _newPaths.length < 4)
+                OutlinedButton.icon(
+                  onPressed: _saving
+                      ? null
+                      : () async {
+                          final path = await ImageSourceSheet.pick(
+                            title: l10n.placeAddPhotos,
+                          );
+                          if (path != null && mounted) {
+                            setState(() => _newPaths.add(path));
+                          }
+                        },
+                  icon: const Icon(Icons.add_photo_alternate_outlined),
+                  label: Text(l10n.placeAddPhotos),
+                ),
               if (_error case final message?)
                 Semantics(
                   liveRegion: true,
@@ -138,4 +194,31 @@ class _SubmitReviewBottomSheetState extends State<SubmitReviewBottomSheet> {
       ),
     );
   }
+}
+
+class _ReviewPhotoPreview extends StatelessWidget {
+  const _ReviewPhotoPreview({required this.image, required this.onRemove});
+  final Widget image;
+  final VoidCallback? onRemove;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+    child: Stack(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadii.small),
+          child: image,
+        ),
+        PositionedDirectional(
+          top: 0,
+          end: 0,
+          child: IconButton.filledTonal(
+            tooltip: context.l10n.placeRemovePhoto,
+            onPressed: onRemove,
+            icon: const Icon(Icons.close, size: 18),
+          ),
+        ),
+      ],
+    ),
+  );
 }

@@ -19,9 +19,15 @@ class LanguageChoice extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(3.w),
       decoration: BoxDecoration(
-        color: onBrand ? Colors.white.withValues(alpha: 0.16) : palette.surfaceSoft,
+        color: onBrand
+            ? Colors.white.withValues(alpha: 0.16)
+            : palette.surfaceSoft,
         borderRadius: BorderRadius.circular(999.r),
-        border: Border.all(color: onBrand ? Colors.white.withValues(alpha: 0.28) : palette.border),
+        border: Border.all(
+          color: onBrand
+              ? Colors.white.withValues(alpha: 0.28)
+              : palette.border,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -45,7 +51,7 @@ class LanguageChoice extends StatelessWidget {
 
   Future<void> _select(BuildContext context, Locale next) async {
     final locale = context.read<LocaleProvider>();
-    if (locale.locale == next) return;
+    if (locale.localeOverride == next) return;
     await locale.setLocale(next);
     if (!context.mounted) return;
     AppSnackBar.show(context.l10n.languageChanged);
@@ -73,7 +79,9 @@ class _Chip extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: Responsive.padding(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? (onBrand ? Colors.white : AppColors.brand600) : Colors.transparent,
+          color: selected
+              ? (onBrand ? Colors.white : AppColors.brand600)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(999.r),
         ),
         child: Text(

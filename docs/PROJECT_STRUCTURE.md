@@ -449,7 +449,7 @@ Verification: ten requested scenarios passed through served Swagger/HTTP against
 
 ## Reference redesign — 2026-11-20
 
-- `flutter/lib/core/widgets/illustrated_header.dart` paints reusable Cairo, group and calendar motifs.
+- `flutter/lib/core/widgets/cairo_skyline_header.dart` renders the directional skyline shared by Home and Settings.
 - `flutter/lib/features/shell/presentation/shell_route_navigation.dart` shares tab definitions with the shell and group routes.
 - `flutter/lib/features/outings/presentation/pages/pick_location_page.dart` is the wizard's first step and remains available as a standalone picker.
 - `flutter/lib/features/outings/presentation/pages/event_page.dart` composes Outing Info with route-owned realtime and the existing outing Providers. `outing_info_style.dart` and `outing_info_l10n.dart` scope its styling and copy.

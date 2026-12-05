@@ -10,12 +10,16 @@ abstract interface class PlaceReviewsRepository {
   Future<Either<Failure, ReviewPage<PlaceReview>>> reviews(
     String placeId, {
     String? cursor,
+    PlaceReviewSort sort = PlaceReviewSort.recent,
+    int? rating,
+    bool withPhotos = false,
   });
   Future<Either<Failure, PlaceReviewMutation>> save(
     String placeId,
     int rating,
     String? text, {
     required bool editing,
+    List<String>? imageIds,
   });
   Future<Either<Failure, PlaceReviewMutation>> remove(String placeId);
   Future<Either<Failure, Unit>> report(

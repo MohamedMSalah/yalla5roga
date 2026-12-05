@@ -14,7 +14,7 @@ import 'package:yalla_5roga/features/notifications/presentation/providers/notifi
 
 void main() {
   test(
-    'opening chat marks its REST history read while the socket reconnects',
+    'REST history and an explicit chat read work while the socket reconnects',
     () async {
       final repository = _Chat();
       final socket = _DisconnectedSocket();
@@ -25,6 +25,10 @@ void main() {
       addTearDown(provider.dispose);
 
       await provider.subscribe('outing', userId: 'member');
+
+      expect(provider.messagesFor('outing').single.id, 'message');
+      expect(repository.readOutings, isEmpty);
+      await provider.markRead('outing');
 
       expect(repository.readOutings, ['outing']);
       expect(provider.unreadFor('outing'), 2);
@@ -90,7 +94,16 @@ class _Chat implements OutingChatRepository {
   Future<Either<Failure, List<ChatMessage>>> getMessages(
     String outingId, {
     bool forceRefresh = false,
-  }) async => const Right([]);
+  }) async => const Right([
+    ChatMessage(
+      id: 'message',
+      sender: 'Organizer',
+      senderId: 'organizer',
+      text: 'Meet at the entrance',
+      time: '12:00',
+      isMine: false,
+    ),
+  ]);
 
   @override
   Future<Either<Failure, OutingChatReadResult>> markRead(

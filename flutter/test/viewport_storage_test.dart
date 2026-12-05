@@ -632,14 +632,13 @@ void main() {
     expect((await reopened.catalogCoverage()).revision, '2');
   });
 
-  for (final (corrupt, interrupted, showDeltaProgress) in [
-    (false, false, false),
-    (true, false, true),
-    (false, true, true),
+  for (final (corrupt, interrupted) in [
+    (false, false),
+    (true, false),
+    (false, true),
   ]) {
     test('skipped versions use CDN deltas or a verified full fallback '
-        '(corrupt: $corrupt, interrupted: $interrupted, '
-        'show progress: $showDeltaProgress)', () async {
+        '(corrupt: $corrupt, interrupted: $interrupted)', () async {
       const channel = MethodChannel('plugins.flutter.io/path_provider');
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -736,24 +735,19 @@ void main() {
       expect((await store.compactState())?.revision, '5');
       expect(catalogInvalidations, 1);
       final transfers = progress.whereType<CatalogInstallationProgress>().where(
-        (state) => state.showSystemProgress && state.phase.transferring,
+        (state) => state.phase.transferring,
       );
       final firstSize = remote.files['/from-1.gz']!.length;
       final chainSize = firstSize + remote.files['/from-3.gz']!.length;
-      if (showDeltaProgress) {
-        expect(transfers, isNotEmpty);
-        expect(transfers.first.totalBytes, chainSize);
-        expect(
-          transfers.any(
-            (state) =>
-                state.downloadedBytes == firstSize &&
-                state.totalBytes == chainSize,
-          ),
-          isTrue,
-        );
-      } else {
-        expect(transfers, isEmpty);
-      }
+      final deltas = transfers.where((state) => state.totalBytes == chainSize);
+      expect(deltas.any((state) => state.downloadedBytes == firstSize), isTrue);
+      expect(
+        deltas
+            .where((state) => state.showSystemProgress)
+            .map((state) => (state.phase, state.initial, state.replacement)),
+        isEmpty,
+      );
+      expect(transfers.any((state) => state.showSystemProgress), corrupt);
       expect(progress.last?.phase, CatalogInstallationPhase.ready);
       expect(remote.rangeOffsets, [
         if (interrupted) remote.files['/from-3.gz']!.length ~/ 2,
@@ -781,41 +775,44 @@ void main() {
     });
   }
 
-  test('catalog activation evicts stale optional place detail fields', () async {
-    final store = PlacesLocalStore('stale-details');
-    final summary = _venue('a');
-    final unrelated = _venue('b');
-    final initial = _state('1');
-    await store.replaceCompactCatalog(
-      Stream.fromIterable([
-        _record('place', 'a', summary),
-        _record('place', 'b', unrelated),
-      ]),
-      checkpoint: () => initial,
-    );
-    await store.seed('place', [
-      {...summary, 'description': 'Old description'},
-      {...unrelated, 'description': 'Unchanged description'},
-    ], detailed: true);
-    expect((await store.place('a'))?['description'], 'Old description');
-    final afterDelta = _state('2');
-    await store.applyCompactChanges(initial, afterDelta, [
-      _record('place', 'a', {...summary, 'name': 'Renamed'}),
-    ]);
-    expect((await store.place('a'))?['name'], 'Renamed');
-    expect((await store.place('a'))?['description'], isNull);
-    expect((await store.place('b'))?['description'], 'Unchanged description');
+  test(
+    'catalog activation evicts stale optional place detail fields',
+    () async {
+      final store = PlacesLocalStore('stale-details');
+      final summary = _venue('a');
+      final unrelated = _venue('b');
+      final initial = _state('1');
+      await store.replaceCompactCatalog(
+        Stream.fromIterable([
+          _record('place', 'a', summary),
+          _record('place', 'b', unrelated),
+        ]),
+        checkpoint: () => initial,
+      );
+      await store.seed('place', [
+        {...summary, 'description': 'Old description'},
+        {...unrelated, 'description': 'Unchanged description'},
+      ], detailed: true);
+      expect((await store.place('a'))?['description'], 'Old description');
+      final afterDelta = _state('2');
+      await store.applyCompactChanges(initial, afterDelta, [
+        _record('place', 'a', {...summary, 'name': 'Renamed'}),
+      ]);
+      expect((await store.place('a'))?['name'], 'Renamed');
+      expect((await store.place('a'))?['description'], isNull);
+      expect((await store.place('b'))?['description'], 'Unchanged description');
 
-    await store.replaceCompactCatalog(
-      Stream.fromIterable([
-        _record('place', 'a', summary),
-        _record('place', 'b', {...unrelated, 'name': 'Another name'}),
-      ]),
-      checkpoint: () => _state('3'),
-    );
-    expect((await store.place('b'))?['name'], 'Another name');
-    expect((await store.place('b'))?['description'], isNull);
-  });
+      await store.replaceCompactCatalog(
+        Stream.fromIterable([
+          _record('place', 'a', summary),
+          _record('place', 'b', {...unrelated, 'name': 'Another name'}),
+        ]),
+        checkpoint: () => _state('3'),
+      );
+      expect((await store.place('b'))?['name'], 'Another name');
+      expect((await store.place('b'))?['description'], isNull);
+    },
+  );
 
   test(
     'a temporary closure survives full and incremental catalog installs',

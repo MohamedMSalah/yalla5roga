@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_camera_manager.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
+import 'package:yalla_5roga/core/maps/yalla_map_style.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
 import 'package:yalla_5roga/core/widgets/custom_button.dart';
@@ -81,7 +82,7 @@ class _SavedLocationMapPageState extends State<SavedLocationMapPage> {
                               translation: const Offset(0, -0.43),
                               child: Icon(
                                 Icons.location_on_rounded,
-                                size: 52,
+                                size: 52 * YallaMapStyle.pinScale,
                                 color: context.palette.brandStrong,
                                 shadows: const [
                                   Shadow(color: Colors.black54, blurRadius: 8),

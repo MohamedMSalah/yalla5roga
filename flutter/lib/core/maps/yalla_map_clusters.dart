@@ -14,11 +14,11 @@ abstract final class YallaMapClusters {
   static List<Object> _size(double small, double medium, double large) => [
     'step',
     ['get', 'point_count'],
-    small,
+    small * YallaMapStyle.pinScale,
     20,
-    medium,
+    medium * YallaMapStyle.pinScale,
     100,
-    large,
+    large * YallaMapStyle.pinScale,
   ];
 
   static Future<void> install(

@@ -14,6 +14,7 @@ import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
+import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_details_page.dart';
@@ -28,6 +29,7 @@ import 'package:yalla_5roga/features/discover/presentation/widgets/discover_resu
 import 'package:yalla_5roga/features/discover/presentation/widgets/private_place_sheet.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
+import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
 
 class DiscoverPage extends StatelessWidget {
   const DiscoverPage({
@@ -116,9 +118,13 @@ class _DiscoverPageState extends State<_AccountDiscover>
   void _updateVisibility() {
     final active = _tabVisible && _foreground;
     if (active && !_active) {
-      final place = widget.takePlaceToReveal?.call();
+      final pending = context.read<ShellProvider?>()?.takeDiscoverReveal();
+      final place = pending?.place ?? widget.takePlaceToReveal?.call();
       if (place != null) _catalog.revealHomePlace(place);
       unawaited(_catalog.activate());
+      if (pending?.brandId case final brandId?) {
+        unawaited(_catalog.update(PlaceFilters(brandId: brandId)));
+      }
       if (_catalog.userLocation == null) {
         unawaited(
           _catalog.locate(
@@ -336,6 +342,9 @@ class _DiscoverPageState extends State<_AccountDiscover>
                               () => DiscoverPlaceDetailsPage(
                                 placeId: place.id,
                                 initialPlace: place,
+                                originLatitude: catalog.userLocation?.latitude,
+                                originLongitude:
+                                    catalog.userLocation?.longitude,
                               ),
                             ),
                     ),

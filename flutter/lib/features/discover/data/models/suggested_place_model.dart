@@ -12,6 +12,16 @@ abstract final class SuggestedPlaceModel {
       brandName: apiString(json['brand_name']) ?? '',
       branchName: apiString(json['branch_name']) ?? '',
       branchCount: (json['branch_count'] as num?)?.toInt() ?? 0,
+      brandLogoUrl: apiString(json['brand_logo_url']) ?? '',
+      brandVerified: apiBool(json['brand_verified']),
+      categoryNameEn: json['category'] is Map
+          ? apiString((json['category'] as Map)['name_en']) ?? ''
+          : '',
+      categoryNameAr: json['category'] is Map
+          ? apiString((json['category'] as Map)['name_ar']) ?? ''
+          : '',
+      governorateNameEn: apiString(json['governorate_name_en']) ?? '',
+      governorateNameAr: apiString(json['governorate_name_ar']) ?? '',
       ratingStatistics: PlaceRatingStatisticsModel.tryFromJson(
         json['rating_statistics'],
       ),

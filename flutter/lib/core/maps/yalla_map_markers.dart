@@ -150,7 +150,10 @@ class YallaMapMarkers {
     'interpolate',
     ['linear'],
     ['zoom'],
-    for (final (zoom, size) in _zoomSizes) ...[zoom, value(size)],
+    for (final (zoom, size) in _zoomSizes) ...[
+      zoom,
+      value(size * YallaMapStyle.pinScale),
+    ],
   ];
 
   static List<Object> _baseSize(double size) => [
@@ -160,7 +163,7 @@ class YallaMapMarkers {
       ['get', 'icon'],
       'yalla-private',
     ],
-    _privateSize,
+    _privateSize * YallaMapStyle.pinScale,
     ['get', 'private_place'],
     size * (_privateSize / _previousPinSize),
     size,
@@ -232,7 +235,7 @@ class YallaMapMarkers {
         customSource,
         'yalla-custom-halo',
         const ml.CircleLayerProperties(
-          circleRadius: 36,
+          circleRadius: 36 * YallaMapStyle.pinScale,
           circleColor: '#8739E3',
           circleOpacity: .30,
         ),
@@ -244,7 +247,7 @@ class YallaMapMarkers {
       customPoints,
       ml.SymbolLayerProperties(
         iconImage: showChecks ? 'yalla-selection_check' : 'yalla-private',
-        iconSize: showChecks ? .5 : .32,
+        iconSize: (showChecks ? .5 : .32) * YallaMapStyle.pinScale,
         iconAnchor: showChecks ? 'center' : 'bottom',
         iconAllowOverlap: true,
         iconIgnorePlacement: true,
@@ -269,7 +272,7 @@ class YallaMapMarkers {
         textSize: 11,
         textAnchor: 'top',
         textMaxWidth: 12,
-        textOffset: showChecks ? [0, 1.5] : [0, .25],
+        textOffset: [0, (showChecks ? 1.5 : .25) * YallaMapStyle.pinScale],
         textColor: _ink,
         textHaloColor: _halo,
         textHaloWidth: 1.5,

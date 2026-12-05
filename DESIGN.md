@@ -2,7 +2,9 @@
 
 Phase 1, 2026-11-13. Scope: the Flutter design system, reusable controls and existing five-tab shell. Mode: Operate. Product behavior remains governed by docs/PRODUCT_SCENARIOS.md.
 
-Use violet as the action and selection accent, quiet light surfaces and deep low-glare dark surfaces. Keep secondary text readable rather than faint. Use semantic palette roles rather than raw colors in new shared UI. Cairo serves Arabic; Inter serves English. Arabic RTL is the first-install default and English LTR is supported. Keep localizations and existing number formatters in the feature adapter.
+Use violet as the action and selection accent, quiet light surfaces and deep low-glare dark surfaces. Keep secondary text readable rather than faint. Use semantic palette roles rather than raw colors in new shared UI. Cairo serves Arabic RTL and Inter serves English LTR. The app follows the device language and theme by default. Settings lets users choose either language and either theme independently. Keep localizations and existing number formatters in the feature adapter.
+
+Home and Settings share a Cairo skyline header on the same page gradient. The Settings header contains the title and logout action. Map pins are 40% larger in both regular and selected states, with the same category artwork, geographic anchors and relative selection animation.
 
 My Locations puts the confirmed default above a responsive grid of six location types and the saved list. Add Location uses the same type tiles, a searchable location panel, a fixed-pin MapLibre picker, a Custom-only name field, and a violet save action. Both views use the established light palette and cooler violet dark surfaces.
 
