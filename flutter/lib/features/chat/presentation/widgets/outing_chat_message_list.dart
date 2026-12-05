@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/utils/viewport_visibility.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/member_display_name.dart';
@@ -20,6 +21,7 @@ class OutingChatMessageList extends StatefulWidget {
     this.onDelete,
     this.onRetry,
     this.highlightedMessageId,
+    this.onVisibleMessage,
   });
   final List<ChatMessage> messages;
   final List<GroupMember> members;
@@ -29,6 +31,7 @@ class OutingChatMessageList extends StatefulWidget {
   final bool loadingOlder;
   final ValueChanged<ChatMessage>? onEdit, onDelete, onRetry;
   final String? highlightedMessageId;
+  final bool Function(ChatMessage)? onVisibleMessage;
   @override
   State<OutingChatMessageList> createState() => _OutingChatMessageListState();
 }
@@ -39,14 +42,55 @@ class _OutingChatMessageListState extends State<OutingChatMessageList> {
   final _targetKey = GlobalKey();
   String? _focusedId;
   bool _seeking = false;
+  bool _checkQueued = false;
+  ChatMessage? _lastReported;
+  final _laidOut = <String, BuildContext>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_scheduleVisibilityCheck);
+  }
+
+  void _scheduleVisibilityCheck() {
+    if (_checkQueued || widget.onVisibleMessage == null) return;
+    _checkQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkQueued = false;
+      if (!mounted || _seeking) return;
+      _laidOut.removeWhere((_, context) => !context.mounted);
+      for (final message in widget.messages.reversed) {
+        if (message.sentAt == null ||
+            message.id.startsWith('local_') ||
+            message.text.isEmpty ||
+            message.senderId == widget.currentUserId) {
+          continue;
+        }
+        final previous = _lastReported;
+        if (previous != null) {
+          final order = message.sentAt!.compareTo(previous.sentAt!);
+          if (order < 0 ||
+              order == 0 && message.id.compareTo(previous.id) <= 0) {
+            break;
+          }
+        }
+        if (!intersectsViewport(_laidOut[message.id])) continue;
+        if (widget.onVisibleMessage?.call(message) == true) {
+          _lastReported = message;
+        }
+        break;
+      }
+    });
+  }
 
   void _seekTarget() {
     final target = widget.highlightedMessageId;
     if (_seeking ||
         target == null ||
         _focusedId == target ||
-        !widget.messages.any((m) => m.id == target))
+        !widget.messages.any((m) => m.id == target)) {
       return;
+    }
     _seeking = true;
     var steps = 0;
     void seek() {
@@ -57,12 +101,16 @@ class _OutingChatMessageListState extends State<OutingChatMessageList> {
       final targetContext = _targetKey.currentContext;
       if (targetContext != null) {
         _focusedId = target;
-        _seeking = false;
         Scrollable.ensureVisible(
           targetContext,
           alignment: 0.5,
           duration: AppMotion.of(context, AppMotion.standard),
-        );
+        ).whenComplete(() {
+          if (!mounted) return;
+          _seeking = false;
+          _scheduleVisibilityCheck();
+          WidgetsBinding.instance.ensureVisualUpdate();
+        });
         return;
       }
       final next = (_scroll.offset + _scroll.position.viewportDimension).clamp(
@@ -116,6 +164,7 @@ class _OutingChatMessageListState extends State<OutingChatMessageList> {
   @override
   Widget build(BuildContext context) {
     _seekTarget();
+    _scheduleVisibilityCheck();
     final byId = {for (final member in widget.members) member.id: member};
     return ListView.builder(
       controller: _scroll,
@@ -186,7 +235,13 @@ class _OutingChatMessageListState extends State<OutingChatMessageList> {
               duration: AppMotion.of(context, AppMotion.standard),
               builder: (context, value, child) =>
                   Opacity(opacity: value, child: child),
-              child: bubble,
+              child: Builder(
+                builder: (bubbleContext) {
+                  _laidOut[message.id] = bubbleContext;
+                  _scheduleVisibilityCheck();
+                  return bubble;
+                },
+              ),
             ),
           ],
         );

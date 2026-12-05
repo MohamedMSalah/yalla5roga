@@ -3,6 +3,7 @@ import { GroupController } from "../../controllers/groups/group.controller.js";
 import { validate } from "../../middleware/validate.middleware.js";
 import {
   createGroupBodySchema,
+  currentGroupsQuerySchema,
   groupIdParamsSchema,
   listGroupsQuerySchema,
   updateGroupBodySchema,
@@ -18,6 +19,11 @@ import {
  *       Uses only the Firebase UID on the Bearer token. Returns groups where
  *       the caller is a member.
  *     operationId: listCurrentUserGroups
+ *     parameters:
+ *       - in: query
+ *         name: ids
+ *         schema: { type: string }
+ *         description: Optional comma-separated group UUIDs (maximum 50) for scoped refresh.
  *     responses:
  *       "200":
  *         description: Groups for the authenticated user
@@ -174,7 +180,7 @@ const router = Router();
 const controller = new GroupController();
 
 // Static `/cuser` before `/:id`.
-router.get("/cuser", controller.listForCuser);
+router.get("/cuser", validate({ query: currentGroupsQuerySchema }), controller.listForCuser);
 router.get(
   "/",
   validate({ query: listGroupsQuerySchema }),

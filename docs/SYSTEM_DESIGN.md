@@ -856,3 +856,8 @@ flowchart LR
 ```
 
 The departure reminder endpoint resolves the caller's current outing and travel inputs, then requests an estimate from the backend contract. With no source configured, the eligible response is `ROUTING_UNAVAILABLE`. The schema can hold a single pending slot after routing integration. Delivery will require due-time revalidation and the existing outbox before the personalized poller is enabled.
+
+
+## Group Card activity
+
+A group card aggregates the caller's outing chat threads, unseen group outings and unseen active place-voting rounds. Each destination uses its existing outing context. When an outing or voting section is visible, Flutter queues that display receipt. Chat uses the latest visible message as the upper bound for its read cursor. [Group activity sync](SYSTEM_ARCHITECTURE.md#group-activity-sync)

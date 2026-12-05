@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { outingRoundId } from "../services/outings/outing-v2.js";
 
 export type DataChange =
-  | { kind: "group" | "membership" | "outing" | "outings"; id: string }
+  | { kind: "group" | "membership" | "outing" | "outings" | "group_activity"; id: string }
   | { kind: "attendance"; id: string; payload: { user_id: string; status: string; updated_at: string };
     }
   | { kind: "profile" | "inbox" };
@@ -104,6 +104,10 @@ export async function publishGroupChange(
   }
 }
 
+export function emitGroupActivity(groupId: string | null | undefined, users: readonly string[]) {
+  if (groupId && users.length) emitDataChange({ kind: "group_activity", id: groupId }, users);
+}
+
 export async function publishOutingChange(
   id: string, kind: "outing" | "outings" = "outing", extraUsers: string[] = [],
   votingEvent?: "outing:voting_tie_detected" | "outing:voting_revote_started" | "outing:voting_round_updated" | "outing:location_confirmed",
@@ -113,7 +117,17 @@ export async function publishOutingChange(
   emitDataChange({ kind, id }, recipients);
   emitDataChange({ kind: "inbox" }, recipients);
   const io = getChatIo();
-  if (!io || !votingEvent || recipients.length === 0) return;
+  if (!io || recipients.length === 0) return;
+  if (kind === "outings" || (votingEvent && votingEvent !== "outing:voting_round_updated")) {
+    const outing = await prisma.outings.findUnique({ where: { id }, select: { group_id: true } })
+      .catch((error) => {
+        recoveryFloor = ++sequence;
+        logger.warn({ errorCode: errorCode(error) }, "Group activity scope lookup failed");
+        return null;
+      });
+    emitGroupActivity(outing?.group_id, recipients);
+  }
+  if (!votingEvent) return;
   try {
     const [row] = await prisma.$queryRaw<Array<{
       round_number: number; round_status: string; close_reason: string | null; outing_status: string;

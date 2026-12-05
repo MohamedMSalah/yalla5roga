@@ -33,10 +33,19 @@ typedef CatalogArtifactProgress = void Function(
   int bytes,
 );
 
-typedef CatalogTransferCheckpoint = ({int bytes, int total});
+typedef CatalogTransferCheckpoint = ({
+  int bytes,
+  int total,
+  String generation,
+  String revision,
+});
 
 class CatalogTransferCancelled implements Exception {
   const CatalogTransferCancelled();
+}
+
+class CatalogTransferInterrupted implements Exception {
+  const CatalogTransferInterrupted();
 }
 
 class CatalogStorageFull implements Exception {

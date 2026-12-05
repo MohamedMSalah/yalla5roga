@@ -21,8 +21,8 @@ export class GroupRepository implements IGroupRepository {
     return this.datasource.findMany();
   }
 
-  findByUserId(userId: string): Promise<Group[]> {
-    return this.datasource.findByUserId(userId);
+  findByUserId(userId: string, ids?: string[]): Promise<Group[]> {
+    return this.datasource.findByUserId(userId, ids);
   }
 
   create(data: CreateGroupInput): Promise<Group> {

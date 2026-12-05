@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/features/place_reviews/presentation/widgets/ratings_summary_widget.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/place_catalog_filters.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_category_style.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/save_place_button.dart';
 
@@ -34,49 +36,67 @@ class DiscoverPlaceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final l10n = context.l10n;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(22),
+      side: BorderSide(
+        color: selected ? palette.brandSoftBorder : palette.border,
+      ),
+    );
+    final label =
+        category?.label(l10n.locale.languageCode) ??
+        l10n.vibeLabel(place.vibe.name);
+    final locality = place.branchLabel.isNotEmpty
+        ? place.branchLabel
+        : place.localizedArea(l10n);
+    final group = category == null ? '' : l10n.catalogGroup(category!.group);
+    final secondary = group.isNotEmpty && group != label ? group : vibes;
+    final distance = distanceKm == null
+        ? null
+        : l10n.catalogDistanceLabel(distanceKm!);
+    final metadataStyle = context.texts.bodySmall?.copyWith(
+      color: palette.textSecondary,
+    );
+
     return Semantics(
       selected: selected,
-      child: Material(
-        color: palette.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-          side: BorderSide(
-            color: selected ? palette.brandSoftBorder : palette.border,
-          ),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: shape,
+          shadows: AppShadows.floating(palette.shadow),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onSelect,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(9, 9, 10, 4),
-                  child: LayoutBuilder(
+        child: Material(
+          color: palette.surface,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onSelect,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 10, 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LayoutBuilder(
                     builder: (context, constraints) {
-                      final imageWidth = (constraints.maxWidth * .30).clamp(
-                        0.0,
-                        constraints.maxHeight * 1.22,
+                      final imageSize = (constraints.maxWidth * .24).clamp(
+                        48.0,
+                        88.0,
                       );
                       return Row(
-                        spacing: 12,
+                        spacing: 10,
                         children: [
-                          SizedBox(
-                            width: imageWidth,
-                            height: constraints.maxHeight,
+                          SizedBox.square(
+                            dimension: imageSize,
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
                                 PlaceCoverImage.fromSuggested(
                                   place: place,
                                   radius: 16,
-                                  width: imageWidth,
-                                  height: constraints.maxHeight,
+                                  width: imageSize,
+                                  height: imageSize,
                                 ),
-                                if (!place.id.startsWith('private:') &&
-                                    imageWidth >= 48 &&
-                                    constraints.maxHeight >= 48)
+                                if (!place.id.startsWith('private:'))
                                   PositionedDirectional(
                                     top: 0,
                                     end: 0,
@@ -90,138 +110,142 @@ class DiscoverPlaceCard extends StatelessWidget {
                             ),
                           ),
                           Expanded(
-                            child: SingleChildScrollView(
-                              primary: false,
-                              child: _PlaceDescription(
-                                place: place,
-                                category: category,
-                                vibes: vibes,
-                                distanceKm: distanceKm,
-                              ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 4,
+                              children: [
+                                if (label.isNotEmpty)
+                                  DecoratedBox(
+                                    decoration: ShapeDecoration(
+                                      color: palette.brandSoft,
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        spacing: 5,
+                                        children: [
+                                          Icon(
+                                            category == null
+                                                ? place.vibe.icon
+                                                : catalogIcon(
+                                                    category!.icon,
+                                                    false,
+                                                  ),
+                                            size: 14,
+                                            color: palette.brandStrong,
+                                          ),
+                                          Flexible(
+                                            child: Text(
+                                              label,
+                                              style: context.texts.labelSmall
+                                                  ?.copyWith(
+                                                    color: palette.brandStrong,
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                Text(
+                                  place.localizedName(l10n),
+                                  style: context.texts.titleLarge?.copyWith(
+                                    fontSize: 18,
+                                    height: 1.13,
+                                    fontWeight: FontWeight.w800,
+                                    color: palette.textPrimary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       );
                     },
                   ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(10, 0, 8, 2),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(
-                        color: palette.border.withValues(alpha: .65),
-                      ),
-                    ),
-                  ),
-                  child: Row(
-                    spacing: 4,
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (selected)
-                        Flexible(
-                          child: TextButton(
-                            onPressed: onCreate,
-                            style: TextButton.styleFrom(
-                              foregroundColor: palette.brandStrong,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
-                            ),
-                            child: Text(
-                              l10n.discoverCreateOutingHere,
-                              maxLines: 2,
-                              textAlign: TextAlign.center,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      if (place.branchCount > 1 && onBranches != null)
-                        IconButton(
-                          tooltip: l10n.chooseBranch,
-                          onPressed: onBranches,
-                          color: palette.textSecondary,
-                          icon: const Icon(Icons.account_tree_outlined),
-                        ),
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: _ViewDetailsButton(onPressed: onDetails),
-                        ),
+                      RatingsSummaryWidget(
+                        placeId: place.id,
+                        statistics: place.ratingStatistics,
+                        compact: true,
                       ),
+                      if (distance != null)
+                        Text(distance, style: metadataStyle),
+                      if (secondary.isNotEmpty &&
+                          secondary != label &&
+                          secondary != locality)
+                        Text(secondary, style: metadataStyle),
                     ],
                   ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PlaceDescription extends StatelessWidget {
-  const _PlaceDescription({
-    required this.place,
-    required this.category,
-    required this.vibes,
-    required this.distanceKm,
-  });
-
-  final SuggestedPlace place;
-  final CatalogDefinition? category;
-  final String vibes;
-  final double? distanceKm;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final l10n = context.l10n;
-    final definition = category;
-    final label = definition?.label(l10n.locale.languageCode) ?? '';
-    final locality = place.branchLabel.isNotEmpty
-        ? place.branchLabel
-        : place.localizedArea(l10n);
-    final metadata = locality == label ? '' : locality;
-    final distance = distanceKm == null
-        ? ''
-        : l10n.catalogDistanceLabel(distanceKm!);
-    final group = definition == null ? '' : l10n.catalogGroup(definition.group);
-    final secondary = group.isNotEmpty && group != label ? group : vibes;
-    final small = context.texts.bodySmall?.copyWith(
-      color: palette.textSecondary,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      spacing: 4,
-      children: [
-        if (definition != null && label.isNotEmpty)
-          DecoratedBox(
-            decoration: ShapeDecoration(
-              color: palette.brandSoft,
-              shape: const StadiumBorder(),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 5,
-                children: [
-                  Icon(
-                    catalogIcon(definition.icon, false),
-                    size: 14,
-                    color: palette.brandStrong,
-                  ),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.texts.labelSmall?.copyWith(
-                        color: palette.brandStrong,
+                  if (locality.isNotEmpty && locality != label)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 4,
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 16,
+                            color: palette.textSecondary,
+                          ),
+                          Expanded(child: Text(locality, style: metadataStyle)),
+                        ],
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(
+                            color: palette.border.withValues(alpha: .65),
+                          ),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 4,
+                          runSpacing: 2,
+                          children: [
+                            if (selected)
+                              TextButton(
+                                onPressed: onCreate,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: palette.brandStrong,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                ),
+                                child: Text(
+                                  l10n.discoverCreateOutingHere,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            if (place.branchCount > 1 && onBranches != null)
+                              IconButton(
+                                tooltip: l10n.chooseBranch,
+                                onPressed: onBranches,
+                                color: palette.textSecondary,
+                                icon: const Icon(Icons.account_tree_outlined),
+                              ),
+                            _ViewDetailsButton(onPressed: onDetails),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -229,59 +253,8 @@ class _PlaceDescription extends StatelessWidget {
               ),
             ),
           ),
-        Text(
-          place.localizedName(l10n),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: context.texts.titleLarge?.copyWith(
-            fontSize: 18,
-            height: 1.13,
-            fontWeight: FontWeight.w800,
-            color: palette.textPrimary,
-          ),
         ),
-        RatingsSummaryWidget(
-          placeId: place.id,
-          statistics: place.ratingStatistics,
-          compact: true,
-        ),
-        if (metadata.isNotEmpty || distance.isNotEmpty)
-          Row(
-            spacing: 4,
-            children: [
-              Icon(
-                Icons.location_on_outlined,
-                size: 16,
-                color: palette.textSecondary,
-              ),
-              if (metadata.isNotEmpty)
-                Flexible(
-                  child: Text(
-                    metadata,
-                    style: small,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              if (distance.isNotEmpty)
-                Flexible(
-                  child: Text(
-                    metadata.isEmpty ? distance : '· $distance',
-                    style: small,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-          ),
-        if (secondary.isNotEmpty && secondary != label && secondary != metadata)
-          Text(
-            secondary,
-            style: small,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-      ],
+      ),
     );
   }
 }
@@ -309,8 +282,7 @@ class _ViewDetailsButton extends StatelessWidget {
           foregroundColor: highContrast
               ? palette.chipActiveText
               : AppPalette.gradientText,
-          minimumSize: const Size(48, 36),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          minimumSize: const Size(48, 48),
           padding: const EdgeInsetsDirectional.fromSTEB(15, 8, 10, 8),
           shape: const StadiumBorder(),
         ),
@@ -321,8 +293,7 @@ class _ViewDetailsButton extends StatelessWidget {
             Flexible(
               child: Text(
                 context.l10n.discoverViewDetails,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
               ),
             ),
             Icon(

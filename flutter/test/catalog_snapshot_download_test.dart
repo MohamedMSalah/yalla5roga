@@ -110,7 +110,7 @@ void main() {
             expect(offset, 0);
             return response(end: cut);
           }),
-          throwsFormatException,
+          throwsA(isA<CatalogTransferInterrupted>()),
         );
         final journal = jsonDecode(
           await File('${directory.path}/full.json').readAsString(),
@@ -200,7 +200,7 @@ void main() {
     () async {
       await expectLater(
         prepare((_, _, _) async => response(end: bytes.length ~/ 2)),
-        throwsFormatException,
+        throwsA(isA<CatalogTransferInterrupted>()),
       );
       final prepared = await prepare((offset, etag, _) async {
         expect(offset, 0);
@@ -214,7 +214,7 @@ void main() {
   test('corruption of a durable partial file restarts safely', () async {
     await expectLater(
       prepare((_, _, _) async => response(end: bytes.length ~/ 2)),
-      throwsFormatException,
+      throwsA(isA<CatalogTransferInterrupted>()),
     );
     final corrupt = bytes.take(bytes.length ~/ 2).toList()..[2] ^= 1;
     await File('${directory.path}/full.partial')
@@ -233,7 +233,7 @@ void main() {
         final cut = bytes.length ~/ 2;
         await expectLater(
           prepare((_, _, _) async => response(end: cut)),
-          throwsFormatException,
+          throwsA(isA<CatalogTransferInterrupted>()),
         );
         final requests = <int>[];
         final prepared = await prepare((offset, etag, _) async {
@@ -251,7 +251,7 @@ void main() {
     final cut = bytes.length ~/ 2;
     await expectLater(
       prepare((_, _, _) async => response(end: cut), delta: true),
-      throwsFormatException,
+      throwsA(isA<CatalogTransferInterrupted>()),
     );
     final full = await prepare((offset, _, _) async {
       expect(offset, 0);

@@ -13,6 +13,7 @@ import 'package:yalla_5roga/features/chat/data/datasources/chat_send_queue.dart'
 import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_socket_client.dart';
 import 'package:yalla_5roga/features/chat/presentation/providers/outing_chat_provider.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
+import 'package:yalla_5roga/features/groups/presentation/providers/group_activity_state.dart';
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
@@ -30,6 +31,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     required this.flushSends,
     required this.chat,
     required this.groups,
+    this.groupActivity,
     required this.outings,
     required this.notifications,
     required this.invitations,
@@ -39,6 +41,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     this.onCatalogRecovery,
     this.onCatalogForeground,
   }) {
+    groupActivity?.onActivityPending = _scheduleSync;
     auth.addListener(_accountChanged);
     WidgetsBinding.instance.addObserver(this);
     _networkSub = network.changes.listen(_networkChanged);
@@ -48,6 +51,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     socket.setForeground(_foreground);
+    onCatalogForeground?.call(_foreground);
   }
 
   final SavedOutingsProvider? savedOutings;
@@ -59,6 +63,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   final Future<bool> Function() flushSends;
   final OutingChatProvider chat;
   final GroupsProvider groups;
+  final GroupActivityState? groupActivity;
   final OutingsProvider outings;
   final NotificationsProvider notifications;
   final InvitationsProvider invitations;
@@ -141,6 +146,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _inboxDirty = false;
   bool _chatDirty = false;
   final _groupIds = <String>{};
+  final _activityIds = <String>{};
   final _outingIds = <String>{};
   final _activeGroupIds = <String>{};
   final _activeOutingIds = <String>{};
@@ -193,6 +199,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _catchUp = _groupsDirty = _outingsDirty = _profileDirty = _inboxDirty =
         _chatDirty = false;
     _groupIds.clear();
+    _activityIds.clear();
     _outingIds.clear();
     _activeGroupIds.clear();
     _activeOutingIds.clear();
@@ -215,6 +222,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _initialize(String uid, int generation) async {
+    groupActivity?.restoreActivityViews();
     await OfflineSnapshots.preview(
       () => Future.wait([
         groups.loadGroups(),
@@ -242,11 +250,11 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _networkChanged(bool online) {
     if (_disposed) return;
-    if (online && _foreground) {
-      unawaited(onCatalogRecovery?.call() ?? Future<void>.value());
-    }
     if (_online == online) return;
     _online = online;
+    if (online && _foreground) {
+      unawaited(onCatalogRecovery?.call(force: true) ?? Future<void>.value());
+    }
     socket.setNetworkAvailable(online);
     if (_uid == null) return;
     notifyListeners();
@@ -423,6 +431,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
             ),
           );
         });
+      case 'group_activity':
+        if (event.id case final id?) _activityIds.add(id);
       case 'membership':
         _chatDirty = true;
         _outingsDirty = true;
@@ -510,6 +520,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         !_profileDirty &&
         !_inboxDirty &&
         !_chatDirty &&
+        _activityIds.isEmpty &&
+        groupActivity?.hasPendingActivity != true &&
         _groupIds.isEmpty &&
         _outingIds.isEmpty) {
       return;
@@ -533,6 +545,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     final profile = _profileDirty;
     final inbox = full || _inboxDirty;
     final chatChanged = full || _chatDirty;
+    final activityIds = {..._activityIds};
+    _activityIds.clear();
     final groupIds = {..._groupIds, if (full) ..._visibleGroupIds};
     final outingIds = {..._outingIds, if (full) ..._visibleOutingIds};
     _groupsDirty = _outingsDirty = _profileDirty = _inboxDirty = _chatDirty =
@@ -544,6 +558,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         !profile &&
         !inbox &&
         !chatChanged &&
+        activityIds.isEmpty &&
+        groupActivity?.hasPendingActivity != true &&
         groupIds.isEmpty &&
         outingIds.isEmpty) {
       return;
@@ -573,6 +589,18 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         ],
       ]);
       if (_disposed || (_uid != uid || generation != _generation)) return;
+      if (activityIds.isNotEmpty || groupActivity?.hasPendingActivity == true) {
+        await groupActivity?.synchronizeActivity(
+          activityIds,
+          uid,
+          takeInvalidations: () {
+            activityIds.addAll(_activityIds);
+            _activityIds.clear();
+            return activityIds;
+          },
+        );
+      }
+      if (_disposed || generation != _generation) return;
       unawaited(socket.syncGroups(_visibleGroupIds));
       if (full && (_uid == uid && generation == _generation)) {
         _lastCatchUp = DateTime.now();
@@ -586,6 +614,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       debugPrint('[sync] Catch-up failed: ${error.runtimeType}');
       if (!_disposed && (_uid == uid && generation == _generation)) {
         _groupIds.addAll(groupIds);
+        _activityIds.addAll(activityIds);
         _outingIds.addAll(outingIds);
         retrySynchronization();
       }
@@ -601,6 +630,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
             _profileDirty ||
             _inboxDirty ||
             _chatDirty ||
+            _activityIds.isNotEmpty ||
+            groupActivity?.hasPendingActivity == true ||
             _groupIds.isNotEmpty ||
             _outingIds.isNotEmpty) {
           _scheduleSync();
@@ -689,11 +720,13 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _catalogNotice?.cancel();
+    onCatalogForeground?.call(false);
     _disposed = true;
     for (final owner in _realtimeConsumers.keys.toList()) {
       socket.release(owner);
     }
     _realtimeConsumers.clear();
+    groupActivity?.onActivityPending = null;
     auth.removeListener(_accountChanged);
     WidgetsBinding.instance.removeObserver(this);
     _debounce?.cancel();

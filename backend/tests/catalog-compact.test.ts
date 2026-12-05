@@ -11,6 +11,26 @@ import { gunzipSync } from "node:zlib";
 import { CatalogController } from "../src/controllers/places/catalog.controller.js";
 import { CatalogUseCase } from "../src/usecases/places/catalog.usecase.js";
 import { buildCatalogSnapshot, publishCatalogSnapshot } from "../src/services/places/catalog-snapshot.js";
+import { catalogPublisherSettings } from "../src/jobs/catalog-publisher.job.js";
+import { inspectCatalogRetention, pruneCatalogRetention } from "../src/services/places/catalog-retention.js";
+
+test("automatic catalog publication requires opt-in, isolated and reviewed targets", () => {
+  const profile = {
+    PLACES_CATALOG_SNAPSHOTS_ENABLED: "true", CATALOG_AUTO_PUBLISH_ENABLED: "true",
+    R2_ACCOUNT_ID: "fixture", R2_ACCESS_KEY_ID: "fixture", R2_SECRET_ACCESS_KEY: "fixture",
+    R2_BUCKET_NAME: "private-fixture", R2_PUBLIC_BUCKET_NAME: "public-fixture",
+    R2_PUBLIC_BASE_URL: "https://public.r2.dev", EXPECTED_R2_ACCOUNT_ID: "fixture",
+    EXPECTED_R2_PRIVATE_BUCKET: "private-fixture", EXPECTED_R2_PUBLIC_BUCKET: "public-fixture",
+  };
+  assert.equal(catalogPublisherSettings({ ...profile, SHARED_PRODUCTION_SERVICES: "true" }), null);
+  assert.equal(catalogPublisherSettings({ ...profile, CATALOG_AUTO_PUBLISH_ENABLED: "" }), null);
+  assert.equal(catalogPublisherSettings(profile)?.interval, 300_000);
+  assert.equal(catalogPublisherSettings({ ...profile, R2_BUCKET_NAME: "", EXPECTED_R2_PRIVATE_BUCKET: "" })?.storage.bucket,
+    "public-fixture");
+  assert.throws(() => catalogPublisherSettings({ ...profile, CATALOG_PUBLISH_INTERVAL_MS: "0" }), /CATALOG_PUBLISH_INTERVAL_MS/);
+  assert.throws(() => catalogPublisherSettings({ ...profile, EXPECTED_R2_PUBLIC_BUCKET: "" }), /EXPECTED_R2_PUBLIC_BUCKET/);
+  assert.throws(() => catalogPublisherSettings({ ...profile, NODE_ENV: "production" }), /R2_PUBLIC_BASE_URL/);
+});
 import { verifyCatalogCdnManifest, verifyCatalogCdnPack } from "../src/services/places/catalog-cdn-verification.js";
 import { R2StorageAdapter } from "../src/services/media/r2-storage.adapter.js";
 import type { CompactCatalogChange } from "../src/datasources/places/catalog-compact.datasource.js";
@@ -101,6 +121,12 @@ test("snapshot packs verify ordered coverage, byte size and atomic manifest publ
     const successfulWrites = published.length;
     assert.equal(await publishCatalogSnapshot(snapshot, storage), true);
     assert.equal(published.length, successfulWrites);
+    const conflicting = { ...manifest, cursor: "different-checkpoint" };
+    const conflictingBytes = Buffer.from(JSON.stringify(conflicting));
+    objects.set(manifestKey, { bytes: conflictingBytes, etag: "conflicting" });
+    assert.equal(await publishCatalogSnapshot(snapshot, storage), false);
+    assert.deepEqual(objects.get(manifestKey)?.bytes, conflictingBytes);
+    assert.equal(published.length, successfulWrites);
     const newerUrl = (pack: typeof manifest.full) => ({ ...pack, url: pack.url.replace("/100/", "/101/") });
     const newer = { ...manifest, revision: "101", full: newerUrl(manifest.full), governorates: manifest.governorates.map(newerUrl) };
     objects.set(manifestKey, { bytes: Buffer.from(JSON.stringify(newer)), etag: "newer" });
@@ -189,6 +215,38 @@ test("public snapshot rejects unexpected private fields before publishing a mani
   }
 });
 
+test("public snapshots include eligible venue details and brand logos without exposing image source evidence", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "catalog-public-details-test-"));
+  t.after(async () => {
+    await Promise.all((await readdir(directory)).map(file => unlink(join(directory, file))));
+    await rmdir(directory);
+  });
+  const details = {
+    description: "Public venue description", phone: "01234567890", website: "https://venue.example.test",
+    place_prices: [{ label: "Entry", amount: "120.00", currency: "EGP", pricing_unit: "person" }],
+    place_hours: [{ day: "monday", opens_at: "10:00:00", closes_at: "20:00:00", is_closed: false, closes_next_day: false }],
+    place_images: [{ image_url: "media://11111111-1111-4111-8111-111111111112", caption: "Entrance", credit: null }],
+  };
+  async function* rows(withEvidence = false): AsyncIterable<CompactCatalogChange> {
+    yield { kind: "brand", id: "b", record: { id: "b", logo_url: "https://venue.example.test/logo.png" } };
+    yield { kind: "country", id: "c", record: { id: "c" } };
+    yield { kind: "governorate", id: "g", record: { id: "g", country_id: "c" } };
+    yield { kind: "place", id: "p", record: { id: "p", governorate_id: "g", ...details,
+      place_images: details.place_images.map(image => withEvidence ? { ...image, rights_evidence: { internal: true } } : image) } };
+  }
+  const snapshot = await buildCatalogSnapshot(directory, snapshotHeader, rows(), origin);
+  const pack = await readFile(join(directory, basename(snapshot.manifest.full.url)));
+  const records = gunzipSync(pack).toString("utf8").trimEnd().split("\n").map(line => JSON.parse(line));
+  assert.equal(records[1].record.logo_url, "https://venue.example.test/logo.png");
+  assert.deepEqual(records.at(-1).record, { id: "p", governorate_id: "g", ...details });
+  const rejected = await mkdtemp(join(tmpdir(), "catalog-private-details-test-"));
+  t.after(async () => {
+    await Promise.all((await readdir(rejected)).map(file => unlink(join(rejected, file))));
+    await rmdir(rejected);
+  });
+  await assert.rejects(buildCatalogSnapshot(rejected, snapshotHeader, rows(true), origin), /Invalid public catalog detail/);
+});
+
 test("staging leaves the live pointer intact and rollback requires its exact digest", async t => {
   const { rollbackCatalogSnapshot, stageCatalogSnapshot } = await import("../src/services/places/catalog-snapshot.js");
   const directory = await mkdtemp(join(tmpdir(), "catalog-rollback-test-"));
@@ -243,6 +301,48 @@ test("staging leaves the live pointer intact and rollback requires its exact dig
   assert.equal(JSON.parse(objects.get(key)!.bytes.toString()).revision, "100");
 });
 
+test("catalog retention preserves live and rollback packs and prunes only expired managed objects", async () => {
+  const prefix = `catalog/places/v1/${snapshotHeader.generation}`;
+  const now = new Date("2026-12-04T12:00:00Z");
+  const old = new Date("2026-08-01T12:00:00Z");
+  const objects = new Map<string, { bytes: Buffer; lastModified: Date }>();
+  const archive = (revision: string, character: string) => {
+    const sha256 = character.repeat(64);
+    const key = `${prefix}/${revision}/full-${sha256}.ndjson.gz`;
+    const manifest = Buffer.from(JSON.stringify({ ...snapshotHeader, rating_prior: undefined, revision,
+      full: { url: `${origin}/${key}`, sha256, byte_count: 1, record_count: 0, place_count: 0,
+        compression: "gzip", governorate_ids: [] }, governorates: [] }));
+    return { key, manifest, archiveKey: `${prefix}/${revision}/manifest-${createHash("sha256").update(manifest).digest("hex")}.json` };
+  };
+  const active = archive("101", "a");
+  const rollback = archive("100", "b");
+  const expired = archive("99", "c");
+  const orphan = archive("98", "d");
+  const fresh = archive("102", "e");
+  for (const object of [active, rollback, expired, orphan, fresh]) {
+    objects.set(object.key, { bytes: Buffer.from("x"), lastModified: object === fresh ? now : old });
+  }
+  objects.set(`${prefix}/manifest.json`, { bytes: active.manifest, lastModified: now });
+  objects.set(rollback.archiveKey, { bytes: rollback.manifest, lastModified: now });
+  objects.set(expired.archiveKey, { bytes: expired.manifest, lastModified: old });
+  const unrelated = `${prefix}/99/cover-advertisement-${"f".repeat(64)}.ndjson.gz`;
+  objects.set(unrelated, { bytes: Buffer.from("x"), lastModified: old });
+  const storage: Parameters<typeof inspectCatalogRetention>[0] = {
+    list: async prefix => [...objects].filter(([key]) => key.startsWith(prefix))
+      .map(([key, object]) => ({ key, size: object.bytes.length, lastModified: object.lastModified })),
+    read: async key => objects.get(key)?.bytes ?? null,
+    delete: async key => { objects.delete(key); },
+    stat: async () => null,
+    writeConditional: async () => false,
+  };
+  const inventory = await inspectCatalogRetention(storage, snapshotHeader.generation, now.getTime());
+  assert.deepEqual(inventory.expiredManifests, [expired.archiveKey]);
+  assert.deepEqual(inventory.unreferencedPacks, [expired.key, orphan.key]);
+  assert.equal(await pruneCatalogRetention(storage, snapshotHeader.generation, inventory, async () => {}), 3);
+  for (const key of [active.key, rollback.key, rollback.archiveKey, fresh.key, unrelated]) assert.ok(objects.has(key));
+  for (const key of [expired.key, expired.archiveKey, orphan.key]) assert.ok(!objects.has(key));
+});
+
 test("R2 publication uses conditional HTTP writes and verifies anonymous CDN downloads", async t => {
   const directory = await mkdtemp(join(tmpdir(), "catalog-cdn-test-"));
   t.after(async () => {
@@ -276,6 +376,10 @@ test("R2 publication uses conditional HTTP writes and verifies anonymous CDN dow
       response.writeHead(404).end();
       return;
     }
+    if (!privateApi && request.headers["if-none-match"] === existing.etag) {
+      response.writeHead(304, { ETag: existing.etag }).end();
+      return;
+    }
     const range = /^bytes=0-(\d+)$/.exec(request.headers.range ?? "");
     const end = range ? Number(range[1]) : null;
     const bytes = end === null ? existing.bytes : existing.bytes.subarray(0, end + 1);
@@ -306,6 +410,8 @@ test("R2 publication uses conditional HTTP writes and verifies anonymous CDN dow
   const warm = await verifyCatalogCdnPack(full, origin, { fetcher, sampleRange: true });
   assert.equal(warm.cacheStatus, "HIT");
   assert.equal(warm.bytes, full.byte_count);
+  assert.equal(warm.conditionalStatus, 304);
+  assert.match(warm.etag ?? "", /^"[a-f0-9]{32}"$/);
   const manifestUrl = new URL("../manifest.json", full.url).href;
   const manifestSha = createHash("sha256").update(JSON.stringify(snapshot.manifest)).digest("hex");
   await verifyCatalogCdnManifest(manifestUrl, origin, manifestSha, fetcher);

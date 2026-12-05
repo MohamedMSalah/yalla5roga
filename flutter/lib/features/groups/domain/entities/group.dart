@@ -1,3 +1,4 @@
+import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_invitation_record.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_role.dart';
@@ -18,6 +19,7 @@ class Group {
     this.listedMemberCount,
     this.cachedAcceptedMemberIds = const [],
     this.cuserRole = GroupRole.member,
+    this.activity,
   });
 
   final String id;
@@ -42,6 +44,7 @@ class Group {
   final List<String> cachedAcceptedMemberIds;
 
   final GroupRole cuserRole;
+  final GroupActivity? activity;
 
   String get coverUrl => image;
 
@@ -116,6 +119,7 @@ class Group {
     bool? featured,
     String? decision,
     GroupRole? cuserRole,
+    GroupActivity? activity,
   }) {
     return Group(
       id: id ?? this.id,
@@ -131,6 +135,7 @@ class Group {
       cachedAcceptedMemberIds:
           cachedAcceptedMemberIds ?? this.cachedAcceptedMemberIds,
       cuserRole: cuserRole ?? this.cuserRole,
+      activity: activity ?? this.activity,
     );
   }
 
@@ -201,6 +206,9 @@ class Group {
           if (item is Map)
             GroupInvitationRecord.fromJson(Map<String, dynamic>.from(item)),
       ],
+      activity: json.containsKey("activity_items")
+          ? GroupActivity.fromJson(json)
+          : null,
       cuserRole: GroupRole.fromApi(
         json['cuserRole'] as String? ??
             json['myRole'] as String? ??

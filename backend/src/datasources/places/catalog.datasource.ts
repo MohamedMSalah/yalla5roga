@@ -43,18 +43,65 @@ const classifyVibe = Prisma.sql`CASE
   WHEN k.category_group_id = 'outdoor' THEN 'outdoor'
   WHEN k.id IN ('cinema','cinemas','movie_theater') THEN 'movie'
   ELSE 'activity' END`;
+const publicImageFields = Prisma.sql`coalesce(m.external_url, 'media://' || m.id::text) AS image_url,
+  coalesce(i.caption_en, i.caption_ar) AS caption, i.image_role, i.sort_order, i.id, i.media_asset_id`;
+const publicImageStatus = Prisma.sql`i.publication_status='published' AND i.identity_status='verified'
+  AND m.visibility='public' AND m.status='ready'`;
+const availableRights = Prisma.sql`r.rights_status='approved' AND r.availability_status='available'`;
+const creditDetails = Prisma.sql`jsonb_build_object('provider',r.provider,'source_url',r.source_url,'license',r.license,
+  'license_url',r.license_url,'attribution',r.attribution)`;
+const hourDetails = Prisma.sql`jsonb_build_object('day', h.weekday, 'opens_at', i.opens_at, 'closes_at', i.closes_at,
+  'is_closed', h.day_status='closed', 'closes_next_day', i.closes_next_day)`;
+const priceDetails = Prisma.sql`jsonb_build_object('label', pr.label, 'amount', pr.amount::text,
+  'currency', pr.currency, 'pricing_unit', pr.pricing_unit)`;
 const approvedImages = Prisma.sql`
-  SELECT coalesce(m.external_url, 'media://' || m.id::text) AS image_url,
-         coalesce(i.caption_en, i.caption_ar) AS caption, i.image_role, i.sort_order, i.id, i.media_asset_id
+  SELECT ${publicImageFields}
   FROM place_images i JOIN media_assets m ON m.id=i.media_asset_id
-  WHERE i.place_id=p.id AND i.publication_status='published' AND i.identity_status='verified'
-    AND m.visibility='public' AND m.status='ready' AND EXISTS (
-      SELECT FROM media_provenance r WHERE r.media_asset_id=m.id
-        AND r.rights_status='approved' AND r.availability_status='available'
+  WHERE i.place_id=p.id AND ${publicImageStatus} AND EXISTS (
+      SELECT FROM media_provenance r WHERE r.media_asset_id=m.id AND ${availableRights}
     )`;
 export const coverImage = Prisma.sql`LEFT JOIN LATERAL (
   ${approvedImages} ORDER BY image_role, sort_order, id LIMIT 1
 ) image ON true`;
+export const publicBrandLogo = Prisma.sql`(SELECT coalesce(m.external_url, 'media://' || m.id::text)
+  FROM brand_assets x JOIN media_assets m ON m.id=x.media_asset_id
+  WHERE x.brand_id=b.id AND x.country_id IS NULL AND x.asset_type='logo'
+    AND x.is_active AND x.identity_status='verified' AND m.status='ready' AND m.visibility='public'
+    AND EXISTS (SELECT FROM media_provenance r WHERE r.media_asset_id=m.id AND ${availableRights})
+  ORDER BY x.locale NULLS FIRST, x.id LIMIT 1)`;
+const publicPlaceDetails = Prisma.sql`
+  ,coalesce((SELECT jsonb_agg(jsonb_build_object('image_url', i.image_url, 'caption', i.caption, 'credit', (
+    SELECT ${creditDetails} FROM media_provenance r WHERE r.media_asset_id=i.media_asset_id AND ${availableRights}
+      ORDER BY r.checked_at DESC NULLS LAST,r.id LIMIT 1))
+    ORDER BY i.image_role, i.sort_order, i.id) FROM (${approvedImages}) i),'[]'::jsonb) AS place_images
+  ,coalesce((SELECT jsonb_agg(${hourDetails} ORDER BY h.weekday,i.opens_at,i.id)
+    FROM place_opening_days h LEFT JOIN place_opening_intervals i USING(place_id,weekday)
+    WHERE h.place_id=p.id AND (h.day_status='closed' OR i.id IS NOT NULL)),'[]'::jsonb) AS place_hours
+  ,coalesce((SELECT jsonb_agg(${priceDetails} ORDER BY pr.label,pr.id)
+    FROM place_prices pr WHERE pr.place_id=p.id),'[]'::jsonb) AS place_prices
+`;
+
+/** Resolve relations for a snapshot page in sets to avoid scanning media rights and prices per venue. */
+export const publicCatalogDetailPage = Prisma.sql`, public_images AS MATERIALIZED (
+  SELECT i.place_id, ${publicImageFields} FROM place_images i
+  JOIN page p ON p.id=i.place_id JOIN media_assets m ON m.id=i.media_asset_id WHERE ${publicImageStatus}
+), public_credits AS (
+  SELECT DISTINCT ON (r.media_asset_id) r.media_asset_id, ${creditDetails} AS credit FROM media_provenance r
+  WHERE ${availableRights} AND r.media_asset_id IN (SELECT media_asset_id FROM public_images)
+  ORDER BY r.media_asset_id,r.checked_at DESC NULLS LAST,r.id
+), catalog_galleries AS (
+  SELECT i.place_id,jsonb_agg(jsonb_build_object('image_url',i.image_url,'caption',i.caption,'credit',r.credit)
+    ORDER BY i.image_role,i.sort_order,i.id) AS photos FROM public_images i
+  JOIN public_credits r USING (media_asset_id) GROUP BY i.place_id
+), catalog_hours AS (
+  SELECT h.place_id,jsonb_agg(${hourDetails} ORDER BY h.weekday,i.opens_at,i.id) AS hours
+  FROM place_opening_days h JOIN page p ON p.id=h.place_id
+  LEFT JOIN place_opening_intervals i ON i.place_id=h.place_id AND i.weekday=h.weekday
+  WHERE h.day_status='closed' OR i.id IS NOT NULL GROUP BY h.place_id
+), catalog_prices AS (
+  SELECT pr.place_id,jsonb_agg(${priceDetails} ORDER BY pr.label,pr.id) AS prices
+  FROM place_prices pr JOIN page p ON p.id=pr.place_id GROUP BY pr.place_id
+)`;
 const recommendationFields = Prisma.sql`p.id,p.name,p.name_ar,p.name_en,a.name_en AS area,
   ${classifyVibe} AS vibe,coalesce(image.image_url,'') AS cover_image_url`;
 const recommendationJoins = Prisma.sql`
@@ -122,13 +169,7 @@ export class CatalogDatasource {
           WHERE p.brand_id=b.id AND ${activeVenue}) AS branch_count,
         coalesce((SELECT jsonb_agg(jsonb_build_object('name', a.name) ORDER BY a.name)
           FROM brand_aliases a WHERE a.brand_id=b.id),'[]'::jsonb) AS aliases,
-        (SELECT coalesce(m.external_url, 'media://' || m.id::text)
-          FROM brand_assets x JOIN media_assets m ON m.id=x.media_asset_id
-          WHERE x.brand_id=b.id AND x.country_id IS NULL AND x.asset_type='logo'
-            AND x.is_active AND x.identity_status='verified' AND m.status='ready' AND m.visibility='public'
-            AND EXISTS (SELECT FROM media_provenance r WHERE r.media_asset_id=m.id
-              AND r.rights_status='approved' AND r.availability_status='available')
-          ORDER BY x.locale NULLS FIRST, x.id LIMIT 1) AS logo_url
+        ${publicBrandLogo} AS logo_url
       FROM brands b WHERE b.id=${id}::uuid AND b.is_active AND EXISTS (
         SELECT FROM brand_markets m JOIN countries c ON c.id=m.country_id
         WHERE m.brand_id=b.id AND m.is_active AND c.is_active
@@ -265,22 +306,7 @@ export class CatalogDatasource {
         FROM place_sources WHERE place_id=p.id AND source_status='active'
         ORDER BY (source_id='overture') DESC,source_id,object_type,external_id LIMIT 1
       ) source ON true`;
-    const details = !markers && q.details === "true" ? Prisma.sql`
-      ,coalesce((SELECT jsonb_agg(jsonb_build_object('image_url', i.image_url, 'caption', i.caption, 'credit', (
-        SELECT jsonb_build_object('provider',r.provider,'source_url',r.source_url,'license',r.license,
-          'license_url',r.license_url,'attribution',r.attribution)
-        FROM media_provenance r WHERE r.media_asset_id=i.media_asset_id AND r.rights_status='approved'
-          AND r.availability_status='available' ORDER BY r.checked_at DESC NULLS LAST,r.id LIMIT 1))
-        ORDER BY i.image_role, i.sort_order, i.id) FROM (${approvedImages}) i),'[]'::jsonb) AS place_images
-      ,coalesce((SELECT jsonb_agg(jsonb_build_object('day', h.weekday, 'opens_at', i.opens_at,
-        'closes_at', i.closes_at, 'is_closed', h.day_status='closed', 'closes_next_day', i.closes_next_day)
-        ORDER BY h.weekday,i.opens_at,i.id)
-        FROM place_opening_days h LEFT JOIN place_opening_intervals i USING(place_id,weekday)
-        WHERE h.place_id=p.id AND (h.day_status='closed' OR i.id IS NOT NULL)),'[]'::jsonb) AS place_hours
-      ,coalesce((SELECT jsonb_agg(jsonb_build_object('label', pr.label, 'amount', pr.amount::text,
-        'currency', pr.currency, 'pricing_unit', pr.pricing_unit) ORDER BY pr.label,pr.id)
-        FROM place_prices pr WHERE pr.place_id=p.id),'[]'::jsonb) AS place_prices
-    ` : Prisma.empty;
+    const details = !markers && q.details === "true" ? publicPlaceDetails : Prisma.empty;
     const rows = await this.db.$queryRaw<CatalogPlaceRow[]>
     `WITH ${bayesian ? Prisma.sql`rating_prior AS MATERIALIZED (${bayesian.globalStatisticsSql()}),` : Prisma.empty}
       page AS MATERIALIZED (

@@ -28,8 +28,9 @@ async function readCdnBody(response: Response, maxBytes: number) {
   }
 }
 
-function publicFetch(fetcher: typeof fetch, url: URL, headers: Record<string, string> = {}) {
+function publicFetch(fetcher: typeof fetch, url: URL, headers: Record<string, string> = {}, method: "GET" | "HEAD" = "GET") {
   return fetcher(url, {
+    method,
     redirect: "error",
     credentials: "omit",
     signal: AbortSignal.timeout(30_000),
@@ -54,10 +55,25 @@ export async function verifyCatalogCdnPack(pack: CatalogPack, origin: string,
   const bytes = await readCdnBody(response, pack.byte_count);
   const downloadMs = performance.now() - start;
   if (bytes.length !== pack.byte_count || hash(bytes) !== pack.sha256) throw new Error("CDN catalog archive checksum mismatch");
+  const etag = response.headers.get("etag");
+  let conditionalStatus: number | undefined;
   if (options.sampleRange) {
+    const head = await publicFetch(fetcher, url, {}, "HEAD");
+    if (head.status !== 200 || !etag || etag.startsWith("W/") || head.headers.get("etag") !== etag ||
+        Number(head.headers.get("content-length")) !== bytes.length ||
+        Number(response.headers.get("content-length")) !== bytes.length) {
+      throw new Error("CDN catalog archive HEAD and GET metadata do not match");
+    }
+    const conditional = await publicFetch(fetcher, url, { "If-None-Match": etag });
+    conditionalStatus = conditional.status;
+    await conditional.body?.cancel();
+    if (conditionalStatus !== 304 && (conditionalStatus !== 200 || conditional.headers.get("etag") !== etag)) {
+      throw new Error("CDN catalog archive conditional response is invalid");
+    }
     const end = Math.min(bytes.length - 1, 31);
-    const range = await publicFetch(fetcher, url, { Range: `bytes=0-${end}` });
-    if (range.status !== 206 || range.headers.get("content-range") !== `bytes 0-${end}/${bytes.length}`) {
+    const range = await publicFetch(fetcher, url, { Range: `bytes=0-${end}`, "If-Range": etag });
+    if (range.status !== 206 || range.headers.get("content-range") !== `bytes 0-${end}/${bytes.length}` ||
+        range.headers.get("etag") !== etag || Number(range.headers.get("content-length")) !== end + 1) {
       await range.body?.cancel();
       throw new Error("CDN catalog range requests are unavailable");
     }
@@ -66,7 +82,7 @@ export async function verifyCatalogCdnPack(pack: CatalogPack, origin: string,
     }
   }
   return {
-    bytes: bytes.length, firstByteMs, downloadMs,
+    bytes: bytes.length, firstByteMs, downloadMs, etag, conditionalStatus,
     cacheStatus: response.headers.get("cf-cache-status"),
     ageSeconds: response.headers.get("age"),
   };
@@ -83,4 +99,6 @@ export async function verifyCatalogCdnManifest(url: string, origin: string, expe
   if (hash(await readCdnBody(response, 1024 * 1024)) !== expectedSha256) {
     throw new Error("CDN catalog manifest has a stale or unexpected digest");
   }
+  const lastModified = Date.parse(response.headers.get("last-modified") ?? "");
+  return { publishedAt: Number.isFinite(lastModified) ? new Date(lastModified).toISOString() : undefined };
 }

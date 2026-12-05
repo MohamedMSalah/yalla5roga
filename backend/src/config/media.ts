@@ -1,17 +1,16 @@
 /**
  * Media storage configuration (Cloudflare R2 via S3-compatible API).
  *
- * Credentials are provided later. Until every required R2 variable is set the
- * media service runs on the configurable in-process mock adapter, so local
- * development and tests work without real object storage. Switching to real
- * R2 is purely an environment change — no code edits.
+ * Incomplete or unsafe cloud configuration disables storage. An isolated
+ * development profile with no cloud configuration may use the in-process mock.
  */
 
-export type MediaStorageProvider = "mock" | "r2";
+export type MediaStorageProvider = "mock" | "r2" | "unavailable";
 
 export type MediaConfig = {
   /** Resolved provider: `r2` only when all R2 credentials are present. */
   provider: MediaStorageProvider;
+  configurationError?: string;
   r2: {
     accountId: string | null;
     accessKeyId: string | null;
@@ -57,40 +56,57 @@ export function getMediaConfig(settings: NodeJS.ProcessEnv = process.env): Media
   const accessKeyId = env("R2_ACCESS_KEY_ID");
   const secretAccessKey = env("R2_SECRET_ACCESS_KEY");
   const bucket = env("R2_BUCKET_NAME");
-  const endpoint = env("R2_ENDPOINT");
-  const jurisdiction = env("R2_JURISDICTION");
+  const endpointOverride = env("R2_ENDPOINT");
+  const jurisdiction = env("R2_JURISDICTION")?.toLowerCase() ?? "default";
   const publicBucket = env("R2_PUBLIC_BUCKET_NAME");
 
   const publicBaseUrl = (
     env("R2_PUBLIC_BASE_URL") ?? PLACEHOLDER_PUBLIC_BASE
   ).replace(/\/+$/, "");
-  const publicBaseUrlConfigured = publicBaseUrl !== PLACEHOLDER_PUBLIC_BASE;
-  if (publicBucket && (publicBucket === bucket || !bucket)) {
-    throw new Error("R2_PUBLIC_BUCKET_NAME must be separate from R2_BUCKET_NAME");
+  const publicBaseSet = publicBaseUrl !== PLACEHOLDER_PUBLIC_BASE;
+  const publicUrl = URL.parse(publicBaseUrl);
+  const expectedHost = accountId ? `${accountId}${jurisdiction === "default" ? "" : `.${jurisdiction}`}.r2.cloudflarestorage.com` : null;
+  const endpoint = endpointOverride ?? (expectedHost ? `https://${expectedHost}` : null);
+  const hasCloudSettings = Boolean(accountId || accessKeyId || secretAccessKey || bucket ||
+    endpointOverride || publicBucket || publicBaseSet || jurisdiction !== "default");
+  let publicError: string | undefined;
+  if (publicBucket && publicBucket === bucket) {
+    publicError = "R2_PUBLIC_BUCKET_NAME";
+  } else if (publicBaseSet && (!publicBucket || !publicUrl || publicUrl.protocol !== "https:" ||
+      publicUrl.username || publicUrl.password || publicUrl.search || publicUrl.hash || publicUrl.pathname !== "/" ||
+      publicUrl.hostname.endsWith(".r2.cloudflarestorage.com"))) {
+    publicError = "R2_PUBLIC_BASE_URL";
   }
-  if (publicBaseUrlConfigured) {
-    const url = URL.parse(publicBaseUrl);
-    if (!publicBucket || !url || url.protocol !== "https:" || url.username || url.password ||
-      url.search || url.hash || url.pathname !== "/") {
-      throw new Error("R2_PUBLIC_BASE_URL requires a separate public bucket and an HTTPS origin");
-    }
+  let connectionError: string | undefined;
+  if (hasCloudSettings) {
+    if (!accountId) connectionError = "R2_ACCOUNT_ID";
+    else if (!accessKeyId) connectionError = "R2_ACCESS_KEY_ID";
+    else if (!secretAccessKey || (/^[a-f0-9]{32}$/i.test(accessKeyId) && secretAccessKey === accessKeyId)) {
+      connectionError = "R2_SECRET_ACCESS_KEY";
+    } else if (!["default", "eu", "us", "fedramp"].includes(jurisdiction)) connectionError = "R2_JURISDICTION";
+    else if (URL.parse(endpoint ?? "")?.href !== `https://${expectedHost}/`) connectionError = "R2_ENDPOINT";
   }
+  const expectedPrivateBucket = env("EXPECTED_R2_PRIVATE_BUCKET");
+  const privateError = hasCloudSettings && (!bucket ||
+    (settings.NODE_ENV === "production" && expectedPrivateBucket !== bucket)) ? "R2_BUCKET_NAME" : undefined;
+  const configurationError = publicError ?? connectionError ?? privateError;
+  const canMock = settings.NODE_ENV !== "production" && settings.SHARED_PRODUCTION_SERVICES !== "true";
 
   return {
-    provider: accountId && accessKeyId && secretAccessKey && bucket ? "r2" : "mock",
+    provider: configurationError || (!hasCloudSettings && !canMock) ? "unavailable" :
+      hasCloudSettings ? "r2" : "mock",
+    configurationError,
     r2: {
       accountId,
       accessKeyId,
       secretAccessKey,
       bucket,
       publicBucket,
-      endpoint:
-        endpoint ??
-        (accountId ? `https://${accountId}${jurisdiction ? `.${jurisdiction}` : ""}.r2.cloudflarestorage.com` : null),
+      endpoint,
       jurisdiction,
     },
     publicBaseUrl,
-    publicBaseUrlConfigured,
+    publicBaseUrlConfigured: publicBaseSet && !publicError && !connectionError,
     uploadUrlTtlSeconds: Math.min(envInt("MEDIA_UPLOAD_URL_TTL_SECONDS", 900), 900),
     signedGetUrlTtlSeconds: Math.min(envInt("MEDIA_SIGNED_URL_TTL_SECONDS", 300), 300),
     maxUploadBytes: Math.min(envInt("MEDIA_MAX_UPLOAD_BYTES", 10 * 1024 * 1024), 10 * 1024 * 1024),

@@ -7,6 +7,7 @@ export type ChatMessage = Omit<chat_messages, "text" | "edited_at" | "deleted_at
 };
 export type ChatHistoryPage = { limit: number; before?: string };
 export type ChatRead = Pick<chat_reads, "outing_id" | "user_id" | "last_read_at">;
+export type StoredChatRead = ChatRead & { unchanged?: true };
 
 export type CreateChatMessageInput = {
   outing_id: string;
@@ -20,4 +21,5 @@ export type UpsertChatReadInput = {
   outing_id: string;
   user_id: string;
   last_read_at?: Date;
+  through_message_id?: string;
 };

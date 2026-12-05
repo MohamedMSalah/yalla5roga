@@ -12,20 +12,28 @@ export function jobHealth() {
   return Object.fromEntries(jobs);
 }
 
-export function scheduleJob(name: string, intervalMs: number, task: () => Promise<void>) {
+export function scheduleJob(name: string, intervalMs: number, task: () => Promise<void>, options?: { maxRetryIntervalMs: number }) {
   const state = { running: false, lastSuccess: 0, failed: false };
   jobs.set(name, state);
   let inFlight = Promise.resolve();
+  let failures = 0;
+  let nextAttemptAt = 0;
   const trigger = () => {
-    if (state.running) return;
+    if (state.running || performance.now() < nextAttemptAt) return;
     state.running = true;
     const start = performance.now();
     inFlight = task().then(() => {
       state.lastSuccess = Date.now();
       state.failed = false;
+      failures = 0;
+      nextAttemptAt = 0;
     }).catch(error => {
       if (!state.failed) logger.warn({ job: name, errorCode: errorCode(error) }, "Background job failed");
       state.failed = true;
+      if (options) {
+        const multiplier = 2 ** Math.min(++failures, 12);
+        nextAttemptAt = start + Math.min(intervalMs * multiplier, options.maxRetryIntervalMs);
+      }
     }).finally(() => {
       state.running = false;
       const labels = { job: name, result: state.failed ? "error" : "ok" };

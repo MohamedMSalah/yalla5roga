@@ -3,7 +3,7 @@ import { ChatRepository } from "../../repositories/chat/chat.repository.js";
 import { assertChatParticipant } from "../../services/chat/chat-access.js";
 import { emitOutingRead } from "../../realtime/chat-emitter.js";
 import type { ChatRead } from "../../types/chat/chat.types.js";
-import { emitDataChange } from "../../realtime/data-changes.js";
+import { emitDataChange, emitGroupActivity } from "../../realtime/data-changes.js";
 
 export class MarkChatReadUseCase {
   constructor(
@@ -12,19 +12,22 @@ export class MarkChatReadUseCase {
   ) {}
 
   /**
-   * Upserts `chat_reads` for the caller on this outing so unread badges
-   * can be derived from `last_read_at` vs message `sent_at`.
-   * Emits `outing:read` to the outing room after persistence.
+   * Advances the caller's outing cursor through the displayed message.
+   * A changed cursor also invalidates the caller's group activity and inbox.
    */
-  async execute(outingId: string, userId: string): Promise<ChatRead> {
-    await this.guard(outingId, userId);
+  async execute(outingId: string, userId: string, throughMessageId?: string): Promise<ChatRead> {
+    const outing = await this.guard(outingId, userId);
     const read = await this.chat.upsertRead({
       outing_id: outingId,
       user_id: userId,
-      last_read_at: new Date(),
+      through_message_id: throughMessageId,
     });
-    await emitOutingRead(outingId, read);
-    emitDataChange({ kind: "inbox" }, [userId]);
-    return read;
+    const { unchanged, ...cursor } = read;
+    if (!unchanged) {
+      await emitOutingRead(outingId, cursor);
+      emitDataChange({ kind: "inbox" }, [userId]);
+      emitGroupActivity(outing?.group_id, [userId]);
+    }
+    return cursor;
   }
 }

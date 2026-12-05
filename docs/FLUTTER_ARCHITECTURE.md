@@ -64,11 +64,11 @@ The public catalog, map cache, image cache and private data have separate storag
 | `PlacesLocalStore` | One SQLite store per backend origin holds the installed public catalog, indexed search and spatial state, revision cursor and legacy viewport coverage for fallback. Account-scoped private pins and last fixes use separate tables. |
 | `OfflineSnapshots` and `ChatSendQueue` | Session-scoped fallback payloads and pending chat operations. Connectivity restores reads and attempts authorized chat replay. |
 
-Discover queries buffered geographic bounds from SQLite. Search spans the installed catalog, applying explicit filters and ranking candidates locally. MapLibre keeps its clustered source, and the retained tab keeps its camera and filters. Synchronization leaves usable rows available until a verified replacement commits. Uncached basemaps can be unavailable offline while cards, search and local markers remain available. [Discover architecture and verification](development/DISCOVER_LOCAL_CATALOG.md)
+Discover queries buffered geographic bounds from SQLite. Search spans the installed catalog, applying explicit filters and ranking candidates locally. MapLibre keeps its clustered source, and the retained tab keeps its camera and filters. Discover measures its floating header and horizontal carousel separately from the native map. The map fills the tab under the controls and navigation, while camera focus accounts for the overlays. Synchronization leaves usable rows available until a verified replacement commits. Uncached basemaps can be unavailable offline while cards, search and local markers remain available. [Discover architecture and verification](development/DISCOVER_LOCAL_CATALOG.md)
 
 During a full install, bounded index batches reuse normalization and group writes by posting term. Search can bypass the fuzzy shortlist for a complete higher-ranked page of primary-name matches. Other searches retain the weighted token, trigram and FTS channels and the existing scoring. [SQLite performance results](audit/DISCOVER_SQLITE_PERFORMANCE.md)
 
-The shared repository coordinates version checks, resumable CDN snapshot and delta transfers, and verified installation. Full installs stage public rows and indexes before activation. Deltas commit with their revisions. The native notification bridge and Discover observe the same progress. Private locations stay in independent storage. [First install and recovery](development/DISCOVER_LOCAL_CATALOG.md#synchronization-and-storage)
+The shared repository coordinates version checks independently of login, with startup, lifecycle, reconnect, active freshness and optional FCM signals. Published metadata selects the CDN manifest, which supports conditional requests. Full installs stage public rows and indexes before activation. A compatible delta chain advances the installed revision in one transaction. A retry can reuse verified artifacts and resume an unfinished transfer from its stored offset. Discover and the native notification bridge observe the same progress for initial installs and full replacements. Routine deltas are silent. Private locations stay in independent storage. [First install and recovery](development/DISCOVER_LOCAL_CATALOG.md#synchronization-and-storage)
 
 ## Smart Meetup client and compatibility
 
@@ -83,3 +83,10 @@ The backend searches a shared reachable geometry across consented routing inputs
 - [Flutter setup and Android commands](development/FLUTTER_ANDROID_SETUP.md)
 - [Testing and device acceptance](development/TESTING.md)
 - [Diagnostics and request observability](development/OBSERVABILITY.md)
+
+
+## Group Card activity
+
+`GroupsProvider` projects activity from the existing account- and origin-scoped group snapshot. The Group Card selector subscribes to its own count tuple. Positive counts render accessible actions with directional badges, and one deadline timer projects known expirations without polling. Private group data stays in `OfflineSnapshots`. Discover's public SQLite catalog has a separate lifecycle.
+
+`AppSyncProvider` batches activity invalidations and replays pending display receipts. The existing account and origin keys scope durable pending chat cursor, outing view, and voting round view records. Acknowledged views stay projected until a scoped response confirms the new authoritative counts. Normal account clearing discards in-memory state and saved receipts for the old session. [Group activity contract](API_CONTRACTS.md#group-activity-counters-and-receipts)

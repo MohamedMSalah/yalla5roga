@@ -1,4 +1,7 @@
 import 'package:dio/dio.dart';
+import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_remote_datasource.dart';
+import 'package:yalla_5roga/core/network/dio_interceptors.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_invitation_record.dart';
 import 'package:yalla_5roga/core/constants/api_constants.dart';
 import 'package:yalla_5roga/core/error/exceptions.dart';
@@ -41,9 +44,11 @@ abstract class GroupsDataSource {
 
 /// Live Dio datasource aligned with `/api/groups` OpenAPI contract.
 class GroupsRemoteDataSource implements GroupsDataSource {
-  GroupsRemoteDataSource(this._client);
+  GroupsRemoteDataSource(this._client, {OutingChatRemoteDataSourceImpl? chat})
+    : _chat = chat ?? OutingChatRemoteDataSourceImpl(_client);
 
   final ApiClient _client;
+  final OutingChatRemoteDataSourceImpl _chat;
 
   @override
   Future<void> deleteGroup(String id) =>
@@ -86,6 +91,57 @@ class GroupsRemoteDataSource implements GroupsDataSource {
       return [
         for (final item in items) _withCachedRoster(_groupFromJson(item)),
       ];
+    } on DioException catch (error) {
+      throw _unwrap(error);
+    }
+  }
+
+  Future<Map<String, GroupActivity>> getActivity(Set<String> ids) async {
+    final store = _client.snapshots;
+    final generation = store?.generation;
+    final uid = store?.userId();
+    try {
+      final response = await _client.get<Map<String, dynamic>>(
+        ApiConstants.groupsCuser,
+        queryParameters: {'ids': ids.join(',')},
+      );
+      final rows = apiObjectList(response.data);
+      if (store != null &&
+          generation == store.generation &&
+          uid == store.userId()) {
+        await store.mergeGroupActivity(
+          ApiConstants.groupsCuser,
+          {for (final row in rows) row['id'] as String: row},
+          ids,
+          generation!,
+        );
+      }
+      return {
+        for (final row in rows)
+          row['id'] as String: GroupActivity.fromJson(row),
+      };
+    } on DioException catch (error) {
+      throw _unwrap(error);
+    }
+  }
+
+  Future<void> recordActivity(GroupActivityView view, String uid) async {
+    if (view.kind == GroupActivityKind.chat) {
+      final messageId = view.messageId;
+      if (messageId == null) return;
+      await _chat.markRead(
+        view.outingId,
+        throughMessageId: messageId,
+        expectedUid: uid,
+      );
+      return;
+    }
+    try {
+      await _client.patch<Map<String, dynamic>>(
+        ApiConstants.outingActivityView(view.outingId),
+        data: {'round_number': ?view.round},
+        options: Options(extra: {expectedUserIdKey: uid}),
+      );
     } on DioException catch (error) {
       throw _unwrap(error);
     }

@@ -435,6 +435,8 @@ Road modes map `CAR` → `auto`, `WALKING` → `pedestrian`, `BICYCLE` → `bicy
 
 Discover uses an indexed local copy of the Database V2 public catalog for the map, multilingual search and grouped filters. A configured CDN distributes checksummed snapshots and deltas. The client can resume a partial archive with a validated byte-range request. Indexed rows and their revision become visible in one transaction. The version and change endpoints keep installed copies current. Bounded Places API reads cover incomplete installations and on-demand details. Public discovery selects eligible physical branches. [Discover architecture and verification](docs/development/DISCOVER_LOCAL_CATALOG.md)
 
+The MapLibre map fills Discover behind the search filters, floating navigation and horizontal place cards. Map Layers and Point Map North share a vertical pill below the filters, aligned with the current-location button. Short windows keep both map actions in one menu. The layout supports English and Arabic, light and dark themes, and reduced motion. [Discover design](DESIGN.md)
+
 | Data source | Data provided | Import method | License or terms | Update strategy | Status |
 | --- | --- | --- | --- | --- | --- |
 | Geofabrik Egypt / OpenStreetMap | OSM venue features and administrative inputs. Separate PBF builds the routing graph. | Python/pyosmium over the extract | ODbL 1.0 and OSM attribution | Pinned snapshots, validated artifacts and incremental or full sync | Implemented |
@@ -739,7 +741,9 @@ The root [template](.env.example) lists profile settings. Keep populated profile
 | `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `FIREBASE_API_KEY` | Backend/Auth | Firebase Admin and server token exchange | Authenticated development and hosted | Private credential injection |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_ENDPOINT`, `R2_JURISDICTION` | Backend/media | Private S3-compatible storage | Private credentials for hosted, endpoint/region overrides optional | Default Cloudflare account endpoint; local mock when unconfigured |
 | `R2_PUBLIC_BUCKET_NAME`, `R2_PUBLIC_BASE_URL`, `PLACE_IMAGE_SOURCE_HOSTS`, `PLACES_CURATOR_UIDS`, `PLACE_REVIEW_MODERATOR_UIDS` | Backend/catalog | Separate public origin, approved importer hosts and operator roles | Optional | Disabled or empty until configured |
-| `PLACES_CATALOG_SNAPSHOTS_ENABLED` | Backend/catalog | Advertise the versioned public CDN catalog manifest | Set after publishing a verified manifest | Disabled |
+| `PLACES_CATALOG_SNAPSHOTS_ENABLED` | Backend/catalog | Advertise a verified public catalog manifest and published revision | Set after publishing the first manifest | Disabled |
+| `CATALOG_AUTO_PUBLISH_ENABLED`, `CATALOG_PUBLISH_INTERVAL_MS` | Backend/catalog | Automatically publish committed catalog changes on the approved backend | Independent of weekly imports | Disabled, 300000 ms |
+| `DISCOVER_CATALOG_CHECK_MINUTES` | Flutter/catalog | Check for published catalog updates while the app is active | Optional | 15 minutes |
 | `MEDIA_MOCK_BASE_URL`, `MEDIA_MAX_UPLOAD_BYTES`, `MEDIA_ALLOWED_MIME_TYPES`, `MEDIA_UPLOAD_URL_TTL_SECONDS`, `MEDIA_SIGNED_URL_TTL_SECONDS`, `MEDIA_CLEANUP_INTERVAL_MS` | Backend/media | Upload limits, signed capabilities and cleanup | Optional | Up to 10 MiB, 900 s upload and 300 s signing |
 | `CORS_ORIGINS`, `TRUST_PROXY` | Backend/ingress | Allowed browser origins and authorized forwarded identity | CORS required in production. Trust proxy as appropriate for ingress. | `https://app.example.org`; no trusted proxies by default |
 | `OUTING_ARRIVAL_MAX_ACCURACY_METERS`, `OUTING_ARRIVAL_RADIUS_METERS`, `OUTING_ARRIVAL_WINDOW_MINUTES` | Backend/arrival | Server-side GPS accuracy, venue distance and arrival time bounds | Optional | Server defaults |
@@ -894,3 +898,7 @@ The repository has no project-wide license file. The backend package manifest de
 - Credit **© OpenStreetMap contributors** for applicable basemap, routing and catalog data. Retain the ODbL notice and applicable derivative database obligations. Geofabrik distributes the Egypt extract. Valhalla software is MIT-licensed. Preserve OpenFreeMap and OpenMapTiles attribution where used. [OSM copyright](https://www.openstreetmap.org/copyright) · [Valhalla](https://valhalla.github.io/valhalla/) · [Basemap](https://openfreemap.org/quick_start/)
 - Retain Overture provider attribution, per-source license and any notices, including approved Foursquare notices when applicable. The backend serves source rights metadata at `GET /api/places/licenses`. [Overture attribution](https://docs.overturemaps.org/attribution/) · [Bundled notices](backend/licenses/)
 - Place photos require verified branch identity and approved rights. Keep the original source, author, license and attribution text, along with any share-alike obligations. Wikimedia Commons applies file-specific terms. Operator-curated assets require their own publication permission. [Image policy](docs/development/PLACE_CATALOG.md)
+
+## Integration and configuration verification
+
+The current audit records runtime connectivity, applicable host tests and physical-device verification separately. The environment template documents private profiles, isolated device testing and the optional catalog publisher. Review the current [application integration audit](docs/audit/FULL_APPLICATION_INTEGRATION_AND_SERVICE_VERIFICATION.md) and [environment inventory](docs/audit/ENVIRONMENT_CONFIGURATION_AND_SERVICE_AUDIT.md) before enabling cloud distribution or deploying a release.

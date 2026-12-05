@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { verifiedGovernorate } from "../../repositories/geography/verified-geography.js";
 import { BayesianRatingService } from "../../services/places/bayesian-rating.service.js";
-import { coverImage } from "./catalog.datasource.js";
+import { coverImage, publicBrandLogo, publicCatalogDetailPage } from "./catalog.datasource.js";
 
 export const compactCatalogSchemaVersion = 1;
 export const compactCatalogKinds = [
@@ -82,14 +82,22 @@ export async function compactCatalogEntries(
 }
 
 export async function projectCompactCatalog(
-  tx: Prisma.TransactionClient, entries: CompactCatalogEntry[], revision: string,
+  tx: Prisma.TransactionClient, entries: CompactCatalogEntry[], revision: string, includeDetails = false,
 ): Promise<CompactCatalogChange[]> {
   const ids = (kind: CompactCatalogKind) => entries.filter(row => row.kind === kind).map(row => row.id);
+  const countryIds = ids("country");
+  const governorateIds = ids("governorate");
+  const areaIds = ids("area");
+  const categoryIds = ids("category");
+  const groupIds = ids("category_group");
+  const vibeIds = ids("vibe");
   const placeIds = ids("place");
-  const [places, countries, governorates, areas, categories, groups, vibes, brands] = await Promise.all([
+  const brandIds = ids("brand");
+  const [places, countries, governorates, areas, categories, groups, vibes, brands, brandLogos] = await Promise.all([
     placeIds.length ? tx.$queryRaw<Array<{ id: string } & Record<string, unknown>>>`
       WITH page AS MATERIALIZED (
         SELECT p.id,p.name,p.name_en,p.name_ar,p.latitude,p.longitude,p.address,p.updated_at,p.featured,
+          ${includeDetails ? Prisma.sql`p.description,p.phone,p.website,p.timezone,` : Prisma.empty}
           p.publication_status,p.operational_status,p.area_id,a.name_en AS area,
           g.id AS governorate_id,g.country_id,p.category_id,k.category_group_id,k.icon_key AS category_icon,
           k.map_pin_asset_key,b.id AS brand_id,b.name AS brand_name,p.branch_name,
@@ -102,10 +110,11 @@ export async function projectCompactCatalog(
         LEFT JOIN brand_markets m ON m.brand_id=p.brand_id AND m.country_id=g.country_id AND m.is_active
         LEFT JOIN brands b ON b.id=m.brand_id AND b.is_active
         WHERE p.id IN (${Prisma.join(placeIds.map(id => Prisma.sql`${id}::uuid`))})
-      )
+      ) ${includeDetails ? publicCatalogDetailPage : Prisma.empty}
       SELECT p.*,
         CASE WHEN p.operational_status='temporarily_closed' THEN 'temporarily_closed' ELSE 'active' END AS status,
-        p.id AS branch_id, ARRAY[]::text[] AS aliases, coalesce(image.image_url,'') AS cover_image_url,
+        p.id AS branch_id, ARRAY[]::text[] AS aliases,
+        ${includeDetails ? Prisma.sql`coalesce(gallery.photos->0->>'image_url','')` : Prisma.sql`coalesce(image.image_url,'')`} AS cover_image_url,
         budget.budget_level AS price_level,budget.min_per_person::text AS price_min,
         budget.max_per_person::text AS price_max,budget.currency,
         coalesce((SELECT jsonb_agg(pv.vibe_id ORDER BY pv.vibe_id)
@@ -116,33 +125,41 @@ export async function projectCompactCatalog(
           'writtenReviewCount',coalesce(s.written_review_count,0),'updatedAt',s.updated_at,
           'distribution',jsonb_build_object('1',coalesce(s.one_star_count,0),'2',coalesce(s.two_star_count,0),
             '3',coalesce(s.three_star_count,0),'4',coalesce(s.four_star_count,0),'5',coalesce(s.five_star_count,0))
-        ) AS rating_statistics
+        ) AS rating_statistics ${includeDetails ? Prisma.sql`,coalesce(gallery.photos,'[]'::jsonb) AS place_images,
+          coalesce(hours.hours,'[]'::jsonb) AS place_hours,coalesce(prices.prices,'[]'::jsonb) AS place_prices` : Prisma.empty}
       FROM page p LEFT JOIN place_budgets budget ON budget.place_id=p.id
-      LEFT JOIN place_rating_statistics s ON s.place_id=p.id ${coverImage}
+      LEFT JOIN place_rating_statistics s ON s.place_id=p.id ${includeDetails ? Prisma.sql`
+        LEFT JOIN catalog_galleries gallery ON gallery.place_id=p.id LEFT JOIN catalog_hours hours ON hours.place_id=p.id
+        LEFT JOIN catalog_prices prices ON prices.place_id=p.id` : coverImage}
     ` : [],
-    tx.countries.findMany({ where: { id: { in: ids("country") }, is_active: true },
-      select: { id: true, name_en: true, name_ar: true, iso2: true } }),
-    tx.governorates.findMany({ where: { id: { in: ids("governorate") }, ...verifiedGovernorate },
+    countryIds.length ? tx.countries.findMany({ where: { id: { in: countryIds }, is_active: true },
+      select: { id: true, name_en: true, name_ar: true, iso2: true } }) : [],
+    governorateIds.length ? tx.governorates.findMany({ where: { id: { in: governorateIds }, ...verifiedGovernorate },
       select: { id: true, country_id: true, administrative_code: true, name_en: true, name_ar: true,
-        governorate_aliases_via_governorate_id: { ...aliases, orderBy: [...aliases.orderBy] } } }),
-    tx.areas.findMany({ where: {
-      id: { in: ids("area") }, status: "verified", governorates_ref: verifiedGovernorate,
+        governorate_aliases_via_governorate_id: { ...aliases, orderBy: [...aliases.orderBy] } } }) : [],
+    areaIds.length ? tx.areas.findMany({ where: {
+      id: { in: areaIds }, status: "verified", governorates_ref: verifiedGovernorate,
     }, select: { id: true, governorate_id: true, name_en: true, name_ar: true,
-      area_aliases_via_area_id: { ...aliases, orderBy: [...aliases.orderBy] } } }),
-    tx.place_categories.findMany({ where: {
-      id: { in: ids("category") }, is_active: true, category_groups_ref: { is_active: true },
-    }, select: { ...taxonomy, category_group_id: true, map_pin_asset_key: true } }),
-    tx.category_groups.findMany({ where: { id: { in: ids("category_group") }, is_active: true }, select: taxonomy }),
-    tx.vibes.findMany({ where: { id: { in: ids("vibe") }, is_active: true }, select: taxonomy }),
-    tx.brands.findMany({ where: { id: { in: ids("brand") }, is_active: true, brand_markets_via_brand_id: {
+      area_aliases_via_area_id: { ...aliases, orderBy: [...aliases.orderBy] } } }) : [],
+    categoryIds.length ? tx.place_categories.findMany({ where: {
+      id: { in: categoryIds }, is_active: true, category_groups_ref: { is_active: true },
+    }, select: { ...taxonomy, category_group_id: true, map_pin_asset_key: true } }) : [],
+    groupIds.length ? tx.category_groups.findMany({ where: { id: { in: groupIds }, is_active: true }, select: taxonomy }) : [],
+    vibeIds.length ? tx.vibes.findMany({ where: { id: { in: vibeIds }, is_active: true }, select: taxonomy }) : [],
+    brandIds.length ? tx.brands.findMany({ where: { id: { in: brandIds }, is_active: true, brand_markets_via_brand_id: {
       some: { is_active: true, countries_ref: { is_active: true } },
     } }, select: { id: true, name: true, name_en: true, name_ar: true,
-      brand_aliases_via_brand_id: { ...aliases, orderBy: [...aliases.orderBy] } } }),
+      brand_aliases_via_brand_id: { ...aliases, orderBy: [...aliases.orderBy] } } }) : [],
+    includeDetails && brandIds.length ? tx.$queryRaw<Array<{ id: string; logo_url: string | null }>>`
+      SELECT b.id, ${publicBrandLogo} AS logo_url FROM brands b
+      WHERE b.id IN (${Prisma.join(brandIds.map(id => Prisma.sql`${id}::uuid`))})` : [],
   ]);
+  const logos = new Map(brandLogos.map(brand => [brand.id, brand.logo_url]));
   const records = new Map<string, Record<string, unknown>>([
     ...places.map(row => [`place:${row.id}`, { ...row, revision }] as const),
     ...brands.map(({ brand_aliases_via_brand_id: names, ...row }) =>
-      [`brand:${row.id}`, { ...row, aliases: uniqueNames(names) }] as const),
+      [`brand:${row.id}`, { ...row, aliases: uniqueNames(names),
+        ...(includeDetails ? { logo_url: logos.get(row.id) ?? null } : {}) }] as const),
     ...countries.map(row => [`country:${row.id}`, { ...row, aliases: [] }] as const),
     ...governorates.map(({ governorate_aliases_via_governorate_id: names, ...row }) =>
       [`governorate:${row.id}`, { ...row, aliases: uniqueNames(names) }] as const),

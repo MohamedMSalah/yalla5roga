@@ -5,6 +5,7 @@ import {
   outingIdParamsSchema,
   messageParamsSchema, editMessageBodySchema,
   chatHistoryQuerySchema,
+  chatReadBodySchema,
   sendMessageBodySchema,
 } from "../../validators/chat/chat.validator.js";
 
@@ -93,6 +94,14 @@ import {
  *     operationId: markOutingChatRead
  *     parameters:
  *       - $ref: "#/components/parameters/ChatOutingId"
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [through_message_id]
+ *             properties:
+ *               through_message_id: { type: string, format: uuid }
  *     responses:
  *       "200":
  *         description: Updated chat read cursor
@@ -207,7 +216,7 @@ router.post(
 );
 router.patch(
   "/:outingId/read",
-  validate({ params: outingIdParamsSchema }),
+  validate({ params: outingIdParamsSchema, body: chatReadBodySchema }),
   controller.markAsRead,
 );
 

@@ -41,7 +41,12 @@ class DiscoverRepositoryImpl
     required this.networkInfo,
     this.local,
     this.catalogPreferences,
-    this.catalogFreshness = const Duration(minutes: 15),
+    this.catalogFreshness = const Duration(
+      minutes: int.fromEnvironment(
+        'DISCOVER_CATALOG_CHECK_MINUTES',
+        defaultValue: 15,
+      ),
+    ),
     this.allowReplayBootstrap = const bool.fromEnvironment(
       'DISCOVER_ALLOW_CATALOG_REPLAY',
     ),
@@ -70,6 +75,7 @@ class DiscoverRepositoryImpl
     final previous = _progress;
     if (progress != null &&
         progress.initial == previous?.initial &&
+        progress.replacement == previous?.replacement &&
         progress.downloadedBytes == null &&
         previous?.downloadedBytes != null) {
       progress = CatalogInstallationProgress(
@@ -79,6 +85,7 @@ class DiscoverRepositoryImpl
         totalBytes: previous.totalBytes,
         eta: progress.eta,
         initial: progress.initial,
+        replacement: progress.replacement,
       );
     }
     _progress = progress;
@@ -252,7 +259,11 @@ class DiscoverRepositoryImpl
   bool _catalogNoticePending = false;
   bool _versionRequestStarted = false;
   bool _catalogForeground = true;
+  bool _catalogPollingEnabled = false;
+  bool _catalogWakePending = false;
   bool _initialCatalog = false;
+  bool _replacementCatalog = false;
+  Timer? _catalogRefresh;
   Timer? _catalogRetry;
   Completer<void>? _catalogCancellation;
   Future<void>? get _catalogDownloadCancellation =>
@@ -278,16 +289,42 @@ class DiscoverRepositoryImpl
     return _checkingVersion = _checkCatalogUpdates().whenComplete(() {
       _versionRequestStarted = false;
       _checkingVersion = null;
+      _scheduleCatalogRefresh();
     });
   }
 
   void catalogForegroundChanged(bool foreground) {
     _catalogForeground = foreground;
+    _catalogPollingEnabled = true;
     if (foreground) {
-      unawaited(checkCatalogVersion());
+      final wake = _catalogWakePending;
+      _catalogWakePending = false;
+      unawaited(checkCatalogVersion(force: wake));
     } else {
+      _catalogRefresh?.cancel();
       _catalogRetry?.cancel();
     }
+  }
+
+  void catalogUpdateReceived() {
+    if (_catalogForeground) {
+      unawaited(checkCatalogVersion(force: true));
+    } else {
+      _catalogWakePending = true;
+    }
+  }
+
+  void _scheduleCatalogRefresh() {
+    _catalogRefresh?.cancel();
+    if (!_catalogPollingEnabled || !_catalogForeground || _manualPause) return;
+    if (catalogFreshness <= Duration.zero) return;
+    final now = DateTime.now();
+    if (_catalogRetryAt?.isAfter(now) ?? false) return;
+    final remaining = _nextVersionCheck?.difference(now);
+    final delay = remaining != null && remaining > Duration.zero
+        ? remaining
+        : catalogFreshness;
+    _catalogRefresh = Timer(delay, () => unawaited(checkCatalogVersion()));
   }
 
   void _restoreCatalogControl() {
@@ -319,6 +356,7 @@ class DiscoverRepositoryImpl
 
   @override
   void suspendCatalogTransfer() {
+    _catalogRefresh?.cancel();
     _catalogRetry?.cancel();
     final cancellation = _catalogCancellation;
     if (cancellation != null && !cancellation.isCompleted)
@@ -358,6 +396,7 @@ class DiscoverRepositoryImpl
       CatalogInstallationProgress(
         phase: phase,
         initial: _initialCatalog,
+        replacement: _replacementCatalog,
         downloadedBytes: previous?.downloadedBytes,
         totalBytes: previous?.totalBytes,
       ),
@@ -382,25 +421,34 @@ class DiscoverRepositoryImpl
       _catalogCancellation = Completer<void>();
       try {
         if (local case final store?) {
-          _initialCatalog = !(await catalogCoverage()).complete;
-          if (!_initialCatalog && _progress == null) {
-            _reportCatalogStatus(CatalogInstallationPhase.ready);
-          } else if (_initialCatalog && _progress == null) {
+          final coverage = await catalogCoverage();
+          _initialCatalog = !coverage.complete;
+          if (_progress == null) {
             final resumed = await readCatalogTransferCheckpoint(
               store.catalogStorageScope,
             );
-            if (resumed != null) {
+            if (resumed != null &&
+                (_initialCatalog ||
+                    resumed.generation != coverage.generation ||
+                    BigInt.parse(resumed.revision) >
+                        BigInt.parse(coverage.revision!))) {
+              _replacementCatalog = !_initialCatalog;
               _progress = CatalogInstallationProgress(
                 phase: CatalogInstallationPhase.manifest,
                 downloadedBytes: resumed.bytes,
                 totalBytes: resumed.total,
+                initial: _initialCatalog,
+                replacement: _replacementCatalog,
               );
+            } else if (!_initialCatalog) {
+              _reportCatalogStatus(CatalogInstallationPhase.ready);
             }
           }
         }
         if (_manualPause) {
-          if (_initialCatalog)
+          if (_initialCatalog || _replacementCatalog) {
             _reportCatalogStatus(CatalogInstallationPhase.paused);
+          }
           return;
         }
         if (!_catalogForeground) return;
@@ -408,7 +456,7 @@ class DiscoverRepositoryImpl
       } on CatalogTransferCancelled {
         _nextVersionCheck = null;
         await _pausePersistence;
-        if (_initialCatalog) {
+        if (_initialCatalog || _replacementCatalog) {
           _reportCatalogStatus(
             _manualPause
                 ? CatalogInstallationPhase.paused
@@ -428,11 +476,13 @@ class DiscoverRepositoryImpl
           Duration(seconds: 5 * (1 << (failure - 1).clamp(0, 7))),
         );
         _scheduleCatalogRetry();
-        if (_initialCatalog) {
-          final complete = await catalogCoverage().then(
-            (value) => value.complete,
-            onError: (Object _) => false,
-          );
+        if (_initialCatalog || _replacementCatalog) {
+          final complete =
+              _initialCatalog &&
+              await catalogCoverage().then(
+                (value) => value.complete,
+                onError: (Object _) => false,
+              );
           final connected =
               complete ||
               await networkInfo.isConnected.catchError((Object _) => true);
@@ -491,14 +541,15 @@ class DiscoverRepositoryImpl
     }
     if (!force && (_nextVersionCheck?.isAfter(now) ?? false)) return;
     if (!await networkInfo.isConnected) {
-      if (_initialCatalog)
+      if (_initialCatalog || _replacementCatalog) {
         _reportCatalogStatus(CatalogInstallationPhase.waiting);
+      }
       return;
     }
     _ensureCatalogRunning();
     if (_initialCatalog)
       _reportCatalogStatus(CatalogInstallationPhase.manifest);
-    _nextVersionCheck = now.add(catalogFreshness);
+    _nextVersionCheck = DateTime.now().add(catalogFreshness);
     _versionRequestStarted = true;
     var head = await remote.catalogVersion();
     _ensureCatalogRunning();
@@ -514,9 +565,11 @@ class DiscoverRepositoryImpl
       _catalogRetryAt = null;
       await _persistCatalogPreference(catalogPreferences?.remove(_retryKey));
       if (_initialCatalog ||
+          _replacementCatalog ||
           _progress?.phase != CatalogInstallationPhase.ready) {
         _reportCatalogStatus(CatalogInstallationPhase.ready);
       }
+      _replacementCatalog = false;
       return;
     }
     if (await local?.compactState() != null) return;
@@ -1335,11 +1388,12 @@ class DiscoverRepositoryImpl
     final cached = record == null
         ? _knownPlaces[placeId]
         : remote.parsePlace(record);
-    if (record != null &&
-        !forceRefresh &&
+    if (!forceRefresh &&
         (await catalogCoverage()).complete &&
         epoch == _catalogEpoch) {
-      return Right(cached!);
+      return record == null
+          ? const Left(ServerFailure('Public place unavailable', null, 404))
+          : Right(cached!);
     }
     final online = await networkInfo.isConnected;
     if (epoch != _catalogEpoch) {

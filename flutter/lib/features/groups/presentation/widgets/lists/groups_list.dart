@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:yalla_5roga/features/chat/presentation/pages/outing_chat_page.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
+import 'package:yalla_5roga/features/groups/presentation/pages/group_activity_page.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
@@ -85,6 +89,7 @@ typedef _CardData = ({
   String image,
   int? members,
   int? outings,
+  GroupActivityCounts activity,
 });
 
 class _GroupListItem extends StatelessWidget {
@@ -106,9 +111,10 @@ class _GroupListItem extends StatelessWidget {
             image: group.image,
             members: group.acceptedMemberCount,
             outings: counts == null ? null : counts[id] ?? 0,
+            activity: groups.activityFor(id),
           );
         },
-        builder: (_, data, _) => data == null
+        builder: (context, data, _) => data == null
             ? const SizedBox.shrink()
             : GroupCard(
                 groupId: id,
@@ -118,6 +124,33 @@ class _GroupListItem extends StatelessWidget {
                 members: data.members,
                 outings: data.outings,
                 onTap: () => onOpenGroup(id),
+                activity: data.activity,
+                onActivity: (kind) {
+                  if (kind == GroupActivityKind.chat) {
+                    final threads = context
+                        .read<GroupsProvider>()
+                        .activityItems(id)
+                        .where((item) => item.messages > 0)
+                        .take(2)
+                        .toList();
+                    if (threads.length == 1) {
+                      final outing = context.read<OutingsProvider>().findById(
+                        threads.single.outingId,
+                      );
+                      if (outing != null && outing.groupId == id) {
+                        Get.to(() => OutingChatPage(event: outing));
+                        return;
+                      }
+                    }
+                  }
+                  Get.to(
+                    () => GroupActivityPage(
+                      groupId: id,
+                      groupName: data.name,
+                      kind: kind,
+                    ),
+                  );
+                },
               ),
       );
 }

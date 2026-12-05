@@ -352,7 +352,10 @@ export function extendPlacesOpenApi(spec: any) {
         cursor: { type: "string", description: "Opaque checkpoint for clients that cache only a subset of the catalog. Submit it to the changes endpoint to read later revisions." },
         compact_schema_version: { type: "integer", enum: [1] },
         rating_prior_weight: { type: "integer", minimum: 1 },
-        manifest_url: { type: "string", format: "uri", nullable: true, description: "Configured public CDN manifest for the current generation." },
+        manifest_url: { type: "string", format: "uri", nullable: true, description: "Verified public manifest for the current generation." },
+        published_revision: { type: "string", pattern: "^[0-9]+$", nullable: true },
+        published_generation: { type: "string", format: "uuid", nullable: true },
+        published_at: { type: "string", format: "date-time", nullable: true },
       } },
     ),
   };

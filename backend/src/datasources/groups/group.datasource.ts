@@ -1,3 +1,4 @@
+import { emptyGroupActivity, readGroupActivity } from "./group-activity.datasource.js";
 import type { group_members, Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 import { persistNotifications } from "../../services/notifications/persist-notification.js";
@@ -71,14 +72,19 @@ export class GroupDatasource {
       .then((rows) => rows.map((row) => mapGroup(row)));
   }
 
-  findByUserId(userId: string): Promise<Group[]> {
-    return this.db.groups
-      .findMany({
-        where: { group_members_via_group_id: { some: { user_id: userId, ...activeMember } } },
-        orderBy: { updated_at: "desc" },
-        include: groupWithCount,
-      })
-      .then((rows) => rows.map((row) => mapGroup(row, userId)));
+  async findByUserId(userId: string, ids?: string[]): Promise<Group[]> {
+    const rows = await this.db.groups.findMany({
+      where: {
+        ...(ids && { id: { in: ids } }),
+        group_members_via_group_id: { some: { user_id: userId, ...activeMember } },
+      },
+      orderBy: { updated_at: "desc" },
+      include: groupWithCount,
+    });
+    const activity = await readGroupActivity(this.db, userId, rows.map((row) => row.id));
+    return rows.map((row) => ({
+      ...mapGroup(row, userId), ...(activity.get(row.id) ?? emptyGroupActivity),
+    }));
   }
 
   create(data: CreateGroupInput): Promise<Group> {

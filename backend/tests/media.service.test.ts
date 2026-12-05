@@ -567,3 +567,21 @@ test("R2 capabilities target only the intended bucket and CDN paths are catalog-
   });
   assert.ok(await direct.createPresignedGetUrl({ key: profile.asset.object_key, ttlSeconds: 1 }));
 });
+
+test("unsafe cloud storage cannot fall back to mock or write into a shared bucket", () => {
+  const fields = {
+    R2_ACCOUNT_ID: "fixture", R2_ACCESS_KEY_ID: "fixture", R2_SECRET_ACCESS_KEY: "fixture",
+    R2_BUCKET_NAME: "private-fixture", R2_PUBLIC_BUCKET_NAME: "private-fixture",
+    R2_PUBLIC_BASE_URL: "https://public.r2.dev",
+  };
+  const collision = getMediaConfig(fields);
+  assert.equal(collision.configurationError, "R2_PUBLIC_BUCKET_NAME");
+  assert.equal(collision.publicBaseUrlConfigured, false);
+  assert.throws(() => new MediaService(memoryRepository(), collision).storage(), { statusCode: 503 });
+  const endpointMismatch = getMediaConfig({ ...fields, R2_PUBLIC_BUCKET_NAME: "public-fixture",
+    R2_JURISDICTION: "eu", R2_ENDPOINT: "https://fixture.r2.cloudflarestorage.com" });
+  assert.equal(endpointMismatch.configurationError, "R2_ENDPOINT");
+  assert.equal(getMediaConfig({ ...fields, R2_PUBLIC_BUCKET_NAME: "public-fixture",
+    R2_JURISDICTION: "us" }).r2.endpoint, "https://fixture.us.r2.cloudflarestorage.com");
+  assert.equal(getMediaConfig({ SHARED_PRODUCTION_SERVICES: "true" }).provider, "unavailable");
+});

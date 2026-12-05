@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { activityViewBodySchema } from "../../validators/chat/chat.validator.js";
 import { OutingController } from "../../controllers/outings/outing.controller.js";
 import { validate } from "../../middleware/validate.middleware.js";
 import {
@@ -208,6 +209,35 @@ import {
  *       "500":
  *         $ref: "#/components/responses/InternalServerError"
  */
+/**
+ * @openapi
+ * /api/outings/{id}/activity-view:
+ *   patch:
+ *     tags: [Outings]
+ *     summary: Record an outing details or voting round view
+ *     operationId: markOutingActivityViewed
+ *     parameters:
+ *       - $ref: "#/components/parameters/UuidId"
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               round_number: { type: integer, minimum: 1 }
+ *     responses:
+ *       "200":
+ *         description: View recorded or already present
+ *       "400":
+ *         $ref: "#/components/responses/BadRequest"
+ *       "401":
+ *         $ref: "#/components/responses/Unauthorized"
+ *       "403":
+ *         $ref: "#/components/responses/Forbidden"
+ *       "404":
+ *         $ref: "#/components/responses/NotFound"
+ */
 const router = Router();
 const controller = new OutingController();
 
@@ -233,6 +263,11 @@ router.get(
   "/:id",
   validate({ params: outingIdParamsSchema }),
   controller.getById,
+);
+router.patch(
+  "/:id/activity-view",
+  validate({ params: outingIdParamsSchema, body: activityViewBodySchema }),
+  controller.markActivityViewed,
 );
 router.patch(
   "/:id",

@@ -24,6 +24,12 @@ export const listGroupsQuerySchema = z.object({
   userId: z.string().min(1).optional(),
 });
 
+export const currentGroupsQuerySchema = z.object({
+  ids: z.string().refine((value) => z.array(z.uuid()).min(1).max(50).safeParse(value.split(",")).success, {
+    message: "Expected 1 to 50 comma-separated group UUIDs",
+  }).optional(),
+});
+
 export const addGroupMemberBodySchema = z.object({
   phoneNumber: z
     .string()

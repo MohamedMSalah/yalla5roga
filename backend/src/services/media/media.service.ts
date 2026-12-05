@@ -94,9 +94,10 @@ export class MediaService {
         adapter = new R2StorageAdapter({
           accountId, accessKeyId, secretAccessKey, endpoint, bucket, privateReads: bucket !== publicBucket,
         });
-      } else {
-        if (process.env.NODE_ENV === "production") throw new AppError(503, "Media storage unavailable");
+      } else if (this.config.provider === "mock" && process.env.NODE_ENV !== "production") {
         adapter = getMockStorageAdapter(this.config.mockBaseUrl);
+      } else {
+        throw new AppError(503, "Media storage unavailable");
       }
       this.adapters.set(bucket, adapter);
     }

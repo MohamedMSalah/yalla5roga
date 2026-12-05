@@ -332,6 +332,11 @@ class OutingsProvider extends ChangeNotifier {
     ];
   }
 
+  bool hasDisplayableVotingRound(Outing outing) =>
+      _isOpenVoteRound(outing) &&
+      optionsFor(outing.id).length >= 2 &&
+      !isVoteExpired(outing.id);
+
   bool _isOpenVoteRound(Outing outing) {
     final vote = _votesByOuting[outing.id];
     return outing.status == OutingStatus.voting &&

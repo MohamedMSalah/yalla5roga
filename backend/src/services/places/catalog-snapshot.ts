@@ -68,12 +68,13 @@ type PreviousSnapshot = {
 };
 
 class CatalogPackLimitError extends Error {}
+export class CatalogImportInProgressError extends Error {}
 
 const names = ["id", "name_en", "name_ar"];
 const taxonomy = [...names, "icon", "sort_order"];
 const publicFields = Object.fromEntries(Object.entries({
   area: [...names, "governorate_id", "aliases"],
-  brand: [...names, "name", "aliases"],
+  brand: [...names, "name", "aliases", "logo_url"],
   category: [...taxonomy, "group_id", "map_pin_asset_key"],
   category_group: taxonomy,
   country: [...names, "iso2", "aliases"],
@@ -83,12 +84,38 @@ const publicFields = Object.fromEntries(Object.entries({
     "publication_status", "operational_status", "area_id", "area", "governorate_id", "country_id",
     "category_id", "category_group_id", "category_icon", "map_pin_asset_key", "brand_id", "brand_name",
     "branch_name", "vibe", "status", "branch_id", "aliases", "cover_image_url", "price_level", "price_min",
-    "price_max", "currency", "vibes", "rating_statistics", "revision"],
+    "price_max", "currency", "vibes", "rating_statistics", "revision", "description", "phone", "website", "timezone",
+    "place_images", "place_hours", "place_prices"],
 }).map(([kind, keys]) => [kind, new Set(keys)]));
 const ratingFields = new Set(["averageRating", "ratingCount", "ratingSum", "writtenReviewCount", "updatedAt", "distribution"]);
 const starFields = new Set(["1", "2", "3", "4", "5"]);
 const isScalar = (value: unknown) => value == null || typeof value === "string" || typeof value === "number" ||
   typeof value === "boolean" || value instanceof Date;
+
+function publicReference(value: unknown, allowMedia: boolean) {
+  const url = typeof value === "string" ? URL.parse(value) : null;
+  return Boolean(url && !url.username && !url.password &&
+    ![...url.searchParams.keys()].some(key => /^x-amz-/i.test(key)) &&
+    (url.protocol === "https:" || url.protocol === "http:" || (allowMedia && url.protocol === "media:")));
+}
+
+const imageUrl = z.string().refine(value => publicReference(value, true));
+const creditUrl = z.string().refine(value => publicReference(value, false)).nullable();
+const publicDetails = {
+  place_images: z.array(z.strictObject({
+    image_url: imageUrl, caption: z.string().nullable(), credit: z.strictObject({
+      provider: z.string(), source_url: creditUrl, license: z.string().nullable(),
+      license_url: creditUrl, attribution: z.string().nullable(),
+    }).nullable(),
+  })),
+  place_hours: z.array(z.strictObject({
+    day: z.string(), opens_at: z.string().nullable(), closes_at: z.string().nullable(),
+    is_closed: z.boolean(), closes_next_day: z.boolean().nullable(),
+  })),
+  place_prices: z.array(z.strictObject({
+    label: z.string(), amount: z.string(), currency: z.string(), pricing_unit: z.string(),
+  })),
+};
 
 function validatePublicCatalogRecord(change: CompactCatalogChange) {
   const allowed = publicFields[change.kind];
@@ -114,12 +141,10 @@ function validatePublicCatalogRecord(change: CompactCatalogChange) {
           }
         } else if (!isScalar(aggregate)) throw new Error("Invalid compact catalog rating");
       }
-    } else if (field === "cover_image_url" && value) {
-      const url = typeof value === "string" ? URL.parse(value) : null;
-      if (!url || url.username || url.password || [...url.searchParams.keys()].some(key => /^x-amz-/i.test(key)) ||
-          (url.protocol !== "media:" && url.protocol !== "https:" && url.protocol !== "http:")) {
-        throw new Error("Catalog contains a nonpublic image reference");
-      }
+    } else if (field === "place_images" || field === "place_hours" || field === "place_prices") {
+      if (!publicDetails[field].safeParse(value).success) throw new Error("Invalid public catalog detail");
+    } else if ((field === "cover_image_url" || field === "logo_url") && value) {
+      if (!publicReference(value, true)) throw new Error("Catalog contains a nonpublic image reference");
     } else if (!isScalar(value)) throw new Error("Invalid compact catalog field");
   }
 }
@@ -397,10 +422,15 @@ async function buildCatalogDelta(directory: string, header: Header, manifest: Ca
 }
 
 export async function exportCatalogSnapshot(db: PrismaClient, outputDirectory: string, publicBase: string,
-  previous?: PreviousSnapshot) {
+  previous?: PreviousSnapshot, options?: { deferWhileImporting: boolean }) {
   return db.$transaction(async tx => {
     await tx.$executeRaw`SET TRANSACTION READ ONLY`;
     const state = await tx.catalog_state.findUniqueOrThrow({ where: { catalog_key: "places" } });
+    if (options?.deferWhileImporting) {
+      const [lease] = await tx.$queryRaw<Array<{ active: boolean }>>`
+        SELECT EXISTS(SELECT FROM place_sync_locks WHERE expires_at>transaction_timestamp()) AS active`;
+      if (lease?.active) throw new CatalogImportInProgressError("Catalog import is still running");
+    }
     const revision = state.revision.toString();
     const generation = state.generation_id;
     const header = {
@@ -413,7 +443,7 @@ export async function exportCatalogSnapshot(db: PrismaClient, outputDirectory: s
       while (true) {
         const batch = await compactCatalogEntries(tx, position, 500);
         if (!batch.length) return;
-        for (const change of await projectCompactCatalog(tx, batch, revision)) yield change;
+        for (const change of await projectCompactCatalog(tx, batch, revision, true)) yield change;
         position = batch.at(-1)!;
       }
     }
@@ -495,12 +525,13 @@ async function archiveManifest(storage: SnapshotStorage, manifest: CatalogSnapsh
   return digest;
 }
 
-export async function readPublishedCatalogSnapshot(storage: SnapshotStorage, generation: string): Promise<PreviousSnapshot | undefined> {
+export async function readPublishedCatalogSnapshot(storage: SnapshotStorage, generation: string):
+  Promise<(PreviousSnapshot & { digest: string }) | undefined> {
   const bytes = await storage.read(catalogManifestKey(generation), maxManifestBytes);
   if (!bytes) return undefined;
   const manifest = parseCatalogManifest(bytes);
   if (manifest.generation !== generation) throw new Error("Published catalog manifest has an unexpected generation");
-  return { manifest, readPack: pack => readRemotePack(storage, manifest, pack) };
+  return { manifest, digest: sha256(bytes), readPack: pack => readRemotePack(storage, manifest, pack) };
 }
 
 /** Stage immutable files and a verified rollback manifest without moving the live pointer. */
@@ -525,7 +556,8 @@ export async function stageCatalogSnapshot(snapshot: CatalogSnapshot, storage: S
 }
 
 /** One conditional manifest update commits the already verified immutable files. */
-export async function publishCatalogSnapshot(snapshot: CatalogSnapshot, storage: SnapshotStorage, verifyPack?: VerifyPack) {
+export async function publishCatalogSnapshot(snapshot: CatalogSnapshot, storage: SnapshotStorage, verifyPack?: VerifyPack,
+  beforeCommit?: () => Promise<void>) {
   const { manifest } = snapshot;
   const key = catalogManifestKey(manifest.generation);
   const bytes = Buffer.from(JSON.stringify(manifest));
@@ -538,12 +570,13 @@ export async function publishCatalogSnapshot(snapshot: CatalogSnapshot, storage:
       if (!existing) throw new Error("Published catalog manifest could not be read");
       const current = parseCatalogManifest(existing);
       if (current.generation !== manifest.generation) throw new Error("Published catalog manifest has an unexpected generation");
-      if (BigInt(current.revision) > BigInt(manifest.revision)) return false;
       if (existing.equals(bytes)) return true;
+      if (BigInt(current.revision) >= BigInt(manifest.revision)) return false;
       await archiveManifest(storage, current, existing);
       // R2 does not allow repeated writes to the same key in a one-second window.
       if ((await storage.stat(key))?.etag !== previous.etag) continue;
     }
+    await beforeCommit?.();
     if (await storage.writeConditional(key, bytes, "application/json", manifestCache, previous?.etag ?? null)) {
       return true;
     }
@@ -553,7 +586,8 @@ export async function publishCatalogSnapshot(snapshot: CatalogSnapshot, storage:
 }
 
 /** Restore one reviewed immutable manifest against an explicitly identified live pointer. */
-export async function rollbackCatalogSnapshot(target: RollbackTarget, storage: SnapshotStorage, verifyPack?: VerifyPack) {
+export async function rollbackCatalogSnapshot(target: RollbackTarget, storage: SnapshotStorage, verifyPack?: VerifyPack,
+  beforeCommit?: () => Promise<void>) {
   z.uuid().parse(target.generation);
   revisionSchema.parse(target.revision);
   digestSchema.parse(target.sha256);
@@ -576,6 +610,7 @@ export async function rollbackCatalogSnapshot(target: RollbackTarget, storage: S
     for await (const _ of readVerifiedPack(remote, manifest, pack)) { /* validate rollback archive */ }
     await verifyPack?.(pack);
   }
+  await beforeCommit?.();
   if ((await storage.stat(key))?.etag !== previous.etag ||
       !await storage.writeConditional(key, bytes, "application/json", manifestCache, previous.etag)) {
     throw new Error("Current catalog manifest changed");

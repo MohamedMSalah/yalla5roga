@@ -1,10 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:yalla_5roga/core/maps/personal_location_map_layer.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_camera_manager.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
 import 'package:yalla_5roga/core/network/diagnostics/request_diagnostics.dart';
 import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_map_provider.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_controls.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
@@ -15,18 +19,19 @@ class DiscoverMapView extends StatefulWidget {
   const DiscoverMapView({
     super.key,
     required this.catalog,
+    required this.topInset,
     required this.bottomInset,
+    required this.layoutBuilder,
     this.darkBasemap,
     required this.onPoint,
     this.pending,
-    this.showLocationToggle = true,
   });
   final DiscoverMapProvider catalog;
-  final double bottomInset;
+  final double topInset, bottomInset;
+  final Widget Function(Widget map, Widget? toggle) layoutBuilder;
   final bool? darkBasemap;
   final ValueChanged<LatLng> onPoint;
   final Place? pending;
-  final bool showLocationToggle;
   @override
   State<DiscoverMapView> createState() => _DiscoverMapViewState();
 }
@@ -44,11 +49,11 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
     bool? dark,
     String? selected,
     Place? pending,
-    double inset,
-    bool showLocationToggle,
+    double topInset,
+    double bottomInset,
   })?
   _inputs;
-  Widget? _view;
+  PersonalMapBuilder? _mapBuilder;
   bool _sameFeatures(List<Place> a, List<Place> b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -94,7 +99,8 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
       if (!_sameFeatures(_places, public)) _places = public;
       if (!_sameFeatures(_privatePlaces, private)) _privatePlaces = private;
     }
-    catalog.mapController.selectionTop = 0;
+    final safeTop = MediaQuery.paddingOf(context).top;
+    catalog.mapController.selectionTop = widget.topInset + safeTop;
     final inputs = (
       places: _places,
       privatePlaces: _privatePlaces,
@@ -105,59 +111,69 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
       dark: widget.darkBasemap,
       selected: catalog.selectedPlaceId,
       pending: widget.pending,
-      inset: widget.bottomInset,
-      showLocationToggle: widget.showLocationToggle,
+      topInset: widget.topInset,
+      bottomInset: widget.bottomInset,
     );
-    if (_inputs == inputs && _view != null) return _view!;
-    _inputs = inputs;
-    return _view = PersonalLocationsMap(
+    if (_inputs != inputs) {
+      _inputs = inputs;
+      List<PersonalMapMarker>? renderedMarkers;
+      Object? renderedTap;
+      Widget? view;
+      _mapBuilder = (context, markers, onTap) {
+        if (view != null &&
+            renderedTap == onTap &&
+            listEquals(renderedMarkers, markers)) {
+          return view!;
+        }
+        renderedMarkers = markers;
+        renderedTap = onTap;
+        return view = YallaMapView(
+          controller: catalog.mapController,
+          personalLocations: markers,
+          onPersonalLocationTap: onTap,
+          center: catalog.userLocation ?? cairoMapCenter,
+          userLocation: catalog.userLocation,
+          selectionBottom: inputs.bottomInset,
+          userAccuracy: catalog.locationAccuracy,
+          userLocationApproximate: catalog.locationApproximate,
+          darkBasemap: widget.darkBasemap,
+          customControls: true,
+          attributionTop: inputs.topInset + 8,
+          controlsEndInset: DiscoverMapControls.extent + AppSpacing.sm,
+          places: _places,
+          privatePlaces: _privatePlaces,
+          categories: catalog.categories,
+          selection: YallaMapPlaceSelection(
+            focusedId: catalog.selectedPlaceId,
+            selected: [?widget.pending],
+          ),
+          onPlaceTap: (place) {
+            final match = catalog.markerPlaces
+                .where((p) => p.id == place.id)
+                .firstOrNull;
+            if (match != null) {
+              FocusScope.of(context).unfocus();
+              catalog.toggleMarker(match);
+            }
+          },
+          onTap: widget.onPoint,
+          onUserMove: catalog.cameraMoving,
+          onViewportChanged: catalog.viewportChanged,
+          onMarkerUpdate: RequestDiagnostics.enabled
+              ? (duration, count) =>
+                    RequestDiagnostics.instance.recordDiscoverOperation(
+                      DiscoverOperation.markerUpdate,
+                      duration,
+                      items: count,
+                    )
+              : null,
+        );
+      };
+    }
+    return PersonalLocationsMap(
       controller: catalog.mapController,
-      showToggle: widget.showLocationToggle,
-      toggleAlignment: AlignmentDirectional.bottomStart,
-      togglePadding: EdgeInsetsDirectional.only(
-        start: 12,
-        bottom: widget.bottomInset + 10,
-      ),
-      builder: (context, markers, onTap) => YallaMapView(
-        controller: catalog.mapController,
-        personalLocations: markers,
-        onPersonalLocationTap: onTap,
-        center: catalog.userLocation ?? cairoMapCenter,
-        userLocation: catalog.userLocation,
-        selectionBottom: widget.bottomInset,
-        userAccuracy: catalog.locationAccuracy,
-        userLocationApproximate: catalog.locationApproximate,
-        darkBasemap: widget.darkBasemap,
-        customControls: true,
-        controlsTop: 16,
-        places: _places,
-        privatePlaces: _privatePlaces,
-        categories: catalog.categories,
-        selection: YallaMapPlaceSelection(
-          focusedId: catalog.selectedPlaceId,
-          selected: [?widget.pending],
-        ),
-        onPlaceTap: (place) {
-          final match = catalog.markerPlaces
-              .where((p) => p.id == place.id)
-              .firstOrNull;
-          if (match != null) {
-            FocusScope.of(context).unfocus();
-            catalog.toggleMarker(match);
-          }
-        },
-        onTap: widget.onPoint,
-        onUserMove: catalog.cameraMoving,
-        onViewportChanged: catalog.viewportChanged,
-        onMarkerUpdate: RequestDiagnostics.enabled
-            ? (duration, count) =>
-                  RequestDiagnostics.instance.recordDiscoverOperation(
-                    DiscoverOperation.markerUpdate,
-                    duration,
-                    items: count,
-                  )
-            : null,
-      ),
+      layoutBuilder: widget.layoutBuilder,
+      builder: _mapBuilder!,
     );
   }
 }

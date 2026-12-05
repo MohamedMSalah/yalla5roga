@@ -6,7 +6,6 @@ import 'package:yalla_5roga/features/discover/presentation/providers/discover_ma
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_filter_sheet.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_geography_filter.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_taxonomy_filter.dart';
-import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/meetup_entry_selector.dart';
 
 class DiscoverFilterChips extends StatefulWidget {
   const DiscoverFilterChips({super.key, required this.catalog});
@@ -116,16 +115,11 @@ class _DiscoverFilterChipsState extends State<DiscoverFilterChips> {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      hitTestBehavior: HitTestBehavior.deferToChild,
       padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 2),
       child: Row(
         spacing: 8,
         children: [
-          if (catalog.privateOwner != null)
-            _action(
-              label: l10n.smartMeetup,
-              icon: Icons.route_outlined,
-              onTap: () => MeetupEntrySelector.show(context),
-            ),
           _action(
             label: l10n.all,
             tooltip: all ? null : l10n.catalogClearFilters,

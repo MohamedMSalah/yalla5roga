@@ -13,6 +13,8 @@ export class GetGroupUseCase {
     if (!group) throw new NotFoundError("Group");
     const membership = await this.groups.findMember(id, callerUid);
     if (!membership) throw new ForbiddenError("Only group members can access this group");
-    return { ...group, my_role: membership.role };
+    const [scoped] = await this.groups.findByUserId(callerUid, [id]);
+    if (!scoped) throw new ForbiddenError("Only group members can access this group");
+    return { ...group, ...scoped, my_role: membership.role };
   }
 }

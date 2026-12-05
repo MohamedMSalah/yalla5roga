@@ -239,3 +239,8 @@ An explicit request writes a single recipient's inbox row and push outbox row to
 The outbox also enforces a rolling recipient cooldown (360 minutes by default) and a per-sender 24-hour cap (five requests by default). The limits apply across groups and sessions. Configuration uses `LOCATION_REQUEST_COOLDOWN_MINUTES` and `LOCATION_REQUEST_DAILY_LIMIT`. Opening or refreshing a session only reads readiness.
 
 Personalized departure reminders require a separate account opt-in. The existing general outing reminder scan and notification worker continue to deliver their current events. Personalized reminder scheduling and polling stay inactive until a backend travel estimate source and its due-time validation are integrated.
+
+
+## Group activity badges
+
+Group Card counters are derived from outing activity and participant read or view receipts. They use the same authenticated socket transport as the rest of the app. Chat receipts continue through the existing conversation-read flow. Outing detail and voting round views produce no notification rows or push deliveries.

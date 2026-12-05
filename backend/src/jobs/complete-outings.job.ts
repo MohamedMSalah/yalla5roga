@@ -17,7 +17,7 @@ export async function completeFinishedOutings(): Promise<string[]> {
     RETURNING id
   `;
   const ids = finished.map((row) => row.id);
-  await Promise.all(ids.map((id) => publishOutingChange(id)));
+  await Promise.all(ids.map((id) => publishOutingChange(id, "outings")));
   return ids;
 }
 

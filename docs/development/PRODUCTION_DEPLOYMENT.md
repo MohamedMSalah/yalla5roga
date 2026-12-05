@@ -88,3 +88,11 @@ cd ..
 pnpm build:apk:device
 pnpm build:apk:production
 ```
+
+## Catalog worker acceptance
+
+The automatic catalog publisher is opt-in. Verify dedicated R2 targets before setting CATALOG_AUTO_PUBLISH_ENABLED and PLACES_CATALOG_SNAPSHOTS_ENABLED in the approved environment. The protected dependency endpoint reports the most recently verified manifest revision and the worker status. Leave production scheduling disabled until hosted manifest delivery, updates, rollback and device acceptance pass. R2 development distribution and production CDN acceptance have separate gates. [Integration audit](../audit/FULL_APPLICATION_INTEGRATION_AND_SERVICE_VERIFICATION.md)
+
+## Group Card activity rollout
+
+Apply the forward group activity migration before the updated groups API. Release the Flutter client after the API is serving scoped counters and display receipts. The legacy empty-body chat read endpoint remains available during the client rollout. [Group activity contract](../API_CONTRACTS.md#group-activity-counters-and-receipts)

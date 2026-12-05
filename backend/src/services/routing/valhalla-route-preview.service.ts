@@ -11,6 +11,7 @@ import { ValhallaRoutingProvider } from "./valhalla-routing.provider.js";
 function createRoutingServices() {
   const config = getValhallaConfig();
   if (!config) return {
+    health: null,
     route: new UnavailableRoutePreviewService(),
     matrix: new TravelMatrixService(null, null, 0),
     regions: new ReachableRegionService(null, null),
@@ -18,6 +19,7 @@ function createRoutingServices() {
   const provider = new ValhallaRoutingProvider(new ValhallaClient(config), config.matrixBatchSize);
   const health = new RoutingHealthService(provider);
   return {
+    health,
     route: new RouteService(provider, health, config.cacheTtlSeconds),
     matrix: new TravelMatrixService(provider, health, config.cacheTtlSeconds),
     regions: new ReachableRegionService(provider, health, config.maxConcurrentRequests),
@@ -26,6 +28,10 @@ function createRoutingServices() {
 
 let services: ReturnType<typeof createRoutingServices> | undefined;
 const routingServices = () => services ??= createRoutingServices();
+
+export function getRoutingHealthService() {
+  return routingServices().health;
+}
 
 export function getRoutePreviewService(): RoutePreviewService {
   return routingServices().route;

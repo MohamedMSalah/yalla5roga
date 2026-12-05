@@ -55,6 +55,7 @@ class CatalogInstallationProgress {
     this.totalBytes,
     this.eta,
     this.initial = true,
+    this.replacement = false,
   });
 
   final CatalogInstallationPhase phase;
@@ -63,6 +64,8 @@ class CatalogInstallationProgress {
   final int? totalBytes;
   final Duration? eta;
   final bool initial;
+  final bool replacement;
+  bool get showSystemProgress => initial || replacement;
 }
 
 /// Controls the same public catalog job used by app startup and Discover.

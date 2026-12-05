@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
 import 'package:yalla_5roga/core/cache/cache_policy.dart';
 import 'package:yalla_5roga/core/cache/cached_remote.dart';
 import 'package:yalla_5roga/core/cache/ttl_cache.dart';
@@ -11,7 +12,8 @@ import 'package:yalla_5roga/features/groups/domain/entities/group_invite_result.
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 import 'package:yalla_5roga/features/groups/domain/repositories/groups_repository.dart';
 
-class GroupsRepositoryImpl implements GroupsRepository {
+class GroupsRepositoryImpl
+    implements GroupsRepository, GroupActivityRepository {
   GroupsRepositoryImpl({
     required this.remote,
     required this.networkInfo,
@@ -96,16 +98,56 @@ class GroupsRepositoryImpl implements GroupsRepository {
             }
           },
           (group) {
-            _groupsCache.updateExisting(_groupsKey, (listed) => [
-              if (!listed.any((item) => item.id == group.id)) group,
-              for (final item in listed) item.id == group.id ? group : item,
-            ]);
+            _groupsCache.updateExisting(
+              _groupsKey,
+              (listed) => [
+                if (!listed.any((item) => item.id == group.id)) group,
+                for (final item in listed) item.id == group.id ? group : item,
+              ],
+            );
           },
         );
       }
       return result;
     });
   }
+
+  @override
+  Future<Either<Failure, Map<String, GroupActivity>>> getActivity(
+    Set<String> ids,
+  ) async {
+    final key = _groupsKey;
+    final result = await guardRemote(
+      networkInfo,
+      () => (remote as GroupsRemoteDataSource).getActivity(ids),
+      reason: 'getGroupActivity',
+    );
+    if (key == _groupsKey) {
+      result.fold((_) {}, (activity) {
+        _groupsCache.updateExisting(
+          key,
+          (groups) => [
+            for (final group in groups)
+              if (activity[group.id] case final updated?)
+                group.copyWith(activity: updated)
+              else if (!ids.contains(group.id))
+                group,
+          ],
+        );
+      });
+    }
+    return result;
+  }
+
+  @override
+  Future<Either<Failure, void>> recordActivity(
+    GroupActivityView view,
+    String uid,
+  ) => guardRemote(
+    networkInfo,
+    () => (remote as GroupsRemoteDataSource).recordActivity(view, uid),
+    reason: 'recordGroupActivity',
+  );
 
   Group _withCallerRole(Group group) {
     final uid = currentUserId();

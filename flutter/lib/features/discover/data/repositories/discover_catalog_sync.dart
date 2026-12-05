@@ -12,19 +12,40 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
         BigInt.parse(state.revision) >= BigInt.parse(head.revision!) &&
         (head.ratingPriorWeight == null ||
             state.weight == head.ratingPriorWeight);
-    if (current != null &&
-        current.generation == head.generation &&
-        currentAtHead(current)) {
-      await pruneCommittedCatalogTransfers(
-        store.catalogStorageScope,
-        current,
-      ).catchError((_) {});
-      return;
-    }
     var installed = false;
     final timer = Stopwatch()..start();
     var changeCount = 0, pageCount = 0;
     try {
+      final publication = head.publication;
+      if (publication != null) {
+        final target = publication.revision;
+        if (target != null) {
+          if (publication.generation != head.generation ||
+              head.manifestUrl == null ||
+              !RegExp(r'^[0-9]{1,20}$').hasMatch(target) ||
+              BigInt.parse(target) > BigInt.parse(head.revision!)) {
+            throw const FormatException('Invalid catalog publication metadata');
+          }
+          if (current?.generation == head.generation) {
+            final comparison = BigInt.parse(current!.revision)
+                .compareTo(BigInt.parse(target));
+            if (comparison > 0 || (comparison == 0 && current.exact)) {
+              await _pruneCommittedTransfers(store, current);
+              return;
+            }
+          }
+          final manifest = await _readManifest(head);
+          await _advanceFromManifest(store, manifest, current);
+          return;
+        }
+        if (!allowReplayBootstrap) return;
+      }
+      if (current != null &&
+          current.generation == head.generation &&
+          currentAtHead(current)) {
+        await _pruneCommittedTransfers(store, current);
+        return;
+      }
       if (current != null &&
           current.generation == head.generation &&
           head.manifestUrl != null &&
@@ -113,15 +134,29 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
     }
   }
 
+  Future<void> _pruneCommittedTransfers(
+    PlacesLocalStore store,
+    CompactCatalogState current,
+  ) => pruneCommittedCatalogTransfers(
+    store.catalogStorageScope,
+    current,
+  ).catchError((_) {});
+
   Future<CatalogSnapshotManifest> _readManifest(CatalogVersion head) async {
     final uri = catalogHttpsUri(head.manifestUrl!);
     _ensureCatalogRunning();
-    return CatalogSnapshotManifest.fromJson(
+    final manifest = CatalogSnapshotManifest.fromJson(
       await remote.catalogManifest(uri),
       manifestUri: uri,
       expectedGeneration: head.generation,
       headRevision: head.revision!,
     );
+    final published = head.publication?.revision;
+    if (published != null &&
+        BigInt.parse(manifest.revision) < BigInt.parse(published)) {
+      throw const FormatException('Catalog manifest is older than publication');
+    }
+    return manifest;
   }
 
   Future<void> _advanceFromCdn(
@@ -134,26 +169,67 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
       return;
     }
     if (!current.exact && manifest.revision != head.revision) return;
-    final chain = current.exact
+    await _advanceFromManifest(store, manifest, current);
+  }
+
+  Future<void> _advanceFromManifest(
+    PlacesLocalStore store,
+    CatalogSnapshotManifest manifest,
+    CompactCatalogState? current,
+  ) async {
+    final chain =
+        current != null &&
+            current.exact &&
+            current.generation == manifest.generation
         ? manifest.deltaChain(current.revision)
         : const <CatalogSnapshotDelta>[];
     if (chain.isNotEmpty) {
       try {
+        final timer = Stopwatch()..start();
+        await retainCatalogDeltaTransfers(
+          store.catalogStorageScope,
+          chain.map((edge) => edge.file.sha256).toSet(),
+        ).catchError((_) {});
+        var next = current!;
+        final changes = <Map<String, dynamic>>[];
+        final artifacts = <CatalogPreparedArtifact>[];
         for (final edge in chain) {
-          current = await _applyCdnDelta(store, manifest, edge, current);
+          final delta = await _readCdnDelta(store, manifest, edge, next);
+          next = delta.state;
+          artifacts.add(delta.artifact);
+          changes.addAll(delta.rows);
         }
+        _ensureCatalogRunning();
+        await store.applyCompactChanges(current, next, changes);
+        for (final artifact in artifacts) {
+          await artifact.discard().catchError((_) {});
+        }
+        RequestDiagnostics.instance.recordDiscoverOperation(
+          DiscoverOperation.deltaSync,
+          timer.elapsed,
+          items: changes.length,
+        );
         return;
       } on FormatException {
-        // Each previously verified edge is committed. The full snapshot can
-        // safely recover from the first unusable edge.
+        // The archive can recover an unusable chain without advancing or
+        // exposing any interim revision.
       } on ServerException catch (error) {
         if (error.statusCode != 404 && error.statusCode != 410) rethrow;
       }
     }
     await _installManifest(store, manifest);
+    final installed = await store.compactState();
+    if (installed != null) await _pruneCommittedTransfers(store, installed);
   }
 
-  Future<CompactCatalogState> _applyCdnDelta(
+  Future<
+    ({
+      CompactCatalogState state,
+      CatalogPreparedArtifact artifact,
+      List<Map<String, dynamic>> rows,
+    })
+  >
+  _readCdnDelta(
     PlacesLocalStore store,
     CatalogSnapshotManifest manifest,
     CatalogSnapshotDelta edge,
@@ -212,9 +288,7 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
     }
     await artifact.checkpoint(CatalogArtifactPhase.applyingDelta);
     report(CatalogArtifactPhase.applyingDelta, edge.file.byteCount);
-    await store.applyCompactChanges(previous, next, rows);
-    await artifact.discard().catchError((_) {});
-    return next;
+    return (state: next, artifact: artifact, rows: rows);
   }
 
   Future<void> _bootstrapCompact(
@@ -252,13 +326,19 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
     CatalogSnapshotManifest manifest,
   ) async {
     final initial = await store.compactState() == null;
-    final transfer = _artifactProgress(manifest.file, initial: initial);
+    _replacementCatalog = !initial;
+    final transfer = _artifactProgress(
+      manifest.file,
+      initial: initial,
+      replacement: _replacementCatalog,
+    );
     void report(CatalogInstallationPhase phase, int done, int total) {
       _reportInstallation(
         CatalogInstallationProgress(
           phase: phase,
           fraction: total == 0 ? null : done / total,
           initial: initial,
+          replacement: _replacementCatalog,
         ),
       );
     }
@@ -269,6 +349,7 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
   CatalogArtifactProgress _artifactProgress(
     CatalogSnapshotDescriptor file, {
     required bool initial,
+    bool replacement = false,
   }) {
     final timer = Stopwatch()..start();
     var start = 0;
@@ -322,6 +403,7 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
                 )
               : null,
           initial: initial,
+          replacement: replacement,
         ),
       );
     };

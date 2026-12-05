@@ -164,6 +164,9 @@ class ApiConstants {
   static String outingChatMessages(String outingId) =>
       '/api/outings/$outingId/messages';
 
+  static String outingActivityView(String outingId) =>
+      '/api/outings/$outingId/activity-view';
+
   static String outingChatRead(String outingId) =>
       '/api/outings/$outingId/read';
 

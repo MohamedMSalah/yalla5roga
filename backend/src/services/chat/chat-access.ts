@@ -4,8 +4,8 @@ import { ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors
 import type { Outing } from "../../types/outings/outing.types.js";
 
 export async function assertChatParticipant(outingId: string, uid: string, db: Prisma.TransactionClient = prisma) {
-  const [outing] = await db.$queryRaw<Array<Pick<Outing, "status" | "scheduled_at"> & { eligible: boolean }>>`
-    SELECT status,scheduled_at,v2_can_participate(id,${uid}) AS eligible
+  const [outing] = await db.$queryRaw<Array<Pick<Outing, "status" | "scheduled_at" | "group_id"> & { eligible: boolean }>>`
+    SELECT status,scheduled_at,group_id,v2_can_participate(id,${uid}) AS eligible
     FROM outings WHERE id=${outingId}::uuid
   `;
   if (!outing) throw new NotFoundError("Outing");

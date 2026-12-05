@@ -12,6 +12,7 @@ import { ListGroupsUseCase } from "../../usecases/groups/list-groups.usecase.js"
 import { RemoveGroupMemberUseCase } from "../../usecases/groups/remove-group-member.usecase.js";
 import { UpdateGroupUseCase } from "../../usecases/groups/update-group.usecase.js";
 import { ForbiddenError, UnauthorizedError } from "../../utils/errors.js";
+import { currentGroupsQuerySchema } from "../../validators/groups/group.validator.js";
 import { getChatIo } from "../../realtime/chat-emitter.js";
 import { groupRealtimeRoom } from "../../realtime/rooms.js";
 
@@ -46,7 +47,8 @@ export class GroupController {
   listForCuser = async (req: Request, res: Response, next: NextFunction) => {
     try {
       if (!req.user?.uid) throw new UnauthorizedError();
-      const groups = await this.listGroups.execute(req.user.uid);
+      const { ids } = currentGroupsQuerySchema.parse(req.query);
+      const groups = await this.listGroups.execute(req.user.uid, ids?.split(","));
       res.json({ success: true, data: groups });
     } catch (error) {
       next(error);

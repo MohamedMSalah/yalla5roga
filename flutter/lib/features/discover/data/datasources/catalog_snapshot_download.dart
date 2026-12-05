@@ -9,6 +9,11 @@ Future<void> pruneCommittedCatalogTransfers(
   CompactCatalogState state,
 ) async {}
 
+Future<void> retainCatalogDeltaTransfers(
+  String scope,
+  Set<String> digests,
+) async {}
+
 Future<CatalogPreparedArtifact> prepareCatalogArtifact(
   CatalogSnapshotDescriptor snapshot,
   CatalogArtifactFetch fetch, {

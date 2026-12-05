@@ -5,6 +5,7 @@ import { canonicalizeMentions } from "../../services/chat/chat-mentions.js";
 import { emitOutingMessage } from "../../realtime/chat-emitter.js";
 import {
   emitDataChange,
+  emitGroupActivity,
   outingRealtimeUsers,
 } from "../../realtime/data-changes.js";
 import { ConflictError, ForbiddenError, NotFoundError,
@@ -33,6 +34,7 @@ export class MutateMessageUseCase {
     const audience = await outingRealtimeUsers(outingId, false);
     await emitOutingMessage(outingId, saved, audience);
     emitDataChange({ kind: "inbox" }, audience);
+    if (text === null && message.text) emitGroupActivity(outing.group_id, audience.filter((id) => id !== uid));
     return saved;
   }
 }

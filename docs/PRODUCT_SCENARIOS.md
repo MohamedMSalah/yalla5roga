@@ -421,3 +421,7 @@ Registered participants can choose their own temporary starting point and transp
 Ratings belong to individual catalog branches. A signed-in user can submit one integer rating with optional public written feedback, edit it while the branch accepts ratings, or remove it. Visible ratings contribute to a shared average and star distribution. Review reports support moderator triage and users can hide another author's written reviews for their own account. Private places and manually pinned venues have no public rating. Catalog refresh and archival preserve reviews.
 
 Discover offers Top Rated and minimum-rating filters. Top Rated uses Bayesian weighted ranking for eligible branch ratings. Place cards show the branch's actual average and count.
+
+## Group Card activity counters
+
+Group Cards show independent counts for unread outing chat messages, unseen group outings and unseen active place-voting rounds for the current member. Opening Group Details leaves the counts unchanged. Displaying the relevant chat messages, outing details or voting options records the corresponding receipt. The app keeps eligible display receipts offline and replays them during account sync. [Activity API and rules](API_CONTRACTS.md#group-activity-counters-and-receipts)

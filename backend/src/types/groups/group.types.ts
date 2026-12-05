@@ -1,5 +1,23 @@
 import type { group_members, groups, group_invitations_status } from "@prisma/client";
 
+export type GroupActivityItem = {
+  outing_id: string;
+  outing_title: string;
+  unread_messages_count: number;
+  latest_unread_message_id: string | null;
+  unseen_outing: boolean;
+  outing_expires_at: string | null;
+  unseen_voting_round: number | null;
+  voting_expires_at: string | null;
+};
+
+export type GroupActivity = {
+  unread_messages_count: number;
+  unseen_outings_count: number;
+  unseen_voting_sessions_count: number;
+  activity_items: GroupActivityItem[];
+};
+
 /** Persisted group row plus list/detail stats for API responses. */
 export type Group = Pick<groups, "id" | "name" | "created_at" | "updated_at"> & {
   /** Compatibility name for the current V2 owner. */
@@ -10,7 +28,7 @@ export type Group = Pick<groups, "id" | "name" | "created_at" | "updated_at"> & 
   member_count?: number;
   /** Caller's role when listed via `/cuser` or similar scoped queries. */
   my_role?: GroupRole;
-};
+} & Partial<GroupActivity>;
 
 export type GroupMember = group_members & { role: GroupRole };
 export type GroupRole = "owner" | "member";

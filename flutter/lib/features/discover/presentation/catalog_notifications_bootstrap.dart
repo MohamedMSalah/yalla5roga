@@ -51,7 +51,7 @@ class _CatalogNotificationsBootstrapState
   void _publish(CatalogInstallationProgress? progress) {
     if (!mounted || progress == null) return;
     final phase = progress.phase;
-    if (!progress.initial) {
+    if (!progress.showSystemProgress) {
       if (!_notificationStarted && phase == CatalogInstallationPhase.ready) {
         unawaited(_notifications.clear());
       }

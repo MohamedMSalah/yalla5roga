@@ -45,22 +45,16 @@ export function validateProductionConfig(env: NodeJS.ProcessEnv = process.env): 
 
   validateDatabaseTargets(env);
 
-  for (const key of ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET_NAME",
-    "EXPECTED_R2_ACCOUNT_ID", "EXPECTED_R2_PRIVATE_BUCKET"]) {
+  for (const key of ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "EXPECTED_R2_ACCOUNT_ID"]) {
     if (!env[key]?.trim()) throw new Error(key);
   }
-  const media = getMediaConfig(env);
-  if (media.provider !== "r2" || media.r2.accountId !== env.EXPECTED_R2_ACCOUNT_ID ||
-    media.r2.bucket !== env.EXPECTED_R2_PRIVATE_BUCKET ||
-    (media.r2.publicBucket ?? undefined) !== (env.EXPECTED_R2_PUBLIC_BUCKET?.trim() || undefined)) {
-    throw new Error("R2_BUCKET_NAME");
+  const media = getMediaConfig({ ...env, NODE_ENV: "production" });
+  if (media.configurationError && !(media.configurationError === "R2_BUCKET_NAME" && media.publicBaseUrlConfigured)) {
+    throw new Error(media.configurationError);
   }
-  const r2 = URL.parse(media.r2.endpoint ?? "");
-  const r2Host = media.r2.accountId;
-  if (!r2 || r2.protocol !== "https:" || r2.origin !== `https://${r2.hostname}` || r2.pathname !== "/" ||
-    r2.search || r2.hash || r2.username || r2.password ||
-    ![r2Host, `${r2Host}.eu`, `${r2Host}.fedramp`].some(host => r2.hostname === `${host}.r2.cloudflarestorage.com`)) {
-    throw new Error("R2_ENDPOINT");
+  if (media.r2.accountId !== env.EXPECTED_R2_ACCOUNT_ID?.trim()) throw new Error("EXPECTED_R2_ACCOUNT_ID");
+  if ((media.r2.publicBucket ?? undefined) !== (env.EXPECTED_R2_PUBLIC_BUCKET?.trim() || undefined)) {
+    throw new Error("EXPECTED_R2_PUBLIC_BUCKET");
   }
 }
 

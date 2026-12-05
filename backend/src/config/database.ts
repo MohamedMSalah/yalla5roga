@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { Client } from "pg";
 import { enabled } from "../monitoring/config.js";
 import { observe } from "../monitoring/metrics.js";
 import { instrumentPrisma } from "../monitoring/prisma.js";
@@ -56,6 +57,23 @@ function createClient() {
 
 export const prisma = globalForPrisma.prisma ?? createClient();
 
+/** Session-level locks and LISTEN require a connection outside transaction pooling. */
+export function createDirectDatabaseSession(applicationName: string) {
+  const direct = new URL(process.env.DATABASE_URL!);
+  direct.hostname = direct.hostname.replace("-pooler.", ".");
+  for (const key of ["schema", "connection_limit", "pool_timeout", "connect_timeout", "channel_binding", "pgbouncer"]) {
+    direct.searchParams.delete(key);
+  }
+  if (direct.hostname.endsWith(".neon.tech")) direct.searchParams.set("sslmode", "verify-full");
+  return new Client({
+    connectionString: direct.toString(),
+    application_name: applicationName,
+    connectionTimeoutMillis: 15_000,
+    query_timeout: 10_000,
+    keepAlive: true,
+  });
+}
+
 const requiredV2Migrations = [
   "20261202000000_database_v2_initial",
   "20261202010000_account_erasure_tombstones",
@@ -65,6 +83,7 @@ const requiredV2Migrations = [
   "20261202014000_voting_eligibility_at_close",
   "20261202015000_manual_catalog_source",
   "20261204000000_compact_catalog_change_dependencies",
+  "20261204010000_compact_catalog_public_detail_dependencies",
 ];
 
 export async function assertDatabaseV2(): Promise<void> {
