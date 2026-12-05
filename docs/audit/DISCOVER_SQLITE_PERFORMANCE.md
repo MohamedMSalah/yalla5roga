@@ -1,5 +1,22 @@
 # Discover SQLite installation and search performance
 
+## Published archive repeat on 2026-12-05
+
+The Windows suite installed the exact revision 8699 gzip that Cloudflare served. The query samples use the existing six first-connection and 36 warm runs per operation. The published archive contains enriched detail fields. Host workload and archive contents differ from some historical samples, so these repeats do not attribute timing differences to individual changes.
+
+| Fixture | Gzip bytes | Install seconds | SQLite MiB | Search P95 ms | Fuzzy P95 ms | Combined filter P95 ms | Viewport P95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8,028 published | 984,701 | 20.81 | 70.96 | 89.49 | 105.87 | 7.56 | 56.65 |
+| 10,000 synthetic | 326,275 | 10.25 | 42.93 | 58.82 | 99.80 | 27.87 | 29.46 |
+| 25,000 synthetic | 814,848 | 38.14 | 108.33 | 144.19 | 299.86 | 94.16 | 87.03 |
+| 50,000 synthetic | 1,629,129 | 46.76 | 220.89 | 135.18 | 287.66 | 133.66 | 124.85 |
+| 100,000 synthetic | 3,257,708 | 94.36 | 449.37 | 187.37 | 488.00 | 176.14 | 153.44 |
+| 250,000 synthetic | 8,137,971 | 449.88 | 1,147.03 | 592.58 | 1,871.00 | 959.34 | 658.53 |
+
+All six benchmark cases completed and made zero Places API requests. The published archive meets the ordinary search and combined filter targets in this run. Fuzzy and viewport P95 exceed their targets by 5.87 and 6.65 ms. The 250,000-place fixture also has ten taxonomy records and exceeds the default 250,000-total-record limit. Its first attempt hit a Windows file lock during teardown. The benchmark now closes SQLite even when installation throws. The successful stress rerun used a test-only 250,010-record setting. The deployment continues to require archives within its existing record limit.
+
+These are Windows SQLite measurements. The Galaxy A56 baseline reached catalog ready about 19.16 seconds after app launch, with native download, indexing and activation in that interval. [Physical-device measurements](ANDROID_PHYSICAL_DEVICE_VERIFICATION.md)
+
 Measured on the Windows development host. The Flutter benchmark exercises the application store through SQLite FFI. The benchmark opens a fresh SQLite connection for each first-connection sample and reuses one connection for warm samples. Windows filesystem cache state was left in service. The five generated fixtures, query cases, sample counts and result limits match the release benchmark. The harness also records per-case percentiles.
 
 ## Changes and evidence

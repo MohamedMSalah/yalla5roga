@@ -36,6 +36,7 @@ const PURPOSE_VISIBILITY: Record<MediaPurpose, "public" | "private"> = {
   outing: "private",
   chat: "private",
   place: "private",
+  review: "private",
 };
 
 const PURPOSE_KEY_PREFIX: Record<MediaPurpose, string> = {
@@ -44,6 +45,7 @@ const PURPOSE_KEY_PREFIX: Record<MediaPurpose, string> = {
   outing: "outings",
   place: "places",
   chat: "chat",
+  review: "reviews",
 };
 
 // Rules apply to stored rows too, including older metadata and imports.

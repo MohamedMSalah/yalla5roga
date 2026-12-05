@@ -33,6 +33,8 @@ The compact catalog dependency migration extends the existing revision feed to c
 
 The catalog state row lock orders revision allocation with commits. A publication reads that state and public records in one repeatable-read transaction. The automatic job defers an active bulk import lease within that transaction. The verified R2 manifest is the durable publication checkpoint. An independent PostgreSQL session lock serializes the publisher and CLI operations without locking catalog rows during R2 uploads. Direct SQL changes and deletes between successful publications remain represented in the existing revision feed. [Catalog publication workflow](development/DISCOVER_LOCAL_CATALOG.md#publisher-and-development-distribution)
 
+The compact feed and downloadable archive derive their rating prior from first-party aggregates for venues in `discoverable_places`. Withdrawn, prohibited and otherwise ineligible places are outside this public calculation. The 2026-12-05 main target had zero ineligible venues with nonzero first-party rating counts, so this correction does not change its published rating prior.
+
 ## Migration and application cutover
 
 Create future forward migrations after the V2 baseline. Rehearse the exact SQL and recovery on an isolated PostgreSQL/PostGIS database, then verify the target and deployed catalog. Keep application startup separate from schema changes. Follow the [production runbook](development/PRODUCTION_DEPLOYMENT.md) and [database verification procedure](database-v2/verification-report.md).

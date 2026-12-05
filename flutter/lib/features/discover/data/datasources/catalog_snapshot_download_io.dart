@@ -493,7 +493,23 @@ class _CatalogArtifact implements CatalogPreparedArtifact {
         }),
         flush: true,
       );
-      await journalNext.rename(journal.path);
+      for (var attempt = 0; ; attempt++) {
+        try {
+          await journalNext.rename(journal.path);
+          break;
+        } on FileSystemException catch (error) {
+          // A reader can temporarily hold the old journal open on Windows.
+          // Keep that committed checkpoint available while retrying the rename.
+          if (!Platform.isWindows ||
+              attempt == 3 ||
+              !const {5, 32, 33}.contains(error.osError?.errorCode)) {
+            rethrow;
+          }
+          await Future<void>.delayed(
+            Duration(milliseconds: 20 * (1 << attempt)),
+          );
+        }
+      }
     } on FileSystemException catch (error) {
       if (_diskFull(error)) throw const CatalogStorageFull();
       rethrow;

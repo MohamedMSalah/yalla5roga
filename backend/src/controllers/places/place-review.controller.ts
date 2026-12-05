@@ -25,8 +25,9 @@ export class PlaceReviewController {
     result(res, await statistics.execute(req.params.placeId));
 
   list = async (req: Request<{ placeId: string }>, res: Response) => {
-    const { limit, cursor } = reviewPageQuery.parse(req.query);
-    return result(res, await reviews.execute(req.params.placeId, req.user!.uid, limit, cursor));
+    const { limit, cursor, sort, rating, withPhotos } = reviewPageQuery.parse(req.query);
+    return result(res, await reviews.execute(req.params.placeId, req.user?.uid, limit, cursor,
+      sort, rating, withPhotos === "true"));
   };
 
   own = async (req: Request<{ placeId: string }>, res: Response) =>

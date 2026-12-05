@@ -25,7 +25,8 @@ export function readCatalogRatingPrior(tx: Prisma.TransactionClient, head: { gen
   if (priorRequest?.key === key) return priorRequest.result;
   const result = tx.$queryRaw<Array<{ sum: number; count: number }>>`
     SELECT coalesce(sum(rating_sum),0)::float8 AS sum, coalesce(sum(rating_count),0)::float8 AS count
-    FROM place_rating_statistics WHERE rating_count > 0`
+    FROM place_rating_statistics r
+    WHERE r.rating_count > 0 AND EXISTS (SELECT FROM discoverable_places p WHERE p.id = r.place_id)`
     .then(([totals]) => ({ weight, sum: totals?.sum ?? 0, count: totals?.count ?? 0 }))
     .catch(error => {
       if (priorRequest?.result === result) priorRequest = undefined;

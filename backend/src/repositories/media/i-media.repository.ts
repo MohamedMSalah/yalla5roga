@@ -14,7 +14,7 @@ export interface IMediaRepository {
     file_size: number;
     visibility: "public" | "private";
     owner_id: string;
-    purpose: "profile" | "group" | "outing" | "place" | "chat";
+    purpose: "profile" | "group" | "outing" | "place" | "chat" | "review";
     upload_expires_at: Date;
   }): Promise<MediaAsset>;
   findById(id: string): Promise<MediaAsset | null>;

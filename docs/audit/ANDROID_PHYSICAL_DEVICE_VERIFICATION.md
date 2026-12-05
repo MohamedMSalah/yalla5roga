@@ -64,3 +64,11 @@ The operator rotated the credential, and the development API advertised the veri
 | Error samples | Both app-process samples had zero matched fatal, unhandled or SQLite errors. |
 
 The only advertised archive was revision `8699`. Its manifest contains no incremental delta. Device transfer byte counters, interrupted download recovery, offline queries and automatic live delta application were outside this verification. [Published catalog and infrastructure evidence](CATALOG_INFRASTRUCTURE_AND_PHYSICAL_DEVICE_ACCEPTANCE.md)
+
+## Existing-install recheck on 2026-12-05
+
+ADB confirmed a Galaxy A56 on Android 17 and ARM64. Its current build code was 1, which differs from the historical release above. The warm process held the public SQLite database open. A force-stop and relaunch returned to the main activity with an Android activity wait of 3,039 ms. The immediate process sample reported 336,591 KiB PSS and 422,668 KiB RSS. Android reported notification permission granted and retained the existing install timestamp. These observations leave clean installation time, physical Range recovery and automatic delta activation open. [Connected current results](CATALOG_INFRASTRUCTURE_AND_PHYSICAL_DEVICE_ACCEPTANCE.md)
+
+The USB-connected phone subsequently relaunched after a force-stop with airplane mode enabled and Wi-Fi disabled. The Android activity wait was 5,992 ms. Discover exposed its search field, accepted a fresh `mall` query and displayed two matching result nodes in the accessibility hierarchy. Android showed the public SQLite database open and reported 853,474 KiB PSS at the post-search sample. This is a single warmed query and map process sample. It does not establish peak or steady-state memory. Airplane mode was restored to off and Wi-Fi to on. App data and the installed app package were preserved.
+
+This covers offline relaunch and local text search on an existing catalog. Offline tiles, saved images, Arabic input, physical interrupted transfer, notification actions and the current release APK on the device remain separate checks.

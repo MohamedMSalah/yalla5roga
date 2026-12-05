@@ -8,12 +8,47 @@
 | --- | --- |
 | Authoritative Neon Database V2 | Target matched the main branch and generation `f01da307-10c5-47f6-b21a-1ed80f4d51ab`. PostGIS 3.6.4 reported 8,028 eligible places and revision `8699`. All 12 applied migrations matched local SHA-256 checksums. The recheck used read-only database access. |
 | Signed R2 storage and isolation | The root device profile passed the account, endpoint, jurisdiction and separate bucket checks. Signed HEAD, LIST, conditional PUT and GET succeeded for one unique 39-byte gzip object in each bucket. Both objects were deleted and their absence confirmed by LIST. Anonymous S3 requests were denied and the private object's key returned 404 on the public development origin. |
+| R2 management configuration | Cloudflare reported Standard storage and default jurisdiction for both buckets. The managed public URL is enabled only on the public bucket. Neither bucket has a custom domain. The enabled lifecycle rule aborts incomplete multipart uploads after seven days. No lifecycle rule expires completed catalog objects. |
 | Anonymous public distribution | The public object returned matching HEAD and GET metadata, an ETag-backed 304 and a 206 byte range with matching bytes, `Content-Range` and `Content-Length`. Full downloads verified the SHA-256 and expected compressed sizes of every archive referenced by the live signed manifest. The manifest returned 304 for its ETag and `Cache-Control: no-cache, must-revalidate, no-transform`. |
 | Initial live catalog | The published and authoritative revisions both remained `8699`. The manifest advertised schema 1 and zero deltas. The full gzip held 8,028 places and 157 public definitions in 984,701 bytes. The elapsed host download sample was 1.25 seconds. There was no fresher main revision to republish. [Manifest](https://pub-d23b9a30ae44498daab1fa83edbbe8cd.r2.dev/catalog/places/v1/f01da307-10c5-47f6-b21a-1ed80f4d51ab/manifest.json) · [Full catalog](https://pub-d23b9a30ae44498daab1fa83edbbe8cd.r2.dev/catalog/places/v1/f01da307-10c5-47f6-b21a-1ed80f4d51ab/8699/full-2b07420067219e7961995f8e5e2c493ca05a26c00560bfede62ca50859362564.ndjson.gz) |
-| Places version API | The development API was initially stopped. After starting the guarded profile, it returned the nonempty verified manifest URL, revision `8699` and the publication time. LAN sample over Neon: first request 318 ms, six subsequent normal requests 136–189 ms and six conditional requests 136–137 ms, each returning 304. This was a host sample with the API already initialized. |
-| Galaxy A56 | ADB detected SM-A566B, Android 17 and ARM64. The app was already in the foreground with the newer installed build code 1. Android memory diagnostics showed its open local public catalog database. This warm observation did not measure install or startup time. The existing app and data were preserved. |
+| Places version API | The development API was initially stopped. After starting the guarded profile, it returned the nonempty verified manifest URL, revision `8699` and the publication time. The first LAN request took 318 ms. Six subsequent normal requests took 136–189 ms and six conditional requests took 136–137 ms, each returning 304. This was a host sample with the API already initialized. |
+| Galaxy A56 | ADB detected SM-A566B, Android 17 and ARM64. The existing installed build code 1 reopened after force-stop with airplane mode on and Wi-Fi off. Its public SQLite database was open and Discover displayed matching results for a new `mall` search. The test restored airplane mode and Wi-Fi to their original values. [Device evidence](ANDROID_PHYSICAL_DEVICE_VERIFICATION.md#existing-install-recheck-on-2026-12-05) |
 
 The public development origin remains the only verified distribution endpoint. The shared profile's automatic writes are disabled. [Cloudflare Public Development URL](https://developers.cloudflare.com/r2/buckets/public-buckets/)
+
+### Scheduled Neon-to-R2 acceptance
+
+The publisher ran on an expiring branch of the configured Neon project, using distinct catalog generations and the development R2 bucket. The interval was one minute in this rehearsal. The default for the application remains five minutes. The initial 8,028-place publication took 65.31 seconds from worker start to verified manifest. Direct SQL changes committed after that baseline. The existing scheduler, without a manual export or publication call, produced these verified results.
+
+| Committed fixture change | Revision range | Gzip bytes | Change rows | Commit to verified manifest |
+| --- | --- | ---: | ---: | ---: |
+| Insert an eligible Arabic/English test café | 8699 → 8700 | 865 | 1 | 129.85 s |
+| Update its name and add Monday hours in one transaction | 8700 → 8702 | 906 | 1 | 111.78 s |
+| Hard-delete a disposable café in the repeated rehearsal | 8704 → 8705 | 289 | 1 tombstone | 123.25 s |
+
+All three deltas passed anonymous gzip SHA-256, HEAD, Range 206 and ETag checks. The first deletion observation window expired at 140 seconds while the worker was still running. The repeat allowed the active export to finish before collecting the verified tombstone. The two runs removed their 36 test objects after verification and confirmed no remaining objects under their test generations. The test compute was suspended, and the branch expires on December 6 at 14:51 Cairo time. Revisions and timings in the table belong to the test branch. The shared phone and main manifest stayed on their existing development target.
+
+Database-to-device update latency, physical replay of the live deltas, native interrupted-transfer counters and cached map behavior remain unverified. The weekly import still commits validated batches during a run and needs a release gate for withholding the results of a failed run. Separate production prerequisites are a verified HTTPS CDN origin, a reviewed recurring publisher runtime and completion of the physical and authenticated application checks.
+
+### Current automated checks
+
+- Flutter catalog startup, native progress contracts, resumable transports and SQLite passed 52 tests. The gzip recovery fixtures reused 5, 14, 29, 43 and 57 of 58 bytes. They requested the remaining 53, 44, 29, 15 and 1 bytes. These are host byte measurements.
+- The final serial backend pass reported 527 passed, zero failed and six skipped. Four skipped opt-in cases passed separately on dedicated databases. The two live Valhalla cases still require the private Egypt router. The earlier broad failure of an empty legacy chat-read request was fixed. The Smart Meetup deadline failure passed both the targeted and final full reruns.
+- The final full Flutter suite recorded 365 passed, zero failed and one skipped. The skipped opt-in benchmark was executed separately.
+- The final Dart analysis finished with no errors or warnings and 38 informational findings. Flutter hot reload on the existing installation remained unverified because the debug service could not be attached.
+- The separate publisher, archive, retention and contract checks passed all 13 tests. The test for a corrupt retained delta verifies that a healthy publication can keep a shorter compatible chain. The disposable PostGIS test verifies that archived venues cannot affect the public rating prior. TypeScript checking passed.
+
+The Windows journal now retries an atomic rename when an open reader temporarily prevents replacement. The previous verified checkpoint remains available during that retry. The final focused run exercised abrupt interruption and verified the resumed offsets.
+
+The device ARM64 release built successfully. Its ZIP contains native libraries only for `arm64-v8a`. A scan of all 330 uncompressed entries found neither configured R2 write credential. The APK is 45,093,831 bytes with SHA-256 `5dd01fa4ba039d9c323155f33582c6c40f8f97dffa92942695cb1085e7ce3a56`. The package contains the catalog sync and SQLite fixes. The later Windows-only checkpoint retry was verified on the host. [ARM64 device APK](../../flutter/build/app/outputs/flutter-apk/app-device-arm64-v8a-release.apk)
+
+The repeat benchmark installed the exact published archive in 20.81 seconds on Windows. Warm P95 was 89.49 ms for ordinary search, 105.87 ms for fuzzy search, 7.56 ms for combined filtering and 56.65 ms for viewport queries. The fuzzy and viewport results still miss the targets. All six samples through 250,000 places completed with zero Places API requests. The test-only 250,000-place case took 449.88 seconds and occupied 1,147.03 MiB of SQLite storage. [Full benchmark and comparisons](DISCOVER_SQLITE_PERFORMANCE.md#published-archive-repeat-on-2026-12-05)
+
+### Files changed in this recheck
+
+- Backend changes covered the compact rating prior, snapshot recovery, chat request validation and Chat OpenAPI in `backend/src/datasources/places/catalog-compact.datasource.ts`, `backend/src/services/places/catalog-snapshot.ts`, `backend/src/validators/chat/chat.validator.ts` and `backend/src/routes/outings/outing.chat.routes.ts`. Focused checks extend the existing catalog publisher and compact snapshot tests.
+- Flutter changes covered progress, detail invalidation and Windows checkpoint recovery in `discover_catalog_sync.dart`, `places_catalog_ingestion.dart` and `catalog_snapshot_download_io.dart`. The existing viewport, reconciliation and benchmark tests were updated.
+- Repository docs updated include the README and its catalog flow diagram, API contracts, backend and database architecture, environment configuration, catalog operations, local Discover and its release, application integration, Android and SQLite performance reports. The verification scripts, test logs and release APK are in ignored runtime or build directories. The recheck added no database migration.
 
 ## Cloudflare R2 and catalog distribution
 

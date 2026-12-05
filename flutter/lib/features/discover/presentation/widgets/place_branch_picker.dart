@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +9,8 @@ import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
 
 /// Same branch query/cache/provider as Discover; choosing returns a physical ID.
 Future<SuggestedPlace?> pickPlaceBranch(
@@ -37,18 +41,30 @@ class PlaceBranchList extends StatelessWidget {
     super.key,
     required this.current,
     required this.onSelected,
+    this.onMap,
+    this.latitude,
+    this.longitude,
   });
   final Place current;
   final ValueChanged<SuggestedPlace> onSelected;
+  final VoidCallback? onMap;
+  final double? latitude, longitude;
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
     create: (_) =>
         PlaceCatalogProvider(context.read<DiscoverProvider>().repository)
-          ..update(PlaceFilters(brandId: current.brandId)),
+          ..update(
+            PlaceFilters(
+              brandId: current.brandId,
+              latitude: latitude,
+              longitude: longitude,
+            ),
+          ),
     child: _BranchList(
       current: current,
       embedded: true,
       onSelected: onSelected,
+      onMap: onMap,
     ),
   );
 }
@@ -58,9 +74,11 @@ class _BranchList extends StatelessWidget {
     required this.current,
     this.embedded = false,
     this.onSelected,
+    this.onMap,
   });
   final bool embedded;
   final ValueChanged<SuggestedPlace>? onSelected;
+  final VoidCallback? onMap;
   final Place current;
   @override
   Widget build(BuildContext context) {
@@ -75,13 +93,44 @@ class _BranchList extends StatelessWidget {
             Text(l10n.chooseBranch, style: context.texts.titleLarge),
             Text(current.brandName, style: context.texts.titleMedium),
           ],
+          if (embedded && current.branchCount > 5)
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: TextField(
+                controller: catalog.searchController,
+                onChanged: (value) => unawaited(
+                  catalog.update(
+                    catalog.filters.copyWith(search: value),
+                    debounce: true,
+                  ),
+                ),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: l10n.discoverSearchHint,
+                ),
+              ),
+            ),
           Expanded(
             child: ListView.builder(
+              key: PageStorageKey('place-branches-${current.id}'),
               padding: embedded
                   ? const EdgeInsets.symmetric(horizontal: 8, vertical: 12)
                   : null,
-              itemCount: catalog.places.length + 1,
+              itemCount:
+                  catalog.places.length +
+                  1 +
+                  (embedded && onMap != null ? 1 : 0),
               itemBuilder: (context, index) {
+                if (index == catalog.places.length + 1) {
+                  return Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: OutlinedButton.icon(
+                      onPressed: onMap,
+                      icon: const Icon(Icons.map_outlined),
+                      label: Text(l10n.placeViewAllBranchesOnMap),
+                    ),
+                  );
+                }
                 if (index == catalog.places.length) {
                   if (catalog.loading) {
                     return const Center(child: CircularProgressIndicator());
@@ -102,9 +151,24 @@ class _BranchList extends StatelessWidget {
                   return const SizedBox.shrink();
                 }
                 final branch = catalog.places[index];
-                return ListTile(
+                final selected = branch.id == current.id;
+                final location = [
+                  branch.localizedArea(l10n),
+                  branch.localizedGovernorate(l10n),
+                ].where((part) => part.isNotEmpty).join(' · ');
+                final card = ListTile(
                   selected: branch.id == current.id,
-                  minVerticalPadding: embedded ? 20 : 8,
+                  minVerticalPadding: embedded ? 12 : 8,
+                  leading: embedded
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadii.small),
+                          child: PlaceCoverImage.fromSuggested(
+                            place: branch,
+                            width: 70,
+                            height: 70,
+                          ),
+                        )
+                      : null,
                   title: Text(
                     embedded
                         ? (branch.branchName.isEmpty
@@ -120,14 +184,26 @@ class _BranchList extends StatelessWidget {
                         : null,
                   ),
                   subtitle: embedded
-                      ? Text(
-                          [
-                            branch.address.isEmpty
-                                ? branch.localizedArea(l10n)
-                                : branch.address,
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (location.isNotEmpty) Text(location),
+                            if (branch.address.isNotEmpty)
+                              Text(
+                                branch.address,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            if (branch.openingHours.isNotEmpty)
+                              Text(branch.openingHours),
+                            if (branch.ratingStatistics?.averageRating
+                                case final rating?)
+                              Text('★ ${rating.toStringAsFixed(1)}'),
                             if (branch.distanceKm != null)
-                              l10n.catalogDistanceLabel(branch.distanceKm!),
-                          ].where((value) => value.isNotEmpty).join(' · '),
+                              Text(
+                                l10n.catalogDistanceLabel(branch.distanceKm!),
+                              ),
+                          ],
                         )
                       : branch.distanceKm == null
                       ? null
@@ -147,6 +223,14 @@ class _BranchList extends StatelessWidget {
                           }
                         },
                 );
+                return embedded
+                    ? Card(
+                        color: selected
+                            ? context.palette.brandSoft
+                            : context.palette.surface,
+                        child: card,
+                      )
+                    : card;
               },
             ),
           ),

@@ -435,6 +435,8 @@ Road modes map `CAR` → `auto`, `WALKING` → `pedestrian`, `BICYCLE` → `bicy
 
 Discover uses an indexed local copy of the Database V2 public catalog for the map, multilingual search and grouped filters. A configured CDN distributes checksummed snapshots and deltas. The client can resume a partial archive with a validated byte-range request. Indexed rows and their revision become visible in one transaction. The version and change endpoints keep installed copies current. Bounded Places API reads cover incomplete installations and on-demand details. Public discovery selects eligible physical branches. [Discover architecture and verification](docs/development/DISCOVER_LOCAL_CATALOG.md)
 
+The guarded development API serves the verified revision 8699 manifest from Cloudflare's R2 Public Development URL. An isolated Neon rehearsal verified scheduled publication after direct SQL changes. Production distribution and incremental activation on the Galaxy A56 still require acceptance. [Catalog infrastructure and device evidence](docs/audit/CATALOG_INFRASTRUCTURE_AND_PHYSICAL_DEVICE_ACCEPTANCE.md)
+
 The MapLibre map fills Discover behind the search filters, floating navigation and horizontal place cards. Map Layers and Point Map North share a vertical pill below the filters, aligned with the current-location button. Short windows keep both map actions in one menu. The layout supports English and Arabic, light and dark themes, and reduced motion. [Discover design](DESIGN.md)
 
 | Data source | Data provided | Import method | License or terms | Update strategy | Status |
@@ -458,9 +460,12 @@ flowchart LR
     Match -->|"Ambiguous"| Review["Operator review queue"]
     Match -->|"Eligible and approved"| Publish["Catalog write and revision feed"]
     Photos["Approved image evidence"] --> Publish
-    Publish --> Revision["Public catalog revision"]
-    Revision --> Export["Versioned catalog snapshot and compact changes"]
-    Export --> Discover["Discover SQLite search, filters and map"]
+    Publish --> Revision["Commit-ordered public catalog revision"]
+    Revision --> Export["Scheduled publisher"]
+    Export --> R2["Verified R2 manifest, snapshots and deltas"]
+    R2 --> Discover["Discover SQLite search, filters and map"]
+    Revision --> Compact["Bounded compact API reconciliation"]
+    Compact --> Discover
     Publish --> Meetup["Smart Meetup candidate query"]
 ```
 

@@ -1,7 +1,7 @@
 import 'package:yalla_5roga/features/setting/presentation/widgets/profile_stats.dart';
 import 'package:yalla_5roga/core/widgets/app_card.dart';
-import 'package:yalla_5roga/core/widgets/illustrated_header.dart';
 import 'package:yalla_5roga/core/widgets/app_page_header.dart';
+import 'package:yalla_5roga/core/widgets/cairo_skyline_header.dart';
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
@@ -29,16 +29,21 @@ class ProfileHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        IllustratedHeader(
-          illustration: HeaderIllustration.cairo,
-          height: 90,
-          child: AppPageHeader(
-            title: l10n.navSettings,
-            subtitle: l10n.settingsHeaderBody,
-            trailing: IconButton.outlined(
-              tooltip: l10n.logOut,
-              icon: const Icon(Icons.logout_rounded),
-              onPressed: onLogout,
+        CairoSkylineHeader(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: CairoSkylineHeader.skylineHeight,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppPageHeader(
+                title: l10n.navSettings,
+                trailing: IconButton.outlined(
+                  tooltip: l10n.logOut,
+                  icon: const Icon(Icons.logout_rounded),
+                  onPressed: onLogout,
+                ),
+              ),
             ),
           ),
         ),

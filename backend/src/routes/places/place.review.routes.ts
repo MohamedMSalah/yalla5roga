@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { PlaceReviewController } from "../../controllers/places/place-review.controller.js";
-import { authMiddleware } from "../../middleware/auth.middleware.js";
+import { authMiddleware, optionalAuthMiddleware } from "../../middleware/auth.middleware.js";
 import { limitPlaceReviewActions } from "../../middleware/place-review-rate-limit.middleware.js";
 import { validate } from "../../middleware/validate.middleware.js";
 import {
@@ -24,7 +24,7 @@ export function createPlaceReviewRoutes(auth = authMiddleware) {
   router.get("/review-reports", auth, page, controller.queue);
   router.patch("/review-reports/:id/dismiss", auth, entity, controller.dismiss);
   router.get("/:placeId/ratings", place, controller.statistics);
-  router.get("/:placeId/reviews", auth, place, page, controller.list);
+  router.get("/:placeId/reviews", optionalAuthMiddleware, place, page, controller.list);
   router.get("/:placeId/my-rating", auth, place, controller.own);
   router.put("/:placeId/my-rating", auth, writeLimit, rating, controller.submit);
   router.patch("/:placeId/my-rating", auth, writeLimit, rating, controller.update);

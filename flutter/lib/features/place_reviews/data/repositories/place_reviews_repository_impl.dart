@@ -42,7 +42,23 @@ class PlaceReviewsRepositoryImpl implements PlaceReviewsRepository {
   Future<Either<Failure, ReviewPage<PlaceReview>>> reviews(
     String placeId, {
     String? cursor,
-  }) => _authenticated((owner) => _remote.reviews(owner, placeId, cursor));
+    PlaceReviewSort sort = PlaceReviewSort.recent,
+    int? rating,
+    bool withPhotos = false,
+  }) async {
+    final owner = _currentUser();
+    final result = await _request(
+      () => _remote.reviews(
+        owner,
+        placeId,
+        cursor,
+        sort: sort,
+        rating: rating,
+        withPhotos: withPhotos,
+      ),
+    );
+    return _currentUser() == owner ? result : const Left(AuthFailure());
+  }
 
   @override
   Future<Either<Failure, PlaceReviewMutation>> save(
@@ -50,8 +66,16 @@ class PlaceReviewsRepositoryImpl implements PlaceReviewsRepository {
     int rating,
     String? text, {
     required bool editing,
+    List<String>? imageIds,
   }) => _authenticated(
-    (owner) => _remote.save(owner, placeId, rating, text, editing: editing),
+    (owner) => _remote.save(
+      owner,
+      placeId,
+      rating,
+      text,
+      editing: editing,
+      imageIds: imageIds,
+    ),
   );
 
   @override

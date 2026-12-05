@@ -95,12 +95,21 @@ class SuggestedPlace {
     this.brandName = '',
     this.branchName = '',
     this.branchCount = 0,
+    this.brandLogoUrl = '',
+    this.brandVerified = false,
+    this.categoryNameEn = '',
+    this.categoryNameAr = '',
+    this.governorateNameEn = '',
+    this.governorateNameAr = '',
     this.ratingStatistics,
   });
 
   final String id;
   final String brandId, brandName, branchName;
   final int branchCount;
+  final String brandLogoUrl, categoryNameEn, categoryNameAr;
+  final String governorateNameEn, governorateNameAr;
+  final bool brandVerified;
   final PlaceRatingStatistics? ratingStatistics;
   String get branchLabel => [
     branchName,
@@ -179,6 +188,12 @@ class SuggestedPlace {
       : name;
 
   String localizedArea(L10n l10n) => l10n.suggestedArea(area);
+
+  String localizedCategory(L10n l10n) =>
+      l10n.locale.languageCode == 'ar' ? categoryNameAr : categoryNameEn;
+
+  String localizedGovernorate(L10n l10n) =>
+      l10n.locale.languageCode == 'ar' ? governorateNameAr : governorateNameEn;
 
   String localizedDescription(L10n l10n) => description;
 }

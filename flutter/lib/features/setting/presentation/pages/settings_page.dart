@@ -73,7 +73,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 Responsive.spaceXl.gapH,
                 const SettingsAccountSection(),
                 12.gapH,
-                // SettingsGroup — notifications + LanguageChoice
                 const SettingsPreferencesSection(),
                 12.gapH,
                 // SettingsGroup — help, contact

@@ -71,11 +71,26 @@ class PlaceReviewsRemoteDataSource {
       _review(await _read(ApiConstants.myPlaceRating(id), owner));
 
   Future<ReviewPage<PlaceReview>> reviews(
-    String owner,
+    String? owner,
     String id,
-    String? cursor,
-  ) async => _page(
-    await _read(ApiConstants.placeReviews(id), owner, cursor: cursor),
+    String? cursor, {
+    PlaceReviewSort sort = PlaceReviewSort.recent,
+    int? rating,
+    bool withPhotos = false,
+  }) async => _page(
+    _payload(
+      await _api.get<Map<String, dynamic>>(
+        ApiConstants.placeReviews(id),
+        queryParameters: {
+          'cursor': ?cursor,
+          'sort': sort.name,
+          'rating': ?rating,
+          if (withPhotos) 'withPhotos': 'true',
+        },
+        options: owner == null ? null : _bound(owner),
+        useSnapshots: false,
+      ),
+    ),
     PlaceReviewModel.fromJson,
   );
 
@@ -85,9 +100,10 @@ class PlaceReviewsRemoteDataSource {
     int rating,
     String? text, {
     required bool editing,
+    List<String>? imageIds,
   }) async {
     final path = ApiConstants.myPlaceRating(id);
-    final data = {'rating': rating, 'reviewText': text};
+    final data = {'rating': rating, 'reviewText': text, 'imageIds': ?imageIds};
     final options = _bound(owner);
     final response = editing
         ? await _api.patch<Map<String, dynamic>>(

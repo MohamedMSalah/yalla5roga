@@ -132,14 +132,9 @@ extension CatalogIngestion on PlacesLocalStore {
         await tx.rawUpdate(
           "UPDATE catalog SET kind=substr(kind, 7) WHERE kind LIKE 'stage:%'",
         );
-        if (previous?.generation != state.generation) {
-          await tx.delete('catalog_details');
-        } else {
-          await tx.rawDelete('''
-            DELETE FROM catalog_details WHERE id NOT IN
-              (SELECT id FROM catalog WHERE kind='place')
-          ''');
-        }
+        // A previously fetched detail can restore fields that the new
+        // authoritative snapshot deliberately omitted.
+        await tx.delete('catalog_details');
         await tx.insert(
           'compact_state',
           state.toSql(),
@@ -271,7 +266,7 @@ extension CatalogIngestion on PlacesLocalStore {
         }
         final batch = tx.batch();
         for (final row in rows) {
-          if (row['kind'] == 'place' && row['data'] == null) {
+          if (row['kind'] == 'place') {
             batch.delete(
               'catalog_details',
               where: 'id=?',

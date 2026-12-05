@@ -24,6 +24,7 @@ abstract final class YallaMapStyle {
   static const lightStyleUrl = String.fromEnvironment('MAP_LIGHT_STYLE_URL');
   static const darkStyleUrl = String.fromEnvironment('MAP_DARK_STYLE_URL');
   static const font = 'Noto Sans Regular';
+  static const pinScale = 1.4;
 
   static final _styles = <(bool, String), String>{};
   static final _fallbacks = <bool, String>{};

@@ -90,7 +90,8 @@ import {
  *     description: >
  *       Upserts a `chat_reads` row for the authenticated participant so
  *       unread state can be derived from `last_read_at`. History remains
- *       readable after the outing ends.
+ *       readable after the outing ends. An empty request marks the latest
+ *       available message, for compatibility with older clients.
  *     operationId: markOutingChatRead
  *     parameters:
  *       - $ref: "#/components/parameters/ChatOutingId"
@@ -98,10 +99,13 @@ import {
  *       content:
  *         application/json:
  *           schema:
- *             type: object
- *             required: [through_message_id]
- *             properties:
- *               through_message_id: { type: string, format: uuid }
+ *             oneOf:
+ *               - type: object
+ *                 required: [through_message_id]
+ *                 properties:
+ *                   through_message_id: { type: string, format: uuid }
+ *               - type: object
+ *                 additionalProperties: false
  *     responses:
  *       "200":
  *         description: Updated chat read cursor

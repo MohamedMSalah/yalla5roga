@@ -19,7 +19,7 @@ export class RequestMediaUploadUseCase {
 
   async execute(input: {
     uid: string;
-    purpose: "profile" | "group" | "outing" | "place" | "chat";
+    purpose: "profile" | "group" | "outing" | "place" | "chat" | "review";
     mimeType: string;
     fileSize: number;
     entityId?: string | null;

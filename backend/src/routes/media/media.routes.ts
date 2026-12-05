@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { MediaController } from "../../controllers/media/media.controller.js";
+import { optionalAuthMiddleware } from "../../middleware/auth.middleware.js";
 import { validate } from "../../middleware/validate.middleware.js";
 import {
   mediaIdParamsSchema,
@@ -171,6 +172,7 @@ import {
  */
 const router = Router();
 const controller = new MediaController();
+export const mediaReadRoutes = Router();
 
 // Static paths before dynamic `/:id`.
 router.post(
@@ -178,8 +180,9 @@ router.post(
   validate({ body: requestUploadBodySchema }),
   controller.createUpload,
 );
-router.post(
+mediaReadRoutes.post(
   "/signed-urls",
+  optionalAuthMiddleware,
   validate({ body: signedUrlsBodySchema }),
   controller.getAssetUrls,
 );
@@ -188,8 +191,9 @@ router.post(
   validate({ params: mediaIdParamsSchema }),
   controller.confirm,
 );
-router.get(
+mediaReadRoutes.get(
   "/:id/url",
+  optionalAuthMiddleware,
   validate({ params: mediaIdParamsSchema }),
   controller.getAssetUrl,
 );

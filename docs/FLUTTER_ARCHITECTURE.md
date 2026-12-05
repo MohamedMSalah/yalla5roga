@@ -29,6 +29,8 @@ Feature folders under `flutter/lib/features/` normally contain `presentation/`, 
 
 The shell retains mounted Home, Groups, Outings, Discover and Settings tabs. Shared components live in `core/widgets/`, responsive helpers in `core/responsive/`, and theme and motion tokens in `core/theme/` and `core/animations/`. English and Arabic use manual `L10n` and directional layouts. Preserve system text scaling, contrast, accessibility semantics and reduced motion when changing screens. See the [design system](../DESIGN.md) and [agent instructions](../AGENTS.md).
 
+Home and Settings use the shared `AppPageBackground` gradient and `CairoSkylineHeader` artwork. `LocaleProvider` observes the device language list, resolves the best supported locale with English as a fallback, and reads a saved override when present. `ThemeProvider` restores a saved Light or Dark choice and otherwise lets Flutter follow system brightness. Settings can return either preference to Device default independently.
+
 ## Feature entry points
 
 | Area | Client entry and behavior |
@@ -54,6 +56,8 @@ Business rules and user-visible authorization belong in the [product scenarios](
 ## Maps and offline storage
 
 `core/widgets/yalla_map_view.dart` is the shared MapLibre surface for Discover, outing venue selection, Smart Meetup, saved locations and route preview. Workflows supply markers, controls and callbacks. `core/maps/yalla_map_style.dart` generates English and Arabic light and dark styles over OpenFreeMap's OpenMapTiles vector data by default. Hosted styles can use the `{language}` placeholder. Map attribution and client configuration belong in the [environment reference](development/ENVIRONMENT_CONFIGURATION.md).
+
+A shared 1.4 size multiplier applies to place pins at every zoom, including their selected states, private places, custom points, personal location markers, clusters and the fixed location picker pin. Selection retains its existing relative growth and geographic anchor.
 
 My Locations and Add Location share location type tiles and theme surfaces. The form debounces address search through the existing geocoding repository and resolves GPS and confirmed map points once. The private location picker resolves the map center beneath a fixed overlay pin. Saved Locations stores an account- and origin-scoped snapshot and pending adds or edits through OfflineSnapshots. AppSyncProvider replays those saves on reconnect. Smart Meetup continues to use the owner's confirmed point and the existing contextual consent flow.
 

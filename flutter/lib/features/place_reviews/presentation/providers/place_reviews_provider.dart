@@ -1,6 +1,8 @@
-import 'package:dartz/dartz.dart' show Either, Unit;
+import 'package:dartz/dartz.dart' show Either, Left, Unit;
 import 'package:flutter/foundation.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
+import 'package:yalla_5roga/core/error/exception_mapper.dart';
+import 'package:yalla_5roga/core/media/media_upload_service.dart';
 
 import '../../domain/entities/place_rating_statistics.dart';
 import '../../domain/entities/place_review.dart';
@@ -12,15 +14,23 @@ class PlaceReviewsProvider extends ChangeNotifier {
     this._repository,
     this._updates, {
     required this.placeId,
+    required this.authenticated,
+    required this.mediaUploads,
   });
 
   final String placeId;
+  final bool authenticated;
   final PlaceReviewsRepository _repository;
   final PlaceRatingUpdates _updates;
+  final MediaUploadService mediaUploads;
 
   PlaceRatingStatistics? statistics;
   PlaceReview? mine;
   final reviews = <PlaceReview>[];
+  PlaceReviewSort sort = PlaceReviewSort.recent;
+  int? rating;
+  bool withPhotos = false;
+  bool allFilter = true;
   final blockedAuthors = <BlockedReviewAuthor>[];
   Failure? ratingFailure, reviewsFailure, blocksFailure;
   bool loading = true,
@@ -43,8 +53,13 @@ class PlaceReviewsProvider extends ChangeNotifier {
     notifyListeners();
 
     final stats = _repository.statistics(placeId);
-    final own = _repository.mine(placeId);
-    final written = _repository.reviews(placeId);
+    final own = authenticated ? _repository.mine(placeId) : null;
+    final written = _repository.reviews(
+      placeId,
+      sort: sort,
+      rating: rating,
+      withPhotos: withPhotos,
+    );
     final currentStats = await stats;
     final currentOwn = await own;
     final currentReviews = await written;
@@ -54,7 +69,7 @@ class PlaceReviewsProvider extends ChangeNotifier {
       statistics = value;
       _updates.accept(placeId, value);
     });
-    currentOwn.fold(
+    currentOwn?.fold(
       (failure) => ratingFailure = failure,
       (value) => mine = value,
     );
@@ -70,10 +85,55 @@ class PlaceReviewsProvider extends ChangeNotifier {
     loadingPage = true;
     reviewsFailure = null;
     notifyListeners();
-    final result = await _repository.reviews(placeId, cursor: cursor);
+    final result = await _repository.reviews(
+      placeId,
+      cursor: cursor,
+      sort: sort,
+      rating: rating,
+      withPhotos: withPhotos,
+    );
     if (_disposed || generation != _pageGeneration) return;
     loadingPage = false;
     _applyReviews(result);
+    notifyListeners();
+  }
+
+  Future<void> changeFilter({
+    PlaceReviewSort? sort,
+    int? rating,
+    bool withPhotos = false,
+    bool all = false,
+  }) async {
+    if (_disposed || mutating) return;
+    final nextSort = sort ?? PlaceReviewSort.recent;
+    if (this.sort == nextSort &&
+        this.rating == rating &&
+        this.withPhotos == withPhotos) {
+      if (allFilter != all) {
+        allFilter = all;
+        notifyListeners();
+      }
+      return;
+    }
+    this.sort = nextSort;
+    this.rating = rating;
+    this.withPhotos = withPhotos;
+    allFilter = all;
+    final generation = ++_pageGeneration;
+    reviews.clear();
+    _cursor = null;
+    reviewsFailure = null;
+    loadingPage = true;
+    notifyListeners();
+    final result = await _repository.reviews(
+      placeId,
+      sort: nextSort,
+      rating: rating,
+      withPhotos: withPhotos,
+    );
+    if (_disposed || generation != _pageGeneration) return;
+    _applyReviews(result, replace: true);
+    loadingPage = false;
     notifyListeners();
   }
 
@@ -89,9 +149,54 @@ class PlaceReviewsProvider extends ChangeNotifier {
     });
   }
 
-  Future<Failure?> save(int rating, String? text) => _mutate(
-    () => _repository.save(placeId, rating, text, editing: mine != null),
-  );
+  Future<Failure?> save(
+    int rating,
+    String? text, {
+    List<String> retainedImageIds = const [],
+    List<String> newImagePaths = const [],
+  }) => _mutate(() async {
+    final uploaded = <UploadedMedia>[];
+    Future<void> cleanup() async {
+      for (final image in uploaded) {
+        await mediaUploads.deleteMediaReference(image.reference);
+      }
+    }
+
+    try {
+      for (final path in newImagePaths) {
+        if (_disposed) {
+          await cleanup();
+          return const Left(AuthFailure());
+        }
+        uploaded.add(
+          await mediaUploads.uploadLocalImage(
+            path: path,
+            purpose: MediaPurpose.review,
+            entityId: placeId,
+          ),
+        );
+      }
+      if (_disposed) {
+        await cleanup();
+        return const Left(AuthFailure());
+      }
+      final result = await _repository.save(
+        placeId,
+        rating,
+        text,
+        editing: mine != null,
+        imageIds: [
+          ...retainedImageIds,
+          ...uploaded.map((image) => image.mediaId),
+        ],
+      );
+      if (result.isLeft()) await cleanup();
+      return result;
+    } catch (error) {
+      await cleanup();
+      return Left(ExceptionMapper.toFailure(error));
+    }
+  });
 
   Future<Failure?> remove() => _mutate(() => _repository.remove(placeId));
 
@@ -131,7 +236,12 @@ class PlaceReviewsProvider extends ChangeNotifier {
   }
 
   Future<void> _refreshReviews() async {
-    final result = await _repository.reviews(placeId);
+    final result = await _repository.reviews(
+      placeId,
+      sort: sort,
+      rating: rating,
+      withPhotos: withPhotos,
+    );
     if (_disposed) return;
     reviewsFailure = null;
     _applyReviews(result, replace: true);

@@ -7,6 +7,7 @@ export const mediaPurposeSchema = z.enum([
   "outing",
   "place",
   "chat",
+  "review",
 ]);
 
 const allowedMimeTypes = [
@@ -35,7 +36,10 @@ export const requestUploadBodySchema = z
       path: ["entity_id"],
       message: "entity_id (outing id) is required for chat uploads",
     },
-  );
+  )
+  .refine((data) => data.purpose !== "review" || Boolean(data.entity_id), {
+    path: ["entity_id"], message: "entity_id (place id) is required for review photos",
+  });
 
 export const mediaIdParamsSchema = z.object({
   id: z.uuid(),

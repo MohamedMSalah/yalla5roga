@@ -482,10 +482,11 @@ void main() {
       DiscoverMapProvider catalog() =>
           tester.widget<DiscoverMapView>(find.byType(DiscoverMapView)).catalog;
       void expectCameraFocus(SuggestedPlace place) {
-        expect(
-          mapPlatform.cameraMoves.last.toJson(),
-          contains(containsPair('target', [place.latitude, place.longitude])),
-        );
+        final update = mapPlatform.cameraMoves.last.toJson() as List<Object?>;
+        expect(update.first, 'newCameraPosition');
+        final position = ml.CameraPosition.fromMap(update[1])!;
+        expect(position.target.latitude, closeTo(place.latitude!, 1e-9));
+        expect(position.target.longitude, closeTo(place.longitude!, 1e-9));
       }
 
       await tester.tap(homeCard(cafe.name));

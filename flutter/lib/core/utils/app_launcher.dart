@@ -1,7 +1,78 @@
+import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+enum NavigationApp { deviceMaps, googleMaps, appleMaps, waze, browser }
 
 class AppLauncher {
   const AppLauncher._();
+
+  static Uri _directionsUri(
+    NavigationApp app,
+    double latitude,
+    double longitude,
+  ) {
+    final destination = '$latitude,$longitude';
+    return switch (app) {
+      NavigationApp.deviceMaps => Uri.parse('geo:$destination?q=$destination'),
+      NavigationApp.googleMaps =>
+        defaultTargetPlatform == TargetPlatform.iOS
+            ? Uri.parse(
+                'comgooglemaps://?daddr=$destination&directionsmode=driving',
+              )
+            : Uri.parse('google.navigation:q=$destination'),
+      NavigationApp.appleMaps => Uri.parse('maps://?daddr=$destination'),
+      NavigationApp.waze => Uri.parse('waze://?ll=$destination&navigate=yes'),
+      NavigationApp.browser => Uri.https('www.google.com', '/maps/dir/', {
+        'api': '1',
+        'destination': destination,
+      }),
+    };
+  }
+
+  static Future<List<NavigationApp>> availableNavigationApps({
+    required double latitude,
+    required double longitude,
+  }) async {
+    final native = switch (defaultTargetPlatform) {
+      TargetPlatform.iOS => const [
+        NavigationApp.appleMaps,
+        NavigationApp.googleMaps,
+        NavigationApp.waze,
+      ],
+      TargetPlatform.android => const [
+        NavigationApp.deviceMaps,
+        NavigationApp.googleMaps,
+        NavigationApp.waze,
+      ],
+      _ => const <NavigationApp>[],
+    };
+    final available = <NavigationApp>[];
+    for (final app in native) {
+      try {
+        if (await canLaunchUrl(_directionsUri(app, latitude, longitude))) {
+          available.add(app);
+        }
+      } catch (_) {
+        // A platform without URL handlers can still open the browser route.
+      }
+    }
+    return [...available, NavigationApp.browser];
+  }
+
+  static Future<bool> openDirectionsIn({
+    required NavigationApp app,
+    required double latitude,
+    required double longitude,
+  }) async {
+    try {
+      return await launchUrl(
+        _directionsUri(app, latitude, longitude),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
 
   static Future<bool> open(String url) async {
     final uri = Uri.tryParse(url);

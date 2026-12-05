@@ -6,7 +6,7 @@ export const outingIdParamsSchema = z.object({
 
 export const chatReadBodySchema = z.object({
   through_message_id: z.uuid(),
-}).optional();
+}).or(z.strictObject({})).optional();
 
 export const activityViewBodySchema = z.object({
   round_number: z.number().int().min(1).max(2147483647).optional(),

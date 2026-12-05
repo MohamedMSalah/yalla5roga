@@ -1,6 +1,6 @@
 import type { media_assets_status, media_assets_visibility } from "@prisma/client";
 
-export type MediaPurpose = "profile" | "group" | "outing" | "chat" | "place";
+export type MediaPurpose = "profile" | "group" | "outing" | "chat" | "place" | "review";
 export type MediaStatus = media_assets_status;
 export type MediaVisibility = media_assets_visibility;
 

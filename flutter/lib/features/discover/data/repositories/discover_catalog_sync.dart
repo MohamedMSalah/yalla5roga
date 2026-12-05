@@ -184,7 +184,6 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
         ? manifest.deltaChain(current.revision)
         : const <CatalogSnapshotDelta>[];
     if (chain.isNotEmpty) {
-      _replacementCatalog = _showCatalogDeltaProgress;
       try {
         final timer = Stopwatch()..start();
         await retainCatalogDeltaTransfers(
@@ -198,6 +197,9 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
           0,
           (sum, edge) => sum + edge.file.byteCount,
         );
+        const significantTransferBytes = 1024 * 1024;
+        _replacementCatalog =
+            _showCatalogDeltaProgress && totalBytes >= significantTransferBytes;
         var completedBytes = 0;
         for (final edge in chain) {
           final delta = await _readCdnDelta(
@@ -254,7 +256,7 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
     final report = _artifactProgress(
       edge.file,
       initial: false,
-      replacement: _showCatalogDeltaProgress,
+      replacement: _replacementCatalog,
       completedBytes: completedBytes,
       totalBytes: totalBytes,
     );

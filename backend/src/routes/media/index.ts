@@ -5,7 +5,7 @@ import { getMediaConfig } from "../../config/media.js";
 import { getMockStorageAdapter } from "../../services/media/mock-storage.adapter.js";
 import { imageMimeTypes } from "../../services/media/image-optimization.js";
 import { NotFoundError, ValidationError } from "../../utils/errors.js";
-import mediaRoutes from "./media.routes.js";
+import mediaRoutes, { mediaReadRoutes } from "./media.routes.js";
 
 /**
  * Development-only storage routes backing the MockStorageAdapter. They exist
@@ -50,6 +50,7 @@ const api = Router();
 if (process.env.NODE_ENV !== "production" && getMediaConfig().provider === "mock") {
   api.use(createMockStorageRoutes());
 }
+api.use(mediaReadRoutes);
 api.use(authMiddleware);
 api.use(mediaRoutes);
 

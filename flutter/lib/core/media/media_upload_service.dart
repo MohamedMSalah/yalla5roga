@@ -11,7 +11,7 @@ export 'package:yalla_5roga/core/media/image_optimizer.dart'
     show MediaUploadException;
 
 /// Backend media purposes. The wire value is the enum name.
-enum MediaPurpose { profile, group, outing, place, chat }
+enum MediaPurpose { profile, group, outing, place, chat, review }
 
 enum MediaUploadStage { compressing, uploading, verifying }
 

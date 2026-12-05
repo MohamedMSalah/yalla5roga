@@ -679,10 +679,18 @@ Group readiness may include `request_target_user_id` for another current member 
 
 | Operation | Receipt |
 | --- | --- |
-| `PATCH /api/outings/{outingId}/read` with `{"through_message_id":"<uuid>"}` | Advances the authenticated participant's existing cursor through a message in that outing. A wrong or missing message returns 404. Omitted body remains available for older clients. |
+| `PATCH /api/outings/{outingId}/read` with `{"through_message_id":"<uuid>"}` | Advances the authenticated participant's existing cursor through a message in that outing. An unknown message ID returns 404. An omitted or empty JSON body marks the latest available message for older clients. |
 | `PATCH /api/outings/{id}/activity-view` with `{}` | Records the current group member and outing participant's outing details view. |
 | `PATCH /api/outings/{id}/activity-view` with `{"round_number":1}` | Records a view of the specified round for the current group member and outing participant. The round must belong to this outing. |
 
 Repeated and out-of-order receipts leave the effective view unchanged. Group detail reads and destination list reads have no receipt side effects. A voting view leaves all ballots unchanged.
+
+## Place Details and review photos
+
+- `GET /api/places/catalog/{placeId}?details=true` returns the physical place's published gallery, hours, prices, category, vibes, brand logo and verified brand flag (when supported), governorate labels, and its own rating aggregate. It never substitutes data from another branch.
+- `GET /api/places/catalog?brand_id={brandId}&limit={n}&cursor={cursor}` is the paginated branch source. Supply `lat` and `lng` for proximity ordering. The existing catalog search query filters branches.
+- `GET /api/places/{placeId}/ratings` returns actual average, count, and five-star distribution. `GET /api/places/{placeId}/reviews` is readable without authentication and accepts `sort=recent|highest|lowest`, `rating=1..5`, `withPhotos=true|false`, `limit<=50`, and opaque `cursor`. Authenticated reads exclude blocked authors.
+- `PUT` and `PATCH /api/places/{placeId}/my-rating` accept one to five stars, optional review text, and up to four unique confirmed `imageIds`. Upload each image through the existing R2 media flow using `purpose=review` and `entity_id={placeId}`. Only the owner can edit or delete a rating; one rating per account and physical place is enforced by the existing unique key. Deleted or replaced review images are archived.
+- `POST /api/media/signed-urls` and `GET /api/media/{id}/url` allow anonymous reads only when the media access policy permits them. Review photos require a visible review by an active author; authenticated users' blocks are respected. All upload, confirmation and deletion endpoints remain authenticated.
 
 The existing `data:changed` envelope carries `{kind:"group_activity",id:<group UUID>,cursor}` on authenticated user rooms. Activity lifecycle changes go to the existing outing audience. A receipt invalidates every connection for its caller. Chat sends and tombstones use the same group invalidation alongside their existing outing message event. Payloads contain group IDs and journal cursors. Clients coalesce the IDs, refresh that subset from `/cuser`, and use existing cursor reconciliation after reconnect.

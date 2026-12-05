@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 import type { MediaAsset, MediaPurpose } from "../../types/media/media.types.js";
 import { ForbiddenError, NotFoundError } from "../../utils/errors.js";
@@ -68,6 +69,12 @@ export async function assertCanUploadPurpose(input: {
         throw new ForbiddenError("Place media requires a curator account");
       }
       return;
+    case "review": {
+      if (!entityId) throw new ForbiddenError("Place ID is required for review photos");
+      const place = await prisma.places.findUnique({ where: { id: entityId }, select: { id: true } });
+      if (!place) throw new NotFoundError("Place");
+      return;
+    }
   }
 }
 
@@ -75,8 +82,21 @@ export async function canViewMedia(
   asset: MediaAsset,
   uid: string | null,
 ): Promise<boolean> {
+  if (uid && asset.owner_id === uid) return true;
+  if (asset.purpose === "review") {
+    const [row] = await prisma.$queryRaw<{ allowed: boolean }[]>`
+      SELECT EXISTS (
+        SELECT FROM place_review_images i
+        JOIN place_reviews r ON r.id=i.review_id
+        JOIN users u ON u.id=r.user_id
+        WHERE i.media_asset_id=${asset.id}::uuid
+          AND r.moderation_status='visible' AND u.status='active'
+          ${uid ? Prisma.sql`AND NOT EXISTS (SELECT FROM place_review_blocks b
+            WHERE b.viewer_id=${uid} AND b.author_id=r.user_id)` : Prisma.empty}
+      ) AS allowed`;
+    return row?.allowed ?? false;
+  }
   if (!uid) return false;
-  if (asset.owner_id === uid) return true;
   if (asset.visibility === "public" && asset.purpose === "place") {
     const [row] = await prisma.$queryRaw<{ allowed: boolean }[]>`
       SELECT EXISTS (

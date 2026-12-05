@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
+import 'package:yalla_5roga/core/media/media_upload_service.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
@@ -35,8 +36,7 @@ class ReviewsListPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final owner = context.select((AuthProvider auth) => auth.user?.id);
-    final canLoad =
-        owner != null && placeId.isNotEmpty && !placeId.startsWith('private:');
+    final canLoad = placeId.isNotEmpty && !placeId.startsWith('private:');
     final body = !canLoad
         ? ListView(
             padding: const EdgeInsets.all(AppSpacing.xl),
@@ -48,9 +48,12 @@ class ReviewsListPage extends StatelessWidget {
               context.read<PlaceReviewsRepository>(),
               context.read<PlaceRatingUpdates>(),
               placeId: placeId,
+              authenticated: owner != null,
+              mediaUploads: context.read<MediaUploadService>(),
             )..load(),
             child: _ReviewsList(
               acceptsRatings: acceptsRatings,
+              authenticated: owner != null,
               initialStatistics: initialStatistics,
             ),
           );
@@ -68,10 +71,15 @@ class ReviewsListPage extends StatelessWidget {
 }
 
 class _ReviewsList extends StatelessWidget {
-  const _ReviewsList({required this.acceptsRatings, this.initialStatistics});
+  const _ReviewsList({
+    required this.acceptsRatings,
+    required this.authenticated,
+    this.initialStatistics,
+  });
 
   final PlaceRatingStatistics? initialStatistics;
   final bool acceptsRatings;
+  final bool authenticated;
 
   Future<bool> _confirm(
     BuildContext context,
@@ -193,7 +201,7 @@ class _ReviewsList extends StatelessWidget {
           Wrap(
             spacing: AppSpacing.sm,
             children: [
-              if (acceptsRatings)
+              if (acceptsRatings && authenticated)
                 OutlinedButton(
                   onPressed: active
                       ? () => SubmitReviewBottomSheet.show(context, provider)
@@ -206,7 +214,7 @@ class _ReviewsList extends StatelessWidget {
               ),
             ],
           ),
-        ] else if (acceptsRatings)
+        ] else if (acceptsRatings && authenticated)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: FilledButton.icon(
@@ -219,15 +227,81 @@ class _ReviewsList extends StatelessWidget {
           ),
         if (!acceptsRatings) Text(l10n.placeRatingsClosed),
         const Divider(),
+        SizedBox(
+          height: 52,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              ChoiceChip(
+                label: Text(l10n.discoverAllPlaces),
+                selected: provider.allFilter,
+                onSelected: active
+                    ? (_) => provider.changeFilter(all: true)
+                    : null,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              ChoiceChip(
+                label: Text(l10n.placeMostRecent),
+                selected:
+                    !provider.allFilter &&
+                    provider.sort == PlaceReviewSort.recent &&
+                    provider.rating == null,
+                onSelected: active ? (_) => provider.changeFilter() : null,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              ChoiceChip(
+                label: Text(l10n.placeHighestRated),
+                selected:
+                    provider.sort == PlaceReviewSort.highest &&
+                    provider.rating == null,
+                onSelected: active
+                    ? (_) =>
+                          provider.changeFilter(sort: PlaceReviewSort.highest)
+                    : null,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              ChoiceChip(
+                label: Text(l10n.placeLowestRated),
+                selected:
+                    provider.sort == PlaceReviewSort.lowest &&
+                    provider.rating == null,
+                onSelected: active
+                    ? (_) => provider.changeFilter(sort: PlaceReviewSort.lowest)
+                    : null,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              ChoiceChip(
+                label: Text(l10n.placeWithPhotos),
+                selected: provider.withPhotos,
+                onSelected: active
+                    ? (_) => provider.changeFilter(withPhotos: true)
+                    : null,
+              ),
+              for (var stars = 5; stars >= 1; stars--) ...[
+                const SizedBox(width: AppSpacing.sm),
+                ChoiceChip(
+                  label: Text('${l10n.n(stars)} ★'),
+                  selected: provider.rating == stars,
+                  onSelected: active
+                      ? (_) => provider.changeFilter(rating: stars)
+                      : null,
+                ),
+              ],
+            ],
+          ),
+        ),
         Wrap(
           spacing: AppSpacing.md,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(l10n.placeWrittenReviews, style: context.texts.titleMedium),
-            TextButton(
-              onPressed: active ? () => _manageBlocks(context, provider) : null,
-              child: Text(l10n.placeBlockedAuthors),
-            ),
+            if (authenticated)
+              TextButton(
+                onPressed: active
+                    ? () => _manageBlocks(context, provider)
+                    : null,
+                child: Text(l10n.placeBlockedAuthors),
+              ),
           ],
         ),
         if (provider.loading || provider.mutating)
@@ -236,7 +310,7 @@ class _ReviewsList extends StatelessWidget {
             child: CircularProgressIndicator(),
           )
         else if (provider.reviews.isEmpty && provider.reviewsFailure == null)
-          Text(l10n.placeNoWrittenReviews),
+          Text(l10n.placeBeFirstToReview),
       ],
     );
 
@@ -257,11 +331,10 @@ class _ReviewsList extends StatelessWidget {
                 ReviewCard(
                   key: ValueKey(review.id),
                   review: review,
-                  onAction: active
+                  onAction: active && authenticated
                       ? (action) => _act(context, provider, review, action)
                       : null,
                 ),
-                const Divider(),
               ],
             );
           }

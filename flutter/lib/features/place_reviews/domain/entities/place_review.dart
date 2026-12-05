@@ -2,6 +2,8 @@ import 'place_rating_statistics.dart';
 
 enum ReviewReportReason { spam, harassment, inappropriate, offTopic, other }
 
+enum PlaceReviewSort { recent, highest, lowest }
+
 class PlaceReview {
   const PlaceReview({
     required this.id,
@@ -12,6 +14,8 @@ class PlaceReview {
     required this.updatedAt,
     required this.isMine,
     this.text,
+    this.avatarUrl,
+    this.images = const [],
     this.hidden = false,
   });
 
@@ -19,7 +23,14 @@ class PlaceReview {
   final int rating;
   final DateTime createdAt, updatedAt;
   final String? text;
+  final String? avatarUrl;
+  final List<ReviewPhoto> images;
   final bool isMine, hidden;
+}
+
+class ReviewPhoto {
+  const ReviewPhoto({required this.mediaId, required this.url});
+  final String mediaId, url;
 }
 
 class ReviewPage<T> {

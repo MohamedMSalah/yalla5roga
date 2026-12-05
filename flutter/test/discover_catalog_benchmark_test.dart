@@ -84,9 +84,9 @@ void main() {
 
         final timer = Stopwatch()..start();
         final rssBefore = ProcessInfo.currentRss;
+        db = (await store.open())!;
         await store.replaceCompactCatalog(read(), checkpoint: () => state!);
         final importMs = timer.elapsedMilliseconds;
-        db = (await store.open())!;
         final rssAfter = ProcessInfo.currentRss;
         final stats = await db
             .rawQuery(

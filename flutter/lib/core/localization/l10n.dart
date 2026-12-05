@@ -698,10 +698,6 @@ class L10n {
   );
   String get outingsHeaderBody =>
       _t('Plan, vote, and go out together', 'خططوا وصوّتوا واخرجوا مع بعض');
-  String get settingsHeaderBody => _t(
-    'Manage your account and app preferences',
-    'إدارة حسابك وتفضيلات التطبيق',
-  );
   String get wizardMapHint => _t(
     'Pick one or more places from the map',
     'اختار مكان أو أكتر من الخريطة',
@@ -724,6 +720,34 @@ class L10n {
   String get placePhotoSource => _t('Original photo', 'الصورة الأصلية');
   String get placeBranches => _t('Branches', 'الفروع');
   String get placeReviews => _t('Reviews', 'التقييمات');
+  String get placeMoreOptions => _t('More options', 'المزيد من الخيارات');
+  String get placeWebsite => _t('Website', 'الموقع الإلكتروني');
+  String get placeShareCopied =>
+      _t('Place details copied', 'تم نسخ تفاصيل المكان');
+  String get placeChooseNavigationApp =>
+      _t('Choose a navigation app', 'اختر تطبيق الملاحة');
+  String get placeDeviceMaps => _t('Device maps', 'خرائط الجهاز');
+  String get placeGoogleMaps => _t('Google Maps', 'خرائط Google');
+  String get placeAppleMaps => _t('Apple Maps', 'خرائط Apple');
+  String get placeWaze => _t('Waze', 'Waze');
+  String get placeBrowser => _t('Browser', 'المتصفح');
+  String get placeVerifiedBrand => _t('Verified brand', 'علامة تجارية موثقة');
+  String placeBranchCount(int count) =>
+      _t('${n(count)} branches', '${n(count)} فروع');
+  String get placeViewAllBranchesOnMap =>
+      _t('View all branches on map', 'عرض كل الفروع على الخريطة');
+  String get placeReadMore => _t('Read more', 'اقرأ المزيد');
+  String get placeReadLess => _t('Read less', 'اقرأ أقل');
+  String get placeMostRecent => _t('Most recent', 'الأحدث');
+  String get placeHighestRated => _t('Highest rated', 'الأعلى تقييماً');
+  String get placeLowestRated => _t('Lowest rated', 'الأقل تقييماً');
+  String get placeWithPhotos => _t('With photos', 'بالصور');
+  String get placeBeFirstToReview => _t(
+    'No written reviews yet. Share your experience with this branch.',
+    'لا توجد مراجعات مكتوبة بعد. شارك تجربتك مع هذا الفرع.',
+  );
+  String get placeAddPhotos => _t('Add photos (up to 4)', 'أضف صورًا (حتى ٤)');
+  String get placeRemovePhoto => _t('Remove photo', 'إزالة الصورة');
   String get placeNotRatedYet => _t('Not Rated Yet', 'لا توجد تقييمات بعد');
   String get discoverTopRated => _t('Top Rated', 'الأعلى تقييماً');
   String minimumPlaceRating(String rating) =>
@@ -2655,8 +2679,9 @@ class L10n {
 
   String catalogTimeRemaining(Duration duration) {
     final seconds = duration.inSeconds;
-    if (seconds < 60)
+    if (seconds < 60) {
       return _t('About ${n(seconds)} sec left', 'متبقي حوالي ${n(seconds)} ث');
+    }
     final minutes = n((seconds / 60).ceil());
     return _t('About $minutes min left', 'متبقي حوالي $minutes د');
   }
@@ -2865,11 +2890,10 @@ class L10n {
       _t('Location suggestions', 'اقتراحات الأماكن');
   String get betterNearby =>
       _t('Better nearby recommendations', 'اقتراحات أفضل بالقرب منك');
-  String get darkTheme => _t('Dark theme', 'الوضع الداكن');
-  String get useDarkColors => _t(
-    'Use dark colors across the app',
-    'استخدام الألوان الداكنة في التطبيق',
-  );
+  String get appTheme => _t('Theme', 'المظهر');
+  String get deviceDefault => _t('Device default', 'إعداد الجهاز');
+  String get lightTheme => _t('Light', 'فاتح');
+  String get darkTheme => _t('Dark', 'داكن');
   String get appLanguage => _t('App language', 'لغة التطبيق');
   String get englishUS => _t('English (US)', 'الإنجليزية (US)');
   String get themeChanged => _t('Theme updated', 'تم تحديث المظهر');

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
+import 'package:yalla_5roga/core/maps/yalla_map_style.dart';
 import 'package:yalla_5roga/core/theme/app_colors.dart';
 
 typedef PersonalMapMarker = ({
@@ -53,14 +54,14 @@ class PersonalLocationMapLayer {
         circleRadius: [
           'case',
           ['get', 'is_default'],
-          12,
-          10,
+          12 * YallaMapStyle.pinScale,
+          10 * YallaMapStyle.pinScale,
         ],
         circleStrokeWidth: [
           'case',
           ['get', 'is_default'],
-          3,
-          1.5,
+          3 * YallaMapStyle.pinScale,
+          1.5 * YallaMapStyle.pinScale,
         ],
         circleStrokeColor: [
           'case',
@@ -77,6 +78,7 @@ class PersonalLocationMapLayer {
       _symbols,
       const ml.SymbolLayerProperties(
         iconImage: ['get', 'icon'],
+        iconSize: YallaMapStyle.pinScale,
         iconAllowOverlap: true,
         iconIgnorePlacement: true,
       ),

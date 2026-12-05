@@ -580,11 +580,11 @@ class _YallaMapViewState extends State<YallaMapView>
       YallaMapClusters.source,
       'yalla-recent-halo',
       ml.CircleLayerProperties(
-        circleRadius: 13,
+        circleRadius: 13 * YallaMapStyle.pinScale,
         circleColor: _dark ? '#C4B5FD' : '#7C3AED',
         circleOpacity: .22,
         circleStrokeColor: _dark ? '#DDD6FE' : '#6D28D9',
-        circleStrokeWidth: 1.5,
+        circleStrokeWidth: 1.5 * YallaMapStyle.pinScale,
       ),
       filter: [
         'all',
