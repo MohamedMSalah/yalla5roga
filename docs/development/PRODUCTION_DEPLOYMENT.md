@@ -95,4 +95,9 @@ The automatic catalog publisher is opt-in. Verify dedicated R2 targets before se
 
 ## Group Card activity rollout
 
-Apply the forward group activity migration before the updated groups API. Release the Flutter client after the API is serving scoped counters and display receipts. The legacy empty-body chat read endpoint remains available during the client rollout. [Group activity contract](../API_CONTRACTS.md#group-activity-counters-and-receipts)
+1. Build the backend from the repository root with `pnpm --dir backend build`. The production migration wrapper uses the compiled target validator.
+2. After completing the target and rehearsal checks above, run `node scripts/project-command.mjs production prisma migrate status` from the repository root. Review the pending migration names and checksums against the release.
+3. Use `node scripts/project-command.mjs production prisma migrate deploy` to apply reviewed migrations before starting the updated backend. Startup requires a completed, non-rolled-back `20261205000000_group_activity_views` record for Groups activity.
+4. After starting the backend, verify `/health/ready`. Open Groups as a signed-in member of a group with an active vote. Check the outing, voting and unread-chat counters, then verify that opening an active voting round clears its indicator and that voting still works.
+
+Release the Flutter client after the API is serving scoped counters and display receipts. The legacy empty-body chat read endpoint remains available during the client rollout. [Group activity contract](../API_CONTRACTS.md#group-activity-counters-and-receipts)

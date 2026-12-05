@@ -4,6 +4,7 @@ import 'package:yalla_5roga/features/place_reviews/presentation/providers/place_
 import 'package:yalla_5roga/features/place_reviews/domain/repositories/place_reviews_repository.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:yalla_5roga/core/cache/offline_snapshots.dart';
+import 'package:yalla_5roga/features/saved_locations/data/datasources/saved_location_snapshot_store.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/chat_send_queue.dart';
 import 'package:dio/dio.dart';
@@ -308,6 +309,7 @@ class AppDependencies {
     final savedLocations = SavedLocationsProvider(
       SavedLocationUseCases(savedLocationsRepository),
       activeLocationsAccount(),
+      localStore: SavedLocationSnapshotStore(snapshots),
     );
     final locationPrivacy = LocationPrivacyProvider(
       repos.locationPrivacy(activeLocationsAccount),
@@ -391,6 +393,7 @@ class AppDependencies {
       invitations: invitations,
       clearMediaCache: mediaUrls.clearForAccount,
       onNotificationRecovery: notificationActions.retryPending,
+      onSavedLocationRecovery: savedLocations.recover,
     );
     activeSync = sync;
     final meetup = repos.smartMeetup();

@@ -1,12 +1,12 @@
 import type { ISavedLocationRepository } from "../../repositories/users/i-saved-location.repository.js";
 import { EffectiveStartingLocationResolver } from "../../services/users/effective-starting-location-resolver.js";
-import type { SavedLocationInput, StartingLocationSelection } from "../../types/users/saved-location.types.js";
+import type { SavedLocationCreate, SavedLocationUpdate, StartingLocationSelection } from "../../types/users/saved-location.types.js";
 import { NotFoundError } from "../../utils/errors.js";
 
 export class CreateSavedLocationUseCase {
   constructor(private readonly repository: ISavedLocationRepository) {}
 
-  execute(userId: string, input: SavedLocationInput) {
+  execute(userId: string, input: SavedLocationCreate) {
     return this.repository.create(userId, input);
   }
 }
@@ -32,7 +32,7 @@ export class GetSavedLocationUseCase {
 export class UpdateSavedLocationUseCase {
   constructor(private readonly repository: ISavedLocationRepository) {}
 
-  execute(userId: string, id: string, input: Partial<SavedLocationInput>) {
+  execute(userId: string, id: string, input: SavedLocationUpdate) {
     return this.repository.update(userId, id, input);
   }
 }

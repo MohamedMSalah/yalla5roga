@@ -88,9 +88,13 @@ FCM sends data-only Android messages to notificationVersion=2 registrations, whi
 | Event | Destination |
 |-------|-------------|
 | `group_created`, `group_updated` | Group Details, subject to membership |
-| `group_invite`, generic group invitation | Invitations |
+| `group_invite`, generic group invitation | Invitations with the matching group invitation first when available |
 | `outing_invite`, generic outing invitation | Invitations with specific authorized outing card → existing Outing Details decisions |
-| `member_joined`, `member_left` | Group Details |
+| `member_joined`, `member_left`, `membership_activated`, `group_invite_declined` | Group Details |
+| `outing_invite_accepted`, `outing_invite_declined` | Outing Details for the creator |
+| `smart_meetup_results` | The authorized group meetup session results |
+| `meetup_location_requested` | Authorized starting-location setup |
+| `departure_reminder`, `venue_reminder` | Outing Details |
 | `outing_created`, `outing_updated`, `outing_reminder`, `outing_confirmed`, `outing_cancelled` | Outing Details |
 | `chat_message` | Outing Chat with its regular history and message styling |
 | `place_vote`, candidate changes and vote resolution | Place Voting section in Outing Details |
@@ -110,11 +114,34 @@ Group creation, accepted membership, joins and departures, outing transitions, v
 
 The client holds taps until the authenticated shell is mounted. It checks the intended recipient when present, deduplicates push opens using the event ID, inbox notification ID or transport ID in that order, and pushes onto the existing route stack. It marks the selected inbox item read and validates the destination through the authenticated API. Deleted and inaccessible content shows localized feedback on the current screen. Chat and mention notifications open the existing chat and fetch/focus/highlight the referenced authorized nondeleted message; inaccessible messages show localized feedback. This supersedes the earlier ordinary-chat-only tap policy.
 
+## Android notification icons
+
+Android small icons trace the project's **Yalla 5roga City Adventure Logo** in white on a transparent 24 dp vector. The activity badge sits at the lower right. Android supplies the tint, and Samsung One UI can show the launcher artwork in the shade when **Show app icon in notifications** is enabled.
+
+| Drawable | Event or operation |
+|---|---|
+| `ic_notification` | General and unknown events, group creation and updates, legacy FCM notifications |
+| `ic_notification_alert` | Important alerts, outing cancellations, Smart Meetup starting-location requests |
+| `ic_notification_message` | Chat messages, mentions, chat updates and chat summaries |
+| `ic_notification_invitation` | Pending group and outing invitations |
+| `ic_notification_outing` | Outing creation, updates and confirmation, attendance changes, Smart Meetup results |
+| `ic_notification_voting` | Voting sessions, closures, results and tie breaks |
+| `ic_notification_reminder` | Outing, venue, arrival, voting deadline and departure reminders |
+| `ic_notification_download` | Transferring or resuming a catalog archive |
+| `ic_notification_sync` | Verifying, installing, indexing or applying catalog updates |
+| `ic_notification_paused` | Paused catalog transfers and transfers waiting for connectivity |
+| `ic_notification_completed` | Invitation acceptances and committed catalog installations |
+| `ic_notification_error` | Invitation declines and failed catalog or notification actions |
+
+FCM data-only Android deliveries use the same renderer in the foreground and in the Firebase background callback when Android permits it. The app requests the current authorized payload before display, deduplicates by event and notification ID, and groups related cards by conversation or by resource and category. Arabic and English native copy follows the app language, and chat text retains the sender's original language. Legacy registrations keep the generic small-icon fallback. Android notification permissions and category preferences still apply. The app has no per-group notification mute setting.
+
+Group invitation declines notify the inviter. Outing invitation decisions notify the creator. A resolved invitation dismisses the invitee's pending system notification. Ready group Smart Meetup results use the shared outbox and recheck the recipient's current membership, Meetup settings and result version before delivery. Routine Smart Meetup invalidations continue over Socket.IO.
+
 ## Discover catalog progress
 
-The public catalog coordinator feeds both the Discover loading state and local system notifications. The catalog has one notification identifier per platform. Routine deltas, map resources and images stay silent. Notification actions operate on the same persistent download checkpoint as the Discover controls. The application continues to initialize the catalog when notification permission is absent or denied.
+The public catalog coordinator feeds both the Discover loading state and local system notifications. The catalog has one notification identifier per platform. Android shows progress for full archives and published CDN delta chains. Version checks, compact API-feed changes, map resources and images stay silent. The native actions use the same persistent download checkpoint as the Discover controls. Catalog initialization can continue when notification permission is absent or denied.
 
-On Android, **Offline Data & Catalog Updates** uses the application icon, actual transfer progress and an indeterminate bar during installation. An active initial transfer can use an Android `dataSync` foreground service started while the app is visible. The service retains the existing Flutter engine while the activity is away and releases it when the operation finishes. Pause can reach that engine through a private receiver. Open, Resume and Retry enter the app through direct activity pending intents. OS expiry releases the service and keeps the last durable catalog checkpoint available to the next permitted launch. Force-stop prevents further execution until the app is opened again. [Android foreground service types](https://developer.android.com/develop/background-work/services/fgs/service-types) · [Service timeouts](https://developer.android.com/develop/background-work/services/fgs/timeout) · [Notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission)
+On Android, **Offline Data & Catalog Updates** uses state-specific small icons, measured percent and byte counts during transfer, and an indeterminate bar during installation. A paused transfer retains the checkpoint percent. An active archive transfer can use an Android `dataSync` foreground service started while the app is visible. The service retains the existing Flutter engine while the activity is away and releases it when the operation finishes. Pause can reach that engine through a private receiver. Open, Resume and Retry enter the app through direct activity pending intents. OS expiry releases the service and keeps the last durable catalog checkpoint available to the next permitted launch. Force-stop prevents further execution until the app is opened again. [Android foreground service types](https://developer.android.com/develop/background-work/services/fgs/service-types) · [Service timeouts](https://developer.android.com/develop/background-work/services/fgs/timeout) · [Notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission)
 
 On iOS, a background `URLSession` uses one persistent session identifier and associates each transfer with its artifact identity and requested byte range. The native app stores a completed response in application support before returning to the OS. Flutter verifies it through the same archive pipeline as other platforms. Relaunch can reattach an existing task or read its staged response. A manual pause saves URLSession resume data when iOS supplies it. A force-quit cancels daemon transfers and prevents automatic relaunch. The application recovers saved bodies, supported resume data and Dart checkpoints on the next open. Bytes held only by an interrupted native task are subject to OS retention. [Apple background downloads](https://developer.apple.com/documentation/foundation/downloading-files-in-the-background) · [Session termination behavior](https://developer.apple.com/documentation/foundation/urlsessionconfiguration/background(withidentifier:))
 
@@ -200,7 +227,7 @@ The Android push implementation below supersedes the original Phase 5 foreground
 
 ### Native display and actions
 
-`LocalNotificationsService` creates chat, mentions, invitations, groups, outings, voting and reminder channels, uses a monochrome notification icon, timestamps, MessagingStyle, per-outing grouping/summaries and launcher-supported unread numbers. Android POST_NOTIFICATIONS is requested by existing FCM permission handling; denied display is skipped. Private lock-screen previews default to secret visibility. The installed native plugin uses explicit receiver/activity PendingIntents, immutable for ordinary actions and mutable only for RemoteInput; the action receiver is nonexported. Channel labels/actions follow saved Arabic/English preferences.
+`LocalNotificationsService` creates chat, mentions, invitations, groups, outings, voting and reminder channels, uses mapped monochrome notification icons, timestamps, MessagingStyle, per-conversation and per-resource grouping/summaries and launcher-supported unread numbers. Android POST_NOTIFICATIONS is requested by existing FCM permission handling; denied display is skipped. Private lock-screen previews default to secret visibility. The installed native plugin uses explicit receiver/activity PendingIntents, immutable for ordinary actions and mutable only for RemoteInput; the action receiver is nonexported. Channel labels/actions follow saved Arabic/English preferences.
 
 `NotificationActionDispatcher` is shared by foreground responses, cold-start handoff and the background response entry point. It stores drafts before HTTP, derives a stable UUID per submitted reply, binds every request to its recipient Firebase UID through existing Dio interceptors and only completes after backend acknowledgement. Up to five automatic recovery attempts use backoff; explicit Retry remains available, with seven-day/100-record bounds. Completed action records drop reply text. Logout/account changes clear account-specific actions, display metadata and existing caches; explicit logout best-effort unregisters/deletes the device token before signing out. Offline logout can leave a server registration until a later cleanup/reassignment, but stale account pushes/actions are rejected locally.
 

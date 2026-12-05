@@ -355,7 +355,7 @@ The existing Discover tab is entirely an interactive custom MapLibre map behind 
 
 ## Home, startup permissions, group leave and Settings — owner-approved 2026-11-14
 
-Home shows up to eight cached active place recommendations. After foreground location resolves, the app can display a random nearby sample from the backend. The general sample stays visible while location resolves and whenever nearby places are unavailable. Startup still requests notification access before foreground location. See All opens Discover.
+Home shows up to eight cached active place recommendations. After foreground location resolves, the app can display a random nearby sample from the backend. The general sample stays visible while location resolves and whenever nearby places are unavailable. Startup still requests notification access before foreground location. See All opens Discover. Tapping a recommendation opens Discover with that place selected on the map and in the carousel.
 
 Group Info uses Leave Group for eligible members and a separately labeled Delete group action for the group’s sole owner when they are its only active member. Confirmation names the group. The client refreshes the roster before sending the confirmed operation. A last owner with other members cannot leave. The backend atomically checks sole membership, ownership and the absence of outings before deletion. Pending invitations do not count toward active membership.
 
@@ -389,7 +389,7 @@ For 2+ eligible locations, a unique positive leader confirms automatically. Tied
 
 ## My Locations and starting point — owner-approved 2026-11-26
 
-Users can save, edit, and delete private personal locations from Settings. Locations are account data and synchronize through authenticated REST. A user may set one default starting point from My Locations or an existing Saved Place. Current GPS and Pick on Map open a personal location form with an explicit save step. If the selected location or bookmark is removed, the app asks the user to set up a default again. A starting point is private and independent of an outing venue and attendance.
+Users can save, edit, and delete private personal locations from Settings. My Locations offers Home, Work, Gym, University, Parents’ House, and Custom. The editor accepts address search, a fixed-pin map selection, or current GPS, and stores the confirmed coordinates with any resolved address. Custom asks for a name. Locations are account data and synchronize through authenticated REST. Adds and edits saved offline sync on reconnect. A user may explicitly set one default starting point from My Locations or an existing Saved Place. Removing the default clears the selection. A starting point is private and independent of an outing venue and attendance.
 
 The My Locations map layer shows the owner's personal locations and the effective default in Discover and outing maps. A map user may select a point for the current session independently of the saved default.
 

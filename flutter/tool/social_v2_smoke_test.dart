@@ -53,6 +53,7 @@ void main() {
     addTearDown(groups.dispose);
     await groups.loadGroups(forceRefresh: true);
     expect(groups.listedGroup(groupId)?.cuserRole, GroupRole.member);
+    expect(groups.activityFor(groupId), (chat: 0, outings: 1, voting: 1));
     await groups.ensureGroupLoaded(groupId, allowStale: false);
     expect(
       groups.findById(groupId)?.members.map((person) => person.id),

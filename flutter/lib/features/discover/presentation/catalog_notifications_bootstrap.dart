@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
@@ -59,15 +60,26 @@ class _CatalogNotificationsBootstrapState
     }
     if (phase.transferring ||
         progress.downloadedBytes != null ||
+        phase.canRetry ||
+        phase == CatalogInstallationPhase.paused ||
         (phase.active && phase != CatalogInstallationPhase.manifest)) {
       _notificationStarted = true;
     }
     if (!_notificationStarted) return;
     final l10n = L10n(_locale.locale);
     final label = catalogInstallationLabel(l10n, phase);
+    final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final percent =
+        phase.transferring || phase == CatalogInstallationPhase.paused
+        ? catalogDownloadPercent(progress)
+        : null;
     final detail = phase == CatalogInstallationPhase.ready
         ? null
-        : catalogTransferDetail(l10n, progress);
+        : catalogTransferDetail(
+            l10n,
+            progress,
+            includePercent: !android || percent == null,
+          );
     final action = phase.transferring
         ? CatalogNotificationAction.pause
         : phase == CatalogInstallationPhase.paused
@@ -78,12 +90,18 @@ class _CatalogNotificationsBootstrapState
     final announce =
         phase == CatalogInstallationPhase.ready ||
         phase.canRetry && !_failureAnnounced;
-    if (phase.canRetry) _failureAnnounced = true;
+    _failureAnnounced = phase.canRetry;
     unawaited(
       _notifications.update(
         CatalogNotificationUpdate(
-          title: l10n.appName,
-          body: detail == null ? label : '$label · $detail',
+          title: android ? label : l10n.appName,
+          phase: phase,
+          body: android
+              ? detail ?? ''
+              : (detail == null ? label : '$label · $detail'),
+          percentLabel: android && percent != null
+              ? catalogDownloadPercentLabel(l10n, percent)
+              : null,
           openLabel: l10n.catalogOpenApp,
           action: action,
           actionLabel: switch (action) {
@@ -100,7 +118,7 @@ class _CatalogNotificationsBootstrapState
               !phase.transferring &&
               phase != CatalogInstallationPhase.manifest,
           announceOnIos: announce,
-          percent: phase.transferring ? catalogDownloadPercent(progress) : null,
+          percent: percent,
         ),
       ),
     );

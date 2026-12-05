@@ -1,8 +1,9 @@
 import 'catalog_snapshot.dart';
 
 Future<CatalogTransferCheckpoint?> readCatalogTransferCheckpoint(
-  String scope,
-) async => null;
+  String scope, {
+  bool includeDeltas = false,
+}) async => null;
 
 Future<void> pruneCommittedCatalogTransfers(
   String scope,
@@ -21,6 +22,7 @@ Future<CatalogPreparedArtifact> prepareCatalogArtifact(
   required String generation,
   required String revision,
   bool delta = false,
+  CatalogDeltaProgress? deltaProgress,
   String? cacheDirectory,
   Future<void>? cancelled,
   CatalogArtifactProgress? onProgress,

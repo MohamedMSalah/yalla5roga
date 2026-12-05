@@ -173,6 +173,7 @@ The API process owns these background components. Keep application startup and m
 - Channels: `PushChannel`, `WhatsAppChannel`
 - Outbox tables: `notification_events`, `notification_delivery_logs`
 - In-app: `notifications` with unique `event_key`
+- Invitation decisions and ready group Smart Meetup results carry detailed display types through existing outbox event families. `resolvePush` revalidates eligibility before delivery. [Notification mappings](NOTIFICATIONS.md#android-notification-icons)
 
 ## 14. File / image storage
 
@@ -338,6 +339,8 @@ See [Public backend deployment](development/PRODUCTION_DEPLOYMENT.md) for indepe
 The authenticated users router mounts `/me/saved-locations` and `/me/default-starting-location` ahead of the dynamic profile route. The controller passes the verified UID and Zod-validated request to focused use cases, an ownership-scoped repository and the Prisma datasource. It returns explicit projections with private no-store headers. Default writes validate the owned source and upsert the one preference row inside a transaction. Parent deletions cascade at the database. `EffectiveStartingLocationResolver.resolveForOwner` serves the verified owner context and reads the current source without a server cache.
 
 Location responses derive `is_default` from the existing default relation. The effective lookup projects marker type and catalog reference from the selected source. A bookmark resolves through the existing catalog association. Personal marker data stays on the authenticated users routes.
+
+Saved-location writes can set the owner's default in the same transaction. Stable create IDs and guarded edits support retries through the existing routes. Edit replay checks the last accepted client edit ID and rejects writes when the server record has changed since the editor loaded.
 
 ## Transportation preferences and capability
 

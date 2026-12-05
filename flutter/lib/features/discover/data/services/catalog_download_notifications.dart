@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
+
 enum CatalogNotificationAction { pause, resume, retry, open, backgroundExpired }
 
 class CatalogNotificationUpdate {
@@ -11,9 +13,11 @@ class CatalogNotificationUpdate {
     required this.body,
     required this.openLabel,
     required this.ongoing,
+    required this.phase,
     this.actionLabel,
     this.action,
     this.percent,
+    this.percentLabel,
     this.keepRunning = false,
     this.announceOnIos = false,
     this.extendIosExecution = false,
@@ -23,21 +27,36 @@ class CatalogNotificationUpdate {
   final String body;
   final String openLabel;
   final bool ongoing;
+  final CatalogInstallationPhase phase;
   final String? actionLabel;
   final CatalogNotificationAction? action;
   final int? percent;
+  final String? percentLabel;
   final bool keepRunning;
   final bool announceOnIos;
   final bool extendIosExecution;
 
+  String get _state => switch (phase) {
+    CatalogInstallationPhase.downloading ||
+    CatalogInstallationPhase.resumed => 'download',
+    CatalogInstallationPhase.waiting ||
+    CatalogInstallationPhase.paused => 'paused',
+    CatalogInstallationPhase.failed ||
+    CatalogInstallationPhase.insufficientStorage => 'error',
+    CatalogInstallationPhase.ready => 'completed',
+    _ => 'sync',
+  };
+
   Map<String, Object?> get _parameters => {
     'title': title,
+    'state': _state,
     'body': body,
     'openLabel': openLabel,
     'ongoing': ongoing,
     'actionLabel': actionLabel,
     'action': action?.name,
     'percent': percent?.clamp(0, 100),
+    'percentLabel': percentLabel,
     'keepRunning': keepRunning,
     'announceOnIos': announceOnIos,
     'extendIosExecution': extendIosExecution,
@@ -117,13 +136,16 @@ class CatalogDownloadNotifications {
     final last = _last;
     if (last != null &&
         update.title == last.title &&
+        update._state == last._state &&
+        update.actionLabel == last.actionLabel &&
+        update.openLabel == last.openLabel &&
         update.action == last.action &&
         update.ongoing == last.ongoing &&
         update.keepRunning == last.keepRunning &&
         update.announceOnIos == last.announceOnIos &&
         update.extendIosExecution == last.extendIosExecution &&
         (update.body == last.body && update.percent == last.percent ||
-            update.percent != null &&
+            update._state == 'download' &&
                 update.percent != 100 &&
                 _sinceLastUpdate.elapsed < progressInterval)) {
       return _updates;

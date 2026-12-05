@@ -184,6 +184,7 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
         ? manifest.deltaChain(current.revision)
         : const <CatalogSnapshotDelta>[];
     if (chain.isNotEmpty) {
+      _replacementCatalog = _showCatalogDeltaProgress;
       try {
         final timer = Stopwatch()..start();
         await retainCatalogDeltaTransfers(
@@ -193,8 +194,21 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
         var next = current!;
         final changes = <Map<String, dynamic>>[];
         final artifacts = <CatalogPreparedArtifact>[];
+        final totalBytes = chain.fold(
+          0,
+          (sum, edge) => sum + edge.file.byteCount,
+        );
+        var completedBytes = 0;
         for (final edge in chain) {
-          final delta = await _readCdnDelta(store, manifest, edge, next);
+          final delta = await _readCdnDelta(
+            store,
+            manifest,
+            edge,
+            next,
+            completedBytes: completedBytes,
+            totalBytes: totalBytes,
+          );
+          completedBytes += edge.file.byteCount;
           next = delta.state;
           artifacts.add(delta.artifact);
           changes.addAll(delta.rows);
@@ -233,9 +247,17 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
     PlacesLocalStore store,
     CatalogSnapshotManifest manifest,
     CatalogSnapshotDelta edge,
-    CompactCatalogState previous,
-  ) async {
-    final report = _artifactProgress(edge.file, initial: false);
+    CompactCatalogState previous, {
+    required int completedBytes,
+    required int totalBytes,
+  }) async {
+    final report = _artifactProgress(
+      edge.file,
+      initial: false,
+      replacement: _showCatalogDeltaProgress,
+      completedBytes: completedBytes,
+      totalBytes: totalBytes,
+    );
     final artifact = await _prepareArtifact(
       store,
       manifest.generation,
@@ -243,6 +265,13 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
       edge.file,
       report,
       delta: true,
+      deltaProgress: _showCatalogDeltaProgress
+          ? (
+              completedBytes: completedBytes,
+              totalBytes: totalBytes,
+              targetRevision: manifest.revision,
+            )
+          : null,
     );
     _ensureCatalogRunning();
     await artifact.checkpoint(CatalogArtifactPhase.decompressing);
@@ -350,7 +379,10 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
     CatalogSnapshotDescriptor file, {
     required bool initial,
     bool replacement = false,
+    int completedBytes = 0,
+    int? totalBytes,
   }) {
+    final total = totalBytes ?? file.byteCount;
     final timer = Stopwatch()..start();
     var start = 0;
     var previous = -1;
@@ -389,9 +421,9 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
             CatalogArtifactPhase.retryPending =>
               CatalogInstallationPhase.failed,
           },
-          fraction: downloading ? bytes / file.byteCount : null,
-          downloadedBytes: bytes,
-          totalBytes: file.byteCount,
+          fraction: downloading ? (completedBytes + bytes) / total : null,
+          downloadedBytes: completedBytes + bytes,
+          totalBytes: total,
           eta:
               downloading &&
                   elapsed >= 2000 &&
@@ -399,7 +431,8 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
                   bytes < file.byteCount
               ? Duration(
                   milliseconds:
-                      ((file.byteCount - bytes) * elapsed) ~/ transferred,
+                      ((total - completedBytes - bytes) * elapsed) ~/
+                      transferred,
                 )
               : null,
           initial: initial,
@@ -416,6 +449,7 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
     CatalogSnapshotDescriptor file,
     CatalogArtifactProgress report, {
     bool delta = false,
+    CatalogDeltaProgress? deltaProgress,
   }) async {
     final cancelled = _catalogDownloadCancellation;
     final CatalogPreparedArtifact prepared;
@@ -434,6 +468,7 @@ extension _DiscoverCatalogSync on DiscoverRepositoryImpl {
         generation: generation,
         revision: revision,
         delta: delta,
+        deltaProgress: deltaProgress,
         cancelled: cancelled,
         onProgress: report,
       );

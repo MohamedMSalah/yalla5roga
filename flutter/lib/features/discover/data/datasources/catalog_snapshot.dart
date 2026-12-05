@@ -40,6 +40,13 @@ typedef CatalogTransferCheckpoint = ({
   String revision,
 });
 
+// The delta journal records progress against the verified manifest chain.
+typedef CatalogDeltaProgress = ({
+  int completedBytes,
+  int totalBytes,
+  String targetRevision,
+});
+
 class CatalogTransferCancelled implements Exception {
   const CatalogTransferCancelled();
 }

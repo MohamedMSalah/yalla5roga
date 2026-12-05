@@ -55,7 +55,7 @@ import 'package:yalla_5roga/features/saved_locations/data/repositories/saved_loc
 
 /// Builds API-backed repositories (plus local prefs where used as cache only).
 class RepositoryFactory {
-  const RepositoryFactory({
+  RepositoryFactory({
     required this.apiClient,
     required this.networkInfo,
     required this.prefs,

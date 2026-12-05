@@ -199,13 +199,18 @@ export class RefreshMeetupResultsUseCase {
         })));
       if (selection.ranked.length && !allVenuesRouted) throw this.stale();
       if (selection.geometry) await this.results.calculations.saveSharedGeometry(tx, record.id, selection.geometry);
+      const status = networkCalculationStatus(selection, request.readiness.intended);
       await tx.meetup_calculations.update({ where: { id: record.id }, data: {
-        status: networkCalculationStatus(selection, request.readiness.intended), candidate_count: selection.candidateCount,
+        status, candidate_count: selection.candidateCount,
         expansion_iterations: selection.iterations, completed_at: new Date(), routing_graph_version: routingGraphVersion,
         failure_code: selection.failureCode,
       } });
       signal.throwIfAborted();
-      await this.events.enqueue(tx, { sessionId, inputVersion, changeType: "CALCULATION_COMPLETED", calculationAttempt: attempt });
+      await this.events.enqueue(
+        tx,
+        { sessionId, inputVersion, changeType: "CALCULATION_COMPLETED", calculationAttempt: attempt },
+        status === "ready" || status === "partial" ? { requester: uid, expiresAt: expires } : undefined,
+      );
       const currentSession = await this.results.flow.repository.get(tx, sessionId);
       return this.results.read(tx, currentSession, uid, { calculationId: record.id });
     }, { activeOnly: true });

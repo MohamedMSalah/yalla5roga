@@ -2,6 +2,19 @@
 
 2026-12-04 to 2026-12-05, Africa/Cairo. **Production NO-GO.** Revision `8699` is published to the R2 Public Development URL, advertised by the development Places API and verified through initial sync on the Galaxy A56. Production delivery and an automatic live incremental update remain separate release gates.
 
+## Connected recheck on 2026-12-05
+
+| Check | Result |
+| --- | --- |
+| Authoritative Neon Database V2 | Target matched the main branch and generation `f01da307-10c5-47f6-b21a-1ed80f4d51ab`. PostGIS 3.6.4 reported 8,028 eligible places and revision `8699`. All 12 applied migrations matched local SHA-256 checksums. The recheck used read-only database access. |
+| Signed R2 storage and isolation | The root device profile passed the account, endpoint, jurisdiction and separate bucket checks. Signed HEAD, LIST, conditional PUT and GET succeeded for one unique 39-byte gzip object in each bucket. Both objects were deleted and their absence confirmed by LIST. Anonymous S3 requests were denied and the private object's key returned 404 on the public development origin. |
+| Anonymous public distribution | The public object returned matching HEAD and GET metadata, an ETag-backed 304 and a 206 byte range with matching bytes, `Content-Range` and `Content-Length`. Full downloads verified the SHA-256 and expected compressed sizes of every archive referenced by the live signed manifest. The manifest returned 304 for its ETag and `Cache-Control: no-cache, must-revalidate, no-transform`. |
+| Initial live catalog | The published and authoritative revisions both remained `8699`. The manifest advertised schema 1 and zero deltas. The full gzip held 8,028 places and 157 public definitions in 984,701 bytes. The elapsed host download sample was 1.25 seconds. There was no fresher main revision to republish. [Manifest](https://pub-d23b9a30ae44498daab1fa83edbbe8cd.r2.dev/catalog/places/v1/f01da307-10c5-47f6-b21a-1ed80f4d51ab/manifest.json) · [Full catalog](https://pub-d23b9a30ae44498daab1fa83edbbe8cd.r2.dev/catalog/places/v1/f01da307-10c5-47f6-b21a-1ed80f4d51ab/8699/full-2b07420067219e7961995f8e5e2c493ca05a26c00560bfede62ca50859362564.ndjson.gz) |
+| Places version API | The development API was initially stopped. After starting the guarded profile, it returned the nonempty verified manifest URL, revision `8699` and the publication time. LAN sample over Neon: first request 318 ms, six subsequent normal requests 136–189 ms and six conditional requests 136–137 ms, each returning 304. This was a host sample with the API already initialized. |
+| Galaxy A56 | ADB detected SM-A566B, Android 17 and ARM64. The app was already in the foreground with the newer installed build code 1. Android memory diagnostics showed its open local public catalog database. This warm observation did not measure install or startup time. The existing app and data were preserved. |
+
+The public development origin remains the only verified distribution endpoint. The shared profile's automatic writes are disabled. [Cloudflare Public Development URL](https://developers.cloudflare.com/r2/buckets/public-buckets/)
+
 ## Cloudflare R2 and catalog distribution
 
 | Check | Observed result |

@@ -1,8 +1,10 @@
 import { prisma } from "../../config/database.js";
 import { mentionedUserIds } from "../chat/chat-mentions.js";
 import { arrivalWindowOpen } from "../outings/arrival-policy.js";
+import { MeetupSubscriptionAuthorizationPolicy } from "../meetups/meetup-subscription-authorization.policy.js";
 import { LocationRequestAuthorizationPolicy } from "../meetups/location-request-authorization.policy.js";
 import { AppError } from "../../utils/errors.js";
+import { notificationTarget, pushNotificationType } from "./notification-target.js";
 import { notificationPreferences } from "./notification-preferences.js";
 import { notificationData } from "../../types/notifications/notification.types.js";
 
@@ -19,7 +21,9 @@ export async function resolvePush(
   payload: Record<string, unknown>,
   inboxEventKey?: string | null,
 ) {
-  const type = String(payload.type ?? payload.notificationType ?? "system");
+  const payloadType = String(payload.type ?? payload.notificationType ?? "system");
+  // Previously stored acceptance notifications reused the pending-invitation type.
+  const type = pushNotificationType(payloadType, notificationTarget(inboxEventKey ?? null, payloadType).type);
   const control = controlTypes.has(type);
   const user = await prisma.users.findUnique({
     where: { id: uid, status: "active" },
@@ -45,6 +49,8 @@ export async function resolvePush(
   const data: Record<string, unknown> = {
     ...metadata,
     ...payload,
+    type,
+    notificationType: type,
     ...(inbox
       ? { notificationId: inbox.id, createdAt: inbox.created_at.toISOString() }
       : {}),
@@ -59,6 +65,18 @@ export async function resolvePush(
   // Dismissal controls can erase content for a user who no longer has access.
   if (control && type !== "chat_updated") return data;
   if (!control && inbox?.read_at) return null;
+  if (type === "smart_meetup_results") {
+    const { sessionId, inputVersion, calculationAttempt } = data;
+    const attempt = Number(calculationAttempt);
+    if (!prefs.groupEvents || !user.user_notification_preferences_via_user_id?.meetup_notifications ||
+        !inbox || typeof sessionId !== "string" || !Number.isSafeInteger(attempt) || attempt < 1) return null;
+    const policy = new MeetupSubscriptionAuthorizationPolicy();
+    const state = await policy.current(sessionId, attempt);
+    if (!policy.permits(state, uid) || !state.active || state.private_attempt ||
+        state.input_version !== Number(inputVersion) || state.attempt !== attempt ||
+        (state.calculation_status !== "READY" && state.calculation_status !== "PARTIAL")) return null;
+    return data;
+  }
   if (type === "meetup_location_requested") {
     const { sessionId, requesterId, expiresAt } = data;
     const now = new Date();
@@ -93,6 +111,7 @@ export async function resolvePush(
       )
         return null;
     }
+    if (type === "venue_reminder" && outing.location_name) data.venueName = outing.location_name;
     const round = outing.outing_voting_rounds_ref;
     if (data.roundNumber && Number(data.roundNumber) !== outing.current_round_number) return null;
     if (data.votingState === "tie_pending" &&

@@ -30,8 +30,13 @@ import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
 
 class DiscoverPage extends StatelessWidget {
-  const DiscoverPage({super.key, this.location = const MapLocation()});
+  const DiscoverPage({
+    super.key,
+    this.location = const MapLocation(),
+    this.takePlaceToReveal,
+  });
   final MapLocation location;
+  final SuggestedPlace? Function()? takePlaceToReveal;
   @override
   Widget build(BuildContext context) {
     final owner = context.select((AuthProvider? p) => p?.user?.id);
@@ -39,6 +44,7 @@ class DiscoverPage extends StatelessWidget {
       key: ValueKey(owner),
       owner: owner,
       location: location,
+      takePlaceToReveal: takePlaceToReveal,
     );
   }
 }
@@ -48,9 +54,11 @@ class _AccountDiscover extends StatefulWidget {
     super.key,
     required this.owner,
     required this.location,
+    required this.takePlaceToReveal,
   });
   final String? owner;
   final MapLocation location;
+  final SuggestedPlace? Function()? takePlaceToReveal;
   @override
   State<_AccountDiscover> createState() => _DiscoverPageState();
 }
@@ -108,12 +116,14 @@ class _DiscoverPageState extends State<_AccountDiscover>
   void _updateVisibility() {
     final active = _tabVisible && _foreground;
     if (active && !_active) {
+      final place = widget.takePlaceToReveal?.call();
+      if (place != null) _catalog.revealHomePlace(place);
       unawaited(_catalog.activate());
       if (_catalog.userLocation == null) {
         unawaited(
           _catalog.locate(
             requestPermission: false,
-            recenter: !_catalog.hasSavedCamera,
+            recenter: place == null && !_catalog.hasSavedCamera,
           ),
         );
       }
@@ -311,7 +321,7 @@ class _DiscoverPageState extends State<_AccountDiscover>
                       ),
                     ),
                   ),
-                if (catalog.places.isNotEmpty)
+                if (catalog.cardPlaces.isNotEmpty)
                   LayoutId(
                     id: _DiscoverOverlay.cards,
                     child: DiscoverPlaceCarousel(
@@ -566,7 +576,7 @@ DiscoverResultsStatus? _resultsStatus(
   DiscoverMapProvider catalog, {
   required bool offline,
 }) {
-  final empty = catalog.places.isEmpty;
+  final empty = catalog.cardPlaces.isEmpty;
   final progress = catalog.catalogInstallation;
   if (!catalog.privateOnly &&
       !catalog.catalogComplete &&

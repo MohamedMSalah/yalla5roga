@@ -139,12 +139,13 @@ class _TabSwapState extends State<_TabSwap>
     child = ExcludeSemantics(excluding: !incoming, child: child);
     child = IgnorePointer(ignoring: !incoming, child: child);
 
-    if (swapping && show) {
-      final t = _curve.value;
-      final dx = incoming ? _dir * (1 - t) * AppMotion.revealOffset : 0.0;
-      child = Transform.translate(offset: Offset(dx, 0), child: child);
-    }
-
-    return Offstage(offstage: !show, child: child);
+    final dx = swapping && show
+        ? _dir * (1 - _curve.value) * AppMotion.revealOffset
+        : 0.0;
+    return Offstage(
+      offstage: !show,
+      // Keep the same element tree when the animation ends so tab state survives.
+      child: Transform.translate(offset: Offset(dx, 0), child: child),
+    );
   }
 }

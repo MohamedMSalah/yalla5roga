@@ -1,6 +1,6 @@
 import type { SavedTransportationPreference, TransportationMode } from "./transportation.types.js";
 
-export const savedLocationTypes = ["home", "work", "university", "gym", "custom"] as const;
+export const savedLocationTypes = ["home", "work", "university", "gym", "parents_house", "custom"] as const;
 export const startingLocationSources = ["saved_location", "saved_place"] as const;
 
 export type SavedLocationInput = {
@@ -19,6 +19,13 @@ export type SavedLocation = Required<SavedLocationInput> & {
   is_default: boolean;
   created_at: Date;
   updated_at: Date;
+};
+
+export type SavedLocationCreate = SavedLocationInput & { client_id?: string; set_as_default?: boolean };
+export type SavedLocationUpdate = Partial<SavedLocationInput> & {
+  set_as_default?: boolean;
+  client_edit_id?: string;
+  base_updated_at?: string;
 };
 
 export type StartingLocationSelection = {

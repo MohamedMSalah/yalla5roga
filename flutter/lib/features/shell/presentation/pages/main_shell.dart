@@ -11,6 +11,7 @@ import 'package:yalla_5roga/core/network/diagnostics/request_diagnostics.dart';
 import 'package:yalla_5roga/core/utils/app_permissions.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_nav_layout.dart';
+import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/discover_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/groups_page.dart';
 import 'package:yalla_5roga/features/home/presentation/pages/home_page.dart';
@@ -36,6 +37,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   final Map<int, Widget> _pageCache = {};
   FcmProvider? _fcm;
   ShellProvider? _shell;
+  SuggestedPlace? _pendingDiscoverPlace;
   int _lastIndex = 0;
   bool? _routeVisible;
 
@@ -130,6 +132,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  void _openDiscoverPlace(SuggestedPlace place) {
+    _pendingDiscoverPlace = place;
+    _shell!.openDiscover();
+  }
+
+  SuggestedPlace? _takeDiscoverPlace() {
+    final place = _pendingDiscoverPlace;
+    _pendingDiscoverPlace = null;
+    return place;
+  }
+
   Widget _pageFor(int index, ShellProvider shell) {
     if (!_builtTabs.contains(index)) {
       return const SizedBox.shrink();
@@ -140,13 +153,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           return HomePage(
             onSeeAllOutings: shell.openOutings,
             onDiscover: shell.openDiscover,
+            onDiscoverPlace: _openDiscoverPlace,
           );
         case 1:
           return const GroupsPage();
         case 2:
           return const OutingsPage();
         case 3:
-          return const DiscoverPage();
+          return DiscoverPage(takePlaceToReveal: _takeDiscoverPlace);
         case 4:
           return const SettingsPage();
         default:

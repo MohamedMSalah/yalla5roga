@@ -226,6 +226,11 @@ class LocalNotificationsService {
     final count = int.tryParse(incoming.data['unreadCount'] ?? '');
     if (count != null) await _store.setInt('${_prefix(uid)}unread', count);
     final control = incoming.type;
+    if (control == 'meetup_location_requested' ||
+        control == 'smart_meetup_results') {
+      final expiresAt = DateTime.tryParse(incoming.data['expiresAt'] ?? '');
+      if (expiresAt != null && !expiresAt.isAfter(DateTime.now())) return;
+    }
     if (control == 'conversation_read') {
       if (incoming.notificationId != null) {
         await _cancelWhere(
@@ -303,14 +308,17 @@ class LocalNotificationsService {
         await _cancel(payload);
         return;
       }
+      final verified = Map<String, dynamic>.from(result['payload'] as Map);
+      final type = update ? 'chat_message' : verified['type'] ?? incoming.type;
       payload = PushNotificationPayload.fromData({
-        ...Map<String, dynamic>.from(result['payload'] as Map),
+        ...verified,
         'eventId': incoming.eventId ?? incoming.pushId ?? '',
-        'type': update ? 'chat_message' : incoming.type,
-        'notificationType': update ? 'chat_message' : incoming.type,
+        'type': type,
+        'notificationType': type,
       });
-    } on DioException {
-      if (update) {
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      if (update || status == 401 || status == 403 || status == 404) {
         await _cancel(payload);
         return;
       }
@@ -343,10 +351,84 @@ class LocalNotificationsService {
     NotificationDestination.invitation => 'invitations',
     NotificationDestination.group ||
     NotificationDestination.groupMembers ||
-    NotificationDestination.meetupStartingLocation => 'groups',
+    NotificationDestination.meetupStartingLocation ||
+    NotificationDestination.meetupResults => 'groups',
     NotificationDestination.placeVoting => 'voting',
     _ => p.type.contains('reminder') ? 'reminders' : 'outings',
   };
+
+  String? _notificationGroup(PushNotificationPayload p) {
+    final uid = p.recipientUserId;
+    if (uid == null) return null;
+    if (p.destination == NotificationDestination.chat) {
+      return p.outingId == null ? null : 'chat.$uid.${p.outingId}';
+    }
+    final resource = p.outingId ?? p.groupId;
+    return resource == null ? null : '${_category(p)}.$uid.$resource';
+  }
+
+  ({String title, String body}) _displayCopy(PushNotificationPayload p) {
+    final title = p.title ?? AppConstants.appName;
+    final body = p.body ?? '';
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        _l10n.locale.languageCode != 'ar' ||
+        p.data['redacted'] == 'true' ||
+        p.data['actionFailure'] == 'true') {
+      return (title: title, body: body);
+    }
+
+    final localizedTitle = switch (p.type) {
+      'group_invite' => 'دعوة للانضمام إلى مجموعة',
+      'departure_reminder' => 'حان وقت الاستعداد',
+      'smart_meetup_results' ||
+      'meetup_location_requested' => _l10n.smartMeetup,
+      _ => title,
+    };
+    final localizedBody = switch (p.type) {
+      'group_invite' => switch ((p.data['inviterName'], p.data['groupName'])) {
+        (final String inviter, final String group) =>
+          'دعاك $inviter للانضمام إلى $group.',
+        _ => 'لديك دعوة جديدة للانضمام إلى مجموعة.',
+      },
+      'outing_invite' => 'لديك دعوة جديدة لهذه الخروجة.',
+      'group_invite_declined' ||
+      'outing_invite_declined' => 'رفض أحد الأشخاص الدعوة.',
+      'outing_invite_accepted' => 'قبل أحد الأشخاص الدعوة.',
+      'membership_activated' => 'انضممت إلى المجموعة.',
+      'member_joined' => 'انضم عضو جديد إلى المجموعة.',
+      'member_left' => 'غادر عضو المجموعة.',
+      'group_created' => 'تم إنشاء المجموعة.',
+      'group_updated' => 'تم تحديث المجموعة.',
+      'outing_created' => 'تم إنشاء خروجة جديدة.',
+      'outing_updated' => 'تم تحديث تفاصيل الخروجة.',
+      'outing_confirmed' => 'تم تأكيد الخروجة.',
+      'outing_cancelled' => 'تم إلغاء الخروجة.',
+      'voting_started' => 'بدأ التصويت لاختيار مكان الخروجة.',
+      'voting_deadline_approaching' => 'ينتهي التصويت خلال ساعة.',
+      'voting_closed' || 'voting_closed_early' || 'voting_deadline_reached' =>
+        'انتهى التصويت. افتح الخروجة للاطلاع على النتائج.',
+      'winner_selected' || 'tie_break_selected' => 'نتيجة التصويت جاهزة.',
+      'rsvp_opened' => 'أكّد حضورك لهذه الخروجة.',
+      'attendance_changed' => 'تم تحديث تأكيدات الحضور.',
+      'arrival_changed' => 'تم تحديث تسجيل الوصول.',
+      'arrival_reminder' => 'بدأت الخروجة. سجّل وصولك عند الوصول.',
+      'outing_reminder' => 'تبدأ الخروجة خلال ساعة.',
+      'venue_reminder' => switch (p.data['venueName']) {
+        final String venue => 'مكان اللقاء هو $venue.',
+        null => 'افتح الخروجة لمعرفة مكان اللقاء.',
+      },
+      'departure_reminder' => 'افتح الخروجة لمعرفة الوقت المقدّر للمغادرة.',
+      'smart_meetup_results' => 'نتائج سمارت ميت أب الجديدة جاهزة.',
+      'meetup_location_requested' =>
+        'شارك نقطة البداية للمساعدة في تحديد مكان اللقاء.',
+      _ => body,
+    };
+    return (
+      title: p.data['titleAr'] ?? localizedTitle,
+      body: p.data['bodyAr'] ?? localizedBody,
+    );
+  }
 
   Future<void> _render(PushNotificationPayload p, {bool silent = false}) async {
     final uid = p.recipientUserId;
@@ -363,7 +445,7 @@ class LocalNotificationsService {
       return;
     final category = _category(p),
         chat = p.destination == NotificationDestination.chat;
-    final title = p.title ?? AppConstants.appName, body = p.body ?? '';
+    final (:title, :body) = _displayCopy(p);
     final when =
         DateTime.tryParse(p.data['messageSentAt'] ?? '') ??
         p.createdAt ??
@@ -381,12 +463,14 @@ class LocalNotificationsService {
         android: AndroidNotificationDetails(
           'yalla_${category}_v1',
           _channelLabel(category),
-          icon: 'ic_notification',
+          icon: p.data['actionFailure'] == 'true'
+              ? 'ic_notification_error'
+              : p.androidSmallIcon,
           importance: p.isMention
               ? Importance.high
               : Importance.defaultImportance,
           priority: p.isMention ? Priority.high : Priority.defaultPriority,
-          groupKey: chat ? 'chat.$uid.${p.outingId}' : null,
+          groupKey: _notificationGroup(p),
           groupAlertBehavior: GroupAlertBehavior.children,
           category: chat ? AndroidNotificationCategory.message : null,
           styleInformation: chat && !redacted
@@ -428,7 +512,7 @@ class LocalNotificationsService {
       '${_prefix(uid)}${p.notificationId}',
       jsonEncode(p.toLocalPayloadMap()),
     );
-    if (chat) await _updateChatSummary(p);
+    await _updateGroupSummary(p);
     // Recheck after asynchronous native display so an account switch cannot leak it.
     if (currentUserId?.call() != uid ||
         await _store.getBool(_pushEnabledKey(uid)) == false) {
@@ -440,21 +524,22 @@ class LocalNotificationsService {
     await _plugin.cancel(id: systemId(p));
     if (p.recipientUserId != null && p.notificationId != null)
       await _store.remove('${_prefix(p.recipientUserId!)}${p.notificationId}');
-    if (p.destination == NotificationDestination.chat)
-      await _updateChatSummary(p);
+    await _updateGroupSummary(p);
   }
 
-  Future<void> _updateChatSummary(PushNotificationPayload p) async {
+  Future<void> _updateGroupSummary(PushNotificationPayload p) async {
+    final group = _notificationGroup(p);
     if (kIsWeb ||
         defaultTargetPlatform != TargetPlatform.android ||
-        p.recipientUserId == null ||
-        p.outingId == null)
+        group == null) {
       return;
-    final uid = p.recipientUserId!, outing = p.outingId!;
+    }
+    final uid = p.recipientUserId!;
+    final chat = p.destination == NotificationDestination.chat;
     final summaryId = systemId(
       PushNotificationPayload.fromData({
         'recipientUserId': uid,
-        'notificationId': 'summary:$outing',
+        'notificationId': chat ? 'summary:${p.outingId}' : 'summary:$group',
       }),
     );
     final tag = 'summary.$uid';
@@ -472,10 +557,10 @@ class LocalNotificationsService {
       final item = PushNotificationPayload.fromData(
         Map<String, dynamic>.from(jsonDecode(raw) as Map),
       );
-      if (item.destination == NotificationDestination.chat &&
-          item.outingId == outing &&
-          active.contains(systemId(item)))
+      if (_notificationGroup(item) == group &&
+          active.contains(systemId(item))) {
         children.add(item);
+      }
     }
     if (children.length < 2 || currentUserId?.call() != uid) {
       await _plugin.cancel(id: summaryId, tag: tag);
@@ -487,17 +572,18 @@ class LocalNotificationsService {
       ),
     );
     final latest = children.first;
+    final category = chat ? 'chat' : _category(latest);
     await _plugin.show(
       id: summaryId,
-      title: latest.data['conversationTitle'] ?? latest.title,
+      title: latest.data['conversationTitle'] ?? _displayCopy(latest).title,
       body: _l10n.notifications,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'yalla_chat_v1',
-          _channelLabel('chat'),
+          'yalla_${category}_v1',
+          _channelLabel(category),
           tag: tag,
-          icon: 'ic_notification',
-          groupKey: 'chat.$uid.$outing',
+          icon: latest.androidSmallIcon,
+          groupKey: group,
           setAsGroupSummary: true,
           groupAlertBehavior: GroupAlertBehavior.children,
           silent: true,
@@ -509,7 +595,10 @@ class LocalNotificationsService {
           styleInformation: InboxStyleInformation(
             children
                 .take(5)
-                .map((c) => '${c.data['senderName'] ?? c.title}: ${c.body}')
+                .map(
+                  (c) =>
+                      '${c.data['senderName'] ?? _displayCopy(c).title}: ${_displayCopy(c).body}',
+                )
                 .toList(),
           ),
         ),
@@ -565,6 +654,7 @@ class LocalNotificationsService {
   Future<void> showActionFailure(PushNotificationPayload p) => _render(
     PushNotificationPayload.fromData({
       ...p.toLocalPayloadMap(),
+      'actionFailure': 'true',
       'actionRetry': '${p.data['retryableFailure'] != 'false'}',
       'title': _l10n.unexpectedError,
       'body': p.data['retryableFailure'] == 'false'
@@ -618,7 +708,7 @@ class LocalNotificationsService {
       final item = byId[p.notificationId];
       if (item != null &&
           active.contains(systemId(p)) &&
-          p.data['actionRetry'] != 'true') {
+          p.data['actionFailure'] != 'true') {
         await _render(
           PushNotificationPayload.fromData({
             ...p.toLocalPayloadMap(),

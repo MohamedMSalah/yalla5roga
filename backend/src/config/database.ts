@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { Client } from "pg";
 import { enabled } from "../monitoring/config.js";
+import { logger } from "../monitoring/logger.js";
 import { observe } from "../monitoring/metrics.js";
 import { instrumentPrisma } from "../monitoring/prisma.js";
 
@@ -84,6 +85,7 @@ const requiredV2Migrations = [
   "20261202015000_manual_catalog_source",
   "20261204000000_compact_catalog_change_dependencies",
   "20261204010000_compact_catalog_public_detail_dependencies",
+  "20261205000000_group_activity_views",
 ];
 
 export async function assertDatabaseV2(): Promise<void> {
@@ -98,8 +100,11 @@ export async function assertDatabaseV2(): Promise<void> {
     WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
   `;
   const applied = new Set(rows.map(row => row.migration_name));
-  if (requiredV2Migrations.some(migration => !applied.has(migration))) {
-    throw new Error("Required Database V2 migrations are pending");
+  const pending = requiredV2Migrations.filter(migration => !applied.has(migration));
+  if (pending.length > 0) {
+    const message = "Required Database V2 migrations are pending. Review Prisma migration status and deploy approved migrations before starting the backend.";
+    logger.error({ pendingMigrations: pending }, message);
+    throw new Error(`${message} Pending migrations: ${pending.join(", ")}`);
   }
 }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb, debugPrint;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:dartz/dartz.dart';
@@ -263,6 +264,8 @@ class DiscoverRepositoryImpl
   bool _catalogWakePending = false;
   bool _initialCatalog = false;
   bool _replacementCatalog = false;
+  bool get _showCatalogDeltaProgress =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   Timer? _catalogRefresh;
   Timer? _catalogRetry;
   Completer<void>? _catalogCancellation;
@@ -426,6 +429,7 @@ class DiscoverRepositoryImpl
           if (_progress == null) {
             final resumed = await readCatalogTransferCheckpoint(
               store.catalogStorageScope,
+              includeDeltas: _showCatalogDeltaProgress,
             );
             if (resumed != null &&
                 (_initialCatalog ||

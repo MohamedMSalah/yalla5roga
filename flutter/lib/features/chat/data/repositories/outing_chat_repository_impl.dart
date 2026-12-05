@@ -3,8 +3,6 @@ import 'package:yalla_5roga/core/error/exception_mapper.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/chat_send_queue.dart';
 import 'package:yalla_5roga/features/chat/domain/outing_chat_message_merge.dart';
 
-import 'dart:math';
-
 import 'package:yalla_5roga/core/cache/cache_policy.dart';
 import 'package:yalla_5roga/core/cache/ttl_cache.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
@@ -12,6 +10,7 @@ import 'package:yalla_5roga/core/error/exceptions.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
 import 'package:yalla_5roga/core/network/remote_guard.dart';
 import 'package:yalla_5roga/core/network/request_deduper.dart';
+import 'package:yalla_5roga/core/utils/client_uuid.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_local_datasource.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_remote_datasource.dart';
 import 'package:yalla_5roga/features/chat/domain/entities/chat_message.dart';
@@ -207,7 +206,7 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
     String? avatar,
   }) async {
     final now = DateTime.now();
-    final clientMessageId = _newMessageId();
+    final clientMessageId = newClientUuid();
     final pending = ChatMessage(
       id: 'local_$clientMessageId',
       clientMessageId: clientMessageId,
@@ -400,15 +399,4 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
     final period = at.hour >= 12 ? 'PM' : 'AM';
     return '$hour:$minute $period';
   }
-}
-
-String _newMessageId() {
-  final random = Random.secure();
-  final bytes = List.generate(16, (_) => random.nextInt(256));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  final hex = bytes
-      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-      .join();
-  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }

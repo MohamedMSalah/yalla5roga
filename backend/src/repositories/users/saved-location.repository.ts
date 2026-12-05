@@ -2,7 +2,9 @@ import { SavedLocationDataSource } from "../../datasources/users/saved-location.
 import type {
   EffectiveStartingLocation,
   SavedLocation,
+  SavedLocationCreate,
   SavedLocationInput,
+  SavedLocationUpdate,
   StartingLocationSelection,
 } from "../../types/users/saved-location.types.js";
 import type { TransportationMode } from "../../types/users/transportation.types.js";
@@ -60,9 +62,9 @@ export class SavedLocationRepository implements ISavedLocationRepository {
     if (id && !await this.source.catalogPlaceExists(id)) throw new NotFoundError("Place");
   }
 
-  async create(userId: string, input: SavedLocationInput) {
+  async create(userId: string, { client_id, set_as_default, ...input }: SavedLocationCreate) {
     await this.validateCatalogLink(input.place_id);
-    return withDefault(await this.source.create(userId, input));
+    return withDefault(await this.source.create(userId, input, client_id, set_as_default));
   }
 
   async list(userId: string) {
@@ -74,9 +76,11 @@ export class SavedLocationRepository implements ISavedLocationRepository {
     return location ? withDefault(location) : null;
   }
 
-  async update(userId: string, id: string, input: Partial<SavedLocationInput>) {
+  async update(userId: string, id: string, { set_as_default, client_edit_id, base_updated_at, ...input }: SavedLocationUpdate) {
     await this.validateCatalogLink(input.place_id);
-    return withDefault(await this.source.update(userId, id, input));
+    return withDefault(await this.source.update(userId, id, input, set_as_default,
+      client_edit_id && base_updated_at ? { id: client_edit_id, base: new Date(base_updated_at) } : undefined,
+    ));
   }
 
   async delete(userId: string, id: string) {

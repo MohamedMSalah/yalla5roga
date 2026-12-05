@@ -11,15 +11,18 @@ class AppSearchField extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.onClear,
+    this.enabled = true,
   });
   final TextEditingController controller;
   final FocusNode? focusNode;
   final String? hint;
   final ValueChanged<String>? onChanged, onSubmitted;
   final VoidCallback? onClear;
+  final bool enabled;
   @override
   Widget build(BuildContext context) => TextField(
     controller: controller,
+    enabled: enabled,
     focusNode: focusNode,
     onChanged: onChanged,
     onSubmitted: onSubmitted,

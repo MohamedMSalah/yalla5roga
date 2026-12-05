@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 import type { SavedLocationInput } from "../../types/users/saved-location.types.js";
 import { discoverableCatalogIds } from "../../repositories/users/location-privacy.repository.js";
+import { ConflictError } from "../../utils/errors.js";
 
 const locationFields = {
   id: true,
@@ -48,10 +49,35 @@ export class SavedLocationDataSource {
     return this.db.places.findUnique({ where: { id }, select: { id: true } });
   }
 
-  create(userId: string, { preferred_transportation_mode, ...input }: SavedLocationInput) {
-    return this.db.saved_locations.create({
-      data: { ...input, preferred_transport_mode: preferred_transportation_mode, user_id: userId },
-      select: locationFields,
+  async create(
+    userId: string,
+    { preferred_transportation_mode, ...input }: SavedLocationInput,
+    clientId?: string,
+    setAsDefault = false,
+  ) {
+    const data = { ...input, preferred_transport_mode: preferred_transportation_mode, user_id: userId };
+    if (!clientId && !setAsDefault) {
+      return this.db.saved_locations.create({ data, select: locationFields });
+    }
+    return this.transaction(async (tx) => {
+      let id: string;
+      let inserted = true;
+      if (clientId) {
+        id = clientId;
+        const result = await tx.saved_locations.createMany({
+          data: { ...data, id }, skipDuplicates: true,
+        });
+        inserted = result.count === 1;
+      } else {
+        ({ id } = await tx.saved_locations.create({ data, select: { id: true } }));
+      }
+      if (inserted && setAsDefault) {
+        await this.upsertDefault(tx, userId, { saved_location_id: id, saved_place_id: null });
+      }
+      return tx.saved_locations.findUniqueOrThrow({
+        where: { user_id_id: { user_id: userId, id } },
+        select: locationFields,
+      });
     });
   }
 
@@ -70,11 +96,45 @@ export class SavedLocationDataSource {
     });
   }
 
-  update(userId: string, id: string, { preferred_transportation_mode, ...input }: Partial<SavedLocationInput>) {
-    return this.db.saved_locations.update({
-      where: { user_id_id: { user_id: userId, id } },
-      data: { ...input, preferred_transport_mode: preferred_transportation_mode },
-      select: locationFields,
+  update(
+    userId: string,
+    id: string,
+    { preferred_transportation_mode, ...input }: Partial<SavedLocationInput>,
+    setAsDefault = false,
+    edit?: { id: string; base: Date },
+  ) {
+    const where = { user_id_id: { user_id: userId, id } };
+    const data = {
+      ...input,
+      preferred_transport_mode: preferred_transportation_mode,
+      last_client_edit_id: edit?.id ?? null,
+    };
+    if (!setAsDefault && !edit) return this.db.saved_locations.update({ where, data, select: locationFields });
+    return this.transaction(async (tx) => {
+      if (edit) {
+        const result = await tx.saved_locations.updateMany({
+          where: {
+            id, user_id: userId,
+            // The REST timestamp represents the millisecond containing the DB timestamp.
+            updated_at: { gte: edit.base, lt: new Date(edit.base.getTime() + 1) },
+            OR: [{ last_client_edit_id: null }, { last_client_edit_id: { not: edit.id } }],
+          },
+          data,
+        });
+        if (result.count === 0) {
+          const { last_client_edit_id, ...current } = await tx.saved_locations.findUniqueOrThrow({
+            where, select: { ...locationFields, last_client_edit_id: true },
+          });
+          if (last_client_edit_id === edit.id) return current;
+          throw new ConflictError("Saved location changed on another device");
+        }
+      } else {
+        await tx.saved_locations.update({ where, data, select: { id: true } });
+      }
+      if (setAsDefault) {
+        await this.upsertDefault(tx, userId, { saved_location_id: id, saved_place_id: null });
+      }
+      return tx.saved_locations.findUniqueOrThrow({ where, select: locationFields });
     });
   }
 

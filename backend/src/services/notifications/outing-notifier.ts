@@ -5,12 +5,13 @@ import { prisma } from "../../config/database.js";
 import type { Outing } from "../../types/outings/outing.types.js";
 import { listEligibleVoterIds } from "../outings/outing-participants.js";
 import { emitDataChange } from "../../realtime/data-changes.js";
-import { persistNotifications } from "./persist-notification.js";
+import { persistNotifications, type NotificationDisplayType } from "./persist-notification.js";
 
 type NotifyInput = {
   outing: Outing;
   type: NotificationType;
   eventType: NotificationEventType;
+  displayType?: NotificationDisplayType;
   body: string;
   eventKey: string;
   actionRequired?: boolean;
@@ -33,6 +34,7 @@ export async function notifyOutingParticipants(
       recipients,
       eventKey: input.eventKey,
       eventType: input.eventType,
+      displayType: input.displayType,
     type: input.type,
           title: input.outing.title,
       body: input.body,

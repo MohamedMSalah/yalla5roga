@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import { getChatIo } from "../../realtime/chat-emitter.js";
 import type { NotificationChannelSender, ChannelSendInput, ChannelSendResult } from "../notifications/channels/notification-channel.js";
+import { persistNotifications } from "../notifications/persist-notification.js";
 import { meetupChange, SmartMeetupRealtimeService } from "./smart-meetup-realtime.service.js";
 
 export class MeetupEventPublisher implements NotificationChannelSender {
@@ -27,11 +28,15 @@ export class MeetupEventPublisher implements NotificationChannelSender {
     for (const row of rows) await this.enqueue(tx, { sessionId: row.id, inputVersion: row.input_version, changeType: "READINESS_CHANGED" });
   }
 
-  async enqueue(tx: Prisma.TransactionClient, event: z.infer<typeof meetupChange>) {
+  async enqueue(
+    tx: Prisma.TransactionClient,
+    event: z.infer<typeof meetupChange>,
+    notifyResults?: { requester: string; expiresAt: Date },
+  ) {
     const { sessionId, inputVersion, changeType } = event;
     const closed = changeType === "SESSION_EXPIRED" || changeType === "SESSION_UPDATED";
-    const targets = await tx.$queryRaw<Array<{ id: string; expires_at: Date }>>`
-      SELECT u.id,s.expires_at FROM meetup_sessions s
+    const targets = await tx.$queryRaw<Array<{ id: string; expires_at: Date; group_id: string | null }>>`
+      SELECT u.id,s.expires_at,s.group_id FROM meetup_sessions s
       JOIN users u ON u.id=s.created_by_user_id OR EXISTS (
         SELECT FROM group_members m WHERE m.group_id=s.group_id AND m.user_id=u.id)
       WHERE s.id=${sessionId}::uuid AND (${closed} OR (s.status='active' AND s.expires_at>statement_timestamp()))
@@ -48,6 +53,24 @@ export class MeetupEventPublisher implements NotificationChannelSender {
       })),
       skipDuplicates: true,
     });
+    const groupId = targets[0]?.group_id;
+    if (groupId && notifyResults && changeType === "CALCULATION_COMPLETED") {
+      await persistNotifications(tx, {
+        recipients: targets.map(t => t.id).filter(id => id !== notifyResults.requester),
+        eventKey: `smart_meetup_results:${sessionId}:${inputVersion}:${attempt}`,
+        eventType: "smart_meetup_changed",
+        displayType: "smart_meetup_results",
+        type: "smart_meetup",
+        title: "Smart Meetup",
+        body: "New meetup results are ready.",
+        groupId,
+        expiresAt: notifyResults.expiresAt,
+        data: {
+          sessionId, inputVersion: String(inputVersion), calculationAttempt: String(attempt),
+          expiresAt: notifyResults.expiresAt.toISOString(),
+        },
+      });
+    }
   }
 
   async send({ payload, recipientUserId }: ChannelSendInput): Promise<ChannelSendResult> {

@@ -30,6 +30,7 @@ export async function persistGroupInvitation(
     groupId: group.id,
     invitationId: invitation.id,
     actionRequired: true,
+    data: { groupName: group.name, inviterName: inviter.name },
     expiresAt: invitation.expires_at,
   });
 }
@@ -52,10 +53,23 @@ export async function persistInvitationDecision(
     type: "invitation_resolved",
     eventKey: `invitation_resolved:${invitation.id}`,
   });
-  if (invitation.status !== "accepted") return;
+  if (invitation.status !== "accepted" && invitation.status !== "declined") return;
   const group = await tx.groups.findUniqueOrThrow({
     where: { id: invitation.group_id },
   });
+  if (invitation.status === "declined") {
+    await persistNotifications(tx, {
+      recipients: [invitation.invited_by_user_id],
+      eventKey: `group_invite_declined:${invitation.id}`,
+      eventType: "system",
+      displayType: "group_invite_declined",
+      type: "invitation",
+      title: group.name,
+      body: `A member declined the invitation to ${group.name}.`,
+      groupId: group.id,
+    });
+    return;
+  }
   const user = await tx.users.findUniqueOrThrow({
     where: { id: invitation.invitee_user_id },
   });

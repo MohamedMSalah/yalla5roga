@@ -1,22 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/features/place_reviews/presentation/widgets/ratings_summary_widget.dart';
-import 'package:get/get.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_hero.dart';
 import 'package:yalla_5roga/core/widgets/app_pressable.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
-import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_details_page.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/place_category_style.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/save_place_button.dart';
 
 class ExplorePlaceCard extends StatelessWidget {
-  const ExplorePlaceCard({super.key, required this.place, this.category});
+  const ExplorePlaceCard({
+    super.key,
+    required this.place,
+    this.category,
+    this.onPlaceTap,
+  });
 
   final SuggestedPlace place;
   final CatalogDefinition? category;
+  final ValueChanged<SuggestedPlace>? onPlaceTap;
 
   @override
   Widget build(BuildContext context) {
@@ -30,20 +33,13 @@ class ExplorePlaceCard extends StatelessWidget {
       'parks' || 'gardens' => Icons.park_outlined,
       _ => place.vibe.icon,
     };
-    final heroTag = HeroTags.placeCover('home-nearby', place.id);
+    final onPlaceTap = this.onPlaceTap;
 
     return Stack(
       fit: StackFit.expand,
       children: [
         AppPressable(
-          onTap: () => Get.to(
-            () => DiscoverPlaceDetailsPage(
-              placeId: place.id,
-              initialPlace: place,
-              coverHeroTag: heroTag,
-              coverUrl: place.coverImageUrl,
-            ),
-          ),
+          onTap: onPlaceTap == null ? null : () => onPlaceTap(place),
           child: DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(
@@ -57,15 +53,7 @@ class ExplorePlaceCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  AppHero(
-                    tag: heroTag,
-                    url: place.coverImageUrl,
-                    radius: 18,
-                    child: PlaceCoverImage.fromSuggested(
-                      place: place,
-                      fade: false,
-                    ),
-                  ),
+                  PlaceCoverImage.fromSuggested(place: place, fade: false),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

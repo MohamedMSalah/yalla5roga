@@ -12,8 +12,10 @@ class InvitationsList extends StatefulWidget {
     required this.provider,
     required this.onAccept,
     required this.onDecline,
+    this.targetInvitationId,
   });
   final InvitationsProvider provider;
+  final String? targetInvitationId;
   final ValueChanged<GroupInvitation> onAccept, onDecline;
   @override
   State<InvitationsList> createState() => _InvitationsListState();
@@ -34,6 +36,11 @@ class _InvitationsListState extends State<InvitationsList> {
     final items = provider.items
         .where((i) => status == null || i.status == status)
         .toList();
+    final target = widget.targetInvitationId;
+    if (target != null) {
+      final index = items.indexWhere((item) => item.invitationId == target);
+      if (index > 0) items.insert(0, items.removeAt(index));
+    }
     final busy = provider.isAccepting || provider.isDeclining;
     return Column(
       children: [

@@ -41,14 +41,21 @@ class _SelectStartingLocationPageState
     if (method == LocationSelectionMethod.gps ||
         method == LocationSelectionMethod.map) {
       if (_openingForm) return;
+      final provider = context.read<SavedLocationsProvider>();
+      final previousDefault = provider.defaultLocation?.referenceId;
       setState(() => _openingForm = true);
       final selected = await Get.to<bool>(
-        () => AddEditLocationPage(makeDefault: true, initialMethod: method),
+        () => AddEditLocationPage(
+          makeDefault: true,
+          initialMethod: method,
+          expectedSession: _session,
+        ),
       );
       if (!mounted) return;
       setState(() => _openingForm = false);
       if (selected == true &&
-          context.read<SavedLocationsProvider>().matchesSession(_session)) {
+          provider.matchesSession(_session) &&
+          provider.defaultLocation?.referenceId != previousDefault) {
         Get.back();
       }
       return;

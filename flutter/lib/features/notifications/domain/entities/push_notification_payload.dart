@@ -4,6 +4,7 @@ enum NotificationDestination {
   group,
   groupMembers,
   meetupStartingLocation,
+  meetupResults,
   outing,
   placeVoting,
   attendance,
@@ -83,7 +84,50 @@ class PushNotificationPayload {
 
   bool get isInteractiveAction => actionType != null;
 
+  /// Android resource names come from known event types, never from push data.
+  String get androidSmallIcon => switch (type) {
+    'chat' || 'chat_message' || 'chat_updated' => 'ic_notification_message',
+    'invitation' ||
+    'group_invite' ||
+    'outing_invite' => 'ic_notification_invitation',
+    'membership_activated' ||
+    'member_joined' ||
+    'outing_invite_accepted' => 'ic_notification_completed',
+    'group_invite_declined' ||
+    'outing_invite_declined' => 'ic_notification_error',
+    'alert' ||
+    'outing_cancelled' ||
+    'meetup_location_requested' => 'ic_notification_alert',
+    'voting_deadline_approaching' ||
+    'rsvp_deadline_approaching' ||
+    'outing_reminder' ||
+    'venue_reminder' ||
+    'arrival_reminder' ||
+    'departure_reminder' => 'ic_notification_reminder',
+    'vote' ||
+    'place_vote' ||
+    'attendance_vote' ||
+    'voting_started' ||
+    'voting_closed' ||
+    'voting_closed_early' ||
+    'voting_deadline_reached' ||
+    'winner_selected' ||
+    'tie_break_selected' => 'ic_notification_voting',
+    'outing' ||
+    'outing_created' ||
+    'outing_updated' ||
+    'outing_confirmed' ||
+    'rsvp_opened' ||
+    'attendance_changed' ||
+    'arrival_changed' ||
+    'smart_meetup' ||
+    'smart_meetup_changed' ||
+    'smart_meetup_results' => 'ic_notification_outing',
+    _ => 'ic_notification',
+  };
+
   NotificationDestination get destination => switch (type) {
+    'smart_meetup_results' => NotificationDestination.meetupResults,
     'meetup_location_requested' =>
       NotificationDestination.meetupStartingLocation,
     'chat' || 'chat_message' => NotificationDestination.chat,
@@ -104,6 +148,7 @@ class PushNotificationPayload {
     'attendance_changed' => NotificationDestination.attendance,
     'member_joined' || 'member_left' => NotificationDestination.group,
     'group' ||
+    'group_invite_declined' ||
     'group_created' ||
     'membership_activated' ||
     'group_updated' => NotificationDestination.group,
@@ -114,7 +159,11 @@ class PushNotificationPayload {
     'outing_updated' ||
     'outing_reminder' ||
     'outing_confirmed' ||
-    'outing_cancelled' => NotificationDestination.outing,
+    'outing_cancelled' ||
+    'outing_invite_accepted' ||
+    'outing_invite_declined' ||
+    'departure_reminder' ||
+    'venue_reminder' => NotificationDestination.outing,
     'outing_invite' => NotificationDestination.invitation,
     _ when outingId != null => NotificationDestination.outing,
     _ when groupId != null => NotificationDestination.group,

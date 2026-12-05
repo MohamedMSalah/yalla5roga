@@ -46,6 +46,36 @@ class OfflineSnapshots {
     }
   }
 
+  String _personalLocationsKey(String uid, bool pending) =>
+      '${_prefix(uid)}personal-locations.${pending ? 'pending' : 'view'}';
+
+  Map<String, dynamic>? readPersonalLocations(
+    String uid, {
+    bool pending = false,
+  }) => userId() == uid
+      ? read<Map<String, dynamic>>(_personalLocationsKey(uid, pending))
+      : null;
+
+  Future<bool> writePersonalLocations(
+    String uid,
+    Map<String, dynamic>? data, {
+    bool pending = false,
+  }) async {
+    if (userId() != uid) return false;
+    final key = _personalLocationsKey(uid, pending);
+    try {
+      if (data == null) return await _prefs.remove(key);
+      final encoded = jsonEncode({
+        'at': DateTime.now().millisecondsSinceEpoch,
+        'data': data,
+      });
+      return encoded.length <= 512 * 1024 &&
+          await _prefs.setString(key, encoded);
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Apply one authorized subset response without replacing the full snapshot.
   Future<void> mergeGroupActivity(
     String path,
@@ -144,7 +174,10 @@ class OfflineSnapshots {
       final keys = _prefs
           .getKeys()
           .where(
-            (k) => k.startsWith(_prefix(uid)) && k != _activityViewsKey(uid),
+            (k) =>
+                k.startsWith(_prefix(uid)) &&
+                k != _activityViewsKey(uid) &&
+                k != _personalLocationsKey(uid, true),
           )
           .toList();
       if (keys.length <= _limit) return;

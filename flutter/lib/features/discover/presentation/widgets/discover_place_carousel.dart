@@ -35,7 +35,7 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
   @override
   void initState() {
     super.initState();
-    final initialIndex = widget.catalog.places.indexWhere(
+    final initialIndex = widget.catalog.cardPlaces.indexWhere(
       (place) => place.id == widget.catalog.selectedPlaceId,
     );
     _pageIndex = math.max(0, initialIndex);
@@ -55,7 +55,9 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
     final changed = _criteria != null && _criteria != next;
     _criteria = next;
     final selected = catalog.selectedPlaceId;
-    final index = catalog.places.indexWhere((place) => place.id == selected);
+    final index = catalog.cardPlaces.indexWhere(
+      (place) => place.id == selected,
+    );
     if (index < 0) {
       if (changed) {
         _scrollRevision++;
@@ -90,7 +92,9 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
         widget.catalog.selectedPlaceId != id) {
       return;
     }
-    final index = widget.catalog.places.indexWhere((place) => place.id == id);
+    final index = widget.catalog.cardPlaces.indexWhere(
+      (place) => place.id == id,
+    );
     if (index < 0 || _pages.page?.round() == index) return;
     final revision = ++_scrollRevision;
     _scrollTarget = id;
@@ -117,7 +121,7 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
   }
 
   double get _visibleHeight {
-    final places = widget.catalog.places;
+    final places = widget.catalog.cardPlaces;
     if (places.isEmpty) return 0;
     final page = _pageIndex.clamp(0, places.length - 1);
     double height = _cardHeights[places[page].id] ?? 208;
@@ -147,7 +151,7 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
 
   Widget _buildPages(BuildContext context, double availableHeight) {
     final catalog = widget.catalog;
-    final places = catalog.places;
+    final places = catalog.cardPlaces;
     return NotificationListener<ScrollNotification>(
       onNotification: (event) {
         if (event.depth != 0 || event.metrics.axis != Axis.horizontal) {

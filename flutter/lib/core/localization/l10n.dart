@@ -480,15 +480,41 @@ class L10n {
   String get savedLocationWork => _t('Work', 'الشغل');
   String get savedLocationUniversity => _t('University', 'الجامعة');
   String get savedLocationGym => _t('Gym', 'الجيم');
+  String get savedLocationParents => _t("Parents’ House", 'بيت الأهل');
   String get savedLocationCustom => _t('Custom', 'مكان مخصص');
-  String get savedLocationAdd => _t('Add a location', 'أضف مكان');
+  String get savedLocationAdd => _t('Add Location', 'أضف مكان');
   String get savedLocationEdit => _t('Edit location', 'عدّل المكان');
   String get savedLocationDelete => _t('Delete location', 'احذف المكان');
   String get savedLocationDeletePrompt => _t(
     'Delete this location from your account? If it is your default, your starting point will be cleared.',
     'تحذف المكان ده من حسابك؟ لو هو المكان الافتراضي، نقطة البداية هتتمسح.',
   );
-  String get savedLocationSave => _t('Save location', 'احفظ المكان');
+  String get savedLocationSave => _t('Save Location', 'احفظ المكان');
+  String get savedLocationQuickTypes => _t('Quick types', 'أنواع سريعة');
+  String get savedLocationList => _t('Saved locations', 'الأماكن المحفوظة');
+  String get savedLocationChoose => _t('Choose a location', 'اختار مكان');
+  String get savedLocationSearch =>
+      _t('Search for a place or address', 'ابحث عن مكان أو عنوان');
+  String get savedLocationMapHint =>
+      _t('Move the map to position the pin', 'حرّك الخريطة لتحديد مكان الدبوس');
+  String get savedLocationMapAction => _t('Select on map', 'حدد على الخريطة');
+  String get savedLocationCustomName => _t('Custom name', 'اسم مخصص');
+  String get savedLocationCustomHint =>
+      _t('e.g. Grandma’s house or Clinic', 'مثال: بيت جدتي أو العيادة');
+  String get savedLocationDefaultSwitch => _t(
+    'Set as default starting location',
+    'عيّن المكان كنقطة البداية الافتراضية',
+  );
+  String get savedLocationResolvingAddress =>
+      _t('Finding the address…', 'جاري تحديد العنوان…');
+  String get savedLocationSearchUnavailable => _t(
+    'Search is unavailable. Try the map or GPS.',
+    'البحث غير متاح. جرّب الخريطة أو GPS.',
+  );
+  String get savedLocationPending =>
+      _t('Waiting to sync', 'في انتظار المزامنة');
+  String get savedLocationDiscardPending =>
+      _t('Discard unsynced change', 'تراجع عن التغيير غير المتزامن');
   String get savedLocationName => _t('Location name', 'اسم المكان');
   String get savedLocationType => _t('Location type', 'نوع المكان');
   String get savedLocationArea =>

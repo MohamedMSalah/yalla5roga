@@ -125,6 +125,8 @@ internal object CatalogNotificationBridge {
         val action = args["action"] as? String
         val actionLabel = args["actionLabel"] as? String
         val percent = (args["percent"] as? Number)?.toInt()?.coerceIn(0, 100)
+        val percentLabel = args["percentLabel"] as? String
+        val progressTitle = if (percent != null && !percentLabel.isNullOrBlank()) "$title · $percentLabel" else title
         val ongoing = args["ongoing"] == true
         serviceWanted = args["keepRunning"] == true
         val manager = notifications(context)
@@ -138,17 +140,28 @@ internal object CatalogNotificationBridge {
             Notification.Builder(context).setPriority(Notification.PRIORITY_LOW)
         }
         val open = actionTarget(context, "open")
-        builder.setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
+        val icon = when (args["state"]) {
+            "download" -> R.drawable.ic_notification_download
+            "sync" -> R.drawable.ic_notification_sync
+            "paused" -> R.drawable.ic_notification_paused
+            "completed" -> R.drawable.ic_notification_completed
+            "error" -> R.drawable.ic_notification_error
+            else -> R.drawable.ic_notification
+        }
+        builder.setSmallIcon(icon)
+            .setContentTitle(progressTitle)
             .setContentText(body)
-            .setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(open)
             .setOnlyAlertOnce(true)
             .setOngoing(ongoing)
             .setAutoCancel(!ongoing)
             .setShowWhen(false)
             .setCategory(Notification.CATEGORY_PROGRESS)
-        if (ongoing || percent != null) builder.setProgress(100, percent ?: 0, percent == null)
+        if (ongoing || percent != null) {
+            builder.setProgress(100, percent ?: 0, percent == null)
+        } else {
+            builder.setStyle(Notification.BigTextStyle().bigText(body))
+        }
         if (serviceWanted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         }

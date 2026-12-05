@@ -24,21 +24,27 @@ String catalogInstallationLabel(L10n l10n, CatalogInstallationPhase phase) =>
       CatalogInstallationPhase.ready => l10n.catalogReady,
     };
 
-String? catalogTransferDetail(L10n l10n, CatalogInstallationProgress progress) {
+String? catalogTransferDetail(
+  L10n l10n,
+  CatalogInstallationProgress progress, {
+  bool includePercent = true,
+}) {
   final bytes = progress.downloadedBytes;
   if (bytes == null) return null;
   final total = progress.totalBytes;
   final eta = progress.eta;
   final percent = catalogDownloadPercent(progress);
   return [
-    if (percent != null)
-      NumberFormat.percentPattern(l10n.locale.languageCode)
-          .format(percent / 100),
+    if (includePercent && percent != null)
+      catalogDownloadPercentLabel(l10n, percent),
     l10n.catalogTransferred(bytes, total),
     if (eta != null && progress.phase.transferring)
       l10n.catalogTimeRemaining(eta),
   ].join(' · ');
 }
+
+String catalogDownloadPercentLabel(L10n l10n, int percent) =>
+    NumberFormat.percentPattern(l10n.locale.languageCode).format(percent / 100);
 
 int? catalogDownloadPercent(CatalogInstallationProgress progress) {
   final bytes = progress.downloadedBytes;
