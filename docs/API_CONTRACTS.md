@@ -236,7 +236,7 @@ Room name: `outing:{outingId}`. Persistence is REST-only; sockets never create c
 
 `data:changed` is an invalidation hint: clients reload authorized REST resources. `outing` targets detail/votes/attendance/lifecycle; `outings` also invalidates the list. Membership invalidates groups/outings and active chats. Removed users receive revocation hints for revalidation. Message delivery filters joined sockets against the current participant audience. A single-process invalidation journal retains up to 512 changes for 10 minutes. Reconciliation returns only changes whose recorded audience includes the verified UID. Invalid/old/future cursors, process restart or retention expiry return `reset:true` for REST revalidation. This journal is not durable and does not replay chat content.
 
-Chat POST accepts `clientMessageId` (UUID). PostgreSQL deduplicates `(outing_id, sender_id, client_message_id)`, returning the original canonical row on retry. A committed send can still be acknowledged after chat closure, following the participant check. An unsent closed-chat message remains a permanent conflict. Only chat sends support offline replay; other writes require online success.
+Chat POST accepts `clientMessageId` (UUID). PostgreSQL deduplicates `(outing_id, sender_id, client_message_id)`, returning the original canonical row on retry. A committed send can still be acknowledged after chat closure, following the participant check. An unsent closed-chat message remains a permanent conflict. Chat sends and authenticated activity display receipts support offline replay. Other chat writes require online success.
 
 ## Related
 
@@ -405,7 +405,7 @@ The Discover viewport fallback uses `GET /api/places?bbox=…&compact=true` for 
 
 ## Offline place catalog
 
-Public `GET /api/places/version` returns the current `version`, `generation`, decimal `revision` and opaque head `cursor`. It also returns `compact_schema_version`, `rating_prior_weight` and a nullable `manifest_url` for the current generation. The response supports `If-None-Match` and `304`. A fresh full catalogue starts from its snapshot cursor or bootstraps without a cursor. A head cursor alone does not establish offline coverage.
+Public `GET /api/places/version` returns the current `version`, `generation`, authoritative decimal `revision` and opaque head `cursor`. It also returns `compact_schema_version` and `rating_prior_weight`. For a verified publication in the current generation, `manifest_url`, `published_generation` and `published_revision` identify the available snapshot. `published_at` carries its verified public Last-Modified timestamp when present. These publication fields are nullable. The response supports `If-None-Match` and `304`, including a change in published revision with a stable database revision. A fresh full catalog starts from its snapshot cursor or bootstraps without a cursor. A head cursor alone cannot establish offline coverage.
 
 The public CDN manifest has schema version, generation, revision, cursor and the full archive descriptor. Its optional `deltas` list contains contiguous `from_revision` and `to_revision` ranges in publication order. A delta uses the same gzip, compressed size, SHA-256 and record count fields as the snapshot. Its NDJSON header includes the starting revision, and a null record represents a deletion. Install only a delta that starts at the exact committed revision in the same generation. Verify the archive and checkpoint before committing. A verified full snapshot can bridge unavailable revisions, and the compact API feed can continue from the published cursor if Database V2 has newer changes.
 
@@ -669,3 +669,18 @@ All operations require Bearer authentication and return a private, no-store resp
 | DELETE | `/api/outings/{outingId}/my-departure-reminder` | Removes the caller's pending reminder if present and returns null. |
 
 Group readiness may include `request_target_user_id` for another current member whose starting location setup is incomplete. Credentials, transportation preference, exact coordinates and another member's departure estimate stay outside the shared readiness response. The location request appears in the existing notifications feed as `meetup_location_requested` with a session ID, setup destination and expiry.
+
+
+## Group activity counters and receipts
+
+`GET /api/groups/cuser`, `GET /api/groups` and `GET /api/groups/{id}` return the caller's non-negative `unread_messages_count`, `unseen_outings_count`, and `unseen_voting_sessions_count`. `/cuser?ids=<id>,<id>` accepts up to 50 group UUIDs for a scoped refresh and omits memberships the caller lacks. Each `activity_items` entry contains the outing ID and title, unread chat count and latest unread message ID, unseen outing flag and deadline, and unseen voting round number and deadline. Items are returned only while they contribute to a counter.
+
+| Operation | Receipt |
+| --- | --- |
+| `PATCH /api/outings/{outingId}/read` with `{"through_message_id":"<uuid>"}` | Advances the authenticated participant's existing cursor through a message in that outing. A wrong or missing message returns 404. Omitted body remains available for older clients. |
+| `PATCH /api/outings/{id}/activity-view` with `{}` | Records the current group member and outing participant's outing details view. |
+| `PATCH /api/outings/{id}/activity-view` with `{"round_number":1}` | Records a view of the specified round for the current group member and outing participant. The round must belong to this outing. |
+
+Repeated and out-of-order receipts leave the effective view unchanged. Group detail reads and destination list reads have no receipt side effects. A voting view leaves all ballots unchanged.
+
+The existing `data:changed` envelope carries `{kind:"group_activity",id:<group UUID>,cursor}` on authenticated user rooms. Activity lifecycle changes go to the existing outing audience. A receipt invalidates every connection for its caller. Chat sends and tombstones use the same group invalidation alongside their existing outing message event. Payloads contain group IDs and journal cursors. Clients coalesce the IDs, refresh that subset from `/cuser`, and use existing cursor reconciliation after reconnect.

@@ -247,6 +247,7 @@ class AppDependencies {
       localNotifications: localNotifications,
     );
     fcmMessaging.onReceived = () => activeSync?.notificationsChanged();
+    fcmMessaging.onCatalogUpdate = discoverRepository.catalogUpdateReceived;
     firebaseAuth.beforeSignOut = () async {
       final previous = uid();
       final token = fcmMessaging.token;
@@ -290,6 +291,7 @@ class AppDependencies {
     );
     final shell = ShellProvider();
     final groups = GroupsProvider(
+      activitySnapshots: snapshots,
       repository: groupsRepository,
       shell: shell,
       mediaUploads: mediaUploads,
@@ -369,8 +371,12 @@ class AppDependencies {
       if (next != null) unawaited(fcm.refreshToken());
     });
     sync = AppSyncProvider(
+      groupActivity: groups,
       onCatalogRecovery: discoverRepository.checkCatalogVersion,
-      onCatalogForeground: discoverRepository.catalogForegroundChanged,
+      onCatalogForeground: (foreground) {
+        discoverRepository.catalogForegroundChanged(foreground);
+        if (foreground) unawaited(fcmMessaging.recoverCatalogSignal());
+      },
       chat: outingChat,
       savedOutings: savedOutings,
       auth: auth,

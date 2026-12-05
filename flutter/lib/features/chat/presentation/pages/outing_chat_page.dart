@@ -18,6 +18,7 @@ import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_menti
 import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_message_list.dart';
 import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_skeleton.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
@@ -32,7 +33,8 @@ class OutingChatPage extends StatefulWidget {
   State<OutingChatPage> createState() => _OutingChatPageState();
 }
 
-class _OutingChatPageState extends State<OutingChatPage> {
+class _OutingChatPageState extends State<OutingChatPage>
+    with WidgetsBindingObserver {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
 
@@ -49,10 +51,56 @@ class _OutingChatPageState extends State<OutingChatPage> {
   OutingChatProvider? _chat;
   OutingsProvider? _outings;
   bool _subscribed = false;
+  String? _readingAs;
+  bool _targetResolved = false;
+  Animation<double>? _routeAnimation;
+
+  void _routeStatus(AnimationStatus status) {
+    if (mounted && status == AnimationStatus.completed) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (mounted && state == AppLifecycleState.resumed) setState(() {});
+  }
+
+  bool _recordVisibleMessage(ChatMessage message) {
+    if (!mounted ||
+        !_subscribed ||
+        !_targetResolved ||
+        _readingAs == null ||
+        _readingAs != context.read<AuthProvider>().user?.id ||
+        ModalRoute.isCurrentOf(context) == false ||
+        _routeAnimation?.status == AnimationStatus.forward ||
+        _outings?.isUnavailable(_outingId) == true ||
+        (WidgetsBinding.instance.lifecycleState != null &&
+            WidgetsBinding.instance.lifecycleState !=
+                AppLifecycleState.resumed)) {
+      return false;
+    }
+    unawaited(
+      context.read<GroupsProvider>().recordActivityView(
+        GroupActivityView(
+          kind: GroupActivityKind.chat,
+          outingId: _outingId,
+          groupId: _liveOuting(_outings!).groupId,
+          messageId: message.id,
+          sentAt: message.sentAt,
+        ),
+      ),
+    );
+    return true;
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final animation = ModalRoute.of(context)?.animation;
+    if (!identical(animation, _routeAnimation)) {
+      _routeAnimation?.removeStatusListener(_routeStatus);
+      _routeAnimation = animation;
+      animation?.addStatusListener(_routeStatus);
+    }
     final visible = ModalRoute.isCurrentOf(context) ?? true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || visible != (ModalRoute.isCurrentOf(context) ?? true)) {
@@ -72,6 +120,7 @@ class _OutingChatPageState extends State<OutingChatPage> {
     _chat = context.read<OutingChatProvider>();
     final groups = context.read<GroupsProvider>();
     final userId = context.read<AuthProvider>().user?.id;
+    _readingAs = userId;
     unawaited(_outings!.refreshLifecycle(outingId: _outingId));
     await _chat!.subscribe(_outingId, userId: userId);
     if (!mounted || !_subscribed) return;
@@ -82,11 +131,16 @@ class _OutingChatPageState extends State<OutingChatPage> {
         AppSnackBar.showError(context.l10n.notificationTargetUnavailable);
       }
     }
+    _targetResolved = true;
+    if (mounted) setState(() {});
     final groupId = widget.event.groupId;
     if (groupId != null && groupId.isNotEmpty) {
       await groups.ensureGroupLoaded(groupId);
     }
-    if (mounted) _scheduleCloseCheck();
+    if (mounted) {
+      _scheduleCloseCheck();
+      setState(() {});
+    }
   }
 
   String get _outingId => widget.event.id;
@@ -94,12 +148,16 @@ class _OutingChatPageState extends State<OutingChatPage> {
   @override
   void initState() {
     super.initState();
+    _targetResolved = widget.messageId == null;
+    WidgetsBinding.instance.addObserver(this);
     _outings = context.read<OutingsProvider>()..openOuting(_outingId);
     _controller.addListener(_onTextChanged);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _routeAnimation?.removeStatusListener(_routeStatus);
     _outings?.closeOuting(_outingId);
     _closeTimer?.cancel();
     _editExpiryTimer?.cancel();
@@ -494,7 +552,9 @@ class _OutingChatPageState extends State<OutingChatPage> {
                             : l10n.noChatMessagesHint,
                       )
                     : OutingChatMessageList(
+                        key: ValueKey((_outingId, currentUserId)),
                         highlightedMessageId: widget.messageId,
+                        onVisibleMessage: _recordVisibleMessage,
                         messages: messages,
                         members: members,
                         onEdit: closed ? null : _edit,

@@ -12,7 +12,7 @@ export class DeleteUserUseCase {
     getChatIo()?.in(userRealtimeRoom(uid)).disconnectSockets(true);
     void Promise.all([
       ...groups.map(id => publishGroupChange(id, "membership")),
-      ...outings.map(id => publishOutingChange(id)),
+      ...outings.map(id => publishOutingChange(id, "outings")),
     ]).catch(error => logger.warn({ errorCode: errorCode(error) }, "Account deletion invalidation failed"));
   }
 }

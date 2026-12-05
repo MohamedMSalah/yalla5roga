@@ -22,7 +22,7 @@ Database V2 stores each physical venue in `places`. The canonical hierarchy is C
 
 ## Distributed offline catalogue
 
-Run the publisher from `backend/`. Export reads the verified Database V2 target and writes a full gzip NDJSON file and one pack per verified governorate. The geographic registry comes from the database and includes verified governorates with zero venues. The command obtains the catalog generation, revision, public projection and first-party rating prior in one read-only repeatable-read transaction. It verifies the gzip stream, counts, coverage and digest before publishing and allows only the documented public fields. Review and account records, private locations, descriptions, complete hours, menus and import payloads stay out of the archives.
+Run the publisher from `backend/`. Export reads the verified Database V2 target and writes a full gzip NDJSON file and one pack per verified governorate. The geographic registry includes verified governorates with zero venues. The command obtains the catalog generation, revision, public projection and first-party rating prior in one read-only repeatable-read transaction. It verifies the gzip stream, counts, coverage and digest before publishing. The projection includes approved image references and credits, brand logos, public price and recurring-hours fields and directory attributes. Review bodies, account records, private locations, complete menus, original image files and import payloads stay out of the archives.
 
 ```sh
 pnpm places:snapshot --output=.places-data/snapshots
@@ -34,12 +34,14 @@ When a previous compatible publication exists, the publisher compares the two ve
 
 ### Stage and publish
 
-The command checks the same `PLACES_EXPECTED_TARGET` as the ingestion CLI. A disposable loopback `YALLA_TEST_DATABASE_URL` supports export tests. For an approved hosted release, apply and verify the compact catalogue change-tracking migration with the V2 deployment process. Use `PLACES_ENVIRONMENT=production` with existing R2 credentials, `R2_PUBLIC_BUCKET_NAME`, `EXPECTED_R2_ACCOUNT_ID`, `EXPECTED_R2_PRIVATE_BUCKET`, `EXPECTED_R2_PUBLIC_BUCKET` and the public bucket's `R2_PUBLIC_BASE_URL`. Keep the private media bucket separate, and attach a Cloudflare custom domain to the public bucket. Release the source and attribution notices alongside the catalogue per the share-alike distribution procedure.
+The command checks the same `PLACES_EXPECTED_TARGET` as the ingestion CLI. A disposable loopback `YALLA_TEST_DATABASE_URL` supports export tests. For an approved hosted release, apply and verify the compact catalog change-tracking migrations with the V2 deployment process. Use `PLACES_ENVIRONMENT=production` with the reviewed database target, R2 credentials, `R2_PUBLIC_BUCKET_NAME`, `EXPECTED_R2_ACCOUNT_ID`, `EXPECTED_R2_PUBLIC_BUCKET` and the public bucket's `R2_PUBLIC_BASE_URL`. Keep private media in a separate bucket with anonymous access disabled. Release the source and attribution notices alongside the catalog per the share-alike distribution procedure.
 
 ```sh
 pnpm places:snapshot --stage
 pnpm places:snapshot --publish --expect-artifact=<staged-manifest-sha256>
 ```
+
+Use `--development-r2` on both commands when the reviewed endpoint is the R2 Public Development URL. Development still verifies anonymous reads, sizes, SHA-256 and byte ranges. A production run requires the approved HTTPS CDN origin and a repeat cache hit. [Cloudflare public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/)
 
 Staging writes the immutable archives under `catalog/places/v1/<generation>/<revision>/` and records an immutable `manifest-<sha256>.json` in the same revision directory. It verifies each exact compressed object in R2 and over the anonymous CDN origin, then checks a repeated full download reports a cache hit and supports a byte range. It reports response-header timing, download duration and cache status from the publishing host. Publishing re-exports current data and matches the staged manifest digest when supplied. It updates the generation's `manifest.json` with a single conditional PUT and reads the resulting pointer back through the public CDN. Interrupted and concurrent publishers can reuse staged immutable objects. An older publisher cannot replace a greater revision in the same generation.
 
@@ -47,7 +49,7 @@ Serve `.ndjson.gz` as `application/gzip` and preserve the compressed bytes witho
 
 The mobile recovery path uses a strong `ETag` with `If-Range` and validates a `206 Partial Content` response before appending saved bytes. Check production CDN responses against an immutable full snapshot and one delta. Preserve `Content-Range`, `ETag` and the exact stored gzip bytes on ranged responses. [Client recovery and verification](DISCOVER_LOCAL_CATALOG.md#synchronization-and-storage)
 
-Set `PLACES_CATALOG_SNAPSHOTS_ENABLED=true` on the API after publishing the first manifest for the configured origin. This advertises the current-generation URL in `GET /api/places/version`. Schedule reviewed releases through the existing deployment environment when appropriate. The application server does not generate files on demand. Verify the deployed public manifest and the corresponding immutable objects over the CDN, then confirm compact deltas from the published cursor. Run those same checks after a generation replacement.
+Set `PLACES_CATALOG_SNAPSHOTS_ENABLED=true` on the API after publishing the first manifest for the configured origin. The API advertises the current-generation URL and published revision after verification. An authorized production process can set `CATALOG_AUTO_PUBLISH_ENABLED=true` to poll at five-minute intervals by default. The publisher uses an independent direct PostgreSQL session advisory lock, a repeatable-read export boundary, bounded retry backoff and R2 conditional promotion. The weekly import remains separately scheduled. Verify the deployed manifest, immutable objects and a delta from the published cursor after changing the origin or generation. Leave `CATALOG_PRUNE_ENABLED=false` until the observed inventory and rollback window have been reviewed.
 
 ### Catalog rollback
 

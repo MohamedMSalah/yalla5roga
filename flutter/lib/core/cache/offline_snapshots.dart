@@ -22,6 +22,49 @@ class OfflineSnapshots {
 
   String _prefix(String uid) => 'snapshots.v1:$origin:$uid:';
 
+  String _activityViewsKey(String uid) => '${_prefix(uid)}activity-views';
+
+  List<Object?> readActivityViews() {
+    final uid = userId();
+    if (uid == null) return const [];
+    try {
+      return jsonDecode(_prefs.getString(_activityViewsKey(uid)) ?? '[]')
+          as List;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> writeActivityViews(List<Map<String, dynamic>> views) async {
+    final uid = userId();
+    if (uid == null) return;
+    final key = _activityViewsKey(uid);
+    if (views.isEmpty) {
+      await _prefs.remove(key);
+    } else {
+      await _prefs.setString(key, jsonEncode(views));
+    }
+  }
+
+  /// Apply one authorized subset response without replacing the full snapshot.
+  Future<void> mergeGroupActivity(
+    String path,
+    Map<String, Map<String, dynamic>> items,
+    Set<String> requested,
+    int expectedGeneration,
+  ) async {
+    final key = keyFor(path, null);
+    final raw = read<Map<String, dynamic>>(key);
+    if (key == null || raw == null || raw['data'] is! List) return;
+    final rows = <Map>[
+      for (final row in raw['data'] as List)
+        if (row is Map &&
+            (!requested.contains(row['id']) || items.containsKey(row['id'])))
+          {...row, ...?items[row['id']]},
+    ];
+    await write(key, {...raw, 'data': rows}, expectedGeneration);
+  }
+
   static final _resource = RegExp(
     r'^/api/(groups/(cuser|[a-f0-9-]{36}(/members)?)|outings/(cuser|[a-f0-9-]{36}(/voting-state|/attendance|/vote-options|/guests)?))$',
   );
@@ -100,7 +143,9 @@ class OfflineSnapshots {
       if (generation != _generation) return;
       final keys = _prefs
           .getKeys()
-          .where((k) => k.startsWith(_prefix(uid)))
+          .where(
+            (k) => k.startsWith(_prefix(uid)) && k != _activityViewsKey(uid),
+          )
           .toList();
       if (keys.length <= _limit) return;
       keys.sort((a, b) => _age(a).compareTo(_age(b)));

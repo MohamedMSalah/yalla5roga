@@ -17,6 +17,7 @@ import type {
   ChatMessage,
   ChatHistoryPage,
   ChatRead,
+  StoredChatRead,
   CreateChatMessageInput,
   UpsertChatReadInput,
 } from "../../types/chat/chat.types.js";
@@ -137,7 +138,7 @@ export class ChatDatasource {
     }
   }
 
-  async upsertRead(data: UpsertChatReadInput): Promise<ChatRead> {
+  async upsertRead(data: UpsertChatReadInput): Promise<StoredChatRead> {
     return prisma.$transaction(async (tx) => {
       await tx.$queryRaw`
         SELECT user_id FROM outing_participants
@@ -147,16 +148,36 @@ export class ChatDatasource {
       const readAt = data.last_read_at ?? new Date();
       const [read] = await tx.$queryRaw<ChatRead[]>`
         INSERT INTO chat_reads (outing_id, user_id, last_read_at, last_read_message_id)
-        VALUES (${data.outing_id}::uuid, ${data.user_id}, ${readAt}, (
-          SELECT id FROM chat_messages WHERE outing_id=${data.outing_id}::uuid AND sent_at<=${readAt}
+        SELECT ${data.outing_id}::uuid, ${data.user_id},
+               CASE WHEN ${!data.through_message_id} THEN ${readAt}::timestamptz ELSE m.sent_at END, m.id
+        FROM (SELECT 1) singleton
+        LEFT JOIN LATERAL (
+          SELECT id, sent_at FROM chat_messages
+          WHERE outing_id=${data.outing_id}::uuid AND (
+            id=${data.through_message_id ?? null}::uuid OR
+            (${!data.through_message_id} AND sent_at<=${readAt})
+          )
           ORDER BY sent_at DESC,id DESC LIMIT 1
-        ))
+        ) m ON TRUE
+        WHERE ${!data.through_message_id} OR m.id IS NOT NULL
         ON CONFLICT (outing_id,user_id) DO UPDATE SET
-          last_read_at=GREATEST(chat_reads.last_read_at, EXCLUDED.last_read_at),
-          last_read_message_id=CASE WHEN EXCLUDED.last_read_at>=chat_reads.last_read_at
-            THEN EXCLUDED.last_read_message_id ELSE chat_reads.last_read_message_id END
+          last_read_at=EXCLUDED.last_read_at,
+          last_read_message_id=EXCLUDED.last_read_message_id
+        WHERE (EXCLUDED.last_read_at, COALESCE(EXCLUDED.last_read_message_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
+            > (chat_reads.last_read_at, COALESCE(chat_reads.last_read_message_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
         RETURNING outing_id,user_id,last_read_at
       `;
+      if (!read) {
+        if (data.through_message_id && !await tx.chat_messages.findUnique({
+          where: { outing_id_id: { outing_id: data.outing_id, id: data.through_message_id } },
+          select: { id: true },
+        })) throw new NotFoundError("Message");
+        const current = await tx.chat_reads.findUniqueOrThrow({
+          where: { outing_id_user_id: { outing_id: data.outing_id, user_id: data.user_id } },
+          select: { outing_id: true, user_id: true, last_read_at: true },
+        });
+        return { ...current, unchanged: true as const };
+      }
       await tx.notifications.updateMany({
         where: {
           user_id: data.user_id,

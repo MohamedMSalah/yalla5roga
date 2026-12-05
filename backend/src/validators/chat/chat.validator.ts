@@ -4,6 +4,14 @@ export const outingIdParamsSchema = z.object({
   outingId: z.uuid(),
 });
 
+export const chatReadBodySchema = z.object({
+  through_message_id: z.uuid(),
+}).optional();
+
+export const activityViewBodySchema = z.object({
+  round_number: z.number().int().min(1).max(2147483647).optional(),
+}).strict();
+
 export const messageParamsSchema = outingIdParamsSchema.extend({ messageId: z.uuid() });
 export const editMessageBodySchema = z.object({ text: z.string().trim().min(1).max(2000) });
 

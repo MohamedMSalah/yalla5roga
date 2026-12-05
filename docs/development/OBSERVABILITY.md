@@ -96,3 +96,5 @@ Device measurements are **pending**. Capture an attempt count, request and corre
 | Offline and poor network | Load cached views, observe bounded retries and ensure queued chat sends retain one stable message ID until acknowledged. |
 
 See the [measured results](../audit/OBSERVABILITY_RESULTS.md) and [endpoint/consumer inventory](../audit/API_CONSUMERS.md).
+
+Service credentials and provider origins stay out of the public health responses. The token-protected dependency response distinguishes configured Firebase client and FCM settings from runtime transport, provider probes and job results. The catalog record is the last verified publication in this API process. A missing sample or degraded dependency requires separate runtime verification.

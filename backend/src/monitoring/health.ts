@@ -5,8 +5,9 @@ import { prisma } from "../config/database.js";
 import { enabled, environment, healthTtlMs, isolatedTestTarget } from "./config.js";
 import { jobHealth } from "./jobs.js";
 import { collect, metricsText } from "./metrics.js";
+import { verifiedCatalogPublication } from "../services/places/catalog-publication-state.js";
 
-type State = "pending" | "ready" | "degraded" | "disabled" | "failed" | "stopping";
+type State = "pending" | "configured" | "ready" | "degraded" | "disabled" | "failed" | "stopping";
 const dependencies: Record<string, State> = {};
 export function setDependency(name: string, state: State) { dependencies[name] = state; }
 export function dependencyState(name: string) { return dependencies[name] ?? "disabled"; }
@@ -65,9 +66,9 @@ export function installHealth(app: Application) {
   });
   app.get("/health/ready", async (_req, res) => {
     const runtimeReady = dependencies.server === "ready" && dependencies.firebase === "ready" &&
-      dependencies.firebase_client === "ready" && dependencies.socket === "ready" &&
-      dependencies.jobs === "ready" &&
-      (environment !== "production" || dependencies.r2_private === "ready");
+      dependencies.firebase_client === "configured" && dependencies.socket === "ready" &&
+      dependencies.jobs === "ready" && (environment !== "production" ||
+      dependencies.r2_private === "ready" || dependencies.catalog_manifest === "ready");
     // Bound the HTTP wait without issuing a second query while the probe is pending.
     const dbReady = runtimeReady && await new Promise<boolean>(resolve => {
       const timeout = setTimeout(() => resolve(false), 2500);
@@ -80,7 +81,8 @@ export function installHealth(app: Application) {
       .json({ success: dbReady, status: dbReady ? "ready" : "unavailable" });
   });
   app.get("/health/dependencies", authorize, (_req, res) => {
-    res.json({ success: true, database: last, dependencies: { ...dependencies }, jobs: jobHealth(), isolatedTestTarget });
+    res.json({ success: true, database: last, dependencies: { ...dependencies }, jobs: jobHealth(),
+      catalog: verifiedCatalogPublication() ?? null, isolatedTestTarget });
   });
   app.get("/metrics", authorize, (_req, res) => {
     res.set("Content-Type", "text/plain; version=0.0.4; charset=utf-8").send(metricsText());

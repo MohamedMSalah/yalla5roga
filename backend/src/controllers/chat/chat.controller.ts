@@ -72,6 +72,7 @@ export class ChatController {
       const read = await this.markRead.execute(
         req.params.outingId as string,
         req.user.uid,
+        req.body?.through_message_id,
       );
       res.json({ success: true, data: read });
     } catch (error) {

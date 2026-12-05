@@ -20,14 +20,24 @@ Future<CatalogTransferCheckpoint?> readCatalogTransferCheckpoint(
         jsonDecode(await File('$path.json').readAsString()) as Map;
     final bytes = checkpoint['bytes'] as int;
     final total = checkpoint['total'] as int;
+    final generation = checkpoint['generation'] as String;
+    final revision = checkpoint['revision'] as String;
     if (checkpoint['schema'] != 1 ||
-        bytes <= 0 ||
+        generation.isEmpty ||
+        !RegExp(r'^[0-9]{1,20}$').hasMatch(revision) ||
+        bytes < 0 ||
+        total <= 0 ||
         bytes > total ||
         total > CatalogSnapshotDescriptor.maxCompressedBytes ||
-        await File('$path.partial').length() < bytes) {
+        (bytes > 0 && await File('$path.partial').length() < bytes)) {
       return null;
     }
-    return (bytes: bytes, total: total);
+    return (
+      bytes: bytes,
+      total: total,
+      generation: generation,
+      revision: revision,
+    );
   } on Exception {
     return null;
   } on TypeError {
@@ -39,11 +49,13 @@ Future<void> pruneCommittedCatalogTransfers(
   String scope,
   CompactCatalogState state,
 ) async {
-  final directory = await _catalogTransferDirectory(scope);
-  for (final lane in ['full', 'delta']) {
-    final path = '$directory/$lane';
-    final journal = File('$path.json');
-    if (!await journal.exists()) continue;
+  final directory = Directory(await _catalogTransferDirectory(scope));
+  if (!await directory.exists()) return;
+  final journals = RegExp(r'^(?:full|delta(?:-[0-9a-f]{64})?)\.json$');
+  await for (final journal in directory.list(followLinks: false)) {
+    if (journal is! File || !journals.hasMatch(journal.uri.pathSegments.last)) {
+      continue;
+    }
     final data = jsonDecode(await journal.readAsString()) as Map;
     final revision = BigInt.tryParse(data['revision']?.toString() ?? '');
     if (data['generation'] != state.generation ||
@@ -51,9 +63,27 @@ Future<void> pruneCommittedCatalogTransfers(
         revision > BigInt.parse(state.revision)) {
       continue;
     }
+    final path = journal.path.substring(
+      0,
+      journal.path.length - '.json'.length,
+    );
     for (final file in [File('$path.partial'), File('$path.next'), journal]) {
       if (await file.exists()) await file.delete();
     }
+  }
+}
+
+Future<void> retainCatalogDeltaTransfers(
+  String scope,
+  Set<String> digests,
+) async {
+  final directory = Directory(await _catalogTransferDirectory(scope));
+  if (!await directory.exists()) return;
+  final filenames = RegExp(r'^delta-([0-9a-f]{64})\.(?:json|partial|next)$');
+  await for (final file in directory.list(followLinks: false)) {
+    if (file is! File) continue;
+    final digest = filenames.firstMatch(file.uri.pathSegments.last)?.group(1);
+    if (digest != null && !digests.contains(digest)) await file.delete();
   }
 }
 
@@ -73,8 +103,22 @@ Future<CatalogPreparedArtifact> prepareCatalogArtifact(
   );
   try {
     await directory.create(recursive: true);
+    var lane = 'full';
+    if (delta) {
+      final legacy = File('${directory.path}/delta.json');
+      lane =
+          await _readMatchingCheckpoint(
+                legacy,
+                snapshot,
+                generation,
+                revision,
+              ) !=
+              null
+          ? 'delta'
+          : 'delta-${snapshot.sha256}';
+    }
     final artifact = _CatalogArtifact(
-      '${directory.path}/${delta ? 'delta' : 'full'}',
+      '${directory.path}/$lane',
       snapshot,
       generation: generation,
       revision: revision,
@@ -94,6 +138,31 @@ Future<CatalogPreparedArtifact> prepareCatalogArtifact(
     if (_diskFull(error)) throw const CatalogStorageFull();
     rethrow;
   }
+}
+
+Future<Map?> _readMatchingCheckpoint(
+  File journal,
+  CatalogSnapshotDescriptor snapshot,
+  String generation,
+  String revision,
+) async {
+  if (!await journal.exists()) return null;
+  final Object? data;
+  try {
+    data = jsonDecode(await journal.readAsString());
+  } on FormatException {
+    return null;
+  }
+  if (data is! Map ||
+      data['schema'] != 1 ||
+      data['url'] != snapshot.uri.toString() ||
+      data['generation'] != generation ||
+      data['revision'] != revision ||
+      data['sha256'] != snapshot.sha256 ||
+      data['total'] != snapshot.byteCount) {
+    return null;
+  }
+  return data;
 }
 
 bool _diskFull(FileSystemException error) =>
@@ -124,13 +193,13 @@ class _CatalogArtifact implements CatalogPreparedArtifact {
       return;
     }
     try {
-      final data = jsonDecode(await journal.readAsString()) as Map;
-      if (data['schema'] != 1 ||
-          data['url'] != snapshot.uri.toString() ||
-          data['generation'] != generation ||
-          data['revision'] != revision ||
-          data['sha256'] != snapshot.sha256 ||
-          data['total'] != snapshot.byteCount) {
+      final data = await _readMatchingCheckpoint(
+        journal,
+        snapshot,
+        generation,
+        revision,
+      );
+      if (data == null) {
         await discard();
         return;
       }
@@ -304,7 +373,7 @@ class _CatalogArtifact implements CatalogPreparedArtifact {
     }
     checkCancelled();
     if (_offset != snapshot.byteCount) {
-      throw const FormatException('Incomplete catalog download');
+      throw const CatalogTransferInterrupted();
     }
     if (initialOffset != _offset) {
       await checkpoint(CatalogArtifactPhase.downloaded);

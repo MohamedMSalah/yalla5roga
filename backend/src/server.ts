@@ -2,6 +2,7 @@ import http from "node:http";
 import os from "node:os";
 import { once } from "node:events";
 import { performance } from "node:perf_hooks";
+import { setTimeout as delay } from "node:timers/promises";
 import app, { swaggerCoverage } from "./app.js";
 import { assertDatabaseV2, prisma } from "./config/database.js";
 import { getMediaConfig } from "./config/media.js";
@@ -26,6 +27,8 @@ import { errorCode, logger } from "./monitoring/logger.js";
 import { startMetrics, stopMetrics } from "./monitoring/metrics.js";
 import { MeetupSessionRepository } from "./repositories/meetups/meetup-session.repository.js";
 import { scheduleJob } from "./monitoring/jobs.js";
+import { startCatalogPublisher } from "./jobs/catalog-publisher.job.js";
+import { getRoutingHealthService } from "./services/routing/valhalla-route-preview.service.js";
 
 const started = performance.now();
 const PORT = Number(process.env.PORT?.trim() || 3000);
@@ -41,22 +44,21 @@ function publicOrigin(raw = process.env.API_BASE_URL): string | undefined {
   if (url && ["http:", "https:"].includes(url.protocol) && !url.username && !url.password) return url.origin;
 }
 
-async function startStorageChecks() {
-  const { provider, r2 } = getMediaConfig();
-  if (provider !== "r2" || !r2.accountId || !r2.accessKeyId || !r2.secretAccessKey || !r2.bucket) {
-    setDependency("r2_private", "disabled");
-    setDependency("r2_catalog", "disabled");
-    return;
-  }
-  const buckets = [["r2_private", r2.bucket], ["r2_catalog", r2.publicBucket]] as const;
-  const checks = buckets.flatMap(([name, bucket]) => {
-    if (!bucket) {
-      setDependency(name, "disabled");
+function startStorageChecks() {
+  const { provider, r2, configurationError, publicBaseUrlConfigured } = getMediaConfig();
+  const { accountId, accessKeyId, secretAccessKey, endpoint } = r2;
+  if (configurationError) logger.warn({ setting: configurationError }, "Cloud storage configuration rejected");
+  const buckets = [
+    ["r2_private", r2.bucket, provider === "r2"],
+    ["r2_catalog", r2.publicBucket, publicBaseUrlConfigured],
+  ] as const;
+  const checks = buckets.flatMap(([name, bucket, configured]) => {
+    if (!configured || !bucket || !accountId || !accessKeyId || !secretAccessKey) {
+      setDependency(name, configurationError && (Boolean(bucket) || name === "r2_private") ? "failed" : "disabled");
       return [];
     }
     const adapter = new R2StorageAdapter({
-      accountId: r2.accountId!, accessKeyId: r2.accessKeyId!, secretAccessKey: r2.secretAccessKey!,
-      endpoint: r2.endpoint, bucket, privateReads: name === "r2_private",
+      accountId, accessKeyId, secretAccessKey, endpoint, bucket, privateReads: name === "r2_private",
     });
     setDependency(name, "pending");
     return [async () => {
@@ -69,12 +71,12 @@ async function startStorageChecks() {
       }
     }];
   });
+  if (!checks.length) return;
   const probe = () => Promise.allSettled(checks.map(check => check()));
-  await probe();
-  let running: ReturnType<typeof probe> | undefined;
+  let running: ReturnType<typeof probe> | undefined = probe().finally(() => { running = undefined; });
   const timer = setInterval(() => {
     running ??= probe().finally(() => { running = undefined; });
-  }, 60_000);
+  }, 300_000);
   timer.unref();
   stops.push(async () => { clearInterval(timer); await running; });
 }
@@ -85,6 +87,28 @@ function configuredDatabase() {
   try { url = new URL(process.env.DATABASE_URL); } catch { throw new Error("DATABASE_URL"); }
   if (!["postgres:", "postgresql:"].includes(url.protocol)) throw new Error("DATABASE_URL");
   return url.hostname.endsWith(".neon.tech") ? "Neon PostgreSQL" : "PostgreSQL";
+}
+
+async function connectDatabase() {
+  const transient = new Set(["P1001", "P1002", "P1017", "P2024"]);
+  const delays = [0, 500, 1500];
+  for (const [attempt, backoff] of delays.entries()) {
+    if (backoff) await delay(backoff);
+    try {
+      await prisma.$connect();
+      const probe = await databaseHealth(true);
+      if (!probe.available) throw new Error("Database probe failed");
+      await assertDatabaseV2();
+      await loadDeletedAccounts();
+      return probe;
+    } catch (error) {
+      const code = errorCode(error);
+      const probeFailed = error instanceof Error && error.message === "Database probe failed";
+      if (attempt === delays.length - 1 || (!probeFailed && !transient.has(code))) throw error;
+      logger.warn({ attempt: attempt + 1, errorCode: code }, "Database startup retry scheduled");
+    }
+  }
+  throw new Error("Database startup attempts exhausted");
 }
 
 async function shutdown(reason: string) {
@@ -133,12 +157,8 @@ async function start() {
 
   phase = "database";
   const dbStarted = performance.now();
-  await prisma.$connect();
+  const probe = await connectDatabase();
   const connectionMs = performance.now() - dbStarted;
-  const probe = await databaseHealth(true);
-  if (!probe.available) throw new Error("Database probe failed");
-  await assertDatabaseV2();
-  await loadDeletedAccounts();
 
   phase = "firebase";
   const missingFirebase = ["FIREBASE_PROJECT_ID", "FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY"].filter(key => !process.env[key]);
@@ -151,11 +171,11 @@ async function start() {
   }
   setDependency("firebase", firebaseReady ? "ready" : "failed");
   const firebaseClientConfigured = Boolean(process.env.FIREBASE_API_KEY?.trim());
-  setDependency("firebase_client", firebaseClientConfigured ? "ready" : "failed");
+  setDependency("firebase_client", firebaseClientConfigured ? "configured" : "failed");
   if (!firebaseClientConfigured) logger.error({ setting: "FIREBASE_API_KEY" }, "Firebase client session configuration missing");
   if (environment === "production" && !firebaseReady) throw new Error("FIREBASE_PRIVATE_KEY");
-  setDependency("fcm", firebaseReady ? "pending" : "disabled");
-  await startStorageChecks();
+  setDependency("fcm", firebaseReady ? "configured" : "disabled");
+  startStorageChecks();
 
   phase = "socket";
   realtime = attachRealtime(httpServer);
@@ -174,6 +194,21 @@ async function start() {
   phase = "jobs";
   let jobs = 0;
   const sharedDevelopment = environment !== "production" && process.env.SHARED_PRODUCTION_SERVICES === "true";
+  const routingHealth = getRoutingHealthService();
+  setDependency("valhalla", routingHealth ? "pending" : "disabled");
+  if (routingHealth) stops.push(scheduleJob("valhalla_health", 300_000, async () => {
+    const result = await routingHealth.check();
+    setDependency("valhalla", result ? "ready" : "degraded");
+    if (!result) throw new Error("Valhalla status unavailable");
+  }));
+  setDependency("catalog_manifest", process.env.PLACES_CATALOG_SNAPSHOTS_ENABLED === "true" ? "configured" : "disabled");
+  try {
+    stops.push(startCatalogPublisher());
+  } catch (error) {
+    setDependency("catalog_publisher", "failed");
+    setDependency("catalog_manifest", "degraded");
+    logger.warn({ errorCode: errorCode(error) }, "Catalog publisher configuration rejected");
+  }
   const components = Object.entries({
     ...(sharedDevelopment ? {} : {
     outing_completion: () => startOutingCompletionJob(),
@@ -212,7 +247,7 @@ async function start() {
     (environment !== "production" || dependencyState("r2_private") === "ready") ? "SERVER READY" : "SERVER DEGRADED";
   const storageStatus = (name: string) => ({ ready: "connected", failed: "connection failed" })[
     dependencyState(name) as "ready" | "failed"] ?? "not configured";
-  const r2Private = provider === "r2" ? storageStatus("r2_private") : "development mock";
+  const r2Private = provider === "mock" ? "development mock" : storageStatus("r2_private");
   const whatsApp = hasAutomaticWhatsApp() ? "deep links enabled; Meta configured" : "deep links enabled; Meta disabled";
   const geocoding = configuredGeocodingProvider() ? "Pelias configured" : "local catalog only";
   const report = {

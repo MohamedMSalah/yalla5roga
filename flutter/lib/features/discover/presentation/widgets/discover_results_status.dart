@@ -73,9 +73,8 @@ class DiscoverResultsStatusRow extends StatelessWidget {
             else
               Icon(icon, size: 18, color: palette.textSecondary),
             Expanded(
-              child: SingleChildScrollView(
-                primary: false,
-                padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
                   _message(context.l10n),
                   style: context.texts.bodySmall?.copyWith(

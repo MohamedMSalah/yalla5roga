@@ -381,7 +381,7 @@ Added discover/presentation/widgets/save_place_button.dart and saved_places_list
 ## Discover map-first composition — 2026-11-14
 
 - `flutter/assets/map/pins/` contains the 128×128 runtime PNGs keyed by Neon category ID, plus fallback, private and temporary markers. `flutter/tool/generate_map_pins.py` regenerates the PNGs, category registry and editable SVGs under `flutter/tool/map_pin_sources/`. It uses Pillow and an outline color emoji font. `flutter/assets/map/landmarks/` contains the two basemap landmark symbols.
-- `discover_places_bottom_panel.dart` overlays the existing carousel. Discover and the outing picker use the shared `YallaMapStyle`, `YallaMapMarkers` and native location layers.
+- `discover_page.dart` lays out safe-area controls and the horizontal carousel over a full-screen map. Discover and the outing picker use the shared `YallaMapStyle`, `YallaMapMarkers` and native location layers.
 - `flutter/lib/features/discover/presentation/providers/discover_map_provider.dart`: Discover selection, location, current-bounds/search policy over existing PlaceCatalogProvider/repository.
 - `flutter/lib/features/discover/presentation/widgets/discover_{map_view,floating_search_bar,filter_chips,place_carousel,place_card,map_controls,selected_place_action}.dart`: seven focused map-first components. The older DiscoverMapPanel adapter remains compatible; DiscoverPage now composes DiscoverMapView directly.
 - `backend/scripts/discover-map-openapi-verification.ts`: read-only served Swagger/OpenAPI verification; `docs/audit/DISCOVER_MAP_{FIRST.md,OPENAPI_RESULTS.json}` records implementation and API evidence.
@@ -513,3 +513,8 @@ V2 result storage uses scoped calculations, recommendations, estimates and disco
 Backend routing contracts live in `backend/src/types/routing/`. `backend/src/services/routing/` contains the route, matrix, cache and health services, the Valhalla provider and its HTTP client. `backend/src/usecases/routing/` resolves authorized context inputs, revalidates calculation versions and projects caller-only results. Swagger is extended in backend/src/config/route-preview-openapi.ts. Flutter's route_preview feature contains the model, repository, provider and screen. Its shared MapLibre overlay lives in flutter/lib/core/maps/personal_route_map_layer.dart.
 
 `backend/routing/compose.yml` defines the private Valhalla sidecar, persistent graph volume and on-demand build job. `backend/scripts/valhalla-graph.py` builds, verifies, activates and rolls back Egypt graph releases. `backend/src/config/valhalla.ts` validates backend settings. [Valhalla runbook](development/VALHALLA_ROUTING.md)
+
+
+## Group activity
+
+Group activity projections are in `backend/src/datasources/groups/group-activity.datasource.ts`. Flutter's Groups provider projects these into each Group Card and uses AppSync for scoped refresh and display receipt replay. [Group activity architecture](FLUTTER_ARCHITECTURE.md#group-card-activity)

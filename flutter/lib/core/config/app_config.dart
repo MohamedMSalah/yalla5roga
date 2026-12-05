@@ -119,16 +119,11 @@ class AppConfig {
     required this.apiBaseUrl,
     required this.connectTimeout,
     required this.receiveTimeout,
-    required this.osmTileUrlTemplate,
-    this.osmDarkTileUrlTemplate,
-    this.osmDarkTileAttribution,
     required this.downloadUrl,
     required this.firebase,
   });
 
   static const String defaultDevelopmentApiBaseUrl = 'http://10.0.2.2:3000';
-  static const String defaultOsmTileUrlTemplate =
-      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   static const String defaultDownloadUrl = 'https://yalla5roga.com';
   static const String contactEmail = 'm0hamed724@outlook.com';
   static const String developerPortfolioUrl =
@@ -142,11 +137,6 @@ class AppConfig {
   final String apiBaseUrl;
   final Duration connectTimeout;
   final Duration receiveTimeout;
-  // Legacy configuration retained for constructor compatibility. Vector rendering
-  // is configured exclusively through core/maps/yalla_map_style.dart.
-  final String osmTileUrlTemplate;
-  final String? osmDarkTileUrlTemplate;
-  final String? osmDarkTileAttribution;
   final String downloadUrl;
   final FirebaseClientConfig firebase;
 
@@ -172,7 +162,6 @@ class AppConfig {
     String apiBaseUrl = defaultDevelopmentApiBaseUrl,
     Duration connectTimeout = const Duration(milliseconds: defaultTimeoutMs),
     Duration receiveTimeout = const Duration(milliseconds: defaultTimeoutMs),
-    String osmTileUrlTemplate = defaultOsmTileUrlTemplate,
     String downloadUrl = defaultDownloadUrl,
     FirebaseClientConfig firebase = FirebaseClientConfig.testing,
   }) {
@@ -181,7 +170,6 @@ class AppConfig {
       apiBaseUrl: apiBaseUrl,
       connectTimeout: connectTimeout,
       receiveTimeout: receiveTimeout,
-      osmTileUrlTemplate: osmTileUrlTemplate,
       downloadUrl: downloadUrl,
       firebase: firebase,
     );
@@ -199,9 +187,6 @@ class AppConfig {
       'API_RECEIVE_TIMEOUT_MS',
       defaultValue: defaultTimeoutMs,
     );
-    const rawOsmTileUrl = String.fromEnvironment('OSM_TILE_URL');
-    const darkTiles = String.fromEnvironment('OSM_DARK_TILE_URL');
-    const darkCredit = String.fromEnvironment('OSM_DARK_TILE_ATTRIBUTION');
     const rawDownloadUrl = String.fromEnvironment('APP_DOWNLOAD_URL');
     const firebaseAndroidApiKey = String.fromEnvironment(
       'FIREBASE_ANDROID_API_KEY',
@@ -251,14 +236,6 @@ class AppConfig {
       apiBaseUrl: apiBaseUrl,
       connectTimeout: Duration(milliseconds: connectTimeoutMs),
       receiveTimeout: Duration(milliseconds: receiveTimeoutMs),
-      osmTileUrlTemplate: rawOsmTileUrl.trim().isEmpty
-          ? defaultOsmTileUrlTemplate
-          : rawOsmTileUrl.trim(),
-      osmDarkTileUrlTemplate:
-          darkCredit.trim().isEmpty || !darkTiles.startsWith('https://')
-          ? null
-          : darkTiles.trim(),
-      osmDarkTileAttribution: darkCredit.trim(),
       downloadUrl: rawDownloadUrl.trim().isEmpty
           ? defaultDownloadUrl
           : rawDownloadUrl.trim(),
@@ -331,9 +308,6 @@ class AppConfig {
       );
     }
 
-    if (osmTileUrlTemplate.trim().isEmpty) {
-      throw const AppConfigException('OSM_TILE_URL must not be empty.');
-    }
     if (downloadUrl.trim().isEmpty) {
       throw const AppConfigException('APP_DOWNLOAD_URL must not be empty.');
     }

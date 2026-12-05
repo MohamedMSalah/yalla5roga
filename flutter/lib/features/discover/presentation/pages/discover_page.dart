@@ -10,8 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yalla_5roga/core/config/app_config.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
-import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
@@ -24,7 +24,6 @@ import 'package:yalla_5roga/features/discover/presentation/widgets/discover_floa
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_controls.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_view.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_place_carousel.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/discover_places_bottom_panel.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_results_status.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/private_place_sheet.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
@@ -60,7 +59,7 @@ class _DiscoverPageState extends State<_AccountDiscover>
     with WidgetsBindingObserver {
   late final DiscoverMapProvider _catalog;
   late final AppSyncProvider? _sync = context.read<AppSyncProvider?>();
-  bool _panelExpanded = false;
+  ({double header, double bottom}) _mapInsets = (header: 122, bottom: 0);
   bool _tabVisible = false;
   bool _routeVisible = false;
   bool _foreground = true;
@@ -191,247 +190,345 @@ class _DiscoverPageState extends State<_AccountDiscover>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return ChangeNotifierProvider.value(
       value: _catalog,
       child: Theme(
-        data: AppPalette.discoverTheme(theme),
-        child: Consumer<DiscoverMapProvider>(
-          builder: (context, catalog, _) {
-            final palette = context.palette;
-            return ColoredBox(
-              color: palette.background,
-              child: Column(
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: AlignmentDirectional.topEnd,
-                        end: AlignmentDirectional.bottomStart,
-                        colors: [palette.surface, palette.background],
-                      ),
-                    ),
-                    child: SafeArea(
-                      bottom: false,
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: Responsive.contentMaxWidth,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsetsDirectional.fromSTEB(
-                                  16,
-                                  10,
-                                  16,
-                                  8,
-                                ),
-                                child: DiscoverFloatingSearchBar(
-                                  controller: catalog.searchController,
-                                  onChanged: catalog.search,
-                                ),
-                              ),
-                              DiscoverFilterChips(catalog: catalog),
-                              const SizedBox(height: 6),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(child: _buildMap(context, catalog)),
-                ],
-              ),
-            );
-          },
-        ),
+        data: AppPalette.discoverTheme(Theme.of(context)),
+        child: Consumer<DiscoverMapProvider>(builder: _buildMap),
       ),
     );
   }
 
-  Widget _buildMap(BuildContext context, DiscoverMapProvider catalog) {
+  void _recordInsets(double header, double bottom) {
+    final insets = (header: header, bottom: bottom);
+    if (insets == _mapInsets) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && insets != _mapInsets) setState(() => _mapInsets = insets);
+    });
+  }
+
+  Widget _buildMap(
+    BuildContext context,
+    DiscoverMapProvider catalog,
+    Widget? child,
+  ) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
     final offline = context.select(
       (AppSyncProvider? provider) => provider?.status == SyncStatus.offline,
     );
     final status = _resultsStatus(catalog, offline: offline);
-    // Scaffold.extendBody exposes the measured navigation bar and safe inset.
-    final navInset = keyboard ? 0.0 : MediaQuery.paddingOf(context).bottom;
+    final safeBottom = keyboard ? 0.0 : MediaQuery.paddingOf(context).bottom;
     final darkBasemap = switch (_basemap) {
       DiscoverBasemap.automatic => null,
       DiscoverBasemap.day => false,
       DiscoverBasemap.night => true,
     };
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final space = math.max(0.0, constraints.maxHeight - navInset);
-        final textScale = MediaQuery.textScalerOf(context);
-        final collapsed = math.min(
-          156 + textScale.scale(36),
-          math.max(128.0, space * (keyboard ? .68 : .52)),
-        );
-        final expanded = math.min(collapsed + 72, space * .66);
-        final statusHeight = status == null
-            ? 0.0
-            : math.min(space, math.max(48.0, textScale.scale(28) + 12));
-        final showCards =
-            catalog.places.isNotEmpty &&
-            space - statusHeight >= (keyboard ? 108 : 164);
-        final canExpand = !keyboard && expanded > collapsed + 16;
-        final desiredCardHeight = _panelExpanded && canExpand
-            ? expanded
-            : collapsed;
-        final cardHeight = showCards
-            ? math.min(
-                math.max(108.0, desiredCardHeight - statusHeight),
-                space - statusHeight,
-              )
-            : 0.0;
-        final height = cardHeight + statusHeight;
-        final bottom = navInset + height;
-        final availableMap = math.max(0.0, constraints.maxHeight - bottom);
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: DiscoverMapView(
-                catalog: catalog,
-                pending: _pending,
-                onPoint: _point,
-                bottomInset: bottom,
-                darkBasemap: darkBasemap,
-                showLocationToggle: !keyboard && availableMap >= 60,
+    return DiscoverMapView(
+      catalog: catalog,
+      pending: _pending,
+      onPoint: _point,
+      topInset: _mapInsets.header,
+      bottomInset: _mapInsets.bottom,
+      darkBasemap: darkBasemap,
+      layoutBuilder: (map, locationsToggle) => Stack(
+        fit: StackFit.expand,
+        children: [
+          map,
+          SafeArea(
+            bottom: !keyboard,
+            child: CustomMultiChildLayout(
+              delegate: _DiscoverChromeLayout(
+                direction: Directionality.of(context),
+                safeBottom: safeBottom,
+                onInsets: _recordInsets,
               ),
-            ),
-            if (availableMap > 52)
-              PositionedDirectional(
-                top: 12,
-                start: 12,
-                end: keyboard ? 12 : (availableMap < 178 ? 124 : 76),
-                child: SafeArea(
-                  top: false,
-                  bottom: false,
-                  child: Align(
-                    alignment: AlignmentDirectional.topStart,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: 440,
-                        maxHeight: availableMap - 24,
+              children: [
+                LayoutId(
+                  id: _DiscoverOverlay.header,
+                  child: _DiscoverHeader(catalog: catalog),
+                ),
+                if (!keyboard)
+                  LayoutId(
+                    id: _DiscoverOverlay.controls,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: _DiscoverChromeLayout.mapControlMargin,
                       ),
-                      child: _DiscoverLocationMessage(
-                        issue: catalog.locationIssue,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (!keyboard && availableMap >= 116)
-              PositionedDirectional(
-                end: 12,
-                top: 12,
-                child: SafeArea(
-                  top: false,
-                  bottom: false,
-                  child: DiscoverMapControls(
-                    basemap: _basemap,
-                    compact: availableMap < 178,
-                    onBasemapChanged: (value) =>
-                        setState(() => _basemap = value),
-                    onResetNorth: catalog.mapController.resetOrientation,
-                  ),
-                ),
-              ),
-            if (!keyboard && availableMap >= 60)
-              AnimatedPositionedDirectional(
-                duration: AppMotion.of(context, AppMotion.standard),
-                curve: AppMotion.settle,
-                end: 12,
-                bottom: bottom + 10,
-                child: SafeArea(
-                  top: false,
-                  bottom: false,
-                  child: DiscoverMyLocationButton(
-                    onLocate: () => catalog.locate(),
-                    busy: catalog.locating,
-                  ),
-                ),
-              ),
-            if (height > 0)
-              PositionedDirectional(
-                start: 0,
-                end: 0,
-                bottom: 0,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: Responsive.contentMaxWidth,
-                        ),
-                        child: SizedBox(
-                          height: height,
-                          child: DiscoverPlacesBottomPanel(
-                            expanded: _panelExpanded && canExpand,
-                            expandable: canExpand,
-                            showHandle: showCards && !keyboard,
-                            onExpanded: (value) =>
-                                setState(() => _panelExpanded = value),
-                            child: Column(
-                              children: [
-                                if (status != null)
-                                  SizedBox(
-                                    height: statusHeight,
-                                    child: _CatalogResultsStatus(
-                                      status: status,
-                                      catalog: catalog,
-                                    ),
-                                  ),
-                                if (showCards)
-                                  Expanded(
-                                    child: DiscoverPlaceCarousel(
-                                      catalog: catalog,
-                                      onCreate: _create,
-                                      onDetails: (place) =>
-                                          place.id.startsWith('private:')
-                                          ? _point(
-                                              LatLng(
-                                                place.latitude!,
-                                                place.longitude!,
-                                              ),
-                                              existing: place,
-                                            )
-                                          : Get.to(
-                                              () => DiscoverPlaceDetailsPage(
-                                                placeId: place.id,
-                                                initialPlace: place,
-                                              ),
-                                            ),
-                                    ),
-                                  ),
-                              ],
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        spacing: AppSpacing.sm,
+                        children: [
+                          if (locationsToggle != null)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  end:
+                                      DiscoverMapControls.extent +
+                                      AppSpacing.sm,
+                                ),
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  heightFactor: 1,
+                                  child: locationsToggle,
+                                ),
+                              ),
                             ),
+                          DiscoverMyLocationButton(
+                            onLocate: () => catalog.locate(),
+                            busy: catalog.locating,
                           ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (!keyboard)
+                  LayoutId(
+                    id: _DiscoverOverlay.mapToolbar,
+                    child: DiscoverMapControls(
+                      basemap: _basemap,
+                      onBasemapChanged: (value) =>
+                          setState(() => _basemap = value),
+                      onResetNorth: catalog.mapController.resetOrientation,
+                    ),
+                  ),
+                if (status != null)
+                  LayoutId(
+                    id: _DiscoverOverlay.status,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Material(
+                        color: context.palette.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            Responsive.radiusMd,
+                          ),
+                          side: BorderSide(color: context.palette.border),
+                        ),
+                        child: _CatalogResultsStatus(
+                          status: status,
+                          catalog: catalog,
                         ),
                       ),
                     ),
-                    SizedBox(
-                      height: navInset,
-                      width: double.infinity,
-                      child: ColoredBox(color: context.palette.background),
+                  ),
+                if (catalog.places.isNotEmpty)
+                  LayoutId(
+                    id: _DiscoverOverlay.cards,
+                    child: DiscoverPlaceCarousel(
+                      catalog: catalog,
+                      onCreate: _create,
+                      onDetails: (place) => place.id.startsWith('private:')
+                          ? _point(
+                              LatLng(place.latitude!, place.longitude!),
+                              existing: place,
+                            )
+                          : Get.to(
+                              () => DiscoverPlaceDetailsPage(
+                                placeId: place.id,
+                                initialPlace: place,
+                              ),
+                            ),
                     ),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
+                  ),
+                if (!keyboard && catalog.locationIssue != null)
+                  LayoutId(
+                    id: _DiscoverOverlay.locationMessage,
+                    child: _DiscoverLocationMessage(
+                      issue: catalog.locationIssue,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
+}
+
+class _DiscoverHeader extends StatelessWidget {
+  const _DiscoverHeader({required this.catalog});
+
+  final DiscoverMapProvider catalog;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final search = Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 6),
+        child: DiscoverFloatingSearchBar(
+          controller: catalog.searchController,
+          onChanged: catalog.search,
+        ),
+      );
+      final filters = DiscoverFilterChips(catalog: catalog);
+      if (constraints.maxWidth >= 660 && constraints.maxHeight < 440) {
+        return Row(
+          children: [
+            Expanded(child: search),
+            Expanded(child: filters),
+          ],
+        );
+      }
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [search, filters],
+      );
+    },
+  );
+}
+
+enum _DiscoverOverlay {
+  header,
+  controls,
+  mapToolbar,
+  cards,
+  status,
+  locationMessage,
+}
+
+/// The map fills the screen independently of the measured floating controls.
+/// Reserve space above the cards before giving the carousel its height budget.
+class _DiscoverChromeLayout extends MultiChildLayoutDelegate {
+  _DiscoverChromeLayout({
+    required this.direction,
+    required this.safeBottom,
+    required this.onInsets,
+  });
+
+  static const mapControlMargin = AppSpacing.compact;
+
+  final TextDirection direction;
+  final double safeBottom;
+  final void Function(double header, double bottom) onInsets;
+
+  @override
+  void performLayout(Size size) {
+    const gap = 6.0;
+    final width = math.min(size.width, Responsive.contentMaxWidth);
+    final start = (size.width - width) / 2;
+    final split =
+        size.width >= 620 &&
+        size.height < 390 &&
+        hasChild(_DiscoverOverlay.cards) &&
+        hasChild(_DiscoverOverlay.controls);
+    final panelWidth = split ? (width - 16) / 2 : width;
+    final rtl = direction == TextDirection.rtl;
+    double leftOf(_DiscoverOverlay slot) {
+      final cards = slot == _DiscoverOverlay.cards;
+      return split && cards != rtl ? start + width - panelWidth : start;
+    }
+
+    Size measure(_DiscoverOverlay slot, double height) => hasChild(slot)
+        ? layoutChild(
+            slot,
+            BoxConstraints(
+              maxHeight: height,
+              minWidth: panelWidth,
+              maxWidth: panelWidth,
+            ),
+          )
+        : Size.zero;
+    void position(_DiscoverOverlay slot, double top) {
+      if (hasChild(slot)) positionChild(slot, Offset(leftOf(slot), top));
+    }
+
+    final header = measure(_DiscoverOverlay.header, size.height);
+    position(_DiscoverOverlay.header, 0);
+
+    final available = math.max(0.0, size.height - header.height - gap);
+    final controls = measure(_DiscoverOverlay.controls, available);
+    final controlsGap = controls.height > 0 ? gap : 0.0;
+    const toolbarExtent = DiscoverMapControls.extent;
+    final toolbarRoom = math.max(
+      0.0,
+      available - controls.height - controlsGap - gap,
+    );
+    // Tight windows keep both actions in one menu next to the location button.
+    final toolbarByLocation =
+        toolbarRoom < toolbarExtent &&
+        controls.height >= toolbarExtent &&
+        panelWidth >= 2 * (toolbarExtent + mapControlMargin) + AppSpacing.sm;
+    final toolbar = hasChild(_DiscoverOverlay.mapToolbar)
+        ? layoutChild(
+            _DiscoverOverlay.mapToolbar,
+            BoxConstraints(
+              maxWidth: toolbarExtent,
+              maxHeight: toolbarByLocation ? toolbarExtent : toolbarRoom,
+            ),
+          )
+        : Size.zero;
+    final toolbarSpace = toolbar.height > 0 && !toolbarByLocation
+        ? toolbar.height + gap
+        : 0.0;
+    final spaceBelowToolbar = available - toolbarSpace - controls.height;
+    final status = measure(
+      _DiscoverOverlay.status,
+      math.max(
+        0.0,
+        spaceBelowToolbar - (toolbarSpace > 0 ? 2 * gap + controlsGap : 0),
+      ),
+    );
+    final statusGap = status.height > 0 ? gap : 0.0;
+    final cardBudget = math.max(
+      0.0,
+      spaceBelowToolbar - controlsGap - status.height - statusGap - gap,
+    );
+    final cards = measure(
+      _DiscoverOverlay.cards,
+      split ? math.max(0.0, size.height - 2 * gap) : cardBudget,
+    );
+    final cardsTop = size.height - cards.height - (cards.height > 0 ? gap : 0);
+    final statusTop =
+        (split ? size.height - gap : cardsTop) - status.height - statusGap;
+    final controlsTop = statusTop - controls.height - controlsGap;
+    position(_DiscoverOverlay.cards, cardsTop);
+    position(_DiscoverOverlay.status, statusTop);
+    position(_DiscoverOverlay.controls, controlsTop);
+
+    if (hasChild(_DiscoverOverlay.mapToolbar)) {
+      final endInset =
+          mapControlMargin +
+          (toolbarByLocation ? toolbarExtent + AppSpacing.sm : 0);
+      final left =
+          leftOf(_DiscoverOverlay.controls) +
+          (rtl ? endInset : panelWidth - endInset - toolbar.width);
+      final top = toolbarByLocation
+          ? controlsTop + (controls.height - toolbar.height) / 2
+          : header.height + gap;
+      positionChild(_DiscoverOverlay.mapToolbar, Offset(left, top));
+    }
+
+    if (hasChild(_DiscoverOverlay.locationMessage)) {
+      final messageTop = header.height + 36;
+      final messageWidth = math.min(
+        panelWidth - 24 - (toolbarSpace > 0 ? toolbar.width + gap : 0),
+        380.0,
+      );
+      layoutChild(
+        _DiscoverOverlay.locationMessage,
+        BoxConstraints(
+          maxWidth: math.max(0.0, messageWidth),
+          maxHeight: math.max(0.0, controlsTop - messageTop - gap),
+        ),
+      );
+      final left =
+          leftOf(_DiscoverOverlay.header) +
+          (rtl ? panelWidth - 12 - messageWidth : 12);
+      positionChild(_DiscoverOverlay.locationMessage, Offset(left, messageTop));
+    }
+    onInsets(
+      split ? 0 : header.height,
+      safeBottom +
+          size.height -
+          (split ? math.max(cardsTop, statusTop) : statusTop),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_DiscoverChromeLayout oldDelegate) =>
+      direction != oldDelegate.direction ||
+      safeBottom != oldDelegate.safeBottom;
 }
 
 class _CatalogResultsStatus extends StatelessWidget {
@@ -530,21 +627,24 @@ class _DiscoverLocationMessage extends StatelessWidget {
       null => null,
     };
     if (message == null) return const SizedBox.shrink();
-    return Material(
-      color: context.palette.surface,
-      borderRadius: BorderRadius.circular(Responsive.radiusMd),
-      child: SingleChildScrollView(
-        child: ListTile(
-          dense: true,
-          title: Semantics(liveRegion: true, child: Text(message)),
-          trailing: issue == MapLocationIssue.deniedForever
-              ? TextButton(
-                  onPressed: Geolocator.openAppSettings,
-                  child: Text(l10n.openAppSettings),
-                )
-              : null,
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxHeight < 48) return const SizedBox.shrink();
+        return Material(
+          color: context.palette.surface,
+          borderRadius: BorderRadius.circular(Responsive.radiusMd),
+          child: ListTile(
+            dense: true,
+            title: Semantics(liveRegion: true, child: Text(message)),
+            onTap: issue == MapLocationIssue.deniedForever
+                ? Geolocator.openAppSettings
+                : null,
+            subtitle: issue == MapLocationIssue.deniedForever
+                ? Text(l10n.openAppSettings)
+                : null,
+          ),
+        );
+      },
     );
   }
 }

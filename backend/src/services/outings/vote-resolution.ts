@@ -149,7 +149,8 @@ export async function emitResolutionNotifications(result: VoteResolutionResult):
   const { outing } = result;
   const event = result.outcome === "tie" ? "outing:voting_tie_detected" :
     result.outcome === "confirmed" ? "outing:location_confirmed" : "outing:voting_round_updated";
-  await publishOutingChange(outing.id, "outing", [], event, outing.current_voting_round).catch(() => {});
+  const kind = result.outcome === "cancelled" ? "outings" : "outing";
+  await publishOutingChange(outing.id, kind, [], event, outing.current_voting_round).catch(() => {});
 }
 
 export function assertVotingOpen(outing: Outing): void {

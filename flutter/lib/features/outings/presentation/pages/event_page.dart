@@ -44,6 +44,9 @@ import 'package:yalla_5roga/features/outings/presentation/widgets/outing_overvie
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_place_gallery.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_vote_widget.dart';
 
+import 'package:yalla_5roga/core/utils/viewport_visibility.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
+
 enum OutingDetailsSection { placeVoting, attendance }
 
 class EventPage extends StatefulWidget {
@@ -70,11 +73,87 @@ class EventPage extends StatefulWidget {
 }
 
 class _EventPageState extends State<EventPage>
-    with SingleTickerProviderStateMixin, RealtimeRoute<EventPage> {
+    with
+        SingleTickerProviderStateMixin,
+        RealtimeRoute<EventPage>,
+        WidgetsBindingObserver {
   @override
   String get realtimeOutingId => widget.event.id;
 
   final _coverKey = GlobalKey();
+  final _detailsActivityKey = GlobalKey();
+  final _votingActivityKey = GlobalKey();
+  final _activityScroll = ScrollController();
+  bool _viewCheckQueued = false;
+  bool _detailsReported = false;
+  int? _lastReportedRound;
+
+  void _scheduleActivityViewCheck() {
+    if (_viewCheckQueued) return;
+    _viewCheckQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewCheckQueued = false;
+      if (!mounted ||
+          !_sameAccount ||
+          ModalRoute.isCurrentOf(context) == false ||
+          ModalRoute.of(context)?.animation?.status ==
+              AnimationStatus.forward ||
+          (WidgetsBinding.instance.lifecycleState != null &&
+              WidgetsBinding.instance.lifecycleState !=
+                  AppLifecycleState.resumed)) {
+        return;
+      }
+      final provider = context.read<OutingsProvider>();
+      final outing = provider.findById(widget.event.id);
+      if (outing == null ||
+          provider.isUnavailable(outing.id) ||
+          outing.createdById == _accountId ||
+          outing.groupId == null) {
+        return;
+      }
+      final groups = context.read<GroupsProvider>();
+      if (groups.listedGroup(outing.groupId!) == null) return;
+
+      if (!_detailsReported &&
+          intersectsViewport(_detailsActivityKey.currentContext)) {
+        _detailsReported = true;
+        unawaited(
+          groups.recordActivityView(
+            GroupActivityView(
+              kind: GroupActivityKind.outing,
+              outingId: outing.id,
+              groupId: outing.groupId,
+            ),
+          ),
+        );
+      }
+      final round = provider.roundNumberFor(outing.id);
+      if (round != _lastReportedRound &&
+          provider.hasDisplayableVotingRound(outing) &&
+          intersectsViewport(_votingActivityKey.currentContext)) {
+        _lastReportedRound = round;
+        unawaited(
+          groups.recordActivityView(
+            GroupActivityView(
+              kind: GroupActivityKind.voting,
+              outingId: outing.id,
+              groupId: outing.groupId,
+              round: round,
+            ),
+          ),
+        );
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _scheduleActivityViewCheck();
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
+  }
+
   final _initialSectionKey = GlobalKey();
   final _bookmarkKey = GlobalKey();
 
@@ -94,6 +173,8 @@ class _EventPageState extends State<EventPage>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _activityScroll.addListener(_scheduleActivityViewCheck);
     _accountId = context.read<AuthProvider>().user?.id;
     _openOutingProvider = context.read<OutingsProvider>()
       ..openOuting(widget.event.id);
@@ -109,6 +190,8 @@ class _EventPageState extends State<EventPage>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _activityScroll.dispose();
     _openOutingProvider?.closeOuting(widget.event.id);
     FlyingItemAnimator.cancel();
     _bookmarkBounce.dispose();
@@ -139,6 +222,8 @@ class _EventPageState extends State<EventPage>
     _routeListener = (status) {
       if (status != AnimationStatus.completed) return;
       _stopRouteListener();
+      _scheduleActivityViewCheck();
+      WidgetsBinding.instance.ensureVisualUpdate();
       unawaited(_refreshLifecycle());
     };
     animation.addStatusListener(_routeListener!);
@@ -301,7 +386,10 @@ class _EventPageState extends State<EventPage>
     final placeId = location?.placeId;
     final actionsDisabled = _deleting || _saving || details.busy;
     final canEdit = owner && _editable(live);
-    if (live != null) _scheduleInitialScroll();
+    if (live != null) {
+      _scheduleInitialScroll();
+      _scheduleActivityViewCheck();
+    }
 
     final page = Scaffold(
       backgroundColor: style.dark
@@ -445,6 +533,7 @@ class _EventPageState extends State<EventPage>
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
               child: SingleChildScrollView(
+                controller: _activityScroll,
                 padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 22),
                 child: live == null
                     ? loading
@@ -474,6 +563,7 @@ class _EventPageState extends State<EventPage>
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           OutingOverview(
+                            key: _detailsActivityKey,
                             outing: live,
                             cover: _OutingInfoGallery(
                               key: ValueKey((
@@ -517,6 +607,7 @@ class _EventPageState extends State<EventPage>
                           if (live.status == OutingStatus.voting)
                             const SizedBox(height: 12),
                           OutingVoteWidget(
+                            key: _votingActivityKey,
                             outing: live,
                             canParticipate: participant,
                           ),

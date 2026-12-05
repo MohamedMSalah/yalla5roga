@@ -18,7 +18,7 @@ The optional [Valhalla sidecar](VALHALLA_ROUTING.md) is needed to exercise actua
 | Phone cannot reach API | Check the LAN address, host firewall, API listener and selected device flavor. A physical phone has its own loopback. |
 | Authentication fails | Match backend and native Firebase project registrations, enabled providers, and signer fingerprints. |
 | No routing results | Check participant readiness, consent, supported modes, graph coverage and configured provider. |
-| Environment check expects shared services | The root `check:environments` helper encodes the legacy shared-profile arrangement. For isolated setup, verify both profiles and service targets independently. |
+| Environment check reports service targets | The root environment check supports differing profiles and reports missing settings by name. Verify live targets independently. |
 
 ## Release
 

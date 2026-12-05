@@ -33,6 +33,7 @@ class PersonalLocationsMap extends StatefulWidget {
     required this.controller,
     required this.builder,
     this.onCatalogPlaceSelected,
+    this.layoutBuilder,
     this.toggleAlignment = AlignmentDirectional.topStart,
     this.togglePadding = const EdgeInsetsDirectional.only(top: 8, start: 12),
     this.showToggle = true,
@@ -40,6 +41,7 @@ class PersonalLocationsMap extends StatefulWidget {
 
   final YallaMapController controller;
   final PersonalMapBuilder builder;
+  final Widget Function(Widget map, Widget? toggle)? layoutBuilder;
   final ValueChanged<Place>? onCatalogPlaceSelected;
   final AlignmentDirectional toggleAlignment;
   final EdgeInsetsGeometry togglePadding;
@@ -269,35 +271,36 @@ class _PersonalLocationsMapState extends State<PersonalLocationsMap>
               .map((entry) => entry.marker)
               .toList(growable: false)
         : const <PersonalMapMarker>[];
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // Drop the native surface when its owner changes so a queued style
-        // operation cannot leave the previous owner's source on screen.
-        KeyedSubtree(
-          key: ValueKey((provider, session)),
-          child: widget.builder(context, markers, _openDetails),
-        ),
-        if (enabled && widget.showToggle)
-          Align(
-            alignment: widget.toggleAlignment,
-            child: Padding(
-              padding: widget.togglePadding,
-              child: FilterChip(
-                avatar: const Icon(Icons.bookmark_outline, size: 18),
-                label: Text(context.l10n.myLocations),
-                showCheckmark: false,
-                selected: _visible,
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                onSelected: (visible) {
-                  setState(() => _visible = visible);
-                  if (visible) unawaited(provider.refresh());
-                },
-              ),
-            ),
-          ),
-      ],
+    // A changed owner gets a fresh native surface and marker source.
+    final map = KeyedSubtree(
+      key: ValueKey((provider, session)),
+      child: widget.builder(context, markers, _openDetails),
     );
+    final toggle = enabled && widget.showToggle
+        ? FilterChip(
+            avatar: const Icon(Icons.bookmark_outline, size: 18),
+            label: Text(context.l10n.myLocations),
+            showCheckmark: false,
+            selected: _visible,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
+            onSelected: (visible) {
+              setState(() => _visible = visible);
+              if (visible) unawaited(provider.refresh());
+            },
+          )
+        : null;
+    return widget.layoutBuilder?.call(map, toggle) ??
+        Stack(
+          fit: StackFit.expand,
+          children: [
+            map,
+            if (toggle != null)
+              Align(
+                alignment: widget.toggleAlignment,
+                child: Padding(padding: widget.togglePadding, child: toggle),
+              ),
+          ],
+        );
   }
 }
 

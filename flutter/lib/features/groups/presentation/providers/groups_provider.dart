@@ -21,18 +21,31 @@ import 'package:yalla_5roga/features/groups/domain/repositories/groups_repositor
 import 'package:yalla_5roga/features/groups/presentation/widgets/add_member_phone_sheet.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
 
+import 'group_activity_state.dart';
+
 enum GroupsFilter { all, mostActive, recentlyCreated }
 
-class GroupsProvider extends ChangeNotifier {
+class GroupsProvider extends ChangeNotifier with GroupActivityState {
   GroupsProvider({
     required this.repository,
     required this.shell,
     this.mediaUploads,
+    this.activitySnapshots,
   });
 
   final GroupsRepository repository;
   final ShellProvider shell;
   final MediaUploadService? mediaUploads;
+  @override
+  final OfflineSnapshots? activitySnapshots;
+
+  @override
+  GroupActivityRepository? get activityRepository {
+    final source = repository;
+    return source is GroupActivityRepository
+        ? source as GroupActivityRepository
+        : null;
+  }
 
   bool _isDeletingGroup = false;
   bool get isDeletingGroup => _isDeletingGroup;
@@ -274,11 +287,13 @@ class GroupsProvider extends ChangeNotifier {
       ifAbsent: () => 1,
     );
     _groups.removeWhere((item) => item.id == groupId);
+    discardActivity(groupId);
   }
 
   Future<void> loadGroups({bool forceRefresh = false}) async {
     final epoch = _epoch;
     final revisions = Map.of(_groupAccessRevisions);
+    final activityStartedAt = activityRevision;
     final result = await repository.getGroups(forceRefresh: forceRefresh);
     if (epoch != _epoch) return;
     if (OfflineSnapshots.cacheOnly && result.isLeft()) return;
@@ -312,6 +327,7 @@ class GroupsProvider extends ChangeNotifier {
           for (final group in existing.values)
             if (revisions[group.id] != _groupAccessRevisions[group.id]) group,
         ];
+        applyActivityList(_groups, activityStartedAt);
         _hasGroupsSnapshot = true;
         _errorMessage = null;
       },
@@ -912,6 +928,7 @@ class GroupsProvider extends ChangeNotifier {
   void clear() {
     _epoch++;
     _accountEpoch++;
+    clearActivity();
     repository.clearCache();
     _openGroups.clear();
     _groupAccessRevisions.clear();

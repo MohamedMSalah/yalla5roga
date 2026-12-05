@@ -300,10 +300,12 @@ MapLibre renders vector tiles and glyphs from the configured basemap and retains
 ```mermaid
 flowchart LR
   Tiles[Free or self-hosted vector tiles and glyphs] --> Map[YallaMapView / MapLibre]
-  Neon[(Neon and PostGIS)] --> Export[Read-only catalog export]
-  Export --> CDN[Public R2 CDN snapshot, deltas and manifest]
+  Neon[(Neon and PostGIS)] --> Changes[Transactional catalog changes]
+  Changes --> Export[Automatic publisher with a consistent export boundary]
+  Export --> CDN[Verified public R2 snapshots, deltas and manifest]
   Neon --> API[Places version and compact changes]
-  Startup[App startup] --> Data[Shared catalog job]
+  CDN --> API
+  Startup[App startup, reconnect and active freshness] --> Data[Shared catalog job]
   CDN --> Transfer[Persistent transfer and verification]
   Transfer --> Data
   API --> Data
@@ -411,3 +413,23 @@ The Places API computes Top Rated pages from the catalog-wide prior and branch a
 ## Personal route preview
 
 Flutter requests the caller's preview from the API. The API authorizes the context, resolves the starting point and destination from existing records, and calls the provider-independent routing boundary. The API obtains explicit contextual routing permission before calling the Valhalla provider. Flutter can present the endpoints and launch external navigation using the verified destination coordinates.
+
+
+## Group activity sync
+
+```mermaid
+sequenceDiagram
+    participant App as Flutter GroupsProvider
+    participant Sync as AppSyncProvider
+    participant API as Express
+    participant DB as PostgreSQL
+    App->>Sync: Queue a displayed activity receipt
+    Sync->>API: PATCH outing read or view
+    API->>DB: Commit participant receipt
+    API-->>Sync: Authenticated group_activity invalidation
+    Sync->>API: GET groups/cuser?ids=…
+    API->>DB: Read caller activity projection
+    API-->>App: Scoped counters and deadlines
+```
+
+Creation, cancellation, deletion and normal deadline jobs publish through the existing realtime path. Authoritative reads exclude expired activities immediately. The client projects the next known deadline locally while offline or awaiting the periodic job. [Scope and receipt rules](API_CONTRACTS.md#group-activity-counters-and-receipts)

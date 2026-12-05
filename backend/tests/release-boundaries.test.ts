@@ -74,6 +74,7 @@ test("production configuration refuses mixed provider targets and unsafe proxy s
     R2_PUBLIC_BASE_URL: "https://assets.staging.example",
   };
   assert.doesNotThrow(() => validateProductionConfig(staging));
+  assert.doesNotThrow(() => validateProductionConfig({ ...staging, R2_BUCKET_NAME: "" }));
   for (const [override, reason] of [
     [{ FIREBASE_PROJECT_ID: "different" }, /FIREBASE_PROJECT_ID/],
     [{ FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099" }, /FIREBASE_PROJECT_ID/],
@@ -81,7 +82,7 @@ test("production configuration refuses mixed provider targets and unsafe proxy s
     [{ DATABASE_URL: "postgres://fixture@db.staging.example/app?sslmode=disable" }, /DATABASE_URL/],
     [{ TRUST_PROXY: "0.0.0.0/0" }, /TRUST_PROXY/],
     [{ CORS_ORIGINS: "http://app.staging.example" }, /CORS_ORIGINS/],
-    [{ R2_PUBLIC_BUCKET_NAME: "private-staging" }, /separate/],
+    [{ R2_PUBLIC_BUCKET_NAME: "private-staging" }, /R2_PUBLIC_BUCKET_NAME/],
     [{ R2_ENDPOINT: "https://different.r2.cloudflarestorage.com" }, /R2_ENDPOINT/],
   ] as const) {
     assert.throws(() => validateProductionConfig({ ...staging, ...override }), reason);

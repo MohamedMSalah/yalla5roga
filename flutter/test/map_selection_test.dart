@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 
 import 'package:dartz/dartz.dart' show Either, Right;
@@ -19,14 +20,23 @@ import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
+import 'package:yalla_5roga/core/widgets/app_bottom_nav.dart';
+import 'package:yalla_5roga/core/widgets/app_bottom_nav_layout.dart';
 import 'package:yalla_5roga/core/widgets/app_map.dart';
+import 'package:yalla_5roga/features/saved_locations/domain/entities/default_starting_location.dart';
+import 'package:yalla_5roga/features/saved_locations/domain/entities/saved_location.dart';
+import 'package:yalla_5roga/features/saved_locations/domain/usecases/saved_location_usecases.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/providers/saved_locations_provider.dart';
 import 'package:yalla_5roga/core/widgets/map_controls.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/discover_page.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_map_provider.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/discover_place_card.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/discover_place_carousel.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_filter_chips.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_controls.dart';
 import 'package:yalla_5roga/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
@@ -92,7 +102,9 @@ class _Denied extends MapLocation {
 
 // Native rendering is represented by its platform boundary, never by raster tiles.
 class _MapPlatform extends ml.MapLibrePlatform {
-  _MapPlatform({this.styleLoaded = true});
+  _MapPlatform({this.styleLoaded = true, this.onPan});
+
+  final VoidCallback? onPan;
 
   final bool styleLoaded;
   bool created = false;
@@ -111,9 +123,10 @@ class _MapPlatform extends ml.MapLibrePlatform {
         }
       });
     }
-    return const ColoredBox(
-      color: Colors.transparent,
-      child: SizedBox.expand(),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onPanUpdate: onPan == null ? null : (_) => onPan!(),
+      child: const SizedBox.expand(),
     );
   }
 
@@ -141,6 +154,15 @@ class _MapPlatform extends ml.MapLibrePlatform {
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
+class _SavedLocations extends Fake implements SavedLocationUseCases {
+  @override
+  Future<Either<Failure, List<SavedLocation>>> list() async => const Right([]);
+
+  @override
+  Future<Either<Failure, DefaultStartingLocation?>> getDefault() async =>
+      const Right(null);
+}
+
 class _NotificationsRepository implements NotificationsRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -152,6 +174,9 @@ class _DiscoverRepository
   Stream<CatalogInstallationProgress?> get catalogInstallation =>
       const Stream.empty();
 
+  _DiscoverRepository({this.extraPlaces = const []});
+
+  final List<SuggestedPlace> extraPlaces;
   final localQueries = <PlaceFilters>[];
   int remoteQueries = 0;
 
@@ -279,7 +304,7 @@ class _DiscoverRepository
               (minimum == null || minimum <= 4.2) &&
               (filters.budgets.isEmpty || filters.budgets.contains('medium')) &&
               filters.matches(cafe.toOutingPlace())
-          ? [cafe]
+          ? [cafe, ...extraPlaces]
           : <SuggestedPlace>[],
       rankingAvailable: true,
       nextCursor: null,
@@ -317,6 +342,7 @@ Widget _app(Widget home) => GetMaterialApp(
     L10n.delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalWidgetsLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
   ],
   supportedLocales: const [Locale('en'), Locale('ar')],
   home: home,
@@ -680,6 +706,247 @@ void main() {
       expect(find.text(_l10n.discoverCreateOutingHere), findsOneWidget);
     },
   );
+
+  for (final (locale, brightness, size, scale) in [
+    (const Locale('en'), Brightness.light, const Size(412, 820), 1.0),
+    (const Locale('ar'), Brightness.dark, const Size(320, 640), 2.0),
+    (const Locale('en'), Brightness.dark, const Size(800, 360), 1.3),
+  ]) {
+    testWidgets(
+      'Discover floats and synchronizes at $size, $locale, $brightness',
+      (tester) async {
+        const second = SuggestedPlace(
+          id: 'second-venue',
+          name: 'Family garden and historic museum',
+          nameAr: 'حديقة العائلة والمتحف التاريخي',
+          area: 'Cairo',
+          address: '27 Long tree-lined street near the museum entrance, Downtown Cairo',
+          latitude: 30.01,
+          longitude: 31.10,
+          vibe: OutingVibe.outdoor,
+          coverImageUrl: '',
+        );
+        var views = 0;
+        var pans = 0;
+        ml.MapLibrePlatform.createInstance = () {
+          views++;
+          return _MapPlatform(onPan: () => pans++);
+        };
+        final repository = _DiscoverRepository(extraPlaces: [second]);
+        final discover = DiscoverProvider(repository: repository);
+        addTearDown(discover.dispose);
+        final locations = SavedLocationsProvider(_SavedLocations(), 'account');
+        addTearDown(locations.dispose);
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final l10n = L10n(locale);
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: discover),
+              ChangeNotifierProvider.value(value: locations),
+              ChangeNotifierProvider(
+                create: (_) => NotificationsProvider(
+                  repository: _NotificationsRepository(),
+                ),
+              ),
+            ],
+            child: GetMaterialApp(
+              locale: locale,
+              supportedLocales: L10n.supportedLocales,
+              localizationsDelegates: const [
+                L10n.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              theme: ThemeData(brightness: brightness),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(scale),
+                  padding: const EdgeInsets.only(top: 20, bottom: 12),
+                  disableAnimations: true,
+                ),
+                child: child!,
+              ),
+              home: AppBottomNavLayout(
+                pages: const [
+                  SizedBox(),
+                  SizedBox(),
+                  SizedBox(),
+                  DiscoverPage(location: _Denied()),
+                  SizedBox(),
+                ],
+                items: List.filled(
+                  5,
+                  AppBottomNavItem(icon: Icons.map, label: l10n.discover),
+                ),
+                currentIndex: 3,
+                onChanged: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final map = find.byType(YallaMapView);
+        final carousel = find.byType(DiscoverPlaceCarousel);
+        final pageView = find.descendant(
+          of: carousel,
+          matching: find.byType(PageView),
+        );
+        final navigation = find.byType(AppBottomNav);
+        final search = find.byType(TextField);
+        final controls = find.byTooltip(l10n.mapAppearance);
+        final layers = tester.getRect(controls);
+        final orientation = find.byTooltip(l10n.mapResetNorth);
+        final locate = tester.getRect(find.byTooltip(l10n.yourLocation));
+        final filters = tester.getRect(find.byType(DiscoverFilterChips));
+        expect(layers.size, const Size.square(48));
+        expect(layers.top, greaterThan(filters.bottom));
+        final nativeMap = tester.widget<ml.MapLibreMap>(
+          find.byType(ml.MapLibreMap),
+        );
+        expect(nativeMap.attributionButtonMargins?.x, greaterThan(48));
+        if (size.height < 390) {
+          expect(orientation, findsNothing);
+          expect(layers.right, lessThan(locate.left));
+          expect(layers.center.dy, closeTo(locate.center.dy, .01));
+          await tester.tap(controls);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.mapResetNorth));
+          await tester.pumpAndSettle();
+        } else {
+          expect(layers.bottom, lessThan(locate.top));
+          expect(layers.center.dx, closeTo(locate.center.dx, .01));
+          final north = tester.getRect(orientation);
+          expect(north.size, layers.size);
+          expect(north.top, greaterThan(layers.bottom));
+          expect(north.bottom, lessThan(locate.top));
+          expect(north.center.dx, closeTo(locate.center.dx, .01));
+          final divider = find.descendant(
+            of: find.byType(DiscoverMapControls),
+            matching: find.byType(Divider),
+          );
+          expect(divider, findsOneWidget);
+        }
+        final myLocations = find.text(l10n.myLocations);
+        expect(myLocations, findsOneWidget);
+        expect(find.text(l10n.smartMeetup), findsNothing);
+        expect(tester.getRect(map), Offset.zero & size);
+        expect(tester.getTopLeft(search).dy, greaterThan(20));
+        expect(
+          tester.getRect(controls).overlaps(tester.getRect(carousel)),
+          isFalse,
+        );
+        expect(
+          tester.getRect(controls).overlaps(tester.getRect(search)),
+          isFalse,
+        );
+        expect(
+          tester.getRect(carousel).bottom,
+          lessThan(tester.getRect(navigation).top),
+        );
+        expect(
+          tester.widget<PageView>(pageView).scrollDirection,
+          Axis.horizontal,
+        );
+
+        final catalog = tester.widget<DiscoverPlaceCarousel>(carousel).catalog;
+        final first = catalog.places.first;
+        final next = catalog.places[1];
+        final firstCard = find.ancestor(
+          of: find.text(first.localizedName(l10n)),
+          matching: find.byType(DiscoverPlaceCard),
+        );
+        catalog.select(first);
+        await tester.pumpAndSettle();
+        final origin = tester.getCenter(firstCard);
+        final rect = tester.getRect(carousel);
+        await tester.dragFrom(origin, const Offset(0, -70));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(carousel), rect);
+        expect(catalog.selectedPlaceId, first.id);
+        final mapGap = size.width >= 620
+            ? Offset(size.width / 2, rect.center.dy)
+            : Offset(8, rect.center.dy);
+        await tester.dragFrom(mapGap, const Offset(52, 12));
+        await tester.pumpAndSettle();
+        expect(pans, greaterThan(0));
+
+        final dx = locale.languageCode == 'ar' ? 210.0 : -210.0;
+        await tester.dragFrom(origin, Offset(dx, 0));
+        await tester.pumpAndSettle();
+        expect(catalog.selectedPlaceId, next.id);
+        final surface = tester.widget<YallaMapView>(map);
+        expect(surface.selection.focusedId, next.id);
+        final nextCard = find.ancestor(
+          of: find.text(next.localizedName(l10n)),
+          matching: find.byType(DiscoverPlaceCard),
+        );
+        final viewport = tester.getRect(pageView);
+        final card = tester.getRect(nextCard);
+        expect(card.top, greaterThanOrEqualTo(viewport.top));
+        expect(card.bottom, lessThanOrEqualTo(viewport.bottom));
+        expect(card.left, greaterThanOrEqualTo(viewport.left - 1));
+        expect(card.right, lessThanOrEqualTo(viewport.right + 1));
+        expect(tester.getRect(carousel).bottom, rect.bottom);
+
+        surface.onPlaceTap!(
+          surface.places.firstWhere((place) => place.id == first.id),
+        );
+        await tester.pumpAndSettle();
+        final controller = tester.widget<PageView>(pageView).controller!;
+        expect(controller.page, closeTo(0, .01));
+        expect(views, 1);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('Discover map toolbar keeps its actions and emits haptics', (
+    tester,
+  ) async {
+    final feedback = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') feedback.add(call.arguments);
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    DiscoverBasemap? selected;
+    var reset = false;
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: Center(
+            child: DiscoverMapControls(
+              basemap: DiscoverBasemap.automatic,
+              onBasemapChanged: (value) => selected = value,
+              onResetNorth: () => reset = true,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(_l10n.mapAppearance));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<DiscoverBasemap>, _l10n.mapDay),
+    );
+    await tester.pumpAndSettle();
+    expect(selected, DiscoverBasemap.day);
+    await tester.tap(find.byTooltip(_l10n.mapResetNorth));
+    await tester.pumpAndSettle();
+    expect(reset, isTrue);
+    expect(
+      feedback.where((value) => value == 'HapticFeedbackType.selectionClick'),
+      hasLength(2),
+    );
+  });
 
   testWidgets('Discover filter choices fit a narrow dark Arabic layout', (
     tester,

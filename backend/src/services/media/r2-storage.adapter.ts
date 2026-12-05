@@ -3,6 +3,7 @@ import {
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -39,7 +40,8 @@ export class R2StorageAdapter implements MediaStorageAdapter {
       endpoint?: string | null;
     } = (() => {
       const config = getMediaConfig();
-      if (!config.r2.accountId || !config.r2.accessKeyId || !config.r2.secretAccessKey || !config.r2.bucket) {
+      if (config.provider !== "r2" || !config.r2.accountId || !config.r2.accessKeyId ||
+        !config.r2.secretAccessKey || !config.r2.bucket) {
         throw new Error(
           "R2StorageAdapter requires R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET_NAME",
         );
@@ -127,6 +129,27 @@ export class R2StorageAdapter implements MediaStorageAdapter {
 
   async probe(): Promise<void> {
     await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }), { abortSignal: AbortSignal.timeout(5000) });
+  }
+
+  async list(prefix: string, limit: number) {
+    if (!prefix || !Number.isSafeInteger(limit) || limit <= 0) throw new Error("Invalid R2 inventory scope");
+    const objects: Array<{ key: string; size: number; lastModified: Date | null }> = [];
+    let continuation: string | undefined;
+    do {
+      const page = await this.client.send(new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix,
+        MaxKeys: Math.min(limit - objects.length, 1000), ContinuationToken: continuation }),
+      { abortSignal: AbortSignal.timeout(12_000) });
+      for (const object of page.Contents ?? []) {
+        if (!object.Key?.startsWith(prefix)) throw new Error("R2 returned an object outside the inventory scope");
+        objects.push({ key: object.Key, size: object.Size ?? 0, lastModified: object.LastModified ?? null });
+      }
+      if (objects.length > limit || (page.IsTruncated && (!page.Contents?.length || !page.NextContinuationToken ||
+          page.NextContinuationToken === continuation || objects.length >= limit))) {
+        throw new Error("R2 inventory exceeded the safe scan limit");
+      }
+      continuation = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (continuation);
+    return objects;
   }
 
   async read(key: string, maxBytes: number): Promise<Buffer | null> {

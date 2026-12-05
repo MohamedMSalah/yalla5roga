@@ -64,6 +64,7 @@ class RepositoryFactory {
   });
 
   final ApiClient apiClient;
+  late final _outingChatRemote = OutingChatRemoteDataSourceImpl(apiClient);
 
   PlaceReviewsRepository placeReviews(String? Function() currentUserId) =>
       PlaceReviewsRepositoryImpl(
@@ -99,7 +100,7 @@ class RepositoryFactory {
 
   GroupsRepository groups() {
     return GroupsRepositoryImpl(
-      remote: GroupsRemoteDataSource(apiClient),
+      remote: GroupsRemoteDataSource(apiClient, chat: _outingChatRemote),
       networkInfo: networkInfo,
       currentUserId: () => firebaseAuth.currentUser?.uid,
     );
@@ -107,7 +108,7 @@ class RepositoryFactory {
 
   OutingChatRepositoryImpl outingChat(ChatSendQueue sendQueue) {
     return OutingChatRepositoryImpl(
-      remote: OutingChatRemoteDataSourceImpl(apiClient),
+      remote: _outingChatRemote,
       local: OutingChatLocalDataSourceImpl(
         prefs,
         userId: () => firebaseAuth.currentUser?.uid,

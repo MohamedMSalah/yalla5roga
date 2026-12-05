@@ -353,3 +353,8 @@ A meetup route belongs to the caller and a venue from a current published meetup
 Suggested departure equals outing start minus trusted travel duration. The reminder send time also subtracts the selected preparation buffer. A calculated send time at or before the current time is skipped. Estimates must match the caller, venue, mode, starting-location version and outing schedule. They must still be valid and at most 15 minutes old when used for scheduling. A sent slot prevents another personalized reminder for the same user and outing.
 
 A change to access, RSVP, consent, starting point, transportation, outing time or venue, or reminder or push preferences invalidates affected pending jobs. Outing cancellation clears pending jobs. The app can save preferences before routing is integrated.
+
+
+## Group unread activity
+
+Chat counts messages by other participants within the current membership period. A displayed chat message can advance the conversation read cursor through that message. Published group outings count until seen, cancelled, deleted or expired. Only the current active place-voting round counts. A new round can be unseen after an earlier round has been viewed. Outing and round creators are excluded. Attendance and ballot state remain independent from views.

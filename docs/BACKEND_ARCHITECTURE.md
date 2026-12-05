@@ -288,7 +288,7 @@ The existing places route remains canonical. `catalog.controller` → `CatalogUs
 
 `catalog-notifications.ts` publishes transactional PostgreSQL NOTIFY and maintains one direct LISTEN session per API process. It forwards public revision invalidations through the existing Socket.IO connection, including CLI imports and multiple API instances; reconnect revision reads repair missed signals. Listener reconnect timers only recover transport, never schedule imports. Existing chat/group replay remains process-local. Operations: [Places Management](audit/PLACES_MANAGEMENT.md).
 
-Public Discover distribution uses one compact projection for snapshot and change-feed consumers. The publisher reads a consistent Database V2 view, verifies immutable gzip snapshots and available deltas through the CDN, and conditionally replaces the generation's manifest. Version checks can advertise the current manifest and the API bridges differences between CDN and database revisions. Ordinary local Discover reads place no work on Neon. Existing Places APIs serve incomplete clients and explicit venue detail requests. [Catalog distribution](development/PLACE_CATALOG.md) · [API contracts](API_CONTRACTS.md)
+Public Discover distribution extends the compact projection with approved public detail fields in the archives. PostgreSQL triggers record database changes regardless of the writer. The publisher reads a consistent V2 view, verifies immutable gzip snapshots and deltas through the public delivery origin and conditionally replaces the generation's manifest. The version endpoint reports the authoritative revision and separately identifies the verified publication. Existing compact API clients retain their change feed. Ordinary local Discover reads place no work on Neon. [Catalog distribution](development/PLACE_CATALOG.md) · [API contracts](API_CONTRACTS.md)
 
 
 ## Saved place cards and filter — 2026-11-14
@@ -387,3 +387,8 @@ The meetup and outing route use cases prepare the caller's own effective inputs 
 The request use case locks the sender and recipient in stable order, evaluates the group policy and checks the existing outbox for cooldown and rate history. Both writes reuse `persistNotifications` in that transaction. Push resolution reuses the policy before sending.
 
 Departure preferences and explicit scheduling use the outing's existing access and starting-location resolver. The scheduling use case accepts a trusted backend estimate source through its internal contract. The HTTP composition currently leaves that source unconfigured. No personalized job poller is registered.
+
+
+## Group activity projection
+
+The group listing datasource loads all requested memberships with one set-based activity projection. The query looks up unread chat ranges with the existing cursor and joins each eligible outing to its current voting round and caller receipt. Outing lifecycle publishers and chat use cases reuse the authenticated invalidation journal. Read and view writes run through authenticated REST transactions. [API contract](API_CONTRACTS.md#group-activity-counters-and-receipts)

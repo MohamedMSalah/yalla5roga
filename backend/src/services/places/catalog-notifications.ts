@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
+import type { Client } from "pg";
+import { createDirectDatabaseSession } from "../../config/database.js";
 import { setDependency } from "../../monitoring/health.js";
 import { logger } from "../../monitoring/logger.js";
-import { Client } from "pg";
 import { getChatIo } from "../../realtime/chat-emitter.js";
 
 /** PostgreSQL delivers this only after the enclosing catalog transaction commits. */
@@ -28,23 +29,7 @@ export function startCatalogListener() {
     timer.unref();
   };
   async function connect() {
-    const url = new URL(process.env.DATABASE_URL!);
-    url.hostname = url.hostname.replace("-pooler.", ".");
-    for (const key of [
-      "schema",
-      "connection_limit",
-      "pool_timeout",
-      "channel_binding",
-      "pgbouncer",
-    ])
-      url.searchParams.delete(key);
-    if (url.hostname.endsWith(".neon.tech"))
-      url.searchParams.set("sslmode", "verify-full");
-    const session = new Client({
-      connectionString: url.toString(),
-      application_name: "yalla5roga-catalog-listener",
-      connectionTimeoutMillis: 15000,
-    });
+    const session = createDirectDatabaseSession("yalla5roga-catalog-listener");
     client = session;
     const disconnected = () => {
       if (client === session) {

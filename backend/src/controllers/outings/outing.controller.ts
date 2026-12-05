@@ -1,7 +1,7 @@
 import { startRevote } from "../../services/outings/vote-resolution.js";
 import { PlaceRatingStatisticsRepository } from "../../repositories/places/place-rating-statistics.repository.js";
 import { z } from "zod";
-import { emitDataChange, outingRealtimeUsers, publishOutingChange,
+import { emitDataChange, emitGroupActivity, outingRealtimeUsers, publishOutingChange,
 } from "../../realtime/data-changes.js";
 import { GroupRepository } from "../../repositories/groups/group.repository.js";
 import { assertGroupMember } from "../../services/groups/group-access.js";
@@ -17,6 +17,7 @@ import {
   UpsertAttendanceUseCase,
 } from "../../usecases/outings/attendance.usecase.js";
 import { CreateOutingUseCase } from "../../usecases/outings/create-outing.usecase.js";
+import { markActivityViewed } from "../../usecases/outings/mark-activity-viewed.usecase.js";
 import { DeleteOutingUseCase } from "../../usecases/outings/delete-outing.usecase.js";
 import {
   CreateDraftUseCase,
@@ -220,7 +221,18 @@ export class OutingController {
         req.user.uid,
       );
       emitDataChange({ kind: "outings", id: outing.id }, audience);
+      emitGroupActivity(outing.group_id, audience);
       res.json({ success: true, data: outing });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  markActivityViewed = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.user?.uid) throw new UnauthorizedError();
+      await markActivityViewed(req.params.id as string, req.user.uid, req.body.round_number);
+      res.json({ success: true });
     } catch (error) {
       next(error);
     }
@@ -344,7 +356,7 @@ export class OutingController {
         req.user.uid,
         req.body.options,
       );
-      await publishOutingChange(req.params.id as string);
+      await publishOutingChange(req.params.id as string, "outings");
       res.json({ success: true, data });
     } catch (error) {
       next(error);

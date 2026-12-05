@@ -20,6 +20,7 @@ import 'package:yalla_5roga/features/discover/data/models/suggested_place_model.
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/viewport_region.dart';
+import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 
 class _Network implements NetworkInfo {
@@ -40,10 +41,12 @@ class _Remote extends Fake implements DiscoverRemoteDataSource {
     cursor: 'head',
     revision: null,
     manifestUrl: null,
+    publication: null,
     compactSchemaVersion: null,
     ratingPriorWeight: null,
   );
   int snapshotInvalidations = 0;
+  int placeDetailRequests = 0;
   bool fail = false;
 
   @override
@@ -68,7 +71,10 @@ class _Remote extends Fake implements DiscoverRemoteDataSource {
   Future<Map<String, dynamic>> placeRecord(
     String id, {
     bool useSnapshots = true,
-  }) async => throw const ServerException('Unavailable', null, 404);
+  }) async {
+    placeDetailRequests++;
+    throw const ServerException('Unavailable', null, 404);
+  }
 
   @override
   Future<({List<Map<String, dynamic>> rows, String? cursor})> areaPage(
@@ -125,8 +131,11 @@ class _Gps extends GeolocatorPlatform {
 
 class _CdnRemote extends _Remote {
   final requests = <String>[];
+  final rangeOffsets = <int>[];
   final files = <String, List<int>>{};
   late Map<String, dynamic> manifest;
+  Future<void> Function(String path)? beforeDownload;
+  String? interruptTransfer;
 
   @override
   Future<Map<String, dynamic>> catalogManifest(Uri uri) async {
@@ -139,19 +148,30 @@ class _CdnRemote extends _Remote {
     Uri uri,
     int offset, {
     String? etag,
+    String? ifNoneMatch,
     Future<void>? cancelled,
     CatalogSnapshotDescriptor? artifact,
     void Function(int)? onProgress,
   }) async {
     requests.add(uri.path);
-    expect(offset, 0);
+    await beforeDownload?.call(uri.path);
     final archive = files[uri.path]!;
+    final interrupted = uri.path == interruptTransfer;
+    if (interrupted) interruptTransfer = null;
+    if (offset > 0) {
+      expect(etag, '"catalog"');
+      rangeOffsets.add(offset);
+    }
     return (
-      bytes: Stream.value(archive),
-      contentLength: archive.length,
-      status: 200,
-      contentRange: null,
-      etag: null,
+      bytes: Stream.value(
+        archive.sublist(offset, interrupted ? archive.length ~/ 2 : null),
+      ),
+      contentLength: archive.length - offset,
+      status: offset > 0 ? 206 : 200,
+      contentRange: offset > 0
+          ? 'bytes $offset-${archive.length - 1}/${archive.length}'
+          : null,
+      etag: '"catalog"',
     );
   }
 
@@ -360,6 +380,7 @@ void main() {
           cursor: 'cursor-2',
           revision: '2',
           manifestUrl: null,
+          publication: null,
           compactSchemaVersion: 1,
           ratingPriorWeight: null,
         )
@@ -386,6 +407,7 @@ void main() {
         cursor: 'cursor-3',
         revision: '3',
         manifestUrl: null,
+        publication: null,
         compactSchemaVersion: 1,
         ratingPriorWeight: null,
       );
@@ -609,86 +631,122 @@ void main() {
     expect((await reopened.catalogCoverage()).revision, '2');
   });
 
-  for (final corrupt in [false, true]) {
-    test(
-      'skipped versions use CDN deltas or a verified full fallback (corrupt: $corrupt)',
-      () async {
-        const channel = MethodChannel('plugins.flutter.io/path_provider');
-        final messenger =
-            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-        messenger.setMockMethodCallHandler(
-          channel,
-          (_) async => directory.path,
+  for (final (corrupt, interrupted) in [
+    (false, false),
+    (true, false),
+    (false, true),
+  ]) {
+    test('skipped versions use CDN deltas or a verified full fallback '
+        '(corrupt: $corrupt, interrupted: $interrupted)', () async {
+      const channel = MethodChannel('plugins.flutter.io/path_provider');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => directory.path);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final store = PlacesLocalStore('cdn');
+      await store.replaceCompactCatalog(
+        Stream.value(_record('place', 'old', _venue('old'))),
+        checkpoint: () => _state('1'),
+      );
+      await store.savePrivate('owner', 'private:keep', 'Keep', 1, 1, '', '');
+      final remote = _CdnRemote()
+        ..interruptTransfer = interrupted ? '/from-3.gz' : null
+        ..beforeDownload = (path) async {
+          if (path == '/full.gz') {
+            expect((await store.compactState())?.revision, '1');
+            expect(await store.place('old'), isNotNull);
+          }
+        }
+        ..head = (
+          version: 'g1:6',
+          generation: 'g1',
+          cursor: 'cursor-6',
+          revision: '6',
+          manifestUrl: 'https://catalog.example/manifest.json',
+          publication: (generation: 'g1', revision: '5'),
+          compactSchemaVersion: 1,
+          ratingPriorWeight: null,
         );
-        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-        final store = PlacesLocalStore('cdn');
-        await store.replaceCompactCatalog(
-          Stream.value(_record('place', 'old', _venue('old'))),
-          checkpoint: () => _state('1'),
-        );
-        await store.savePrivate('owner', 'private:keep', 'Keep', 1, 1, '', '');
-        final remote = _CdnRemote()
-          ..head = (
-            version: 'g1:5',
-            generation: 'g1',
-            cursor: 'cursor-5',
-            revision: '5',
-            manifestUrl: 'https://catalog.example/manifest.json',
-            compactSchemaVersion: 1,
-            ratingPriorWeight: null,
-          );
-        final category = _record('category', 'cafes', {'name_en': 'Cafés'});
-        final newPlace = _record('place', 'new', {
-          ..._venue('new'),
-          'governorate_id': 'giza',
-          'category_id': 'cafes',
-          'cover_image_url': 'https://catalog.example/image.jpg',
-        });
-        remote.manifest = {
-          'schema_version': 1,
-          'generation': 'g1',
-          'revision': '5',
-          'cursor': 'cursor-5',
-          'full': remote.archive('/full.gz', '5', [category, newPlace]),
-          'deltas': [
-            remote.archive('/from-1.gz', '3', [
-              _record('place', 'old', null),
-              category,
-            ], from: '1'),
-            remote.archive(
-              '/from-3.gz',
-              '5',
-              [newPlace],
-              from: '3',
-              corrupt: corrupt,
-            ),
-          ],
-        };
-        final repository = DiscoverRepositoryImpl(
-          remote: remote,
-          networkInfo: _Network(),
-          local: store,
-        );
-        await repository.checkCatalogVersion();
-        expect((await store.compactState())?.revision, '5');
-        expect(await store.place('old'), isNull);
-        expect(
-          (await store.place('new'))?['cover_image_url'],
-          'https://catalog.example/image.jpg',
-        );
-        expect(
-          (await store.privatePlaces('owner', filter)).single['id'],
-          'private:keep',
-        );
-        expect(remote.compactCursors, isEmpty);
-        expect(remote.requests, [
-          '/manifest.json',
-          '/from-1.gz',
-          '/from-3.gz',
-          if (corrupt) '/full.gz',
-        ]);
-      },
-    );
+      final category = _record('category', 'cafes', {'name_en': 'Cafés'});
+      final newPlace = _record('place', 'new', {
+        ..._venue('new'),
+        'governorate_id': 'giza',
+        'category_id': 'cafes',
+        'cover_image_url': 'https://catalog.example/image.jpg',
+      });
+      remote.manifest = {
+        'schema_version': 1,
+        'generation': 'g1',
+        'revision': '5',
+        'cursor': 'cursor-5',
+        'full': remote.archive('/full.gz', '5', [category, newPlace]),
+        'deltas': [
+          remote.archive('/from-1.gz', '3', [
+            _record('place', 'old', null),
+            category,
+          ], from: '1'),
+          remote.archive(
+            '/from-3.gz',
+            '5',
+            [newPlace],
+            from: '3',
+            corrupt: corrupt,
+          ),
+        ],
+      };
+      final repository = DiscoverRepositoryImpl(
+        remote: remote,
+        networkInfo: _Network(),
+        local: store,
+      );
+      final progress = <CatalogInstallationProgress?>[];
+      final progressSubscription = repository.catalogInstallation.listen(
+        progress.add,
+      );
+      addTearDown(progressSubscription.cancel);
+      var catalogInvalidations = 0;
+      final catalogSubscription = repository.catalogChanges.listen((_) {
+        catalogInvalidations++;
+      });
+      addTearDown(catalogSubscription.cancel);
+      await repository.checkCatalogVersion();
+      if (interrupted) {
+        expect((await store.compactState())?.revision, '1');
+        expect(await store.place('old'), isNotNull);
+        await repository.retryCatalog();
+      }
+      expect((await store.compactState())?.revision, '5');
+      expect(catalogInvalidations, 1);
+      expect(
+        progress.whereType<CatalogInstallationProgress>().any(
+          (state) => state.showSystemProgress && state.phase.transferring,
+        ),
+        corrupt,
+      );
+      expect(remote.rangeOffsets, [
+        if (interrupted) remote.files['/from-3.gz']!.length ~/ 2,
+      ]);
+      expect(await store.place('old'), isNull);
+      final withdrawn = await repository.getPlace('old');
+      expect(withdrawn.fold((error) => error.statusCode, (_) => null), 404);
+      expect(remote.placeDetailRequests, 0);
+      expect(
+        (await store.place('new'))?['cover_image_url'],
+        'https://catalog.example/image.jpg',
+      );
+      expect(
+        (await store.privatePlaces('owner', filter)).single['id'],
+        'private:keep',
+      );
+      expect(remote.compactCursors, isEmpty);
+      expect(remote.requests, [
+        '/manifest.json',
+        '/from-1.gz',
+        '/from-3.gz',
+        if (interrupted) ...['/manifest.json', '/from-3.gz'],
+        if (corrupt) '/full.gz',
+      ]);
+    });
   }
 
   test(
@@ -728,6 +786,7 @@ void main() {
           cursor: 'cursor-3',
           revision: '3',
           manifestUrl: null,
+          publication: null,
           compactSchemaVersion: 1,
           ratingPriorWeight: null,
         )
@@ -835,6 +894,7 @@ void main() {
         cursor: 'second',
         revision: null,
         manifestUrl: null,
+        publication: null,
         compactSchemaVersion: null,
         ratingPriorWeight: null,
       );
@@ -894,6 +954,7 @@ void main() {
         cursor: 'current',
         revision: null,
         manifestUrl: null,
+        publication: null,
         compactSchemaVersion: null,
         ratingPriorWeight: null,
       );

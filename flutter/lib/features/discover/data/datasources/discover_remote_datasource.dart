@@ -24,6 +24,7 @@ typedef CatalogVersion = ({
   String? cursor,
   String? revision,
   String? manifestUrl,
+  ({String? generation, String? revision})? publication,
   int? compactSchemaVersion,
   int? ratingPriorWeight,
 });
@@ -48,6 +49,7 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
   DiscoverRemoteDataSource(this._client);
 
   final ApiClient _client;
+  ({Uri uri, String etag, Map<String, dynamic> body})? _manifestCache;
   String? get savedPlacesOwner => _client.snapshots?.userId();
 
   Future<void> invalidateCachedCatalog() async =>
@@ -85,6 +87,12 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
       cursor: apiString(data['cursor']),
       revision: apiString(data['revision']),
       manifestUrl: apiString(data['manifest_url']),
+      publication: data.containsKey('published_revision')
+          ? (
+              generation: apiString(data['published_generation']),
+              revision: apiString(data['published_revision']),
+            )
+          : null,
       compactSchemaVersion: data['compact_schema_version'] as int?,
       ratingPriorWeight: data['rating_prior_weight'] as int?,
     );
@@ -138,7 +146,19 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
   }
 
   Future<Map<String, dynamic>> catalogManifest(Uri uri) async {
-    final response = await catalogSnapshot(uri, 0);
+    final entry = _manifestCache;
+    final cached = entry?.uri == uri ? entry : null;
+    final response = await catalogSnapshot(uri, 0, ifNoneMatch: cached?.etag);
+    if (response.status == 304) {
+      await response.bytes.drain<void>();
+      if (cached == null)
+        throw const FormatException('Unsolicited catalog 304');
+      return cached.body;
+    }
+    if (response.status != 200) {
+      await response.bytes.drain<void>();
+      throw const FormatException('Incomplete catalog manifest');
+    }
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in response.bytes) {
       if (bytes.length + chunk.length > 1024 * 1024) {
@@ -146,13 +166,19 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
       }
       bytes.add(chunk);
     }
-    return compute(_decodeCatalogManifest, bytes.takeBytes());
+    final body = await compute(_decodeCatalogManifest, bytes.takeBytes());
+    final etag = response.etag;
+    _manifestCache = etag == null || etag.isEmpty || etag.length > 512
+        ? null
+        : (uri: uri, etag: etag, body: body);
+    return body;
   }
 
   Future<CatalogSnapshotResponse> catalogSnapshot(
     Uri uri,
     int offset, {
     String? etag,
+    String? ifNoneMatch,
     Future<void>? cancelled,
     CatalogSnapshotDescriptor? artifact,
     void Function(int)? onProgress,
@@ -182,11 +208,16 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
           responseType: ResponseType.stream,
           followRedirects: false,
           validateStatus: (status) =>
-              status == 200 || status == 206 || (offset > 0 && status == 416),
+              status == 200 ||
+              status == 206 ||
+              (offset > 0 && status == 416) ||
+              (ifNoneMatch != null && status == 304),
           headers: {
             'Accept-Encoding': 'identity',
             if (offset > 0) 'Range': 'bytes=$offset-',
             if (offset > 0 && etag != null) 'If-Range': etag,
+            if (ifNoneMatch != null) 'Cache-Control': 'no-cache',
+            'If-None-Match': ?ifNoneMatch,
           },
         ),
       );

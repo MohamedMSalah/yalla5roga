@@ -1859,6 +1859,24 @@ class L10n {
 
   // --- Groups ---
   String get yourCircles => _t('Your circles', 'دوائرك');
+  String get groupChatThreads => _t('Group chats', 'محادثات المجموعة');
+  String get groupActivityOutings => _t('Group outings', 'خروجات المجموعة');
+  String get groupActivityVotes =>
+      _t('Group voting sessions', 'تصويتات المجموعة');
+
+  String groupUnreadMessages(int count) => _t(
+    'Unread chat messages · ${digits("$count")}',
+    'رسائل غير مقروءة · ${digits("$count")}',
+  );
+  String groupUnseenOutings(int count) => _t(
+    'Unseen outings · ${digits("$count")}',
+    'خروجات لم تُشاهد · ${digits("$count")}',
+  );
+  String groupUnseenVoting(int count) => _t(
+    'Unseen voting sessions · ${digits("$count")}',
+    'تصويتات لم تُشاهد · ${digits("$count")}',
+  );
+
   String get groupsTitle => _t('Groups', 'المجموعات');
   String activeGroupsFriends(int groups, int friends) {
     final friendsLabel = _groupStatistic(

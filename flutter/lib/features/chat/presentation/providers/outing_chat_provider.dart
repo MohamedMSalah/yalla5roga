@@ -111,16 +111,11 @@ class OutingChatProvider extends ChangeNotifier {
       ifAbsent: () => 1,
     );
     if (subscriptions == 1) unawaited(_socket?.joinOuting(outingId));
-    final generation = _generation;
     await load(
       outingId,
       forceRefresh: forceRefresh || subscriptions == 1,
       userId: _currentUserId,
     );
-    if (generation != _generation || !_activeOutings.containsKey(outingId)) {
-      return;
-    }
-    await markRead(outingId);
   }
 
   Future<void> unsubscribe(String outingId) async {
@@ -415,9 +410,6 @@ class OutingChatProvider extends ChangeNotifier {
     if (_socket?.isConnected == true) await _socket?.recover();
     for (final outingId in _activeOutings.keys.toList()) {
       await load(outingId, forceRefresh: true, userId: _currentUserId);
-      if (_activeOutings.containsKey(outingId) && _errorMessage == null) {
-        await markRead(outingId);
-      }
     }
   }
 

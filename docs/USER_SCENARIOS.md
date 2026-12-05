@@ -509,7 +509,7 @@ SAVE-04/05: Discover result/featured/nearby cards now expose shared bookmark con
 
 ## MapLibre Discover and outing selection — 2026-11-14
 
-Discover places bilingual search and category/vibe chips above the map. The place panel overlays the lower map, previews the next card and can expand from its handle when space allows. All and Clear Filters retain search and geographic context. Bounds still load active catalog pages. A search result or map pin focuses its matching card, and a settled card swipe highlights the corresponding pin. Selected places retain their category artwork and grow above neighboring pins. In Outing Creation, all confirmed places stay highlighted. Tapping a selected pin reveals its card, and a deliberate swipe through the chosen places centers the corresponding pin. Tapping a stacked cluster zooms to where its places split. Deliberate panning resumes bounds queries. Cards show actual names, available location and straight-line distance, category, cached photos, favorites and details. The selected card also opens the existing Create Outing wizard with the place preselected. Day/night style selection and resetting map orientation use the shared MapLibre map. Device interaction and visual verification are pending.
+Discover floats bilingual search and category/vibe chips above the full-screen map. Place cards sit above the floating navigation, preview the next card and swipe horizontally. Card content wraps without internal scrolling, and the map remains visible around the individual controls and cards. All and Clear Filters retain search and geographic context. Bounds still load active catalog pages. A search result or map pin focuses its matching card, and a settled card swipe highlights the corresponding pin. Selected places retain their category artwork and grow above neighboring pins. In Outing Creation, all confirmed places stay highlighted. Tapping a selected pin reveals its card, and a deliberate swipe through the chosen places centers the corresponding pin. Tapping a stacked cluster zooms to where its places split. Deliberate panning resumes bounds queries. Cards show actual names, available location and straight-line distance, category, cached photos, favorites and details. The selected card also opens the existing Create Outing wizard with the place preselected. Day/night style selection and resetting map orientation use the shared MapLibre map. Device interaction and visual verification are pending.
 
 Create Outing uses the same YallaMapView. The route retains catalog search, filters, camera and ordered selections when returning to Location. Selected venues keep native check markers and localized labels. Open a catalog or private place preview, search for a custom location or tap the map to name a custom point, then add it explicitly. Place voting, RSVP and actual arrival still use their existing backend rules.
 
@@ -611,7 +611,7 @@ A search batch can return up to 10 venues. A venue can match even if a participa
 
 ## Plan a Quick Meetup
 
-Open **Smart Meetup** from Home Quick Actions or Discover. Select **Quick Meetup**, or choose **Choose Existing Group** to plan with an accepted group. Quick Meetup opens your private planning map with your authorized default starting point when available.
+Open **Smart Meetup** from Home Quick Actions. Select **Quick Meetup**, or choose **Choose Existing Group** to plan with an accepted group. Quick Meetup opens your private planning map with your authorized default starting point when available.
 
 Tap **Add guest** and pick an approximate point or public landmark. You can add a display name and transportation preference, then edit or remove that entry from its menu. Guest points are planning estimates. You can save the meetup preference while routing is unavailable. Reopening Quick Meetup resumes the active session for up to 24 hours. Cancelling or expiry clears the guest points.
 
@@ -638,3 +638,8 @@ From a confirmed, scheduled outing, tap **My route preview** to see the effectiv
 A group member confirms an individual request from Smart Meetup. An eligible recipient receives one request in their Inbox and can open their session starting-location editor from it. When a request is rate-limited, the sender sees when they can try again.
 
 A user can enable departure reminders under Settings and choose 0, 5, 10, 15 or 30 minutes to prepare. On a confirmed upcoming outing, the user sees their reminder status and own travel preferences. Before routing is available, the card explains the missing estimate and the user can still change preferences.
+
+
+## Catch up on group activity
+
+On Groups, tap the message, calendar or poll badge to open the corresponding chat, group outings or group voting sessions. A badge appears only when it has activity and disappears when its total reaches zero. Browsing Group Details leaves the badges in place. Viewing outing details records the outing separately from the voting round. A displayed vote can still need your ballot. Cached badges and pending views persist across offline use and app restarts.

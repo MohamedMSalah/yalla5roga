@@ -7,8 +7,8 @@ export class ListGroupsUseCase {
     private readonly groups: IGroupRepository = new GroupRepository(),
   ) {}
 
-  execute(userId?: string): Promise<Group[]> {
-    if (userId) return this.groups.findByUserId(userId);
+  execute(userId?: string, ids?: string[]): Promise<Group[]> {
+    if (userId) return this.groups.findByUserId(userId, ids);
     return this.groups.findMany();
   }
 }

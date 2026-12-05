@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:yalla_5roga/firebase_options.dart';
+import 'package:yalla_5roga/features/notifications/data/services/fcm_messaging_service.dart';
 import 'package:yalla_5roga/features/notifications/data/services/notification_background_runtime.dart';
 import 'package:yalla_5roga/features/notifications/domain/entities/push_notification_payload.dart';
 
@@ -15,6 +16,10 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
+    }
+    if (FcmMessagingService.isCatalogUpdate(message)) {
+      await FcmMessagingService.recordBackgroundCatalogSignal();
+      return;
     }
     if (defaultTargetPlatform == TargetPlatform.android &&
         message.notification == null) {

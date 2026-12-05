@@ -1,3 +1,4 @@
+import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
 import 'package:dartz/dartz.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
@@ -49,4 +50,15 @@ abstract class GroupsRepository {
   List<GroupMember> get contacts;
 
   void clearCache();
+}
+
+/// Group activity uses the existing group list and outing read endpoints.
+abstract interface class GroupActivityRepository {
+  Future<Either<Failure, Map<String, GroupActivity>>> getActivity(
+    Set<String> ids,
+  );
+  Future<Either<Failure, void>> recordActivity(
+    GroupActivityView view,
+    String uid,
+  );
 }

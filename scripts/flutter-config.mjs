@@ -9,16 +9,18 @@ const required = [
   "FIREBASE_IOS_CLIENT_ID", "FIREBASE_WEB_CLIENT_ID",
 ];
 const urls = [
-  "APP_DOWNLOAD_URL", "OSM_TILE_URL", "OSM_DARK_TILE_URL", "MAP_VECTOR_TILEJSON_URL",
+  "APP_DOWNLOAD_URL", "MAP_VECTOR_TILEJSON_URL",
   "MAP_GLYPHS_URL", "MAP_ATTRIBUTION_URL", "MAP_LIGHT_STYLE_URL", "MAP_DARK_STYLE_URL",
 ];
 export const clientKeys = new Set([
   ...required, ...urls,
-  "API_CONNECT_TIMEOUT_MS", "API_RECEIVE_TIMEOUT_MS", "OSM_DARK_TILE_ATTRIBUTION",
+  "API_CONNECT_TIMEOUT_MS", "API_RECEIVE_TIMEOUT_MS",
   "MAP_ATTRIBUTION", "MAP_RUNTIME_CACHE_MIB", "API_DIAGNOSTICS", "API_DIAGNOSTICS_LOG",
   "API_DUPLICATE_WINDOW_MS", "API_TELEMETRY_SAMPLE", "PLACE_RECOMMENDATIONS_TTL_SECONDS",
   "IMAGE_UPLOAD_MAX_EDGE", "IMAGE_UPLOAD_TARGET_BYTES", "IMAGE_UPLOAD_QUALITY",
   "FIREBASE_TELEMETRY_ENABLED",
+  "DISCOVER_CATALOG_MAX_COMPRESSED_BYTES", "DISCOVER_CATALOG_MAX_EXPANDED_BYTES",
+  "DISCOVER_CATALOG_MAX_RECORDS", "DISCOVER_CATALOG_CHECK_MINUTES",
 ]);
 
 export function clientValues(mode, env) {
@@ -45,7 +47,11 @@ export function clientValues(mode, env) {
       throw new Error(`${key} must be a public HTTPS URL without user credentials.`);
     }
   }
-  return Object.fromEntries([...clientKeys].filter(key => env[key]?.trim()).map(key => {
+  const allowedKeys = [...clientKeys];
+  if (mode === "device" && env.SHARED_PRODUCTION_SERVICES !== "true" && env.DISCOVER_ALLOW_CATALOG_REPLAY === "true") {
+    allowedKeys.push("DISCOVER_ALLOW_CATALOG_REPLAY");
+  }
+  return Object.fromEntries(allowedKeys.filter(key => env[key]?.trim()).map(key => {
     const value = env[key].trim();
     if (/\r|\n|-----BEGIN |(?:postgres(?:ql)?):\/\//i.test(value)) {
       throw new Error(`${key} contains an invalid client value.`);

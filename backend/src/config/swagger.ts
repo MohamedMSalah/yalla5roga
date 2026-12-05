@@ -735,6 +735,25 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             created_by: { ...firebaseUid, description: "Current V2 group owner under the existing API key." },
             created_at: dateTime,
             updated_at: dateTime,
+            unread_messages_count: { type: "integer", minimum: 0 },
+            unseen_outings_count: { type: "integer", minimum: 0 },
+            unseen_voting_sessions_count: { type: "integer", minimum: 0 },
+            activity_items: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  outing_id: uuid,
+                  outing_title: { type: "string" },
+                  unread_messages_count: { type: "integer", minimum: 0 },
+                  latest_unread_message_id: { ...uuid, nullable: true },
+                  unseen_outing: { type: "boolean" },
+                  outing_expires_at: { ...dateTime, nullable: true },
+                  unseen_voting_round: { type: "integer", minimum: 1, nullable: true },
+                  voting_expires_at: { ...dateTime, nullable: true },
+                },
+              },
+            },
             member_count: {
               type: "integer",
               minimum: 0,

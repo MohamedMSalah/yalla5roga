@@ -2,7 +2,7 @@ import { ChatDatasource } from "../../datasources/chat/chat.datasource.js";
 import type {
   ChatMessage,
   ChatHistoryPage,
-  ChatRead,
+  StoredChatRead,
   CreateChatMessageInput,
   UpsertChatReadInput,
 } from "../../types/chat/chat.types.js";
@@ -27,7 +27,7 @@ export class ChatRepository implements IChatRepository {
     return this.datasource.createMessage(data);
   }
 
-  upsertRead(data: UpsertChatReadInput): Promise<ChatRead> {
+  upsertRead(data: UpsertChatReadInput): Promise<StoredChatRead> {
     return this.datasource.upsertRead(data);
   }
 

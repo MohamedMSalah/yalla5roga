@@ -96,10 +96,20 @@ class OutingChatRemoteDataSourceImpl implements OutingChatDataSource {
   }
 
   @override
-  Future<OutingChatReadResult> markRead(String outingId) async {
+  Future<OutingChatReadResult> markRead(
+    String outingId, {
+    String? throughMessageId,
+    String? expectedUid,
+  }) async {
     try {
       final response = await _client.patch<Map<String, dynamic>>(
         ApiConstants.outingChatRead(outingId),
+        data: throughMessageId == null
+            ? null
+            : {'through_message_id': throughMessageId},
+        options: expectedUid == null
+            ? null
+            : Options(extra: {expectedUserIdKey: expectedUid}),
       );
       final payload = apiPayload(response.data);
       return OutingChatReadResultModel.fromJson(payload, outingId: outingId);

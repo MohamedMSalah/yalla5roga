@@ -92,8 +92,12 @@ function openingHoursSql(preferences: MeetupPreferences, evaluatedAt: Date) {
         ELSE (SELECT local_at FROM meetup_clocks WHERE zone=lower(p.timezone) LIMIT 1)
       END AS local_at
     ) clock`,
+    // Strict searches can discard venues with no open-day evidence before resolving local times.
     predicate: Prisma.sql`
-      AND clock.local_at IS NOT NULL AND EXISTS (
+      AND CASE WHEN
+        EXISTS (SELECT 1 FROM place_opening_days d WHERE d.place_id=p.id AND d.day_status='open')
+        OR EXISTS (SELECT 1 FROM place_opening_exceptions e WHERE e.place_id=p.id AND e.day_status='open')
+      THEN clock.local_at IS NOT NULL AND EXISTS (
         SELECT 1 FROM (VALUES (0),(1)) shift(days_ago)
         LEFT JOIN place_opening_exceptions e ON e.place_id=p.id AND e.local_date=clock.local_at::date-shift.days_ago
         WHERE (shift.days_ago=0 OR NOT EXISTS (
@@ -114,7 +118,7 @@ function openingHoursSql(preferences: MeetupPreferences, evaluatedAt: Date) {
               AND (periods.closes_next_day OR clock.local_at::time<periods.closes_at))
              OR (shift.days_ago=1 AND periods.closes_next_day AND clock.local_at::time<periods.closes_at)
         )
-      )`,
+      ) ELSE false END`,
   };
 }
 

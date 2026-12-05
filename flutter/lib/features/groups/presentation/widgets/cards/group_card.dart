@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
+
+import 'group_activity_indicators.dart';
+
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_hero.dart';
@@ -15,6 +19,8 @@ class GroupCard extends StatelessWidget {
     required this.members,
     required this.outings,
     required this.onTap,
+    this.activity = (chat: 0, outings: 0, voting: 0),
+    this.onActivity,
   });
 
   final String groupId;
@@ -24,6 +30,8 @@ class GroupCard extends StatelessWidget {
   final int? members;
   final int? outings;
   final VoidCallback onTap;
+  final GroupActivityCounts activity;
+  final ValueChanged<GroupActivityKind>? onActivity;
 
   @override
   Widget build(BuildContext context) {
@@ -112,6 +120,8 @@ class GroupCard extends StatelessWidget {
                           ],
                         ),
                       ],
+                      if (onActivity case final open?)
+                        GroupActivityIndicators(counts: activity, onTap: open),
                     ],
                   ),
                 ),

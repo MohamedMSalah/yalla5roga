@@ -11,7 +11,7 @@ import type {
 import { ConflictError, NotFoundError, ValidationError,
 } from "../../utils/errors.js";
 
-import { emitDataChange, outingRealtimeUsers,
+import { emitDataChange, emitGroupActivity, outingRealtimeUsers,
 } from "../../realtime/data-changes.js";
 
 export class SendMessageUseCase {
@@ -64,6 +64,7 @@ export class SendMessageUseCase {
 
     emitDataChange({ kind: "inbox" }, audience.filter((id) => id !== input.sender_id),
     );
+    if (!existing) emitGroupActivity(outing.group_id, audience.filter((id) => id !== input.sender_id));
     return message;
   }
 }

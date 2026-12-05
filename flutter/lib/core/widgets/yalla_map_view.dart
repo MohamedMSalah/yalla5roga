@@ -55,6 +55,8 @@ class YallaMapView extends StatefulWidget {
     this.darkBasemap,
     this.customControls = false,
     this.controlsTop = 100,
+    this.attributionTop,
+    this.controlsEndInset = 0,
     this.controlsBottom,
   });
   final Duration idleDebounce;
@@ -82,6 +84,8 @@ class YallaMapView extends StatefulWidget {
   final bool userLocationApproximate, customControls;
   final bool? darkBasemap;
   final double controlsTop;
+  final double? attributionTop;
+  final double controlsEndInset;
   final double? controlsBottom;
   @override
   State<YallaMapView> createState() => _YallaMapViewState();
@@ -132,7 +136,8 @@ class _YallaMapViewState extends State<YallaMapView>
   bool _retryWhenActive = false;
   final _resources = YallaMapResources.instance;
   Widget? _nativeSurface;
-  (String, int, double, double, TextDirection, bool)? _surfaceKey;
+  (String, int, double, double, math.Point<double>, TextDirection, bool)?
+  _surfaceKey;
 
   @override
   void initState() {
@@ -715,7 +720,10 @@ class _YallaMapViewState extends State<YallaMapView>
           : await native.toLatLng(
               math.Point(
                 size.width / 2,
-                (size.height - widget.controller.selectionBottom) / 2,
+                (size.height +
+                        widget.controller.selectionTop -
+                        widget.controller.selectionBottom) /
+                    2,
               ),
             );
       if (!mounted || epoch != _epoch || revision != _cameraRevision) return;
@@ -878,11 +886,19 @@ class _YallaMapViewState extends State<YallaMapView>
     }
     final epoch = _epoch;
     final rtl = Directionality.of(context) == TextDirection.rtl;
+    final safeTop = MediaQuery.paddingOf(context).top;
+    final attributionTop =
+        safeTop + (widget.attributionTop ?? widget.controlsTop + 112);
+    final attributionMargins = math.Point(
+      12 + widget.controlsEndInset,
+      attributionTop,
+    );
     final key = (
       _style,
       _mapKey,
-      MediaQuery.paddingOf(context).top,
+      safeTop,
       widget.controlsTop,
+      attributionMargins,
       Directionality.of(context),
       widget.customControls,
     );
@@ -936,10 +952,7 @@ class _YallaMapViewState extends State<YallaMapView>
           attributionButtonPosition: rtl
               ? ml.AttributionButtonPosition.topLeft
               : ml.AttributionButtonPosition.topRight,
-          attributionButtonMargins: math.Point(
-            12,
-            MediaQuery.paddingOf(context).top + widget.controlsTop + 112,
-          ),
+          attributionButtonMargins: attributionMargins,
           compassViewPosition: ml.CompassViewPosition.topRight,
           compassViewMargins: math.Point(
             12,
@@ -958,12 +971,11 @@ class _YallaMapViewState extends State<YallaMapView>
           builder: (_, _) =>
               widget.controller.failed || _resources.connection.value == false
               ? PositionedDirectional(
-                  top:
-                      MediaQuery.paddingOf(context).top +
-                      widget.controlsTop +
-                      112,
+                  top: widget.attributionTop == null
+                      ? attributionTop
+                      : attributionTop + 36,
                   start: 12,
-                  end: 12,
+                  end: 12 + widget.controlsEndInset,
                   child: Material(
                     color: context.palette.surface,
                     borderRadius: BorderRadius.circular(12),
