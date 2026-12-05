@@ -285,10 +285,26 @@ export class CatalogDatasource {
     const markerFields = Prisma.sql`p.id,p.name,p.name_ar,p.name_en,p.latitude,p.longitude,p.category_id,p.updated_at`;
     const compact = !markers && q.compact === "true" && q.details !== "true";
     const cardFields = Prisma.sql`p.area,p.vibe,p.status,p.address,budget.budget_level AS price_level`;
+    const branchHours = q.brand_id ? Prisma.sql`CASE WHEN EXISTS (
+        SELECT FROM place_opening_exceptions e WHERE e.place_id=p.id
+          AND e.local_date=timezone(coalesce(p.timezone,'Africa/Cairo'),now())::date
+      ) THEN (
+        SELECT string_agg(to_char(i.opens_at,'HH24:MI') || ' – ' || to_char(i.closes_at,'HH24:MI'), ', ' ORDER BY i.opens_at)
+        FROM place_opening_exceptions e JOIN place_exception_intervals i ON i.exception_id=e.id
+        WHERE e.place_id=p.id AND e.local_date=timezone(coalesce(p.timezone,'Africa/Cairo'),now())::date
+          AND e.day_status='open'
+      ) ELSE (
+        SELECT string_agg(to_char(i.opens_at,'HH24:MI') || ' – ' || to_char(i.closes_at,'HH24:MI'), ', ' ORDER BY i.opens_at)
+        FROM place_opening_days d JOIN place_opening_intervals i
+          ON i.place_id=d.place_id AND i.weekday=d.weekday
+        WHERE d.place_id=p.id AND d.day_status='open' AND d.weekday=
+          (ARRAY['monday','tuesday','wednesday','thursday','friday','saturday','sunday']::weekday[])
+          [extract(isodow FROM timezone(coalesce(p.timezone,'Africa/Cairo'),now()))::integer]
+      ) END` : Prisma.sql`NULL::text`;
     const catalogFields = compact ? cardFields : Prisma.sql`${cardFields},p.description,
       budget.min_per_person::text AS price_min,budget.max_per_person::text AS price_max,
       coalesce(budget.currency,p.default_currency) AS currency,
-      p.featured,true AS is_active,p.city,p.district,p.phone,p.website,NULL::text AS opening_hours,
+      p.featured,true AS is_active,p.city,p.district,p.phone,p.website,${branchHours} AS opening_hours,
       source.updated_at AS last_synced_at,source.last_seen_at,p.created_at`;
     const pageDetails = markers ? Prisma.empty : Prisma.sql`,
       a.name_en AS area,${classifyVibe} AS vibe,p.address,coalesce(p.description,'') AS description,p.featured,
@@ -313,7 +329,7 @@ export class CatalogDatasource {
         SELECT ${markerFields},p.branch_name,b.id AS brand_id,b.name AS brand_name,
           ${q.details === "true" && !markers ? Prisma.sql`${publicBrandLogo} AS brand_logo_url,
             (b.verification_status='verified') AS brand_verified,` : Prisma.empty}
-          p.area_id,g.id AS governorate_id,g.country_id,c.default_currency,k.icon_key AS category_icon,k.map_pin_asset_key,
+          p.area_id,g.id AS governorate_id,g.country_id,c.default_currency,k.icon_key AS category_icon,k.map_pin_asset_key,p.timezone,
           g.name_en AS governorate_name_en,g.name_ar AS governorate_name_ar,
           ${distance} AS distance_km${pageDetails}
           ${bayesian ? Prisma.sql`,ranking.score AS ranking_score, ranking.count AS ranking_count` : Prisma.empty}
