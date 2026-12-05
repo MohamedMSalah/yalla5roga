@@ -116,6 +116,7 @@ class _MapPlatform extends ml.MapLibrePlatform {
   _MapPlatform({this.styleLoaded = true, this.onPan});
 
   final VoidCallback? onPan;
+  final cameraMoves = <ml.CameraUpdate>[];
 
   final bool styleLoaded;
   bool created = false;
@@ -148,12 +149,14 @@ class _MapPlatform extends ml.MapLibrePlatform {
     Map<String, dynamic> update,
   ) async => null;
   @override
-  Future<bool?> animateCamera(
-    ml.CameraUpdate update, {
-    Duration? duration,
-  }) async => true;
+  Future<bool?> animateCamera(ml.CameraUpdate update, {Duration? duration}) =>
+      moveCamera(update);
   @override
-  Future<bool?> moveCamera(ml.CameraUpdate update) async => true;
+  Future<bool?> moveCamera(ml.CameraUpdate update) async {
+    cameraMoves.add(update);
+    return true;
+  }
+
   @override
   Future<ml.LatLngBounds> getVisibleRegion() async => ml.LatLngBounds(
     southwest: const ml.LatLng(29.9, 30.9),
@@ -424,6 +427,8 @@ void main() {
   testWidgets(
     'Home place cards select their place in the retained Discover tab',
     (tester) async {
+      final mapPlatform = _MapPlatform();
+      ml.MapLibrePlatform.createInstance = () => mapPlatform;
       const remotePlace = SuggestedPlace(
         id: 'recommendation',
         name: 'Alexandria Bookshop',
@@ -476,12 +481,19 @@ void main() {
       );
       DiscoverMapProvider catalog() =>
           tester.widget<DiscoverMapView>(find.byType(DiscoverMapView)).catalog;
+      void expectCameraFocus(SuggestedPlace place) {
+        expect(
+          mapPlatform.cameraMoves.last.toJson(),
+          contains(containsPair('target', [place.latitude, place.longitude])),
+        );
+      }
 
       await tester.tap(homeCard(cafe.name));
       expect(shell.index, 3);
       await tester.pumpAndSettle();
       final discover = catalog();
       expect(discover.selectedPlace?.id, cafe.id);
+      expectCameraFocus(cafe);
 
       await tester.enterText(find.byType(TextField), 'Unmatched search');
       await tester.pump(const Duration(milliseconds: 400));
@@ -497,6 +509,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(discover.searchController.text, 'Unmatched search');
       expect(discover.selectedPlace?.id, remotePlace.id);
+      expectCameraFocus(remotePlace);
       expect(
         discover.markerPlaces.map((place) => place.id),
         contains(remotePlace.id),
