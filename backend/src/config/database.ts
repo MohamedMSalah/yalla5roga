@@ -83,22 +83,34 @@ const requiredV2Migrations = [
   "20261202013000_invitation_decision_timestamp",
   "20261202014000_voting_eligibility_at_close",
   "20261202015000_manual_catalog_source",
+  "20261203010000_catalog_outdoor_and_learning_categories",
   "20261204000000_compact_catalog_change_dependencies",
   "20261204010000_compact_catalog_public_detail_dependencies",
   "20261205000000_group_activity_views",
+  "20261205000000_place_review_images",
+  "20261205010000_saved_location_parents_house",
 ];
 
 export async function assertDatabaseV2(): Promise<void> {
-  const [metadata] = await prisma.$queryRaw<Array<{ ready: boolean }>>`
-    SELECT to_regclass('_prisma_migrations') IS NOT NULL
-       AND to_regclass('catalog_state') IS NOT NULL
-       AND to_regclass('outing_participants') IS NOT NULL AS ready
-  `;
-  if (!metadata?.ready) throw new Error("Database V2 schema is required");
-  const rows = await prisma.$queryRaw<Array<{ migration_name: string }>>`
-    SELECT migration_name FROM _prisma_migrations
-    WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
-  `;
+  let rows: Array<{ migration_name: string; ready: boolean }>;
+  try {
+    // Query the migration history and required table markers in one round trip.
+    // Reading _prisma_migrations also proves that the migration table exists.
+    rows = await prisma.$queryRaw<Array<{ migration_name: string; ready: boolean }>>`
+      SELECT migration_name,
+        to_regclass('catalog_state') IS NOT NULL
+        AND to_regclass('outing_participants') IS NOT NULL AS ready
+      FROM _prisma_migrations
+      WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
+    `;
+  } catch (error) {
+    const databaseError = error as { code?: string; meta?: { code?: string } };
+    if (databaseError.code === "P2010" && databaseError.meta?.code === "42P01") {
+      throw new Error("Database V2 schema is required", { cause: error });
+    }
+    throw error;
+  }
+  if (rows.some(row => !row.ready)) throw new Error("Database V2 schema is required");
   const applied = new Set(rows.map(row => row.migration_name));
   const pending = requiredV2Migrations.filter(migration => !applied.has(migration));
   if (pending.length > 0) {

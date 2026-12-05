@@ -17,6 +17,12 @@ let last: Probe = { available: false };
 let expires = 0;
 let checking: Promise<Probe> | undefined;
 
+/** Successful startup queries prove database availability without another SELECT 1. */
+export function recordDatabaseReady(): void {
+  last = { available: true, checkedAt: new Date().toISOString() };
+  expires = performance.now() + healthTtlMs;
+}
+
 export function databaseHealth(force = false): Promise<Probe> {
   if (checking) return checking;
   if (!force && performance.now() < expires) return Promise.resolve(last);
