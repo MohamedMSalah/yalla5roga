@@ -8,7 +8,7 @@ The backend catalog detail response adds brand logo, verified-brand evidence, ca
 
 ## Data rules and limits
 
-The screen hides absent seating, service and contact information. It does not infer verification, images, rating distributions or branch-specific hours. The current catalog does not provide structured seating/service flags or a reliable real-time opening-status field; those cards remain hidden pending verified source data. Review helpful votes are not in the current review model, so no helpful action is shown. Review writes and photo uploads require a signed-in user and a network connection. Cached place data and images remain available offline; reviews and branches are loaded on demand.
+The screen hides absent seating, service and contact information. It does not infer verification, images or rating distributions. Brand-filtered catalog pages expose each branch's effective local-day opening intervals, including dated exceptions, when recorded. The current catalog does not provide structured seating/service flags or a reliable real-time opening-status field; those cards remain hidden pending verified source data. Review helpful votes are not in the current review model, so no helpful action is shown. Review writes and photo uploads require a signed-in user and a network connection. Cached place data and images remain available offline; reviews and branches are loaded on demand.
 
 ## Release verification
 

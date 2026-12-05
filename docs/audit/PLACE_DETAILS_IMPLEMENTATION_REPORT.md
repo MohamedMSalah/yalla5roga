@@ -3,7 +3,7 @@
 ## Changed areas
 
 - Flutter: Place Details header/gallery, conditional swipeable tabs, MapLibre pin preview, exact-coordinate navigation chooser, system sharing, saved-place action, outing preselection, paginated brand list, review filters and photo editor/viewer. The existing Discover repository, catalog cache, media resolver, rating provider, R2 upload client, and theme tokens remain the data paths.
-- Backend: catalog detail brand/category/governorate metadata; public paginated reviews with sort, star and photo filters; review image attachment validation and media delivery authorization. Review writes still require Firebase authentication, ownership and the unique user/place constraint.
+- Backend: catalog detail brand/category/governorate metadata and local-day branch opening intervals; public paginated reviews with sort, star and photo filters; review image attachment validation and media delivery authorization. Review writes still require Firebase authentication, ownership and the unique user/place constraint.
 - Database: `20261205000000_place_review_images` adds `place_review_images` and the `review` media purpose. Rehearsed on Neon temporary branch `br-mute-thunder-avk79u08`, which was discarded. Recovery branch `br-dawn-feather-avk0w7bw` captures the pre-migration main state. Applied to `yalla5roga_database_v2` on main using Prisma migrate deploy; readback confirmed the ledger row, table and enum value.
 
 ## Verification
