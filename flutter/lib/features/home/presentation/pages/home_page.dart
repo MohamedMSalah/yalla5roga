@@ -6,6 +6,7 @@ import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_offline_indicator.dart';
 import 'package:yalla_5roga/core/widgets/app_page_background.dart';
+import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/home/presentation/widgets/cards/featured_outing_card.dart';
 import 'package:yalla_5roga/features/home/presentation/widgets/home_header.dart';
 import 'package:yalla_5roga/features/home/presentation/widgets/home_hero_banner.dart';
@@ -16,10 +17,16 @@ import 'package:yalla_5roga/features/home/presentation/widgets/quick_actions.dar
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key, this.onSeeAllOutings, this.onDiscover});
+  const HomePage({
+    super.key,
+    this.onSeeAllOutings,
+    this.onDiscover,
+    this.onDiscoverPlace,
+  });
 
   final VoidCallback? onSeeAllOutings;
   final VoidCallback? onDiscover;
+  final ValueChanged<SuggestedPlace>? onDiscoverPlace;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +75,10 @@ class HomePage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: HomeStyle.sectionGap),
-                HomeNearbySection(onSeeAll: onDiscover),
+                HomeNearbySection(
+                  onSeeAll: onDiscover,
+                  onPlaceTap: onDiscoverPlace,
+                ),
               ],
             ),
           ),

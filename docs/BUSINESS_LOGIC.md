@@ -172,6 +172,8 @@ PostgreSQL remains authoritative. Snapshots are historical views and do not conf
 
 ## Notifications
 
+An explicit group invitation decline notifies its inviter. Explicit outing invitation acceptance and decline notify the outing creator. These decisions dismiss the original pending push for the invitee and retain the existing membership and authorization rules.
+
 Approved event set in PRODUCT_SCENARIOS Â§14. Outbox + PushChannel + WhatsApp channel implemented; **device FCM delivery NOT RUN**.
 
 ---
@@ -289,6 +291,8 @@ The deadline worker selects only rounds with at least two candidates, so older s
 ## Default starting location
 
 An account can have one default from an owned personal location or a Saved Place association with usable coordinates. A single transactional update replaces the selection. Deleting the selected personal location or bookmark clears the preference. Clear is idempotent. Missing effective coordinates require setup and do not cause fallback to a different point. GPS and map pins become named personal locations only after the user submits the form.
+
+An explicit default choice on a personal-location save commits the coordinates and the preference in one transaction. An ordinary save preserves the preference. Offline adds and edits replay in order after reconnect. The account's confirmed default changes when the API accepts the save. A conflicting offline edit can be discarded so the current server record remains visible.
 
 Using a marker as the current starting location keeps the selection in the owner's app session. Removing that personal location or changing accounts clears the session selection. A coincident personal marker can indicate the default bookmark for the same linked place.
 

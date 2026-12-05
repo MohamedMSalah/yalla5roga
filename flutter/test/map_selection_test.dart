@@ -19,10 +19,13 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
+import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_nav.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_nav_layout.dart';
 import 'package:yalla_5roga/core/widgets/app_map.dart';
+import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.dart';
+import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/saved_locations/domain/entities/default_starting_location.dart';
 import 'package:yalla_5roga/features/saved_locations/domain/entities/saved_location.dart';
 import 'package:yalla_5roga/features/saved_locations/domain/usecases/saved_location_usecases.dart';
@@ -37,15 +40,23 @@ import 'package:yalla_5roga/features/discover/presentation/widgets/discover_plac
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_filter_chips.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_controls.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_view.dart';
+import 'package:yalla_5roga/features/home/presentation/widgets/cards/explore_place_card.dart';
 import 'package:yalla_5roga/features/notifications/domain/repositories/notifications_repository.dart';
+import 'package:yalla_5roga/features/notifications/domain/repositories/push_messaging_repository.dart';
+import 'package:yalla_5roga/features/notifications/presentation/providers/fcm_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/saved_outing.dart';
 import 'package:yalla_5roga/features/outings/domain/repositories/location_repository.dart';
+import 'package:yalla_5roga/features/outings/domain/repositories/outings_repository.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/pick_location_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/create_outing_provider.dart';
+import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/pick_location_provider.dart';
 import 'package:yalla_5roga/features/place_reviews/domain/entities/place_rating_statistics.dart';
+import 'package:yalla_5roga/features/shell/presentation/pages/main_shell.dart';
+import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
 
 const _cafe = Place(id: 'catalog', name: 'Cairo Cafe', area: 'Downtown');
 const _lobby = Place(name: 'Lobby', area: '', latitude: 30, longitude: 31);
@@ -174,9 +185,10 @@ class _DiscoverRepository
   Stream<CatalogInstallationProgress?> get catalogInstallation =>
       const Stream.empty();
 
-  _DiscoverRepository({this.extraPlaces = const []});
+  _DiscoverRepository({this.extraPlaces = const [], this.recommendations});
 
   final List<SuggestedPlace> extraPlaces;
+  final List<SuggestedPlace>? recommendations;
   final localQueries = <PlaceFilters>[];
   int remoteQueries = 0;
 
@@ -207,6 +219,14 @@ class _DiscoverRepository
       ),
     ),
   );
+
+  @override
+  List<SuggestedPlace>? cachedRecommendations() => recommendations;
+
+  @override
+  Future<Either<Failure, List<SuggestedPlace>>> getRecommendations({
+    bool forceRefresh = false,
+  }) async => Right(recommendations ?? const []);
 
   @override
   Stream<void> get catalogChanges => const Stream.empty();
@@ -337,6 +357,46 @@ class _DiscoverRepository
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _AuthRepository extends Fake implements AuthRepository {}
+
+class _PushMessaging extends Fake implements PushMessagingRepository {}
+
+class _OutingsRepository extends Fake implements OutingsRepository {}
+
+class _LoadedOutings extends OutingsProvider {
+  _LoadedOutings() : super(repository: _OutingsRepository());
+
+  @override
+  bool get hasLoaded => true;
+}
+
+class _ShellSync extends ChangeNotifier implements AppSyncProvider {
+  final bootstrap = Completer<void>();
+
+  @override
+  SyncStatus get status => SyncStatus.idle;
+
+  @override
+  Future<void> start() => bootstrap.future;
+
+  @override
+  void openLists() {}
+
+  @override
+  void retainRealtime(
+    Object owner, {
+    String? groupId,
+    String? outingId,
+    bool revalidate = true,
+  }) {}
+
+  @override
+  void releaseRealtime(Object owner) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Widget _app(Widget home) => GetMaterialApp(
   localizationsDelegates: const [
     L10n.delegate,
@@ -360,6 +420,99 @@ void main() {
     ml.MapLibrePlatform.createInstance = _MapPlatform.new;
     addTearDown(() => ml.MapLibrePlatform.createInstance = original);
   });
+
+  testWidgets(
+    'Home place cards select their place in the retained Discover tab',
+    (tester) async {
+      const remotePlace = SuggestedPlace(
+        id: 'recommendation',
+        name: 'Alexandria Bookshop',
+        area: 'Alexandria',
+        latitude: 31.2,
+        longitude: 29.9,
+        vibe: OutingVibe.food,
+        coverImageUrl: '',
+      );
+      const cafe = _DiscoverRepository.cafe;
+      final repository = _DiscoverRepository(
+        recommendations: [cafe, remotePlace],
+      );
+      final shell = ShellProvider();
+      addTearDown(shell.dispose);
+      await tester.binding.setSurfaceSize(const Size(420, 1040));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final sync = _ShellSync();
+      addTearDown(sync.dispose);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: shell),
+            ChangeNotifierProvider<AppSyncProvider>.value(value: sync),
+            ChangeNotifierProvider(
+              create: (_) => AuthProvider(repository: _AuthRepository()),
+            ),
+            ChangeNotifierProvider<OutingsProvider>(
+              create: (_) => _LoadedOutings(),
+            ),
+            ChangeNotifierProvider(
+              create: (_) => FcmProvider(messaging: _PushMessaging()),
+            ),
+            ChangeNotifierProvider(
+              create: (_) => DiscoverProvider(repository: repository),
+            ),
+            ChangeNotifierProvider(
+              create: (_) =>
+                  NotificationsProvider(repository: _NotificationsRepository()),
+            ),
+          ],
+          child: _app(const MainShell()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Finder homeCard(String name) => find.descendant(
+        of: find.byType(ExplorePlaceCard),
+        matching: find.text(name),
+      );
+      DiscoverMapProvider catalog() =>
+          tester.widget<DiscoverMapView>(find.byType(DiscoverMapView)).catalog;
+
+      await tester.tap(homeCard(cafe.name));
+      expect(shell.index, 3);
+      await tester.pumpAndSettle();
+      final discover = catalog();
+      expect(discover.selectedPlace?.id, cafe.id);
+
+      await tester.enterText(find.byType(TextField), 'Unmatched search');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(discover.selectedPlace, isNull);
+      await tester.tap(find.text(_l10n.navHome));
+      await tester.pumpAndSettle();
+      await tester.tap(homeCard(remotePlace.name));
+      await tester.pumpAndSettle();
+
+      expect(catalog(), same(discover));
+      await discover.load();
+      await tester.pumpAndSettle();
+      expect(discover.searchController.text, 'Unmatched search');
+      expect(discover.selectedPlace?.id, remotePlace.id);
+      expect(
+        discover.markerPlaces.map((place) => place.id),
+        contains(remotePlace.id),
+      );
+      expect(
+        tester
+            .widgetList<DiscoverPlaceCard>(find.byType(DiscoverPlaceCard))
+            .where((card) => card.selected)
+            .map((card) => card.place.id),
+        [remotePlace.id],
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      sync.bootstrap.complete();
+      await tester.pump();
+    },
+  );
   testWidgets('basemap timeout falls back to a local map style', (
     tester,
   ) async {

@@ -12,10 +12,37 @@ Future<String> _catalogTransferDirectory(String scope) async =>
     '${(await getApplicationSupportDirectory()).path}/catalog-transfers/$scope';
 
 Future<CatalogTransferCheckpoint?> readCatalogTransferCheckpoint(
-  String scope,
-) async {
+  String scope, {
+  bool includeDeltas = false,
+}) async {
   try {
-    final path = '${await _catalogTransferDirectory(scope)}/full';
+    final directory = Directory(await _catalogTransferDirectory(scope));
+    final full = await _readTransferJournal('${directory.path}/full');
+    if (!includeDeltas || !await directory.exists()) return full?.checkpoint;
+    var latest = full;
+    final deltaFile = RegExp(r'^delta(?:-[0-9a-f]{64})?\.json$');
+    await for (final item in directory.list(followLinks: false)) {
+      if (item is! File || !deltaFile.hasMatch(item.uri.pathSegments.last))
+        continue;
+      final candidate = await _readTransferJournal(
+        item.path.substring(0, item.path.length - '.json'.length),
+        delta: true,
+      );
+      if (candidate != null &&
+          (latest == null || candidate.savedAt.isAfter(latest.savedAt))) {
+        latest = candidate;
+      }
+    }
+    return latest?.checkpoint;
+  } on Exception {
+    // A missing support directory or unreadable journal must allow a fresh sync.
+    return null;
+  }
+}
+
+Future<({CatalogTransferCheckpoint checkpoint, DateTime savedAt})?>
+_readTransferJournal(String path, {bool delta = false}) async {
+  try {
     final checkpoint =
         jsonDecode(await File('$path.json').readAsString()) as Map;
     final bytes = checkpoint['bytes'] as int;
@@ -32,11 +59,43 @@ Future<CatalogTransferCheckpoint?> readCatalogTransferCheckpoint(
         (bytes > 0 && await File('$path.partial').length() < bytes)) {
       return null;
     }
+    final savedAt =
+        DateTime.tryParse(checkpoint['last_checkpoint']?.toString() ?? '') ??
+        DateTime.fromMillisecondsSinceEpoch(0);
+    if (!delta) {
+      return (
+        checkpoint: (
+          bytes: bytes,
+          total: total,
+          generation: generation,
+          revision: revision,
+        ),
+        savedAt: savedAt,
+      );
+    }
+    final chain = checkpoint['delta_progress'];
+    if (chain is! Map ||
+        chain['completed_bytes'] is! int ||
+        chain['total_bytes'] is! int) {
+      return null;
+    }
+    final completedBytes = chain['completed_bytes'] as int;
+    final totalBytes = chain['total_bytes'] as int;
+    final target = chain['target_revision'] as String;
+    if (completedBytes < 0 ||
+        completedBytes + total > totalBytes ||
+        !RegExp(r'^[0-9]{1,20}$').hasMatch(target) ||
+        BigInt.parse(target) < BigInt.parse(revision)) {
+      return null;
+    }
     return (
-      bytes: bytes,
-      total: total,
-      generation: generation,
-      revision: revision,
+      checkpoint: (
+        bytes: completedBytes + bytes,
+        total: totalBytes,
+        generation: generation,
+        revision: target,
+      ),
+      savedAt: savedAt,
     );
   } on Exception {
     return null;
@@ -94,6 +153,7 @@ Future<CatalogPreparedArtifact> prepareCatalogArtifact(
   required String generation,
   required String revision,
   bool delta = false,
+  CatalogDeltaProgress? deltaProgress,
   String? cacheDirectory,
   Future<void>? cancelled,
   CatalogArtifactProgress? onProgress,
@@ -122,6 +182,7 @@ Future<CatalogPreparedArtifact> prepareCatalogArtifact(
       snapshot,
       generation: generation,
       revision: revision,
+      deltaProgress: deltaProgress,
     );
     await artifact.restore();
     try {
@@ -174,6 +235,7 @@ class _CatalogArtifact implements CatalogPreparedArtifact {
     this.snapshot, {
     required this.generation,
     required this.revision,
+    this.deltaProgress,
   }) : partial = File('$path.partial'),
        journal = File('$path.json'),
        journalNext = File('$path.next');
@@ -181,6 +243,7 @@ class _CatalogArtifact implements CatalogPreparedArtifact {
   final File partial, journal, journalNext;
   final CatalogSnapshotDescriptor snapshot;
   final String generation, revision;
+  final CatalogDeltaProgress? deltaProgress;
   final _segments = <(int, String)>[];
   int _offset = 0;
   int _attempts = 0;
@@ -414,6 +477,12 @@ class _CatalogArtifact implements CatalogPreparedArtifact {
           'sha256': snapshot.sha256,
           'total': snapshot.byteCount,
           'bytes': _offset,
+          if (deltaProgress case final progress?)
+            'delta_progress': {
+              'completed_bytes': progress.completedBytes,
+              'total_bytes': progress.totalBytes,
+              'target_revision': progress.targetRevision,
+            },
           'etag': _etag,
           'segments': [
             for (final (end, sha) in _segments) [end, sha],

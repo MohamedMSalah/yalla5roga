@@ -68,6 +68,7 @@ type PreviousSnapshot = {
 };
 
 class CatalogPackLimitError extends Error {}
+class CatalogPackIntegrityError extends Error {}
 export class CatalogImportInProgressError extends Error {}
 
 const names = ["id", "name_en", "name_ar"];
@@ -293,7 +294,16 @@ export async function buildCatalogSnapshot(directory: string, header: Header,
         new URL(previous.manifest.full.url).origin === new URL(publicBase).origin &&
         BigInt(previous.manifest.revision) < BigInt(manifest.revision)) {
       const delta = await buildCatalogDelta(directory, header, manifest, publicBase, previous);
-      if (delta) manifest.deltas = [...(previous.manifest.deltas ?? []), delta].slice(-retainedDeltas);
+      if (delta) {
+        const chain = [delta];
+        // A missing older archive only breaks the prefix that depends on it.
+        // Clients before the surviving chain can install the new full archive.
+        for (const retained of (previous.manifest.deltas ?? []).slice(-(retainedDeltas - 1)).reverse()) {
+          if (!await readPreviousPack(previous, retained)) break;
+          chain.unshift(retained);
+        }
+        manifest.deltas = chain;
+      }
     } else if (previous?.manifest.full.url === manifest.full.url && previous.manifest.deltas) {
       manifest.deltas = previous.manifest.deltas;
     }
@@ -377,14 +387,23 @@ function content(record: CompactCatalogChange) {
   return fields;
 }
 
+async function readPreviousPack(previous: PreviousSnapshot, pack: CatalogPack) {
+  try {
+    const bytes = await previous.readPack(pack);
+    return bytes.length === pack.byte_count && sha256(bytes) === pack.sha256 ? bytes : null;
+  } catch (error) {
+    if (error instanceof CatalogPackIntegrityError || (error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 async function buildCatalogDelta(directory: string, header: Header, manifest: CatalogSnapshotManifest,
   publicBase: string, previous: PreviousSnapshot): Promise<Delta | null> {
   const from = revisionSchema.parse(previous.manifest.revision);
   const deltaHeader = { ...header, from_revision: from };
-  const [oldBytes, newBytes] = await Promise.all([
-    previous.readPack(previous.manifest.full),
-    readFile(join(directory, basename(manifest.full.url))),
-  ]);
+  const oldBytes = await readPreviousPack(previous, previous.manifest.full);
+  if (!oldBytes) return null;
+  const newBytes = await readFile(join(directory, basename(manifest.full.url)));
   const before = readVerifiedPack(oldBytes, previous.manifest);
   const after = readVerifiedPack(newBytes, manifest);
   const scope = `delta-${from}`;
@@ -508,7 +527,7 @@ function catalogPackKey(manifest: CatalogSnapshotManifest, pack: CatalogPack) {
 async function readRemotePack(storage: SnapshotStorage, manifest: CatalogSnapshotManifest, pack: CatalogPack) {
   const remote = await storage.read(catalogPackKey(manifest, pack), pack.byte_count);
   if (!remote || remote.length !== pack.byte_count || sha256(remote) !== pack.sha256) {
-    throw new Error("R2 catalog pack verification failed");
+    throw new CatalogPackIntegrityError("R2 catalog pack verification failed");
   }
   return remote;
 }

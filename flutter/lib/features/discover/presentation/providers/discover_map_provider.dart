@@ -92,7 +92,10 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   int _cardPageSize = 40;
   int _markerLimit = 192;
   List<SuggestedPlace>? _localPage;
-  List<SuggestedPlace> get markerPlaces => _localPage ?? places;
+  // Keep an explicit Home selection visible through filtered catalog refreshes.
+  SuggestedPlace? _homePlace;
+  List<SuggestedPlace> get cardPlaces => _withHomePlace(places);
+  List<SuggestedPlace> get markerPlaces => _withHomePlace(_localPage ?? places);
   bool get catalogComplete => _coverage?.complete ?? false;
   bool get catalogSynchronizing => _synchronization != null;
   bool get hasLocalCatalog => _coverage?.hasCatalog ?? false;
@@ -316,7 +319,22 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   String? _visibleBounds;
 
   SuggestedPlace? get selectedPlace =>
-      places.where((p) => p.id == selectedPlaceId).firstOrNull;
+      places.where((p) => p.id == selectedPlaceId).firstOrNull ?? _homePlace;
+
+  List<SuggestedPlace> _withHomePlace(List<SuggestedPlace> results) {
+    final place = _homePlace;
+    if (place == null || results.any((item) => item.id == place.id)) {
+      return results;
+    }
+    return [place, ...results];
+  }
+
+  void revealHomePlace(SuggestedPlace place) {
+    // A location fix started on an earlier visit must not override this focus.
+    _manualMoves++;
+    _homePlace = place;
+    _focusPlace(place);
+  }
 
   void revealBranch(SuggestedPlace place) {
     cancelPending();
@@ -343,12 +361,18 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
 
   void clearSelection() {
     if (selectedPlaceId == null) return;
+    _homePlace = null;
     selectedPlaceId = null;
     notifyListeners();
   }
 
   void select(SuggestedPlace place) {
     if (place.id == selectedPlaceId) return;
+    _homePlace = null;
+    _focusPlace(place);
+  }
+
+  void _focusPlace(SuggestedPlace place) {
     selectedPlaceId = place.id;
     notifyListeners();
     if (place.latitude != null && place.longitude != null) {
@@ -403,6 +427,10 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   }) async {
     if (!_alive) return;
     cancelPending();
+    if (_homePlace != null) {
+      _homePlace = null;
+      selectedPlaceId = null;
+    }
     filters = value.copyWith(compact: true, clearBounds: true);
     _loadedViewport = null;
     hasMore = false;
@@ -621,7 +649,8 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
       activeDistanceKm != null;
 
   void _publishPage(List<SuggestedPlace> items, {required int count}) {
-    if (selectedPlaceId != null &&
+    if (_homePlace == null &&
+        selectedPlaceId != null &&
         !items.any((place) => place.id == selectedPlaceId)) {
       selectedPlaceId = null;
     }
@@ -639,7 +668,8 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
 
   @override
   List<SuggestedPlace> orderResults(List<SuggestedPlace> results) {
-    if (!results.any((place) => place.id == selectedPlaceId)) {
+    if (_homePlace == null &&
+        !results.any((place) => place.id == selectedPlaceId)) {
       selectedPlaceId = null;
     }
     return results;

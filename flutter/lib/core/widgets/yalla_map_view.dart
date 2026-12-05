@@ -45,6 +45,7 @@ class YallaMapView extends StatefulWidget {
     this.onTap,
     this.onUserMove,
     this.onUserIdle,
+    this.onSelectionSettled,
     this.onBoundsChanged,
     this.onViewportChanged,
     this.onMarkerUpdate,
@@ -74,6 +75,7 @@ class YallaMapView extends StatefulWidget {
   final YallaMapPlaceSelection selection;
   final ValueChanged<Place>? onPlaceTap;
   final ValueChanged<LatLng>? onTap, onUserIdle;
+  final ValueChanged<LatLng>? onSelectionSettled;
   final VoidCallback? onUserMove;
   final ValueChanged<String>? onBoundsChanged;
   final void Function(String bounds, ml.CameraPosition position)?
@@ -729,6 +731,7 @@ class _YallaMapViewState extends State<YallaMapView>
       if (!mounted || epoch != _epoch || revision != _cameraRevision) return;
       final location = LatLng(point.latitude, point.longitude);
       widget.controller.selectionPoint = location;
+      widget.onSelectionSettled?.call(location);
       if (_userMoving) {
         _userMoving = false;
         widget.onUserIdle?.call(location);

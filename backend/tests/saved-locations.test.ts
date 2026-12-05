@@ -166,6 +166,41 @@ test("served Saved Locations operations enforce ownership and maintain a single 
       await call("PATCH", item, 200, "owner", { name: "Updated home", address: null }, created.id);
       assert.equal((await call("GET", defaultPath, 200, "owner-second-device")).name, "Updated home");
 
+      const parentsDraft = {
+        ...input, name: "Parents’ house", location_type: "parents_house",
+        client_id: randomUUID(), set_as_default: true,
+      };
+      const parents = await call("POST", list, 201, "owner", parentsDraft);
+      assert.equal(parents.id, parentsDraft.client_id);
+      assert.equal(parents.is_default, true);
+      assert.equal(parents.location_type, "parents_house");
+      assert.equal((await call("GET", defaultPath, 200, "owner")).reference_id, parents.id);
+      await call("PUT", defaultPath, 200, "owner", personal);
+      const retried = await call("POST", list, 201, "owner", parentsDraft);
+      assert.equal(retried.id, parents.id);
+      assert.equal(retried.is_default, false);
+      await call("POST", list, 404, "other", parentsDraft);
+      const edit = {
+        client_edit_id: randomUUID(), base_updated_at: parents.updated_at,
+        latitude: 30.1, longitude: 31.1, set_as_default: true,
+      };
+      const changed = await call("PATCH", item, 200, "owner", edit, parents.id);
+      assert.equal(changed.latitude, 30.1);
+      assert.equal(changed.longitude, 31.1);
+      assert.equal(changed.is_default, true);
+      await call("PUT", defaultPath, 200, "owner", personal);
+      const repeatedEdit = await call("PATCH", item, 200, "owner", edit, parents.id);
+      assert.equal(repeatedEdit.updated_at, changed.updated_at);
+      assert.equal(repeatedEdit.is_default, false);
+      await call("PATCH", item, 409, "owner", {
+        ...edit, client_edit_id: randomUUID(),
+      }, parents.id);
+      assert.equal((await call("GET", defaultPath, 200, "owner")).reference_id, created.id);
+      assert.equal((await call("GET", list, 200, "owner")).filter(
+        (location: { is_default: boolean }) => location.is_default,
+      ).length, 1);
+      await call("DELETE", item, 200, "owner", undefined, parents.id);
+
       await call("PATCH", item, 200, "owner", { preferred_transportation_mode: null }, created.id);
       assert.deepEqual(await resolve.resolveForOwner(owner, { selectedLocation, temporaryOverride: null }), {
         mode: "CAR", source: "user_default",

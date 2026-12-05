@@ -4,6 +4,12 @@
 
 [API operation coverage](FLUTTER_DATABASE_V2_API_COVERAGE.md) · [Database-to-client coverage](../database-v2/flutter-data-coverage.md) · [Release runbook](../development/PRODUCTION_DEPLOYMENT.md)
 
+## My Locations redesign verification (2026-12-05)
+
+- The physical Samsung Galaxy A56 passed four integration tests for saved-location management, English light mode, Arabic RTL dark mode, pending-save recovery, the fixed-pin MapLibre picker, and foreground GPS. The device suite used fixture responses for saved-location storage and geocoding. The normal debug app was reinstalled, launched, and hot-reloaded on the same phone.
+- Nineteen Flutter regression tests and eleven backend checks passed. The backend fixtures covered saved-location ownership, transport preferences, default replacement, retry conflict handling, location privacy, Smart Meetup overrides, and geocoding. The database-backed fixtures ran on disposable PostgreSQL/PostGIS.
+- The approved `20261205010000_saved_location_parents_house` migration was rehearsed locally and on an isolated Neon branch. The pre-migration recovery branch covers the snapshot quota limit. Production `yalla5roga_database_v2` reported all twelve migrations current, with matching checksums and an empty Prisma schema diff. The hosted backend release and end-to-end hosted acceptance remain pending.
+
 ## Environment and prerequisites
 
 - Windows checkout based on `fc95a2a` on `main`, with concurrent catalog work already present when verification started. Changes from that work are preserved.

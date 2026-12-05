@@ -27,8 +27,10 @@ export class PushChannel implements NotificationChannelSender {
     }
     const type = data.type ?? "system";
     const control = controlTypes.has(type);
-    const expiry = type === "meetup_location_requested" && data.expiresAt ? Date.parse(data.expiresAt) : null;
-    if (expiry !== null && expiry <= Date.now()) return skip("location_request_expired");
+    const expiresAt = ["meetup_location_requested", "smart_meetup_results"].includes(type)
+      ? Date.parse(data.expiresAt ?? "") : NaN;
+    const expiry = Number.isFinite(expiresAt) ? expiresAt : null;
+    if (expiry !== null && expiry <= Date.now()) return skip("notification_expired");
     Object.assign(data, {
       eventId: input.eventId, pushId: input.eventId, recipientUserId: uid,
       notificationType: type, actionType: control ? "update" : "open",
@@ -71,7 +73,13 @@ export class PushChannel implements NotificationChannelSender {
           const result = await messaging.sendEachForMulticast({
             tokens: chunk.map(token => token.token), data,
             ...(batch.showLegacyNotification && { notification: alert }),
-            android: { priority: "high", ttl: expiry !== null ? Math.max(0, expiry - Date.now()) : control ? 3_600_000 : 86_400_000 },
+            android: {
+              priority: "high",
+              ttl: expiry !== null ? Math.max(0, expiry - Date.now()) : control ? 3_600_000 : 86_400_000,
+              ...(batch.showLegacyNotification && {
+                notification: { icon: "ic_notification", tag: data.notificationId ?? input.eventId },
+              }),
+            },
             apns: control ? {
               headers: { "apns-push-type": "background", "apns-priority": "5" },
               payload: { aps: { contentAvailable: true } },

@@ -5,7 +5,7 @@ import type { NotificationEvent } from "../../types/notifications/notification-e
 import type { NotificationChannelSender } from "./channels/notification-channel.js";
 import { PushChannel } from "./channels/push.channel.js";
 import { WhatsAppChannel } from "./channels/whatsapp.channel.js";
-import { notificationTarget } from "./notification-target.js";
+import { notificationTarget, pushNotificationType } from "./notification-target.js";
 import { isDeletedAccount } from "../users/account-deletion-access.js";
 import { MeetupEventPublisher } from "../meetups/meetup-event-publisher.js";
 import { notificationData } from "../../types/notifications/notification.types.js";
@@ -65,6 +65,8 @@ export class NotificationDispatcher {
     const inboxEventKey = event.event_key?.startsWith("outbox:")
       ? event.event_key.slice("outbox:".length)
       : null;
+    const target = notificationTarget(inboxEventKey, event.event_type);
+    const type = pushNotificationType(event.event_type, target.type);
     let result;
     try {
       result = await channel.send({
@@ -73,15 +75,15 @@ export class NotificationDispatcher {
       recipientPhone: event.recipient_phone,
       recipientUserId: event.recipient_user_id,
       payload: event.channel === "push" ? {
-        ...notificationTarget(inboxEventKey, event.event_type),
+        ...target,
                 ...payload,
         groupId: event.group_id ?? payload.groupId,
         outingId: event.outing_id ?? payload.outingId,
                 invitationId:
                   event.group_invitation_id ?? payload.invitationId,
                 eventId: event.id,
-                notificationType: event.event_type,
-                type: event.event_type,
+                notificationType: type,
+                type,
                 createdAt: event.created_at.toISOString(),
                 actionType: "open",
               } : payload,

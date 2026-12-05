@@ -1,6 +1,18 @@
 import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
 
-enum SavedLocationType { home, work, university, gym, custom }
+enum SavedLocationType {
+  home,
+  work,
+  gym,
+  university,
+  parentsHouse,
+  custom;
+
+  String get apiValue => this == parentsHouse ? 'parents_house' : name;
+
+  static SavedLocationType fromApi(String value) =>
+      value == 'parents_house' ? parentsHouse : values.byName(value);
+}
 
 class SavedLocationDraft {
   const SavedLocationDraft({
@@ -13,6 +25,10 @@ class SavedLocationDraft {
     this.placeId,
     this.preferredTransportationMode,
     this.clearTransportationPreference = false,
+    this.setAsDefault = false,
+    this.clientId,
+    this.clientEditId,
+    this.baseUpdatedAt,
   });
 
   final String name;
@@ -24,6 +40,10 @@ class SavedLocationDraft {
   final String? placeId;
   final TransportationMode? preferredTransportationMode;
   final bool clearTransportationPreference;
+  final bool setAsDefault;
+  final String? clientId;
+  final String? clientEditId;
+  final DateTime? baseUpdatedAt;
 
   bool get isValid =>
       name.trim().isNotEmpty &&
@@ -47,11 +67,13 @@ class SavedLocation extends SavedLocationDraft {
     super.address,
     super.placeId,
     super.preferredTransportationMode,
+    this.isDefault = false,
     required this.createdAt,
     required this.updatedAt,
   });
 
   final String id;
+  final bool isDefault;
   final DateTime createdAt;
   final DateTime updatedAt;
 }

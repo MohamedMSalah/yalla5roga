@@ -199,6 +199,49 @@ test("a CDN delta carries changed rows and deletions across successive snapshots
     [["100", "101"], ["101", "102"]]);
 });
 
+test("a publication can advance past an unavailable previous full archive or retained delta", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "catalog-delta-recovery-"));
+  const dirs: string[] = [];
+  t.after(async () => {
+    for (const dir of dirs) {
+      await Promise.all((await readdir(dir)).map(file => unlink(join(dir, file))));
+      await rmdir(dir);
+    }
+    await rmdir(directory);
+  });
+  const build = async (name: string, revision: string, previous?: Parameters<typeof buildCatalogSnapshot>[4]) => {
+    const path = join(directory, name);
+    await mkdir(path);
+    dirs.push(path);
+    return buildCatalogSnapshot(path, { ...snapshotHeader, revision, cursor: `checkpoint-${revision}` },
+      publicRows(revision), origin, previous);
+  };
+  const first = await build("first", "100");
+  const previous = (snapshot: typeof first) => ({
+    manifest: snapshot.manifest,
+    readPack: (pack: typeof first.manifest.full) => readFile(join(snapshot.directory, basename(pack.url))),
+  });
+  const second = await build("second", "101", previous(first));
+  assert.ok(second.manifest.deltas?.length);
+
+  const missingDelta = await build("missing-delta", "102", {
+    manifest: second.manifest,
+    readPack: pack => pack === second.manifest.full
+      ? previous(second).readPack(pack) : Promise.resolve(Buffer.from("wrong bytes")),
+  });
+  assert.deepEqual(missingDelta.manifest.deltas?.map(delta => delta.from_revision), ["101"]);
+
+  await unlink(join(second.directory, basename(second.manifest.full.url)));
+  const missingFull = await build("missing-full", "102", previous(second));
+  assert.equal(missingFull.manifest.full.place_count, missingDelta.manifest.full.place_count);
+  assert.equal(missingFull.manifest.deltas, undefined);
+
+  await assert.rejects(build("unreachable", "102", {
+    manifest: second.manifest,
+    readPack: async () => { throw new Error("Transient storage timeout"); },
+  }), /Transient storage timeout/);
+});
+
 test("public snapshot rejects unexpected private fields before publishing a manifest", async () => {
   const directory = await mkdtemp(join(tmpdir(), "catalog-privacy-test-"));
   async function* privateRows(): AsyncIterable<CompactCatalogChange> {

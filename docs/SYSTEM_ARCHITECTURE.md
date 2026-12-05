@@ -184,7 +184,9 @@ flowchart LR
   Worker --> Push[PushChannel FCM]
   Worker --> WA[WhatsAppChannel]
   Worker --> Log[notification_delivery_logs]
-  Push --> Flutter[Flutter notification tap handlers]
+  Push --> Renderer[Android event icon and system notification]
+  Renderer --> Flutter[Flutter notification tap handlers]
+  Push --> Flutter
   InApp --> Flutter
   Flutter --> API[Authenticated destination and read APIs]
 ```

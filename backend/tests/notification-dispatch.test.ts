@@ -135,6 +135,28 @@ describe("notification dispatcher", () => {
     assert.match(String(whatsapp.calls[0]?.payload.deepLink), /\/invite\//);
   });
 
+  it("routes invitation decisions and Smart Meetup results from the existing outbox families", async () => {
+    const events = new FakeEvents();
+    const push = new FakeChannel("push");
+    const types = [
+      ["outing_invite", "outing_invite_accepted"],
+      ["outing_invite", "outing_invite_declined"],
+      ["system", "group_invite_declined"],
+      ["smart_meetup_changed", "smart_meetup_results"],
+    ];
+    events.claimed = types.map(([family, displayType], i) => event({
+      id: `event-${i}`,
+      event_type: family,
+      channel: "push",
+      event_key: `outbox:${displayType}:target:recipient`,
+      payload: { type: family },
+    }));
+
+    await new NotificationDispatcher(events, [push]).processBatch(NOW);
+
+    assert.deepEqual(push.calls.map(call => call.payload.type), types.map(([, type]) => type));
+  });
+
   it("normalizes queued chat events and keeps their inbox identity", async () => {
     const events = new FakeEvents();
     const push = new FakeChannel("push");

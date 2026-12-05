@@ -120,18 +120,16 @@ async function resolveOutingInvitation(
         }));
         await persistOutingTransition(tx, outing, cancelled);
       }
-      if (status === "accepted")
-        await notifyOutingParticipants(
-          {
-            outing,
-            type: "invitation",
-            eventType: "outing_invite",
-            body: `A member accepted the invitation to "${outing.title}".`,
-            eventKey: `outing_invite_accepted:${outingId}:${userId}`,
-            userIds: [outing.created_by],
-          },
-          tx,
-        );
+      const displayType = status === "accepted" ? "outing_invite_accepted" : "outing_invite_declined";
+      await notifyOutingParticipants({
+        outing,
+        type: "invitation",
+        eventType: "outing_invite",
+        displayType,
+        body: `A member ${status} the invitation to "${outing.title}".`,
+        eventKey: `${displayType}:${outingId}:${userId}`,
+        userIds: [outing.created_by],
+      }, tx);
       await tx.notifications.updateMany({
         where: {
           user_id: userId,

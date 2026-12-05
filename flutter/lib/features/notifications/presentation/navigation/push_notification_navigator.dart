@@ -16,6 +16,9 @@ import 'package:yalla_5roga/features/notifications/presentation/pages/notificati
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/event_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
+import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_session.dart';
+import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
+import 'package:yalla_5roga/features/smart_meetup/presentation/pages/smart_meetup_map_page.dart';
 
 class PushNotificationNavigator {
   const PushNotificationNavigator._();
@@ -26,11 +29,11 @@ class PushNotificationNavigator {
     required bool Function() isCurrent,
     required bool fromInbox,
   }) async {
-    // Handle group_invite notifications → InvitationsPage
+    if (!isCurrent()) return;
     if (payload.type == 'group_invite' ||
         (payload.type == 'invitation' && payload.outingId == null)) {
       Get.to(
-        () => const InvitationsPage(),
+        () => InvitationsPage(targetInvitationId: payload.invitationId),
         routeName: '/notification/invitation',
       );
       return;
@@ -53,6 +56,40 @@ class PushNotificationNavigator {
         () => LocationRequestSetupPage(sessionId: sessionId, account: account),
         routeName:
             '/notification/smart-meetups/$sessionId/my-starting-location',
+      );
+      return;
+    }
+    if (destination == NotificationDestination.meetupResults) {
+      final sessionId = payload.data['sessionId'];
+      final account = context.read<AuthProvider>().user?.id;
+      if (sessionId == null || account == null) {
+        AppSnackBar.showError(context.l10n.notificationTargetUnavailable);
+        return;
+      }
+      final result = await context.read<SmartMeetupRepository>().refresh(
+        account,
+        sessionId,
+      );
+      if (!context.mounted || !isCurrent()) return;
+      result.fold(
+        (failure) => AppErrorFeedback.report(failure, kind: AppErrorKind.load),
+        (session) {
+          if (session.status != MeetupSessionStatus.active ||
+              !session.expiresAt.isAfter(DateTime.now()) ||
+              session.inputVersion !=
+                  int.tryParse(payload.data['inputVersion'] ?? '')) {
+            AppSnackBar.showError(context.l10n.notificationTargetUnavailable);
+            return;
+          }
+          Get.to<void>(
+            () => SmartMeetupMapPage(
+              session: session,
+              groupId: payload.groupId,
+              options: null,
+            ),
+            routeName: '/notification/smart-meetups/$sessionId/results',
+          );
+        },
       );
       return;
     }

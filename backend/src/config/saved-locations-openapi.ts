@@ -33,9 +33,15 @@ export function extendSavedLocationsOpenApi(spec: {
   const object = (properties: Record<string, Schema>, required = Object.keys(properties)) => ({
     type: "object", required, properties, additionalProperties: false,
   });
+  const saveFields = {
+    ...input,
+    set_as_default: { type: "boolean", description: "True selects this location in the same transaction. False or omitted preserves the existing default." },
+  };
   const patch = {
-    type: "object", minProperties: 1, properties: input, additionalProperties: false,
-    description: "Coordinates must be supplied as a pair. Use null to clear an optional field.",
+    type: "object", minProperties: 1, properties: {
+      ...saveFields, client_edit_id: uuid, base_updated_at: date,
+    }, additionalProperties: false,
+    description: "Coordinates must be supplied as a pair. Use null to clear an optional field. Supply both client_edit_id and base_updated_at for a retryable edit with conflict detection.",
   };
   const source = { type: "string", enum: startingLocationSources };
   const exampleId = "37dd17a6-9a69-4c4e-9201-57aad85da9fb";
@@ -98,7 +104,10 @@ export function extendSavedLocationsOpenApi(spec: {
       },
     }),
     SavedLocation: object({ ...input, id: uuid, is_default: { type: "boolean" }, created_at: date, updated_at: date }),
-    CreateSavedLocation: object(input, ["name", "location_type", "latitude", "longitude"]),
+    CreateSavedLocation: object({
+      ...saveFields,
+      client_id: { ...uuid, description: "Stable UUID used to retry a create without inserting another location." },
+    }, ["name", "location_type", "latitude", "longitude"]),
     UpdateSavedLocation: patch,
     StartingLocationSelection: object({ source, referenceId: uuid }),
     EffectiveStartingLocation: effectiveSchema,

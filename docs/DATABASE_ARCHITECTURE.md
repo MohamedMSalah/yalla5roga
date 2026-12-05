@@ -1,6 +1,6 @@
 # Yalla 5roga database architecture
 
-Database V2 is the persistence contract for this checkout. The repository contains 94 Prisma models, the `20261202000000_database_v2_initial` baseline, and nine forward migrations. The baseline verification recorded two restored accounts and a rebuilt provider catalog on Neon PostgreSQL 18.7 with PostGIS 3.6.4. See the dated [baseline verification](database-v2/verification-report.md) and [account preservation evidence](database-v2/user-preservation-report.md).
+Database V2 is the persistence contract for this checkout. The repository contains 94 Prisma models, the `20261202000000_database_v2_initial` baseline, and forward migrations. The baseline verification recorded two restored accounts and a rebuilt provider catalog on Neon PostgreSQL 18.7 with PostGIS 3.6.4. See the dated [baseline verification](database-v2/verification-report.md) and [account preservation evidence](database-v2/user-preservation-report.md).
 
 The separately developed `codex/geographical-restructuring` checkout has its own schema and migration chain built around `geographical_entities`. Use the schema and migrations from the checkout you are running. The two implementations have distinct area foreign keys and migration histories.
 
@@ -14,6 +14,7 @@ The separately developed `codex/geographical-restructuring` checkout has its own
 | Domain | V2 contract |
 | --- | --- |
 | Accounts | Firebase proves identity and `users.id` preserves the UID. PostgreSQL stores user status, unique E.164 phones, optional bcrypt hashes and `default_transport_mode`. Notification and location privacy settings initialize without routing or WhatsApp consent. |
+| Personal locations | `saved_locations` stores the owner's typed private points and the last client edit ID used for retry detection. `default_starting_locations` stores a single selected personal point or bookmark per owner. |
 | Catalog and geography | `places.area_id`, `areas.governorate_id`, and `governorates.country_id` are required foreign keys. Each branch is a physical place row with a required primary category and an optional brand. Brand attachment requires a market in the branch's country. PostGIS derives the location point from latitude and longitude. The public eligibility view and source ingestion are explained in the [place catalog guide](development/PLACE_CATALOG.md). |
 | Media and reviews | Entity asset keys resolve through `media_assets`. Place images have identity, rights, availability and publication controls. Review summaries and Bayesian ranking derive from eligible first-party reviews. External ratings retain independent provenance. |
 | Membership and outings | `groups.owner_id` references a group member through a deferred constraint. `outing_participants` owns outing participation. Attendance and arrival use separate rows. Composite foreign keys scope ballot options and winners to the correct outing and round. Chat is outing-scoped and uses client message IDs and tombstones. |

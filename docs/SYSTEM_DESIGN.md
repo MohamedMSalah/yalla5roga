@@ -535,7 +535,7 @@ After existing dependency creation and session restoration, App chooses authenti
 
 ## Android system push workflow — 2026-11-14
 
-Business transaction → canonical entity write + inbox metadata + outbox event → commit → existing scoped Socket.IO invalidation → notification Provider refresh. Independent worker delivery revalidates current access/state/preferences/content → Firebase Admin data-only Android push → shared local native renderer. Stable event/inbox IDs deduplicate transport retries. APNs normal alerts are preserved.
+Business transaction → canonical entity write + inbox metadata + outbox event → commit → existing scoped Socket.IO invalidation → notification Provider refresh. Independent worker delivery revalidates current access/state/preferences/content → Firebase Admin data-only Android push → shared local native renderer. The renderer selects the Android small icon from the verified event type and groups related notifications. Stable event and inbox IDs deduplicate transport retries. Catalog transfers use the existing native progress channel and their own stable operation ID. APNs continues to deliver ordinary visible alerts.
 
 Native action → account-bound persisted draft/idempotency UUID → restored Firebase session + existing Dio authentication → existing message/read/invitation endpoint → business transaction → existing Socket.IO publication → acknowledged success and OS dismissal/update. Failed requests retain draft/retry state without claiming success. Resume retries eligible records after shared restore sync, refreshes unread state and reconciles active notifications; it never runs users/sync per push. Background silent controls dismiss/update other devices on read/edit/delete/decision; missed controls are repaired on resume.
 

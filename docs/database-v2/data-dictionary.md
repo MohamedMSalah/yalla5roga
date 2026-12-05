@@ -1077,6 +1077,7 @@ Primary key `id`. Other unique keys `user_id, id`.
 | `approximate_area` | `VARCHAR(150)` | No | — |
 | `address` | `VARCHAR(1000)` | No | — |
 | `preferred_transport_mode` | `transportation_mode` | No | — |
+| `last_client_edit_id` | `UUID` | No | — |
 | `created_at` | `TIMESTAMPTZ` | Yes | `now()` |
 | `updated_at` | `TIMESTAMPTZ` | Yes | `now()` |
 
@@ -1612,7 +1613,7 @@ Indexes `generation_id, revision, id`.
 | `outing_arrivals_verification_method` | `gps`, `approved_manual`, `legacy` |
 | `outing_voting_rounds_status` | `active`, `closed`, `cancelled` |
 | `outing_voting_rounds_close_reason` | `all_voted`, `deadline`, `unique_winner`, `tie`, `owner_confirmed`, `zero_votes`, `cancelled` |
-| `saved_locations_location_type` | `home`, `work`, `university`, `gym`, `custom` |
+| `saved_locations_location_type` | `home`, `work`, `university`, `gym`, `parents_house`, `custom` |
 | `starting_location_overrides_source_type` | `default_location`, `personal_location`, `saved_place`, `manual_point` |
 | `location_visibility` | `approximate`, `hidden` |
 | `meetup_sessions_session_type` | `group`, `standalone` |

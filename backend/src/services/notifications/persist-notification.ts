@@ -3,10 +3,17 @@ import type { Prisma } from "@prisma/client";
 import type { NotificationEventType } from "../../types/notifications/notification-event.types.js";
 import type { NotificationType } from "../../types/notifications/notification.types.js";
 
+export type NotificationDisplayType =
+  | "group_invite_declined"
+  | "outing_invite_accepted"
+  | "outing_invite_declined"
+  | "smart_meetup_results";
+
 export type NotificationInput = {
   recipients: string[];
   eventKey: string;
   eventType: NotificationEventType;
+  displayType?: NotificationDisplayType;
   type: NotificationType;
   title: string;
   body: string;
@@ -42,8 +49,8 @@ export async function persistNotifications(
       ...input.data,
       notificationId: stableId(`inbox:${key}`),
       eventId: stableId(`outbox:${key}`),
-      notificationType: input.eventType,
-      type: input.eventType,
+      notificationType: input.displayType ?? input.eventType,
+      type: input.displayType ?? input.eventType,
       recipientUserId: uid,
       actionType: "open",
       createdAt,

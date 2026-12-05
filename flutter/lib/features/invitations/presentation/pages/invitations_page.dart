@@ -15,8 +15,13 @@ import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/invitations/presentation/widgets/outing_invitation_target.dart';
 
 class InvitationsPage extends StatefulWidget {
-  const InvitationsPage({super.key, this.invitedOuting});
+  const InvitationsPage({
+    super.key,
+    this.invitedOuting,
+    this.targetInvitationId,
+  });
   final Outing? invitedOuting;
+  final String? targetInvitationId;
 
   @override
   State<InvitationsPage> createState() => _InvitationsPageState();
@@ -124,6 +129,7 @@ class _InvitationsPageState extends State<InvitationsPage> {
 
     return InvitationsList(
       provider: provider,
+      targetInvitationId: widget.targetInvitationId,
       onAccept: _accept,
       onDecline: _decline,
     );

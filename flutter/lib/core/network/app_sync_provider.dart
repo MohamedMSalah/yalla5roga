@@ -38,6 +38,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     this.clearMediaCache,
     this.savedOutings,
     this.onNotificationRecovery,
+    this.onSavedLocationRecovery,
     this.onCatalogRecovery,
     this.onCatalogForeground,
   }) {
@@ -68,6 +69,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   final NotificationsProvider notifications;
   final InvitationsProvider invitations;
   final Future<void> Function()? onNotificationRecovery;
+  final Future<void> Function()? onSavedLocationRecovery;
   final Future<void> Function({bool force})? onCatalogRecovery;
   final void Function(bool foreground)? onCatalogForeground;
 
@@ -320,6 +322,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         if (_disposed || (_uid != uid || generation != _generation)) return;
         await onNotificationRecovery?.call();
         if (_disposed || (_uid != uid || generation != _generation)) return;
+        if (onSavedLocationRecovery case final recover?) unawaited(recover());
         _inboxDirty = true;
         if (synchronized) {
           _groupsDirty = _outingsDirty = true;

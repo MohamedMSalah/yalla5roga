@@ -270,6 +270,8 @@ Search the installed catalog in Arabic, English or Franco Arabic, including plac
 
 ## 14.11 Notification scenarios
 
+On Android, system notification badges distinguish chat, invitations, outing changes, voting, reminders and catalog states. A pending group invitation opens the matching invitation in the existing list. An outing invitation decision opens the organizer's outing. A ready group meetup alert opens the authorized results.
+
 | ID | Event | Trigger | Recipients (typical) | Status |
 |----|-------|---------|----------------------|--------|
 | NOT-01 | Invitation | invite APIs | invitee | Implemented path |
@@ -369,7 +371,7 @@ Keep this file aligned with BUSINESS_LOGIC, SYSTEM_DESIGN, SYSTEM_ARCHITECTURE, 
 
 ### Home entry journey
 
-After shell data loads, Home presents the earliest future dated outing that is neither past nor cancelled, with a link to the outings tab. Undated outings remain available in the full list. The planning banner and New outing tile open outing creation. New group and Special event open their existing flows. The profile avatar opens Edit profile and the bell opens Notifications. The Discover preview offers bookmarks and opens place details. Its See all action opens the Discover tab. The bottom bar floats over content on an outlined theme surface, with a violet capsule that marks the current tab. Existing Socket.IO invalidations and resume/reconnect synchronization update the dashboard automatically; an initial failure offers retry. The Home status does not infer outstanding attendance or voting actions from partially hydrated data. See `audit/UI_UX_AUDIT_AND_HOME_REDESIGN.md` for validation limits.
+After shell data loads, Home presents the earliest future dated outing that is neither past nor cancelled, with a link to the outings tab. Undated outings remain available in the full list. The planning banner and New outing tile open outing creation. New group and Special event open their existing flows. The profile avatar opens Edit profile and the bell opens Notifications. Tapping a place in the Discover preview opens the Discover tab, focuses the map on its pin and selects its carousel card. The card’s View Details action opens place details. The Home preview also offers bookmarks, and See all opens Discover for general browsing. The bottom bar floats over content on an outlined theme surface, with a violet capsule that marks the current tab. Existing Socket.IO invalidations and resume/reconnect synchronization update the dashboard automatically; an initial failure offers retry. The Home status does not infer outstanding attendance or voting actions from partially hydrated data. See `audit/UI_UX_AUDIT_AND_HOME_REDESIGN.md` for validation limits.
 
 ### Group outing feature updates
 
@@ -579,9 +581,9 @@ Implemented and checked via static analysis and local served Swagger/HTTP fixtur
 
 ## My Locations
 
-Open **Settings → My Locations** to manage personal Home, Work, University, Gym, and custom locations. Choose a point on the map or request a foreground GPS fix. Name the location and optionally enter its area and address. The default tile opens a selector for personal locations, existing Saved Places, current GPS, and the map. Selecting an existing bookmark uses that bookmark directly. GPS and map candidates become defaults after the personal location is saved and default selection succeeds.
+Open **Settings → My Locations** to manage Home, Work, Gym, University, Parents’ House, and custom locations. Quick types open a saved entry for editing or start a new entry with that type selected. In **Add Location**, search for an address or place, move the map beneath the fixed pin and confirm, or use current GPS. The form resolves a readable address where available and keeps the confirmed coordinates. **Custom** asks for a name. Turn on **Set as default starting location** to make that point the default when saving. The default card also opens the existing picker for a personal location or Saved Place.
 
-The selected item displays **Default**. Deleting the selected personal location, removing its bookmark, or clearing the preference leaves the tile in its setup-required state. The page refreshes when opened or resumed and supports pull-to-refresh. In-session data can remain visible offline. Changes require a connection. A denied GPS permission still allows the map picker.
+The current default displays **Default**. Use a saved entry’s menu to make it the default, remove the designation, or delete the entry. Deleting the default location, removing its bookmark, or clearing the preference returns the card to its setup state. Previously loaded locations and pending saves are available offline on the same device. Adds and edits marked **Waiting to sync** are replayed when the connection returns. Deletion and default changes made from the list require a connection. Map picking is available independently of GPS permission and depends on the map data available to the device.
 
 In Discover, the outing location pickers and the full-screen venue map, **My Locations** toggles the owner's pins. Tap a pin to see its type, area and default status, edit or delete a personal location, or choose a default. A linked place opens the existing Place Details. A bookmark used as the default can be managed from the same sheet. **Use as Starting Location** selects the point for the current app session and centers the map.
 

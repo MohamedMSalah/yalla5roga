@@ -30,4 +30,16 @@ abstract final class DefaultStartingLocationModel {
     },
     'referenceId': id,
   };
+
+  static Map<String, Object?> snapshot(DefaultStartingLocation location) => {
+    'source': selection(location.source, location.referenceId)['source'],
+    'reference_id': location.referenceId,
+    'name': location.name,
+    'latitude': location.latitude,
+    'longitude': location.longitude,
+    'approximate_area': location.approximateArea,
+    ...TransportationPreferenceModel.locationPatch(
+      location.preferredTransportationMode,
+    ),
+  };
 }

@@ -20,8 +20,9 @@ import 'package:yalla_5roga/features/home/presentation/widgets/home_section_head
 import 'package:yalla_5roga/features/home/presentation/widgets/home_style.dart';
 
 class HomeNearbySection extends StatefulWidget {
-  const HomeNearbySection({super.key, this.onSeeAll});
+  const HomeNearbySection({super.key, this.onSeeAll, this.onPlaceTap});
   final VoidCallback? onSeeAll;
+  final ValueChanged<SuggestedPlace>? onPlaceTap;
 
   @override
   State<HomeNearbySection> createState() => _HomeNearbySectionState();
@@ -237,6 +238,7 @@ class _HomeNearbySectionState extends State<HomeNearbySection>
                           : ExplorePlaceCard(
                               place: place,
                               category: _categories[place.categoryId],
+                              onPlaceTap: widget.onPlaceTap,
                             ),
                     );
                   },
