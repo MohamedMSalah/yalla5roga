@@ -12,6 +12,8 @@ const bodySchema = z.object({
   token: z.string().trim().min(10).max(512),
   platform: z.string().trim().max(20).optional().nullable(),
   notificationVersion: z.number().int().min(1).max(2).optional(),
+  previousToken: z.string().trim().min(10).max(512).optional(),
+  language: z.enum(["en", "ar"]).optional(),
 });
 
 const register = new RegisterFcmTokenUseCase();
@@ -48,7 +50,14 @@ const unregister = new UnregisterFcmTokenUseCase();
  *                 type: integer
  *                 enum: [1, 2]
  *                 default: 1
- *                 description: "2 advertises the data-only Android action renderer. Omitted/1 keeps legacy visible push delivery."
+ *                 description: "Renderer contract version. All versions receive visible alerts and silent controls."
+ *               previousToken:
+ *                 type: string
+ *                 description: Previous token for this installation; retires only the current account's association.
+ *               language:
+ *                 type: string
+ *                 enum: [en, ar]
+ *                 description: Updates the existing account notification language.
  *     responses:
  *       "201":
  *         description: Token registered
@@ -134,6 +143,8 @@ router.post(
         req.body.token,
         req.body.platform,
         req.body.notificationVersion,
+        req.body.previousToken,
+        req.body.language,
       );
       res.status(201).json({ success: true, data });
     } catch (error) {

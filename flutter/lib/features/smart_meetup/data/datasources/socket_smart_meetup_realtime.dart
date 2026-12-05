@@ -12,6 +12,12 @@ class SocketSmartMeetupRealtime implements SmartMeetupRealtime {
   final String? Function() _currentAccount;
   final _rooms = <(String, String), _MeetupRoom>{};
 
+  /// These subscriptions exist only while the corresponding route is visible.
+  bool isViewingSession(String sessionId) {
+    final account = _currentAccount();
+    return account != null && _rooms[(account, sessionId)]?._active == true;
+  }
+
   @override
   SmartMeetupRealtimeSubscription subscribe(
     String account,

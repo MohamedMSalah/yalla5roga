@@ -5,9 +5,12 @@ import type { NotificationType } from "../../types/notifications/notification.ty
 
 export type NotificationDisplayType =
   | "group_invite_declined"
+  | "group_invite_cancelled"
+  | "group_invite_expired"
   | "outing_invite_accepted"
   | "outing_invite_declined"
-  | "smart_meetup_results";
+  | "smart_meetup_results"
+  | "smart_meetup_cancelled";
 
 export type NotificationInput = {
   recipients: string[];
@@ -25,6 +28,7 @@ export type NotificationInput = {
   createdAt?: Date;
   expiresAt?: Date | null;
   data?: Record<string, string>;
+  push?: boolean;
 };
 
 // Stable across process restarts, producer retries, REST and FCM delivery.
@@ -60,6 +64,7 @@ export async function persistNotifications(
       ...(input.outingId ? { outingId: input.outingId } : {}),
       ...(input.invitationId ? { invitationId: input.invitationId } : {}),
       ...(input.messageId ? { messageId: input.messageId } : {}),
+      ...(input.expiresAt ? { expiresAt: input.expiresAt.toISOString() } : {}),
     };
     return { uid, key, data };
   });
@@ -80,7 +85,7 @@ export async function persistNotifications(
     })),
     skipDuplicates: true,
   });
-  await tx.notification_events.createMany({
+  if (input.push !== false) await tx.notification_events.createMany({
     data: rows.map(({ uid, key, data }) => ({
       id: data.eventId,
       event_key: `outbox:${key}`,
@@ -92,7 +97,7 @@ export async function persistNotifications(
       recipient_user_id: uid,
       group_id: input.outingId ? null : input.groupId,
       outing_id: input.outingId,
-      group_invitation_id: input.eventType === "group_invite" ? input.invitationId : undefined,
+      group_invitation_id: input.invitationId,
       created_at: input.createdAt,
       payload: data,
     })),

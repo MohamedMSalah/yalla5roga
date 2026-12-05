@@ -68,7 +68,7 @@ Entities: `users`.
 
 | Method | Path | Auth | Body | Purpose | Flutter |
 |--------|------|------|------|---------|---------|
-| POST | `/api/users/cuser/fcm-token` | Yes | token, platform? | Register (UID from Bearer token only) | `ApiConstants.fcmToken` |
+| POST | `/api/users/cuser/fcm-token` | Yes | token, platform?, notificationVersion?, previousToken?, language? | Register (UID from Bearer token only); retire this installation's previous token and update account language | `ApiConstants.fcmToken` |
 | DELETE | `/api/users/cuser/fcm-token` | Yes | token | Unregister | same |
 | DELETE | `/api/users/cuser/fcm-token/:token` | Yes | — | Unregister via path | — |
 
@@ -353,7 +353,7 @@ Android actions reuse existing message POST/clientMessageId, chat read PATCH, in
 
 See [notification delivery](NOTIFICATIONS.md) and [HTTP/OpenAPI evidence](audit/ANDROID_PUSH_OPENAPI_RESULTS.json). Native action execution is not verified by Swagger.
 
-The existing POST `/api/users/cuser/fcm-token` additionally accepts optional notificationVersion (integer 1 or 2; default 1). Updated Flutter registers 2. Android v2 receives data-only action-capable delivery; preupgrade Android registrations retain ordinary OS-visible notifications with redacted title/body when lock-screen previews are disabled. This avoids breaking older installed clients when the backend is deployed first. The token's existing platform field stays android/ios/other and reassignment/logout ownership rules remain unchanged.
+POST `/api/users/cuser/fcm-token` accepts optional `notificationVersion` (1 or 2; default 1), `previousToken` and `language` (`en`/`ar`). All versions receive system-displayable ordinary alerts; only control messages remain data-only. The previous token is invalidated only if still owned by the authenticated account, preserving other devices. `language` updates `users.preferred_language`; per-device language is not stored. Platforms remain `android`, `ios`, `web`. Body DELETE is used by Flutter so tokens do not appear in request URLs. No schema migration is needed.
 
 
 ## Dynamic places catalog — 2026-11-14

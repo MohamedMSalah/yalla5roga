@@ -6,16 +6,15 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
 import 'package:yalla_5roga/features/route_preview/domain/route_preview_entity.dart';
 import 'package:yalla_5roga/features/route_preview/presentation/route_preview_widgets.dart';
-import 'package:yalla_5roga/features/starting_location/domain/entities/effective_starting_location.dart';
-import 'package:yalla_5roga/features/starting_location/presentation/widgets/starting_location_editor.dart';
 import 'package:yalla_5roga/features/transportation/presentation/widgets/transportation_mode_chip.dart';
 
 import '../../domain/entities/meetup_preferences.dart';
 import '../../domain/entities/meetup_results.dart';
 import '../providers/meetup_map_route_provider.dart';
 import '../providers/meetup_preferences_provider.dart';
-import '../providers/meetup_search_provider.dart';
 import 'meetup_preference_chips.dart';
+import 'meetup_route_setup.dart';
+import 'meetup_travel_readout.dart';
 
 class SmartMeetupMapPlaceCard extends StatelessWidget {
   const SmartMeetupMapPlaceCard({
@@ -110,7 +109,7 @@ class SmartMeetupMapPlaceCard extends StatelessWidget {
                 Text(budget, style: context.texts.labelMedium),
               ],
             ),
-            _TravelReadout(estimate: own),
+            MeetupTravelReadout(estimate: own),
             Wrap(
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
@@ -147,7 +146,7 @@ class SmartMeetupMapPlaceCard extends StatelessWidget {
                 RoutePreviewStatus.transportationRequired,
                 RoutePreviewStatus.routingConsentRequired,
               }.contains(status))
-                const _RouteSetup(),
+                const MeetupRouteSetup(),
             ],
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
@@ -181,7 +180,7 @@ class SmartMeetupMapPlaceCard extends StatelessWidget {
                               TransportationModeChip.label(l10n, own.mode),
                               style: context.texts.bodySmall,
                             ),
-                            _TravelReadout(estimate: own),
+                            MeetupTravelReadout(estimate: own),
                           ],
                         ),
                       ),
@@ -196,54 +195,6 @@ class SmartMeetupMapPlaceCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _RouteSetup extends StatelessWidget {
-  const _RouteSetup();
-
-  @override
-  Widget build(BuildContext context) {
-    final search = context.read<MeetupSearchProvider>();
-    return StartingLocationEditor(
-      scope: (context: StartingLocationContext.meetup, id: search.id),
-      inputVersion: search.search?.inputVersion,
-      actionOnly: true,
-      onChanged: search.recheckInputs,
-    );
-  }
-}
-
-class _TravelReadout extends StatelessWidget {
-  const _TravelReadout({required this.estimate});
-  final MeetupTravelEstimate? estimate;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final seconds = estimate?.seconds, meters = estimate?.meters;
-    return Wrap(
-      spacing: AppSpacing.compact,
-      runSpacing: AppSpacing.xs,
-      children: [
-        Text(
-          l10n.meetupEstimatedTime(
-            seconds == null
-                ? l10n.routePreviewNoEstimate
-                : l10n.routePreviewMinutes((seconds / 60).ceil()),
-          ),
-          style: context.texts.bodySmall,
-        ),
-        Text(
-          l10n.meetupEstimatedRoadDistance(
-            meters == null
-                ? l10n.routePreviewNoEstimate
-                : l10n.routePreviewMeters(meters.round()),
-          ),
-          style: context.texts.bodySmall,
-        ),
-      ],
     );
   }
 }

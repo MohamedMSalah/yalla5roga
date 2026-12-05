@@ -28,13 +28,19 @@ class FcmMessagingService {
   final List<StreamSubscription<dynamic>> _subscriptions = [];
 
   var _initialized = false;
+  Future<void>? _initializing;
+  Timer? _apnsRetry;
+  int _apnsAttempts = 0;
+  int _tokenEpoch = 0;
   String? _token;
+  String? _previousToken;
   int _catalogHandledSignal = 0;
   PushMessageCallback? onOpenedFromNotification;
   VoidCallback? onReceived;
   VoidCallback? onCatalogUpdate;
 
   String? get token => _token;
+  String? get previousToken => _previousToken;
   Stream<String?> get tokenStream => _tokenController.stream;
   bool get isInitialized => _initialized;
 
@@ -62,12 +68,20 @@ class FcmMessagingService {
     }
   }
 
-  Future<void> initialize({required PushMessageCallback onOpened}) async {
-    if (_initialized) return;
+  Future<void> initialize({required PushMessageCallback onOpened}) {
     onOpenedFromNotification = onOpened;
+    return _initializing ??= _initialize().whenComplete(
+      () => _initializing = null,
+    );
+  }
+
+  Future<void> _initialize() async {
+    if (_initialized) return;
 
     try {
-      await _localNotifications.initialize(onTap: onOpened);
+      await _localNotifications.initialize(
+        onTap: (payload) => onOpenedFromNotification?.call(payload),
+      );
 
       // The local service presents foreground messages on both platforms.
       await _messaging.setForegroundNotificationPresentationOptions(
@@ -84,14 +98,23 @@ class FcmMessagingService {
       );
       _subscriptions.add(_messaging.onTokenRefresh.listen(_onTokenRefresh));
 
-      _token = _prefs.getString(AppConstants.fcmTokenKey);
+      final settings = await _messaging.getNotificationSettings();
+      _token =
+          settings.authorizationStatus == AuthorizationStatus.authorized ||
+              settings.authorizationStatus == AuthorizationStatus.provisional
+          ? _prefs.getString(AppConstants.fcmTokenKey)
+          : null;
       if (_token != null) {
         _tokenController.add(_token);
       }
 
       _initialized = true;
-    } catch (error, stack) {
-      debugPrint('[FCM] initialize failed: $error\n$stack');
+    } catch (_) {
+      for (final sub in _subscriptions) {
+        await sub.cancel();
+      }
+      _subscriptions.clear();
+      debugPrint('[FCM] Initialization deferred');
     }
   }
 
@@ -116,17 +139,44 @@ class FcmMessagingService {
   }
 
   Future<String?> refreshToken() async {
+    final epoch = _tokenEpoch;
     try {
+      final settings = await _messaging.getNotificationSettings();
+      if (settings.authorizationStatus != AuthorizationStatus.authorized &&
+          settings.authorizationStatus != AuthorizationStatus.provisional) {
+        return null;
+      }
+      if (!kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.iOS &&
+          await _messaging.getAPNSToken() == null) {
+        if (epoch == _tokenEpoch && _apnsAttempts < 5 && _apnsRetry == null) {
+          _apnsAttempts++;
+          _apnsRetry = Timer(Duration(seconds: 2 * _apnsAttempts), () {
+            _apnsRetry = null;
+            if (epoch == _tokenEpoch) unawaited(refreshToken());
+          });
+        }
+        return null;
+      }
       final next = await _messaging.getToken();
+      if (epoch != _tokenEpoch) return null;
+      _apnsAttempts = 0;
       await _storeToken(next);
       return next;
-    } catch (error, stack) {
-      debugPrint('[FCM] getToken failed: $error\n$stack');
+    } catch (_) {
+      debugPrint('[FCM] Token refresh deferred');
       return null;
     }
   }
 
-  Future<void> forgetToken() => _storeToken(null);
+  Future<void> forgetToken() {
+    _tokenEpoch++;
+    _apnsRetry?.cancel();
+    _apnsRetry = null;
+    _apnsAttempts = 0;
+    _previousToken = null;
+    return _storeToken(null);
+  }
 
   /// Cold-start: user launched the app by tapping a notification.
   Future<PushNotificationPayload?> takeInitialMessage() async {
@@ -182,6 +232,8 @@ class FcmMessagingService {
   }
 
   Future<void> _storeToken(String? token) async {
+    if (token != null && _token != null && _token != token)
+      _previousToken = _token;
     _token = token;
     if (token == null || token.isEmpty) {
       await _prefs.remove(AppConstants.fcmTokenKey);
@@ -197,6 +249,7 @@ class FcmMessagingService {
   }
 
   Future<void> dispose() async {
+    _apnsRetry?.cancel();
     for (final sub in _subscriptions) {
       await sub.cancel();
     }

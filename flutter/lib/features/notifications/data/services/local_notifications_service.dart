@@ -5,7 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show Locale;
+import 'package:flutter/widgets.dart' show Locale, WidgetsBinding;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
@@ -13,6 +13,7 @@ import 'package:yalla_5roga/core/constants/app_constants.dart';
 import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/api_payload.dart';
 import 'package:yalla_5roga/core/network/dio_interceptors.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/features/notifications/domain/entities/notification_item.dart';
 import 'package:yalla_5roga/features/notifications/domain/entities/push_notification_payload.dart';
 
@@ -35,17 +36,30 @@ class LocalNotificationsService {
     this.client,
     this.currentUserId,
     this.isViewingChat,
+    this.isViewingMeetup,
+    this.language,
   });
   final ApiClient? client;
   final String? Function()? currentUserId;
   final bool Function(String)? isViewingChat;
+  final bool Function(String)? isViewingMeetup;
+  final String Function()? language;
   final _plugin = FlutterLocalNotificationsPlugin();
   final _store = SharedPreferencesAsync();
   var _initialized = false;
   SharedPreferences? _preferences;
-  L10n get _l10n =>
-      L10n(Locale(_preferences?.getString(AppConstants.localeKey) ?? 'ar'));
+  L10n get _l10n => L10n(
+    Locale(
+      language?.call() ??
+          _preferences?.getString(AppConstants.localeKey) ??
+          (WidgetsBinding.instance.platformDispatcher.locale.languageCode ==
+                  'ar'
+              ? 'ar'
+              : 'en'),
+    ),
+  );
   static const chatCategory = 'outing_chat';
+  static const invitationCategory = 'invitations';
   static const _nativeActions = MethodChannel(
     'yalla5roga/chat_notification_actions',
   );
@@ -59,8 +73,7 @@ class LocalNotificationsService {
     'reminders': 'Reminders',
   };
   String _channelLabel(String key) {
-    if ((_preferences?.getString(AppConstants.localeKey) ?? 'ar') != 'ar')
-      return _channels[key]!;
+    if (_l10n.locale.languageCode != 'ar') return _channels[key]!;
     return const {
       'chat': 'رسائل المحادثة',
       'mentions': 'الإشارات إليك',
@@ -79,6 +92,8 @@ class LocalNotificationsService {
       'system_display.${base64Url.encode(utf8.encode(uid))}.';
   static String _pushEnabledKey(String uid) =>
       'system_push_enabled.${base64Url.encode(utf8.encode(uid))}';
+  static String _remotePrefix(String uid) =>
+      'push.${sha256.convert(utf8.encode(uid)).toString().substring(0, 16)}.';
   static int systemId(PushNotificationPayload p) =>
       int.parse(
         sha256
@@ -112,6 +127,35 @@ class LocalNotificationsService {
       requestBadgePermission: false,
       requestSoundPermission: false,
       notificationCategories: [
+        DarwinNotificationCategory(
+          invitationCategory,
+          actions: [
+            DarwinNotificationAction.plain(
+              NotificationActionIds.accept,
+              _l10n.accept,
+              options: {
+                DarwinNotificationActionOption.foreground,
+                DarwinNotificationActionOption.authenticationRequired,
+              },
+            ),
+            DarwinNotificationAction.plain(
+              NotificationActionIds.decline,
+              _l10n.decline,
+              options: {
+                DarwinNotificationActionOption.foreground,
+                DarwinNotificationActionOption.authenticationRequired,
+              },
+            ),
+          ],
+        ),
+        for (final category in [
+          'outings',
+          'voting',
+          'reminders',
+          'smart_meetup',
+          'activity',
+        ])
+          DarwinNotificationCategory(category),
         DarwinNotificationCategory(
           chatCategory,
           actions: [
@@ -159,7 +203,9 @@ class LocalNotificationsService {
         AndroidNotificationChannel(
           'yalla_${entry.key}_v1',
           _channelLabel(entry.key),
-          importance: entry.key == 'mentions'
+          description: _channelLabel(entry.key),
+          importance:
+              const {'mentions', 'invitations', 'reminders'}.contains(entry.key)
               ? Importance.high
               : Importance.defaultImportance,
           showBadge: true,
@@ -167,6 +213,9 @@ class LocalNotificationsService {
       );
     }
     _initialized = true;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      await _nativeActions.invokeMethod<void>('actionsReady');
+    }
   }
 
   Future<void> _respond(PushNotificationPayload payload) async {
@@ -186,7 +235,8 @@ class LocalNotificationsService {
           cancelNotification: false,
         ),
       ];
-    if (p.type == 'group_invite' && p.invitationId != null)
+    if ((p.type == 'group_invite' && p.invitationId != null) ||
+        (p.type == 'outing_invite' && p.outingId != null))
       return [
         AndroidNotificationAction(
           NotificationActionIds.accept,
@@ -226,6 +276,18 @@ class LocalNotificationsService {
     final count = int.tryParse(incoming.data['unreadCount'] ?? '');
     if (count != null) await _store.setInt('${_prefix(uid)}unread', count);
     final control = incoming.type;
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        const {
+          'conversation_read',
+          'invitation_resolved',
+          'chat_deleted',
+        }.contains(control)) {
+      await _nativeActions.invokeMethod<void>(
+        'clearRemoteNotifications',
+        incoming.toLocalPayloadMap(),
+      );
+    }
     if (control == 'meetup_location_requested' ||
         control == 'smart_meetup_results') {
       final expiresAt = DateTime.tryParse(incoming.data['expiresAt'] ?? '');
@@ -233,6 +295,7 @@ class LocalNotificationsService {
     }
     if (control == 'conversation_read') {
       if (incoming.notificationId != null) {
+        await _cancel(incoming);
         await _cancelWhere(
           uid,
           (p) => p.notificationId == incoming.notificationId,
@@ -259,6 +322,7 @@ class LocalNotificationsService {
       return;
     }
     if (control == 'invitation_resolved') {
+      if (incoming.notificationId != null) await _cancel(incoming);
       if (incoming.invitationId != null)
         await _cancelWhere(uid, (p) => p.invitationId == incoming.invitationId);
       else if (incoming.outingId != null)
@@ -275,6 +339,13 @@ class LocalNotificationsService {
       return;
     }
     final update = control == 'chat_updated';
+    if (!update &&
+        ((incoming.destination == NotificationDestination.chat &&
+                incoming.outingId != null &&
+                isViewingChat?.call(incoming.outingId!) == true) ||
+            (incoming.data['sessionId'] != null &&
+                isViewingMeetup?.call(incoming.data['sessionId']!) == true)))
+      return;
     if (await _store.getBool(_pushEnabledKey(uid)) == false) {
       await _cancel(incoming);
       return;
@@ -346,16 +417,7 @@ class LocalNotificationsService {
     }
   }
 
-  String _category(PushNotificationPayload p) => switch (p.destination) {
-    NotificationDestination.chat => p.isMention ? 'mentions' : 'chat',
-    NotificationDestination.invitation => 'invitations',
-    NotificationDestination.group ||
-    NotificationDestination.groupMembers ||
-    NotificationDestination.meetupStartingLocation ||
-    NotificationDestination.meetupResults => 'groups',
-    NotificationDestination.placeVoting => 'voting',
-    _ => p.type.contains('reminder') ? 'reminders' : 'outings',
-  };
+  String _category(PushNotificationPayload p) => p.channelKey;
 
   String? _notificationGroup(PushNotificationPayload p) {
     final uid = p.recipientUserId;
@@ -363,7 +425,8 @@ class LocalNotificationsService {
     if (p.destination == NotificationDestination.chat) {
       return p.outingId == null ? null : 'chat.$uid.${p.outingId}';
     }
-    final resource = p.outingId ?? p.groupId;
+    final resource =
+        p.invitationId ?? p.data['sessionId'] ?? p.outingId ?? p.groupId;
     return resource == null ? null : '${_category(p)}.$uid.$resource';
   }
 
@@ -374,7 +437,8 @@ class LocalNotificationsService {
         defaultTargetPlatform != TargetPlatform.android ||
         _l10n.locale.languageCode != 'ar' ||
         p.data['redacted'] == 'true' ||
-        p.data['actionFailure'] == 'true') {
+        p.data['actionFailure'] == 'true' ||
+        p.data['localized'] == 'true') {
       return (title: title, body: body);
     }
 
@@ -446,6 +510,10 @@ class LocalNotificationsService {
     final category = _category(p),
         chat = p.destination == NotificationDestination.chat;
     final (:title, :body) = _displayCopy(p);
+    final hideIosPreview =
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        !p.lockScreenPreview;
     final when =
         DateTime.tryParse(p.data['messageSentAt'] ?? '') ??
         p.createdAt ??
@@ -457,8 +525,8 @@ class LocalNotificationsService {
         1;
     await _plugin.show(
       id: systemId(p),
-      title: title,
-      body: body,
+      title: hideIosPreview ? AppConstants.appName : title,
+      body: hideIosPreview ? _l10n.notifications : body,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'yalla_${category}_v1',
@@ -466,10 +534,11 @@ class LocalNotificationsService {
           icon: p.data['actionFailure'] == 'true'
               ? 'ic_notification_error'
               : p.androidSmallIcon,
-          importance: p.isMention
+          color: AppColors.brand600,
+          importance: p.highPriority
               ? Importance.high
               : Importance.defaultImportance,
-          priority: p.isMention ? Priority.high : Priority.defaultPriority,
+          priority: p.highPriority ? Priority.high : Priority.defaultPriority,
           groupKey: _notificationGroup(p),
           groupAlertBehavior: GroupAlertBehavior.children,
           category: chat ? AndroidNotificationCategory.message : null,
@@ -500,7 +569,9 @@ class LocalNotificationsService {
           actions: redacted ? [] : _actions(p),
         ),
         iOS: DarwinNotificationDetails(
-          categoryIdentifier: chat ? chatCategory : null,
+          categoryIdentifier: p.iosCategory,
+          threadIdentifier: _notificationGroup(p),
+          badgeNumber: unread,
           presentAlert: true,
           presentBadge: true,
           presentSound: !silent,
@@ -522,6 +593,12 @@ class LocalNotificationsService {
 
   Future<void> _cancel(PushNotificationPayload p) async {
     await _plugin.cancel(id: systemId(p));
+    if (p.recipientUserId != null && p.notificationId != null) {
+      await _plugin.cancel(
+        id: 0,
+        tag: '${_remotePrefix(p.recipientUserId!)}${p.notificationId}',
+      );
+    }
     if (p.recipientUserId != null && p.notificationId != null)
       await _store.remove('${_prefix(p.recipientUserId!)}${p.notificationId}');
     await _updateGroupSummary(p);
@@ -674,15 +751,26 @@ class LocalNotificationsService {
   ) async {
     final uid = currentUserId?.call();
     if (!_initialized || uid == null) return;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      await _nativeActions.invokeMethod<void>('setBadge', unreadCount);
+    }
     await _store.setInt('${_prefix(uid)}unread', unreadCount);
     await _store.setBool(
       _pushEnabledKey(uid),
       preferences['pushEnabled'] != false,
     );
     final byId = {for (final item in items) item.id: item};
-    final active = (await _plugin.getActiveNotifications())
-        .map((n) => n.id)
-        .toSet();
+    final displayed = await _plugin.getActiveNotifications();
+    for (final card in displayed) {
+      final tag = card.tag;
+      if (tag != null &&
+          tag.startsWith(_remotePrefix(uid)) &&
+          (preferences['pushEnabled'] == false ||
+              byId[tag.substring(_remotePrefix(uid).length)]?.unread != true)) {
+        await _plugin.cancel(id: card.id ?? 0, tag: tag);
+      }
+    }
+    final active = displayed.map((n) => n.id).toSet();
     await _cancelWhere(
       uid,
       (p) =>
@@ -731,8 +819,17 @@ class LocalNotificationsService {
       if (key.startsWith(_prefix(uid))) await _store.remove(key);
     }
     for (final n in await _plugin.getActiveNotifications()) {
-      if (n.id != null && n.tag == 'summary.$uid')
+      if (n.id != null &&
+          (n.tag == 'summary.$uid' ||
+              n.tag?.startsWith(_remotePrefix(uid)) == true))
         await _plugin.cancel(id: n.id!, tag: n.tag);
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      await _nativeActions.invokeMethod<void>('setBadge', 0);
+      await _nativeActions.invokeMethod<void>('clearRemoteNotifications', {
+        'recipientUserId': uid,
+        'clearAccount': 'true',
+      });
     }
   }
 

@@ -8,7 +8,9 @@ import 'package:yalla_5roga/core/widgets/app_error_state.dart';
 import 'package:yalla_5roga/core/widgets/app_shimmer.dart';
 import 'package:yalla_5roga/core/widgets/section_header.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_chrome.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_outing_card.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_empty_card.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_colors.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_upcoming_outing_card.dart';
 import 'package:yalla_5roga/features/outings/presentation/outing_l10n.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/event_page.dart';
@@ -62,7 +64,8 @@ class GroupOutingsList extends StatelessWidget {
     }
     final title = switch (section) {
       GroupOutingsSection.activeVotes => l10n.activeVotes,
-      GroupOutingsSection.upcoming => l10n.upcoming,
+      GroupOutingsSection.upcoming =>
+        preview ? l10n.groupUpcomingOutingsTitle : l10n.upcoming,
       GroupOutingsSection.history => l10n.outingHistory,
     };
     if (!loaded && error == null) {
@@ -85,7 +88,6 @@ class GroupOutingsList extends StatelessWidget {
         ),
       );
     }
-    if (preview && !isVoting && outings.isEmpty) return const SizedBox.shrink();
     final visible = preview ? outings.take(_previewSize).toList() : outings;
 
     return Padding(
@@ -96,7 +98,9 @@ class GroupOutingsList extends StatelessWidget {
           SectionHeader(
             title: title,
             icon: preview
-                ? null
+                ? (isVoting
+                      ? Icons.how_to_vote_outlined
+                      : Icons.calendar_month_rounded)
                 : (isVoting
                       ? Icons.bolt_outlined
                       : Icons.calendar_month_outlined),
@@ -128,8 +132,8 @@ class GroupOutingsList extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (visible.isEmpty)
-            if (preview && isVoting)
-              _EmptyActiveVotesCard(onCreate: onCreate)
+            if (preview)
+              GroupDetailsEmptyCard(voting: isVoting, onCreate: onCreate)
             else
               AppEmptyState(
                 icon: Icons.event_busy_outlined,
@@ -145,7 +149,9 @@ class GroupOutingsList extends StatelessWidget {
               Padding(
                 key: ValueKey(outing.id),
                 padding: EdgeInsets.only(top: index == 0 ? 0 : 9),
-                child: isVoting
+                child: preview
+                    ? GroupDetailsOutingCard(outing: outing, voting: isVoting)
+                    : isVoting
                     ? ActiveVoteCard(outing: outing)
                     : section == GroupOutingsSection.upcoming
                     ? GroupUpcomingOutingCard(outing: outing)
@@ -173,72 +179,6 @@ class GroupOutingsList extends StatelessWidget {
                         ),
                       ),
               ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmptyActiveVotesCard extends StatelessWidget {
-  const _EmptyActiveVotesCard({this.onCreate});
-  final VoidCallback? onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final style = GroupPageColors(context);
-    return GroupSurface(
-      onTap: onCreate,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF6023A6), Color(0xFF45177C)],
-              ),
-            ),
-            child: const Icon(
-              Icons.event_available_outlined,
-              color: Colors.white,
-              size: 28,
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.groupNoActiveVotes,
-                  style: context.texts.titleMedium?.copyWith(
-                    color: style.text,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  onCreate == null
-                      ? l10n.noActiveVotesHint
-                      : l10n.groupStartVote,
-                  style: context.texts.bodyMedium?.copyWith(
-                    color: style.muted,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (onCreate != null) ...[
-            const SizedBox(width: 8),
-            Icon(context.chevronForward, color: style.accent, size: 21),
-          ],
         ],
       ),
     );

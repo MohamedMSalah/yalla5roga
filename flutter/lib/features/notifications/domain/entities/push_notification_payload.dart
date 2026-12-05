@@ -89,6 +89,8 @@ class PushNotificationPayload {
     'chat' || 'chat_message' || 'chat_updated' => 'ic_notification_message',
     'invitation' ||
     'group_invite' ||
+    'group_invite_cancelled' ||
+    'group_invite_expired' ||
     'outing_invite' => 'ic_notification_invitation',
     'membership_activated' ||
     'member_joined' ||
@@ -97,6 +99,7 @@ class PushNotificationPayload {
     'outing_invite_declined' => 'ic_notification_error',
     'alert' ||
     'outing_cancelled' ||
+    'smart_meetup_cancelled' ||
     'meetup_location_requested' => 'ic_notification_alert',
     'voting_deadline_approaching' ||
     'rsvp_deadline_approaching' ||
@@ -108,6 +111,7 @@ class PushNotificationPayload {
     'place_vote' ||
     'attendance_vote' ||
     'voting_started' ||
+    'voting_deadline_updated' ||
     'voting_closed' ||
     'voting_closed_early' ||
     'voting_deadline_reached' ||
@@ -132,6 +136,7 @@ class PushNotificationPayload {
       NotificationDestination.meetupStartingLocation,
     'chat' || 'chat_message' => NotificationDestination.chat,
     'voting_started' ||
+    'voting_deadline_updated' ||
     'voting_deadline_approaching' ||
     'voting_closed' ||
     'place_vote' ||
@@ -146,14 +151,19 @@ class PushNotificationPayload {
     'arrival_changed' ||
     'attendance_vote' ||
     'attendance_changed' => NotificationDestination.attendance,
-    'member_joined' || 'member_left' => NotificationDestination.group,
+    'member_joined' ||
+    'member_left' ||
+    'member_removed' => NotificationDestination.group,
     'group' ||
     'group_invite_declined' ||
     'group_created' ||
     'membership_activated' ||
     'group_updated' => NotificationDestination.group,
     'invitation' when outingId != null => NotificationDestination.invitation,
-    'group_invite' || 'invitation' => NotificationDestination.invitation,
+    'group_invite' ||
+    'group_invite_cancelled' ||
+    'group_invite_expired' ||
+    'invitation' => NotificationDestination.invitation,
     'outing' ||
     'outing_created' ||
     'outing_updated' ||
@@ -171,6 +181,43 @@ class PushNotificationPayload {
   };
 
   bool get hasDisplayContent => title != null || body != null;
+
+  String get channelKey {
+    if (type == 'smart_meetup_cancelled') return 'groups';
+    if (type.contains('reminder') || type.contains('approaching'))
+      return 'reminders';
+    return switch (destination) {
+      NotificationDestination.chat => isMention ? 'mentions' : 'chat',
+      NotificationDestination.invitation => 'invitations',
+      NotificationDestination.group ||
+      NotificationDestination.groupMembers ||
+      NotificationDestination.meetupStartingLocation ||
+      NotificationDestination.meetupResults => 'groups',
+      NotificationDestination.placeVoting => 'voting',
+      _ => 'outings',
+    };
+  }
+
+  bool get highPriority =>
+      const {'mentions', 'invitations', 'reminders'}.contains(channelKey);
+  String get iosCategory => type == 'smart_meetup_cancelled'
+      ? 'smart_meetup'
+      : const {'group_invite_cancelled', 'group_invite_expired'}.contains(type)
+      ? 'activity'
+      : switch (destination) {
+          NotificationDestination.chat => 'outing_chat',
+          NotificationDestination.inbox => 'activity',
+          NotificationDestination.invitation => 'invitations',
+          NotificationDestination.placeVoting => 'voting',
+          NotificationDestination.meetupStartingLocation ||
+          NotificationDestination.meetupResults => 'smart_meetup',
+          _ =>
+            channelKey == 'reminders'
+                ? 'reminders'
+                : channelKey == 'groups'
+                ? 'activity'
+                : 'outings',
+        };
 
   Map<String, String> toLocalPayloadMap() {
     final map = <String, String>{...data, 'type': type};

@@ -123,11 +123,14 @@ export class GroupInvitationDatasource {
 
   async revokePending(groupId: string, id: string,
   ): Promise<GroupInvitation | null> {
-    const [revoked] = await this.db.group_invitations.updateManyAndReturn({
+    return this.transaction(async tx => {
+    const [revoked] = await tx.group_invitations.updateManyAndReturn({
       where: { id, group_id: groupId, status: "pending" },
       data: { status: "revoked", resolved_at: new Date() },
     });
+    if (revoked) await persistInvitationDecision(tx, revoked);
     return revoked ? toGroupInvitation(revoked) : null;
+    });
   }
 
   async accept(

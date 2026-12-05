@@ -19,14 +19,17 @@ class FcmProvider extends ChangeNotifier {
     required this.messaging,
     InteractiveNotificationHandler? interactiveHandler,
     this.actionDispatcher,
+    this.onDispose,
   }) : _interactiveHandler = interactiveHandler;
 
   final PushMessagingRepository messaging;
   final InteractiveNotificationHandler? _interactiveHandler;
   final Future<bool> Function(PushNotificationPayload)? actionDispatcher;
+  final VoidCallback? onDispose;
 
   StreamSubscription<String?>? _tokenSub;
   var _ready = false;
+  Future<void>? _initializing;
   BuildContext? _shell;
   final _handledPushes = <String>{};
   var _opening = false;
@@ -49,7 +52,13 @@ class FcmProvider extends ChangeNotifier {
       _pendingTap = null;
   }
 
-  Future<void> initialize() async {
+  Future<void> initialize() => _initializing ??= _initialize()
+      .catchError((Object _) {
+        debugPrint('[FCM] Initialization deferred');
+      })
+      .whenComplete(() => _initializing = null);
+
+  Future<void> _initialize() async {
     if (_ready) return;
 
     await messaging.initialize(onOpened: _queueOrOpen);
@@ -69,6 +78,7 @@ class FcmProvider extends ChangeNotifier {
 
   Future<void> afterPermissionPrompt() async {
     try {
+      await initialize();
       _authorizationStatus = await messaging.requestPermission();
       _token = messaging.token;
       notifyListeners();
@@ -78,6 +88,7 @@ class FcmProvider extends ChangeNotifier {
   }
 
   Future<String?> refreshToken() async {
+    await initialize();
     final token = await messaging.refreshToken();
     _token = token;
     notifyListeners();
@@ -279,6 +290,7 @@ class FcmProvider extends ChangeNotifier {
   @override
   void dispose() {
     _tokenSub?.cancel();
+    onDispose?.call();
     super.dispose();
   }
 }
