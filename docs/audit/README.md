@@ -7,4 +7,5 @@ These reports describe particular revisions and environments. Use the [documenta
 - [Smart Meetup Database V2 backend verification](SMART_MEETUP_DATABASE_V2_BACKEND.md) records the reviewed network search and remaining client handoff.
 - [Smart Meetup release readiness](SMART_MEETUP_PHASE_5_RELEASE_READINESS.md) records earlier release gates and test limits.
 - [Production readiness](PRODUCTION_READINESS.md), [device checks](PHYSICAL_DEVICE_TESTING_REPORT.md) and [observability results](OBSERVABILITY_RESULTS.md) capture earlier operational evidence.
+- [Prisma and Neon performance audit](PRISMA_NEON_PERFORMANCE_2026-12-05.md) records measured database plans, startup changes, and outstanding network benchmarks.
 - The remaining phase reports, fixtures and result files retain revision-specific findings or support existing verification scripts. Use Git history for removed plans and redundant snapshots.

@@ -2,9 +2,9 @@ import http from "node:http";
 import os from "node:os";
 import { once } from "node:events";
 import { performance } from "node:perf_hooks";
-import { setTimeout as delay } from "node:timers/promises";
 import app, { swaggerCoverage } from "./app.js";
 import { assertDatabaseV2, prisma } from "./config/database.js";
+import { retryDatabaseStartup } from "./config/database-retry.js";
 import { getMediaConfig } from "./config/media.js";
 import { validateProductionConfig } from "./config/deployment.js";
 import { getValhallaConfig } from "./config/valhalla.js";
@@ -22,7 +22,7 @@ import { attachRealtime } from "./realtime/index.js";
 import { bindChatEmitter } from "./realtime/chat-emitter.js";
 import { startCatalogListener } from "./services/places/catalog-notifications.js";
 import { enabled, environment } from "./monitoring/config.js";
-import { databaseHealth, dependencyState, privateMonitoringAvailable, setDependency } from "./monitoring/health.js";
+import { dependencyState, privateMonitoringAvailable, recordDatabaseReady, setDependency } from "./monitoring/health.js";
 import { errorCode, logger } from "./monitoring/logger.js";
 import { startMetrics, stopMetrics } from "./monitoring/metrics.js";
 import { MeetupSessionRepository } from "./repositories/meetups/meetup-session.repository.js";
@@ -90,25 +90,18 @@ function configuredDatabase() {
 }
 
 async function connectDatabase() {
-  const transient = new Set(["P1001", "P1002", "P1017", "P2024"]);
-  const delays = [0, 500, 1500];
-  for (const [attempt, backoff] of delays.entries()) {
-    if (backoff) await delay(backoff);
-    try {
+  return retryDatabaseStartup(
+    async () => {
       await prisma.$connect();
-      const probe = await databaseHealth(true);
-      if (!probe.available) throw new Error("Database probe failed");
+      const checksStarted = performance.now();
       await assertDatabaseV2();
       await loadDeletedAccounts();
-      return probe;
-    } catch (error) {
-      const code = errorCode(error);
-      const probeFailed = error instanceof Error && error.message === "Database probe failed";
-      if (attempt === delays.length - 1 || (!probeFailed && !transient.has(code))) throw error;
-      logger.warn({ attempt: attempt + 1, errorCode: code }, "Database startup retry scheduled");
-    }
-  }
-  throw new Error("Database startup attempts exhausted");
+      recordDatabaseReady();
+      return { available: true, checksMs: performance.now() - checksStarted };
+    },
+    () => prisma.$disconnect(),
+    (attempt, code, delayMs) => logger.warn({ attempt, errorCode: code, delayMs }, "Database startup retry scheduled"),
+  );
 }
 
 async function shutdown(reason: string) {
@@ -266,7 +259,7 @@ async function start() {
     monitoring: enabled ? "active" : "disabled",
     privateMonitoring: privateMonitoringAvailable ? "protected" : "disabled",
     ...swaggerCoverage, databaseConnectionMs: Number(connectionMs.toFixed(2)),
-    databaseProbeMs: Number(probe.latencyMs?.toFixed(2)),
+    databaseReadinessMs: Number(probe.checksMs.toFixed(2)),
     startupMs: Number((performance.now() - started).toFixed(2)),
     rssMiB: Number((process.memoryUsage().rss / 1048576).toFixed(1)),
   };
@@ -283,7 +276,7 @@ async function start() {
       `Swagger            ${report.swagger}`,
       `Database           ${dbKind} via Prisma`,
       `Environment        validated`,
-      `Database           connected (${report.databaseProbeMs} ms probe, ${report.databaseConnectionMs} ms connect)`,
+      `Database           connected (${report.databaseReadinessMs} ms readiness checks, ${report.databaseConnectionMs} ms total)`,
       `Firebase           Admin ${firebaseReady ? "initialized" : "failed"}, client session ${firebaseClientConfigured ? "configured" : "missing key"}`,
       `Socket.IO          attached at /socket.io`,
       `Registered APIs    ${report.apiRoutes} (Swagger ${report.documentedApiRoutes}, ${report.optionalUndocumented.length} dev helpers, ${report.undocumented.length + report.unregistered.length} mismatches)`,
