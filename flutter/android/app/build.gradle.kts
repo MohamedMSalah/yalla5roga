@@ -2,7 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    // The Flutter Gradle Plugin must be applied after the Android Gradle Plugin.
     id("dev.flutter.flutter-gradle-plugin")
     id("com.google.gms.google-services")
     id("com.google.firebase.crashlytics")
@@ -12,6 +12,19 @@ val releaseSigning = Properties()
 val releaseSigningFile = rootProject.file("key.properties")
 if (releaseSigningFile.isFile) {
     releaseSigningFile.inputStream().use(releaseSigning::load)
+}
+val requiredReleaseSigningProperties =
+    listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val missingReleaseSigningProperties =
+    requiredReleaseSigningProperties.filter { releaseSigning.getProperty(it).isNullOrBlank() }
+val releaseKeystore = releaseSigning.getProperty("storeFile")?.let { rootProject.file(it) }
+val releaseSigningConfigured =
+    missingReleaseSigningProperties.isEmpty() && releaseKeystore?.isFile == true
+val releaseSigningFailure = when {
+    missingReleaseSigningProperties.isNotEmpty() ->
+        "Production release signing is not configured. Add the required properties to flutter/android/key.properties."
+    else ->
+        "The configured production release keystore is unavailable. Check flutter/android/key.properties."
 }
 
 android {
@@ -30,10 +43,11 @@ android {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.yalla_5roga"
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Firebase Android BoM 35 / FlutterFire 5.x require API 24+.
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = 36
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
+        // is added automatically by Flutter. (https://flutter.dev/to/review-gradle-config)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
         // flag during build.
         versionCode = flutter.versionCode
@@ -41,14 +55,15 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            // A missing store produces a signing error only when assembling release.
-            storeFile = rootProject.file(
-                releaseSigning.getProperty("storeFile") ?: "missing-release-signing.keystore"
-            )
-            storePassword = releaseSigning.getProperty("storePassword")
-            keyAlias = releaseSigning.getProperty("keyAlias")
-            keyPassword = releaseSigning.getProperty("keyPassword")
+        // Only register production signing when the ignored keystore config is complete.
+        // Never fall back to the debug signer for the production flavor.
+        if (releaseSigningConfigured) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = releaseSigning.getProperty("storePassword")
+                keyAlias = releaseSigning.getProperty("keyAlias")
+                keyPassword = releaseSigning.getProperty("keyPassword")
+            }
         }
     }
 
@@ -60,12 +75,22 @@ android {
         }
         create("production") {
             dimension = "environment"
-            signingConfig = signingConfigs.getByName("release")
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
     buildTypes {
         release { }
+    }
+}
+
+tasks.configureEach {
+    if (name == "validateSigningProductionRelease" || name == "packageProductionRelease") {
+        doFirst {
+            check(releaseSigningConfigured) { releaseSigningFailure }
+        }
     }
 }
 

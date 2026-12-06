@@ -19,8 +19,6 @@ export class MeetupSubscriptionAuthorizationPolicy {
       SELECT s.input_version, upper(s.status::text) AS status,
         s.status = 'active' AND s.expires_at > statement_timestamp() AS active,
         CASE
-          WHEN s.session_type = 'standalone' AND s.group_id IS NULL AND s.outing_id IS NULL
-            THEN ARRAY(SELECT s.created_by_user_id WHERE v2_session_access(s.id,s.created_by_user_id))
           WHEN s.session_type = 'group' AND s.group_id IS NOT NULL AND
             (s.outing_id IS NULL OR EXISTS (SELECT 1 FROM outings o WHERE o.id = s.outing_id AND o.group_id = s.group_id))
             THEN ARRAY(SELECT m.user_id FROM group_members m WHERE m.group_id = s.group_id AND v2_session_access(s.id,m.user_id))

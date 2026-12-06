@@ -43,12 +43,6 @@ export function extendLocationTravelNotificationOpenApi(spec: { paths: Record<st
     };
   }
 
-  spec.paths["/api/smart-meetups/{sessionId}/location-requests"] = {
-    post: operation("requestMemberLocation", "Request starting location setup for one group member", object({
-      status: { ...string, enum: ["REQUESTED", "COOLDOWN", "UNAVAILABLE"] },
-      retry_at: dateTime,
-    }), "sessionId", object({ target_user_id: { ...string, minLength: 1, maxLength: 128 } })),
-  };
   spec.paths["/api/users/me/departure-reminder-preferences"] = {
     get: operation("getDepartureReminderPreferences", "Read account departure reminder preferences", object(preferences)),
     patch: operation("updateDepartureReminderPreferences", "Update account departure reminder preferences", object(preferences),

@@ -9,10 +9,12 @@ import { validateReleaseSigning } from "./android-signing.mjs";
 let temporaryDirectory;
 try {
   const [mode, command, deviceId, ...extra] = process.argv.slice(2);
+  const arm64Only = command === "apk" && deviceId === "--arm64" && extra.length === 0;
   if (!["apk", "run"].includes(command) || (command === "run" &&
     (mode !== "device" || !/^[\w.:\-]+$/.test(deviceId ?? "") || /^emulator-\d+$/i.test(deviceId))) ||
-    (command === "apk" && deviceId) || extra.length) {
-    throw new Error("Use device apk, production apk, or device run <device-id>.");
+    (command === "apk" && deviceId && !arm64Only) || extra.length ||
+    (arm64Only && mode !== "device")) {
+    throw new Error("Use device apk [--arm64], production apk, or device run <device-id>.");
   }
   const { values, excluded } = readClientBuild(mode);
   if (command === "apk" && mode === "production") validateReleaseSigning();
@@ -20,7 +22,8 @@ try {
   const defines = join(temporaryDirectory, "client.json");
   writeFileSync(defines, JSON.stringify(values), { mode: 0o600 });
   const flutterArgs = command === "run" ? ["run", "-d", deviceId, "--debug"] :
-    ["build", "apk", "--release", "--split-per-abi"];
+    ["build", "apk", "--release",
+      ...(arm64Only ? ["--target-platform", "android-arm64"] : ["--split-per-abi"])];
   flutterArgs.push("--flavor", mode, `--dart-define-from-file=${defines}`);
   const env = { ...process.env };
   for (const key of excluded) delete env[key];
@@ -62,15 +65,23 @@ try {
   if (result.error) throw new Error("Could not start Flutter.");
   process.exitCode = result.status ?? 1;
   if (result.status === 0 && command === "apk") {
-    for (const abi of ["armeabi-v7a", "arm64-v8a", "x86_64"]) {
-      const apk = rootPath(`flutter/build/app/outputs/flutter-apk/app-${mode}-${abi}-release.apk`);
-      if (mode === "device") {
-        const flutterApk = rootPath(`flutter/build/app/outputs/flutter-apk/app-${abi}-device-release.apk`);
-        if (!existsSync(flutterApk)) throw new Error("Flutter exited successfully but an expected split APK is missing.");
-        copyFileSync(flutterApk, apk);
-      }
-      if (!existsSync(apk)) throw new Error("Flutter exited successfully but an expected split APK is missing.");
+    if (arm64Only) {
+      const flutterApk = rootPath("flutter/build/app/outputs/flutter-apk/app-device-release.apk");
+      const apk = rootPath("flutter/build/app/outputs/flutter-apk/app-device-arm64-release.apk");
+      if (!existsSync(flutterApk)) throw new Error("Flutter exited successfully but the arm64 APK is missing.");
+      copyFileSync(flutterApk, apk);
       console.log(apk);
+    } else {
+      for (const abi of ["armeabi-v7a", "arm64-v8a", "x86_64"]) {
+        const apk = rootPath(`flutter/build/app/outputs/flutter-apk/app-${mode}-${abi}-release.apk`);
+        if (mode === "device") {
+          const flutterApk = rootPath(`flutter/build/app/outputs/flutter-apk/app-${abi}-device-release.apk`);
+          if (!existsSync(flutterApk)) throw new Error("Flutter exited successfully but an expected split APK is missing.");
+          copyFileSync(flutterApk, apk);
+        }
+        if (!existsSync(apk)) throw new Error("Flutter exited successfully but an expected split APK is missing.");
+        console.log(apk);
+      }
     }
   }
 } catch (error) {

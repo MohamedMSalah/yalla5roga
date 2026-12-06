@@ -21,11 +21,11 @@ async function expansionGraph(engine: ExpansionEngine, signal: AbortSignal) {
     ? `${version}:${tileset_last_modified}` : null;
 }
 
-// The old readiness consent exposes at most a district to other members. There
-// is no consent to show a road near their routing point. Quick Meetup guests
-// are explicit entries managed by the sole reader of the session.
-export function visualizationOrigins(participants: readonly RoutingParticipant[], requester: string, standalone: boolean) {
-  const visible = standalone ? participants : participants.filter(person => person.id === requester);
+// The readiness consent exposes at most a district to other members. There is
+// no consent to show a road near another member's routing point, so group
+// sessions visualize only the caller's approved origin.
+export function visualizationOrigins(participants: readonly RoutingParticipant[], requester: string) {
+  const visible = participants.filter(person => person.id === requester);
   return visible.slice(0, roadExpansionBounds.origins).flatMap((person, slot): DisplayOrigin[] => {
     const { origin, profile, routingAuthorized } = person;
     if (!routingAuthorized || !validRoutingPoint(origin) || !profile || profile.mode === "METRO") return [];

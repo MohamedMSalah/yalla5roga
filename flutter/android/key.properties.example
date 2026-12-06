@@ -1,0 +1,6 @@
+# Copy to ignored flutter/android/key.properties for production Release builds.
+# Keep the keystore outside the checkout when practical. Never commit passwords.
+storeFile=../path/to/upload-keystore.jks
+storePassword=REPLACE_ME
+keyAlias=upload
+keyPassword=REPLACE_ME

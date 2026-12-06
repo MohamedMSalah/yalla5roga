@@ -2,6 +2,13 @@
 
 The backend verification scripts use Database V2. Run fixture scripts against disposable loopback PostgreSQL. [Database architecture](../../docs/DATABASE_ARCHITECTURE.md) · [Application cutover](../../docs/database-v2/application-impact-report.md)
 
+## Live service readiness probes
+
+Run these from `backend/` with the selected ignored profile. They print status and timings, never credentials, device tokens or signed URLs.
+
+- `node --import ../scripts/device-environment.mjs node_modules/tsx/dist/cli.mjs scripts/fcm-validate-only-probe.ts` mints a Firebase Admin OAuth token and sends an FCM HTTP v1 `validate_only` request to the newest active device token. No notification is created or delivered, so a pass proves credentials and token acceptance only, not device delivery.
+- `node --import ../scripts/device-environment.mjs node_modules/tsx/dist/cli.mjs scripts/r2-service-verification.ts` exercises signed HEAD, PUT, GET, LIST and DELETE and the presigned upload/download path on isolated `_audit/` objects in both scoped buckets, checks anonymous public read and private denial, verifies the published manifest and every archive with HEAD, ETag `304` and Range, resumes an interrupted archive transfer, then deletes its test objects and confirms absence. The catalog checks are read-only.
+
 ## Catalog V2 verification
 
 Create a disposable loopback PostgreSQL database named `yalla_test_v2_catalog` with PostGIS, apply the current Prisma migrations, then apply `database/03_seed_reference_data.sql`. Set `YALLA_TEST_DATABASE_URL` to that database and run `pnpm exec tsx scripts/places-ingestion-verification.ts` from `backend/`. The suite exercises the served OpenAPI, real Express routes and a synthetic provider manifest. Firebase token verification is injected and media uses local mock storage. The fixture removes its rows and temporary source files. Drop the disposable database after verification.
@@ -20,6 +27,8 @@ historical reports and development commands stay usable.
 
 | Purpose | Scripts / evidence |
 |---|---|
+| Live FCM readiness | `fcm-validate-only-probe.ts`; Firebase Admin OAuth plus FCM HTTP v1 `validate_only` for the newest registered token. Non-delivering; token acceptance is not delivery. |
+| Live R2 and catalog readiness | `r2-service-verification.ts`; isolated signed/presigned object checks, anonymous access boundaries, public archive integrity, ETag and resumed Range, with cleanup |
 | Current no-data HTTP audit | `phase7-openapi-verification.ts`; serves Swagger locally, probes missing/malformed authentication, forces an unreachable DB target, starts no jobs/socket server |
 | Route/contract consistency | `validate-api-docs.ts`; checks operation IDs, refs and Express/OpenAPI parity; explicitly classifies the two local media binary transports |
 | Feature HTTP verification | `*-openapi-verification.ts`, `phase*-openapi-*.ts`; read each before use—older scripts may create authenticated fixtures or disposable database schemas |

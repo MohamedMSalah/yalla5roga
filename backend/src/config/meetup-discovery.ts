@@ -6,7 +6,9 @@ function limit(name: string, maximum: number, fallback = maximum) {
 }
 
 export const meetupDiscoveryLimit = limit("SMART_MEETUP_MAX_RESULTS", 50);
-export const meetupRecommendationLimit = limit("SMART_MEETUP_BATCH_SIZE", 10);
+// A Smart Meetup search publishes its complete ranked result set in one batch
+// (up to the discovery limit). The client reveals cached rows progressively.
+export const meetupRecommendationLimit = limit("SMART_MEETUP_BATCH_SIZE", 50);
 
 const configuredContours = process.env.SMART_MEETUP_CONTOURS_MINUTES?.split(",").map(Number);
 export const meetupSearchPolicy = {

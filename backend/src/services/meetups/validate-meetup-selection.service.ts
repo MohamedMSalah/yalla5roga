@@ -34,7 +34,7 @@ export class ValidateMeetupSelectionService {
     // Input-version changes and session closure take the same row lock.
     await tx.$queryRaw`SELECT id FROM meetup_sessions WHERE id = ${selection.session_id}::uuid FOR UPDATE`;
     const session = await this.authorizedSession(tx, selection.session_id, input.created_by);
-    if (session.session_type === "group" && session.group_id !== input.group_id?.toLowerCase()) {
+    if (session.group_id !== input.group_id?.toLowerCase()) {
       throw new ForbiddenError("Group meetup recommendations require an outing in the same group");
     }
     if (input.group_id) {
@@ -67,8 +67,8 @@ export class ValidateMeetupSelectionService {
     const { flow } = this.results;
     try {
       const session = await flow.repository.get(tx, sessionId);
-      if (session.session_type === "standalone") flow.standalonePolicy.requireOwner(session, uid);
-      else await flow.policy.requireAccess(tx, session, uid);
+      if (!session.group_id || session.session_type !== "group") throw new NotFoundError("Group Smart Meetup");
+      await flow.policy.requireAccess(tx, session, uid);
       return session;
     } catch (error) {
       if (error instanceof NotFoundError) throw new NotFoundError("Smart Meetup", staleResultCode);

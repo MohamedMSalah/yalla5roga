@@ -52,9 +52,9 @@ export function eligibleRoutingParticipants(participants: readonly RoutingPartic
   ));
 }
 
-export function canViewSharedReachability(uid: string, standalone: boolean, participants: readonly RoutingParticipant[]) {
+export function canViewSharedReachability(uid: string, participants: readonly RoutingParticipant[]) {
   const included = eligibleRoutingParticipants(participants);
-  return included.length > 0 && (standalone || included.every(person => person.id === uid));
+  return included.length > 0 && included.every(person => person.id === uid);
 }
 
 export class MeetupNetworkSearchService {

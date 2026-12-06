@@ -91,26 +91,8 @@ export function extendMeetupOpenApi(spec: {
   const nullableString = { type: "string", nullable: true };
   const mode = { ...choices(Object.values(transportation_mode)), nullable: true };
   const coordinate = (max: number) => ({ type: "number", minimum: -max, maximum: max });
-  const manualFields = {
-    display_name: { ...nullableString, minLength: 1, maxLength: 60 },
-    approximate_area: { ...nullableString, minLength: 1, maxLength: 96,
-      description: "Accepted for compatibility. Database V2 does not persist this free-text label." },
-    latitude: coordinate(90), longitude: coordinate(180), transportation_mode: mode,
-  };
-  spec.components.schemas.StandaloneMeetupParticipant = object({
-    ...manualFields, id: uuid, participant_type: choices(["OWNER", "MANUAL"]),
-    approximate_area: { ...nullableString, description: "Always null for Database V2 meetup participants." },
-    latitude: { ...manualFields.latitude, nullable: true }, longitude: { ...manualFields.longitude, nullable: true },
-  });
-  const standaloneParticipants = { type: "array", items: ref("StandaloneMeetupParticipant") };
-  const absentId = { ...uuid, nullable: true, enum: [null] };
-  spec.components.schemas.StandaloneMeetupSession = object({
-    ...sessionFields, session_type: choices(["STANDALONE"]), group_id: absentId, outing_id: absentId,
-    standalone_participants: standaloneParticipants, manual_participant_limit: { type: "integer", minimum: 1, maximum: 30 },
-  });
   const groupSession = ref("GroupMeetupSession");
-  const standaloneSession = ref("StandaloneMeetupSession");
-  const session = { oneOf: [groupSession, standaloneSession] };
+  const session = groupSession;
   function operation(operationId: string, summary: string, params: string[], data: Schema, body?: Schema,
     required = false, status = 200) {
     const responses: Record<string, Schema> = { [status]: { description: "Current private state",
@@ -125,7 +107,6 @@ export function extendMeetupOpenApi(spec: {
   }
   const path = "/api/smart-meetups/{sessionId}";
   const bySession = ["sessionId"];
-  const byParticipant = ["sessionId", "participantId"];
   const overrideSources = ["DEFAULT", "PERSONAL_LOCATION", "SAVED_PLACE", "MANUAL_POINT"];
   const latitude = coordinate(90);
   const longitude = coordinate(180);
@@ -296,7 +277,7 @@ export function extendMeetupOpenApi(spec: {
   });
   const roadNetwork = object({
     slot: { ...count, maximum: roadExpansionBounds.origins - 1,
-      description: "Slot 0 is the requester. Quick Meetup slots 1–5 follow the owner's guest list order; unavailable guests are omitted." },
+      description: "Slot 0 is the requester. Only the caller's own authorized origin is replayed." },
     batches: { type: "array", minItems: 1,
       maxItems: Math.ceil(roadExpansionBounds.edgesPerOrigin / roadExpansionBounds.edgesPerBatch),
       items: { type: "array", minItems: 1, maxItems: roadExpansionBounds.edgesPerBatch, items: roadEdge } },
@@ -311,9 +292,9 @@ export function extendMeetupOpenApi(spec: {
     ...replay, parameters: [...replay.parameters, { in: "query", name: "batch_id", required: true, schema: uuid },
       { in: "query", name: "include_networks", schema: { ...flag, default: false },
         description: "Request optional graph-edge playback for this batch." }],
-    description: "Requester-only progressive Valhalla isochrones. The caller receives their own contours and, for Quick Meetup, "
-      + "contours for owner-entered guests. The shared region is withheld unless all contributing contours can be shown to this caller. "
-      + "Optional road replay uses only coarse routing-authorized requester or owner-entered guest origins on a separate private service. "
+    description: "Requester-only progressive Valhalla isochrones. The caller receives only their own contours. "
+      + "The shared region is withheld unless all contributing contours can be shown to this caller. "
+      + "Optional road replay uses only the coarse routing-authorized requester origin on a separate private service. "
       + "Empty contours mean unavailable or no longer current. Retrieve selected full route lines through the personal route preview endpoint.",
   } };
   const accumulated = operation("getMeetupDiscoveryResults", "Read committed recommendations in discovery order", bySearch,
@@ -383,19 +364,6 @@ export function extendMeetupOpenApi(spec: {
   spec.paths["/api/groups/{groupId}/smart-meetup"] = {
     post: operation("initializeGroupMeetup", "Open planning for all current group members", ["groupId"], groupSession,
       object({ outing_id: uuid }, [])),
-  };
-  spec.paths["/api/smart-meetups/standalone"] = {
-    post: operation("createStandaloneMeetup", "Open or resume your private Quick Meetup", [], standaloneSession, object({})),
-  };
-  spec.paths[path + "/participants"] = {
-    get: operation("listStandaloneParticipants", "List starting points in your active Quick Meetup", bySession, standaloneParticipants),
-    post: operation("addManualParticipant", "Add a temporary guest with an approximate starting point", bySession,
-      standaloneSession, object(manualFields, ["latitude", "longitude"]), true, 201),
-  };
-  spec.paths[path + "/participants/{participantId}"] = {
-    patch: operation("updateManualParticipant", "Edit a guest in your Quick Meetup. Send both coordinates to move a point.",
-      byParticipant, standaloneSession, { ...object(manualFields, []), minProperties: 1 }, true),
-    delete: operation("removeManualParticipant", "Remove a guest from your Quick Meetup", byParticipant, standaloneSession),
   };
   spec.paths[path] = {
     get: operation("getMeetupSession", "Read the current session", bySession, session),

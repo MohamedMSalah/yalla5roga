@@ -71,7 +71,7 @@ export function extendRoutePreviewOpenApi(spec: Spec) {
       },
       400: { description: "Invalid parameters or unexpected inputs" },
       401: { description: "Authentication required" },
-      403: { description: "Current group membership or standalone ownership required" },
+      403: { description: "Current group membership required" },
       404: { description: "Meetup not found" },
       409: { description: "Closed meetup or stale calculation" },
     },

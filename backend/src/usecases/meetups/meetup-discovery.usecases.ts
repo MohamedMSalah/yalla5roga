@@ -164,15 +164,14 @@ export class MeetupDiscoveryUseCases {
       }
       const history = this.contourHistory.get(batchId)?.contours ?? [];
       const participants = eligibleRoutingParticipants(snapshot.participants);
-      const standalone = session.session_type === "standalone";
-      const sharedVisible = canViewSharedReachability(scope.uid, standalone, participants);
+      const sharedVisible = canViewSharedReachability(scope.uid, participants);
       const visibleParticipants = new Set(participants
-        .filter(person => standalone || person.id === scope.uid).map(person => person.id));
+        .filter(person => person.id === scope.uid).map(person => person.id));
       // Re-check current participation and input version on every read. Memory holds only
       // the subset this search requester could see when the request was calculated.
       disconnect.throwIfAborted();
       const origins = includeNetworks && batchId === current.latest.id
-        ? visualizationOrigins(snapshot.participants, scope.uid, standalone) : [];
+        ? visualizationOrigins(snapshot.participants, scope.uid) : [];
       return { inputVersion, origins, contours: history.map(contour => ({
         ...contour, sharedGeometry: sharedVisible ? contour.sharedGeometry : null,
         participantRegions: contour.participantRegions.filter(region => visibleParticipants.has(region.participantId)),
@@ -229,7 +228,7 @@ export class MeetupDiscoveryUseCases {
       const selected = batchId ? batches[0]!.batch : current.latest;
       const participants = eligibleRoutingParticipants(snapshot.participants);
       const caller = snapshot.participants.find(person => person.id === scope.uid);
-      const sharedVisible = canViewSharedReachability(scope.uid, session.session_type === "standalone", participants);
+      const sharedVisible = canViewSharedReachability(scope.uid, participants);
       const calculations = new Map<string, { sequence: number; estimatesAvailable: boolean }>();
       for (const { batch, calculation } of batches) {
         if (!calculation || !batch.place_ids.length ||
@@ -302,8 +301,7 @@ export class MeetupDiscoveryUseCases {
     if (!input) return;
 
     const limit = Math.min(meetupRecommendationLimit, meetupDiscoveryLimit - input.seen.length);
-    const standalone = input.session.session_type === "standalone";
-    const sharedVisible = canViewSharedReachability(scope.uid, standalone, input.participants);
+    const sharedVisible = canViewSharedReachability(scope.uid, input.participants);
     const result = await this.network.search({
       participants: input.participants, preferences: input.preferences, limit, signal, captureContours: true,
       cacheScope: JSON.stringify([scope.uid, scope.sessionId, search.input_version]),
@@ -316,7 +314,7 @@ export class MeetupDiscoveryUseCases {
           this.results.filters.withinSharedArea(tx, input.preferences, geometry, input.seen, count, search.created_at)),
         contour: contour => this.recordContour(batch.id, {
           ...contour, sharedGeometry: sharedVisible ? contour.sharedGeometry : null,
-          participantRegions: contour.participantRegions.filter(region => standalone || region.participantId === scope.uid),
+          participantRegions: contour.participantRegions.filter(region => region.participantId === scope.uid),
         }),
       },
     });

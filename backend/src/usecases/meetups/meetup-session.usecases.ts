@@ -1,30 +1,21 @@
 import type { Prisma } from "@prisma/client";
 import { MeetupPreferencesRepository } from "../../repositories/meetups/meetup-preferences.repository.js";
 import { MeetupSessionAuthorizationPolicy, MeetupSessionRepository } from "../../repositories/meetups/meetup-session.repository.js";
-import { StandaloneMeetupAuthorizationPolicy, StandaloneMeetupRepository } from "../../repositories/meetups/standalone-meetup.repository.js";
 import { MeetupInputVersionService, MeetupParticipantResolver } from "../../services/meetups/meetup-participant-resolver.js";
-import { routingUnavailable, wireCalculationStatus, wireSessionStatus, type CalculationStatus, type MeetupCalculationCoordinator, type MeetupOptimization, type MeetupReadinessSummary, type MeetupSession, type StandaloneParticipant } from "../../types/meetups/meetup-session.js";
-import { ConflictError } from "../../utils/errors.js";
+import { routingUnavailable, wireCalculationStatus, wireSessionStatus, type CalculationStatus, type MeetupCalculationCoordinator, type MeetupOptimization, type MeetupReadinessSummary, type MeetupSession } from "../../types/meetups/meetup-session.js";
+import { ConflictError, NotFoundError } from "../../utils/errors.js";
 import type { RoutingParticipant } from "../../types/routing/routing-provider.js";
 import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
-import { ResolveStandaloneParticipantsUseCase } from "./resolve-standalone-participants.usecase.js";
 import { MeetupEventPublisher } from "../../services/meetups/meetup-event-publisher.js";
 import { catalogCalculationStatus } from "../../types/meetups/meetup-result.js";
 
-const configuredManualLimit = Number(process.env.MEETUP_MANUAL_PARTICIPANT_LIMIT);
-export const manualParticipantLimit = Number.isInteger(configuredManualLimit) &&
-  configuredManualLimit >= 1 && configuredManualLimit <= 30 ? configuredManualLimit : 12;
-
 function sessionView(session: MeetupSession, uid: string, preferences: MeetupPreferences, readiness: MeetupReadinessSummary | null,
-  optimization: MeetupOptimization, calculation: CalculationStatus, standalone: StandaloneParticipant[] = []) {
+  optimization: MeetupOptimization, calculation: CalculationStatus) {
   return {
-    id: session.id, session_type: session.session_type === "standalone" ? "STANDALONE" : "GROUP", group_id: session.group_id, outing_id: session.outing_id,
+    id: session.id, session_type: "GROUP", group_id: session.group_id, outing_id: session.outing_id,
     status: wireSessionStatus[session.status], calculation_status: calculation, input_version: session.input_version,
     expires_at: session.expires_at, optimization, preferences,
     can_manage: session.status === "active" && session.created_by_user_id === uid, readiness,
-    ...(session.session_type === "standalone" && {
-      standalone_participants: standalone, manual_participant_limit: manualParticipantLimit,
-    }),
   };
 }
 
@@ -35,9 +26,6 @@ export class MeetupSessionWorkflow {
     private readonly participants = new MeetupParticipantResolver(),
     private readonly versions = new MeetupInputVersionService(),
     private readonly coordinator: MeetupCalculationCoordinator = routingUnavailable,
-    readonly standalone = new StandaloneMeetupRepository(),
-    readonly standalonePolicy = new StandaloneMeetupAuthorizationPolicy(),
-    private readonly standaloneResolver = new ResolveStandaloneParticipantsUseCase(standalone),
     readonly preferences = new MeetupPreferencesRepository(),
     private readonly events = new MeetupEventPublisher(),
   ) {}
@@ -47,9 +35,7 @@ export class MeetupSessionWorkflow {
     const preferences = currentPreferences ?? await this.preferences.get(tx, session);
     const optimization = await this.preferences.optimization(tx, session.id);
     if (session.status !== "active") return sessionView(session, uid, preferences, null, optimization, "STALE");
-    const standalone = session.session_type === "standalone"
-      ? await this.standaloneResolver.execute(tx, session) : null;
-    const { readiness, inputs, routingParticipants } = standalone ?? await this.participants.resolve(tx, session, uid);
+    const { readiness, inputs, routingParticipants } = await this.participants.resolve(tx, session, uid);
     if (captureRoutingParticipants) {
       const canRoute = routingParticipants.some(person => person.routingAuthorized);
       const allowed = canRoute ? await tx.$queryRaw<Array<{ id: string }>>`
@@ -81,16 +67,16 @@ export class MeetupSessionWorkflow {
     const calculation = latest ? catalogCalculationStatus(latest) : wireCalculationStatus[
       await this.coordinator.prepare(tx, session.id, version, { intended, usable }, preferences)
     ];
-    return sessionView(session, uid, preferences, readiness, optimization, calculation, standalone?.participants);
+    return sessionView(session, uid, preferences, readiness, optimization, calculation);
   }
 
   async withSession<T>(uid: string, id: string, run: (tx: Prisma.TransactionClient, session: MeetupSession) => Promise<T>,
-    options: { standaloneOnly?: boolean; activeOnly?: boolean; managerOnly?: boolean } = {}) {
+    options: { activeOnly?: boolean; managerOnly?: boolean } = {}) {
     const outcome = await this.repository.transaction(async tx => {
       let session = await this.repository.get(tx, id);
-      if (options.standaloneOnly || session.session_type === "standalone") {
-        this.standalonePolicy.requireOwner(session, uid);
-      }
+      // Smart Meetup is group-only. Historical private sessions remain stored but
+      // are not reachable through the application API.
+      if (!session.group_id || session.session_type !== "group") throw new NotFoundError("Group Smart Meetup");
       await this.policy.requireAccess(tx, session, uid);
       if (options.managerOnly) this.policy.requireManager(session, uid);
       if (session.status === "active" && session.expires_at <= new Date()) {
@@ -107,12 +93,10 @@ export class MeetupSessionWorkflow {
   }
 
   async close(tx: Prisma.TransactionClient, session: MeetupSession, status: "cancelled" | "expired") {
-    const standalone = session.session_type === "standalone";
     const closed = await tx.meetup_sessions.update({ where: { id: session.id },
       data: { status, input_fingerprint: null },
     });
     await tx.starting_location_overrides.deleteMany({ where: { meetup_session_id: session.id } });
-    if (standalone) await this.standalone.clear(tx, session.id);
     await this.events.enqueue(tx, { sessionId: session.id, inputVersion: closed.input_version,
       changeType: status === "expired" ? "SESSION_EXPIRED" : "SESSION_UPDATED" });
     return closed;
