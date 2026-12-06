@@ -2,8 +2,6 @@ import { prisma } from "../../config/database.js";
 import { mentionedUserIds } from "../chat/chat-mentions.js";
 import { arrivalWindowOpen } from "../outings/arrival-policy.js";
 import { MeetupSubscriptionAuthorizationPolicy } from "../meetups/meetup-subscription-authorization.policy.js";
-import { LocationRequestAuthorizationPolicy } from "../meetups/location-request-authorization.policy.js";
-import { AppError } from "../../utils/errors.js";
 import { notificationTarget, pushNotificationType } from "./notification-target.js";
 import { notificationPreferences } from "./notification-preferences.js";
 import { notificationData } from "../../types/notifications/notification.types.js";
@@ -93,21 +91,6 @@ export async function resolvePush(
         state.input_version !== Number(inputVersion) || state.attempt !== attempt ||
         (state.calculation_status !== "READY" && state.calculation_status !== "PARTIAL")) return null;
     return localized();
-  }
-  if (type === "meetup_location_requested") {
-    const { sessionId, requesterId, expiresAt } = data;
-    const now = new Date();
-    if (user.user_notification_preferences_via_user_id?.meetup_notifications === false ||
-        !inbox || typeof sessionId !== "string" || typeof requesterId !== "string" ||
-        typeof expiresAt !== "string" || !(Date.parse(expiresAt) > now.getTime())) return null;
-    try {
-      const { eligible } = await prisma.$transaction(tx =>
-        new LocationRequestAuthorizationPolicy().check(tx, sessionId, requesterId, uid, now));
-      return eligible ? localized() : null;
-    } catch (error) {
-      if (error instanceof AppError && [403, 404, 409].includes(error.statusCode)) return null;
-      throw error;
-    }
   }
   if (data.outingId) {
     const outing = await prisma.outings.findUnique({

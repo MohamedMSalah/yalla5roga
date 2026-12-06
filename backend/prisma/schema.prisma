@@ -16,6 +16,7 @@ model users {
   default_country_id                         String?                        @db.Uuid
   preferred_language                         String                         @default("en") @db.VarChar(35)
   default_transport_mode                     transportation_mode?
+  location_onboarding_completed              Boolean                        @default(false)
   status                                     users_status                   @default(active)
   created_at                                 DateTime                       @default(now()) @db.Timestamptz(6)
   updated_at                                 DateTime                       @default(now()) @db.Timestamptz(6)
@@ -64,8 +65,9 @@ model user_notification_preferences {
   reminders_enabled        Boolean   @default(true)
   attendance_enabled       Boolean   @default(true)
   lock_screen_preview      Boolean   @default(false)
-  meetup_notifications    Boolean   @default(true)
-  departure_reminders     Boolean   @default(false)
+  meetup_notifications     Boolean   @default(true)
+  invitation_notifications Boolean   @default(true)
+  departure_reminders      Boolean   @default(false)
   preparation_minutes     Int       @default(10) @db.SmallInt
   whatsapp_enabled        Boolean   @default(false)
   whatsapp_consent_at     DateTime? @db.Timestamptz(6)
@@ -900,6 +902,7 @@ model group_members {
   users_ref                                             users                              @relation("group_members_user_id_users", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "group_members_user_id_fkey")
   groups_via_id_owner_id                                groups[]                           @relation("groups_id_owner_id_group_members")
   group_location_privacy_overrides_via_group_id_user_id group_location_privacy_overrides[] @relation("group_location_privacy_overrides_group_id_user_id_group_members")
+  saved_location_group_permissions_via_group_id_user_id saved_location_group_permissions[] @relation("saved_location_group_permissions_group_id_user_id")
 
   @@id([group_id, user_id])
   @@index([user_id, group_id])
@@ -1178,15 +1181,31 @@ model saved_locations {
   approximate_area                                          String?                       @db.VarChar(150)
   address                                                   String?                       @db.VarChar(1000)
   preferred_transport_mode                                  transportation_mode?
-  last_client_edit_id                                        String?                       @db.Uuid
-  created_at                                                DateTime                      @default(now()) @db.Timestamptz(6)
-  updated_at                                                DateTime                      @default(now()) @db.Timestamptz(6)
-  users_ref                                                 users                         @relation("saved_locations_user_id_users", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "saved_locations_user_id_fkey")
-  places_ref                                                places?                       @relation("saved_locations_place_id_places", fields: [place_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "saved_locations_place_id_fkey")
-  default_starting_locations_via_user_id_saved_location_id  default_starting_locations[]  @relation("default_starting_locations_user_id_saved_location_id_saved_locations")
-  starting_location_overrides_via_user_id_saved_location_id starting_location_overrides[] @relation("starting_location_overrides_user_id_saved_location_id_saved_locations")
+  privacy_mode                                              saved_location_privacy              @default(approximate)
+  last_client_edit_id                                        String?                             @db.Uuid
+  created_at                                                DateTime                            @default(now()) @db.Timestamptz(6)
+  updated_at                                                DateTime                            @default(now()) @db.Timestamptz(6)
+  users_ref                                                 users                               @relation("saved_locations_user_id_users", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "saved_locations_user_id_fkey")
+  places_ref                                                places?                             @relation("saved_locations_place_id_places", fields: [place_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "saved_locations_place_id_fkey")
+  default_starting_locations_via_user_id_saved_location_id  default_starting_locations[]        @relation("default_starting_locations_user_id_saved_location_id_saved_locations")
+  starting_location_overrides_via_user_id_saved_location_id starting_location_overrides[]       @relation("starting_location_overrides_user_id_saved_location_id_saved_locations")
+  saved_location_group_permissions_via_saved_location_id    saved_location_group_permissions[]  @relation("saved_location_group_permissions_saved_location_id")
 
   @@unique([user_id, id])
+}
+
+model saved_location_group_permissions {
+  saved_location_id   String                 @db.Uuid
+  user_id             String                 @db.VarChar(128)
+  group_id            String                 @db.Uuid
+  privacy_mode        saved_location_privacy @default(approximate)
+  created_at          DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime               @default(now()) @db.Timestamptz(6)
+  saved_locations_ref saved_locations        @relation("saved_location_group_permissions_saved_location_id", fields: [user_id, saved_location_id], references: [user_id, id], onDelete: Cascade, onUpdate: NoAction, map: "saved_location_group_permissions_saved_location_fkey")
+  group_members_ref   group_members          @relation("saved_location_group_permissions_group_id_user_id", fields: [group_id, user_id], references: [group_id, user_id], onDelete: Cascade, onUpdate: NoAction, map: "saved_location_group_permissions_group_member_fkey")
+
+  @@id([saved_location_id, group_id])
+  @@index([user_id, group_id])
 }
 
 model default_starting_locations {
@@ -2170,4 +2189,10 @@ enum catalog_changes_entity_type {
 enum catalog_changes_operation {
   upsert
   delete
+}
+
+enum saved_location_privacy {
+  private
+  approximate
+  authorized_exact
 }

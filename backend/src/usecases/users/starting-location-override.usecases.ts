@@ -1,6 +1,5 @@
 import type { Prisma } from "@prisma/client";
 import { MeetupSessionAuthorizationPolicy, MeetupSessionRepository } from "../../repositories/meetups/meetup-session.repository.js";
-import { StandaloneMeetupAuthorizationPolicy } from "../../repositories/meetups/standalone-meetup.repository.js";
 import { LocationPrivacyRepository, projectPrivacy } from "../../repositories/users/location-privacy.repository.js";
 import { StartingLocationOverrideRepository } from "../../repositories/users/starting-location-override.repository.js";
 import { ContextStartingLocationResolver } from "../../services/users/context-starting-location-resolver.js";
@@ -18,7 +17,6 @@ class StartingLocationOverrideUseCase {
     private readonly privacy = new LocationPrivacyRepository(),
     private readonly sessions = new MeetupSessionRepository(),
     private readonly meetupPolicy = new MeetupSessionAuthorizationPolicy(),
-    private readonly standalonePolicy = new StandaloneMeetupAuthorizationPolicy(),
   ) {}
 
   private async outing(tx: Prisma.TransactionClient, id: string) {
@@ -42,14 +40,11 @@ class StartingLocationOverrideUseCase {
     let expiresAt: Date;
     if (context.kind === "meetup") {
       const session = await this.sessions.get(tx, context.id);
+      if (!session.group_id || session.session_type !== "group") throw new NotFoundError("Group Smart Meetup");
       groupId = session.group_id;
-      if (session.session_type === "standalone") {
-        this.standalonePolicy.requireOwner(session, userId);
-      } else {
-        await this.meetupPolicy.requireAccess(tx, session, userId);
-        if (!(await this.privacy.lockMemberships(tx, groupId!, [userId])).length) {
-          throw new ForbiddenError("Current group membership required");
-        }
+      await this.meetupPolicy.requireAccess(tx, session, userId);
+      if (!(await this.privacy.lockMemberships(tx, groupId, [userId])).length) {
+        throw new ForbiddenError("Current group membership required");
       }
       if (session.status !== "active") throw new ConflictError("Meetup is closed");
       expiresAt = session.expires_at;

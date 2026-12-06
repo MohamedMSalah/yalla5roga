@@ -81,7 +81,7 @@ export class GetMeetupResultsUseCase {
         search.configuration_fingerprint === discoveryFingerprint(preferences);
     }
     if (current && record && state && published(state)) current = await this.calculations.isAvailable(tx, record.id);
-    const geometry = current && record && canViewSharedReachability(uid, session.session_type === "standalone", participants)
+    const geometry = current && record && canViewSharedReachability(uid, participants)
       ? await this.calculations.sharedGeometry(tx, record.id) : null;
     const shareGeometry = geometry !== null;
     let recommendations: Awaited<ReturnType<MeetupRecommendationRepository["list"]>> = [];

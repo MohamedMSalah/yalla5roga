@@ -227,6 +227,15 @@ async function start() {
     }
   }
   setDependency("jobs", jobs === components.length ? "ready" : "degraded");
+  // Storage and LISTEN probes are asynchronous by design. Give the banner a
+  // short bounded window to report their settled state instead of calling a
+  // pending check "not configured".
+  const initialPending = ["r2_private", "r2_catalog", "catalog_listener"];
+  const probesDeadline = performance.now() + 2500;
+  while (initialPending.some(name => dependencyState(name) === "pending") &&
+    performance.now() < probesDeadline) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
   setDependency("server", "ready");
 
   const wildcard = address.address === "0.0.0.0" || address.address === "::";
@@ -238,8 +247,13 @@ async function start() {
   const { provider, publicBaseUrlConfigured } = getMediaConfig();
   const status = firebaseReady && firebaseClientConfigured && jobs === components.length &&
     (environment !== "production" || dependencyState("r2_private") === "ready") ? "SERVER READY" : "SERVER DEGRADED";
-  const storageStatus = (name: string) => ({ ready: "connected", failed: "connection failed" })[
-    dependencyState(name) as "ready" | "failed"] ?? "not configured";
+  const storageStatus = (name: string) => ({
+    ready: "connected", failed: "connection failed", pending: "probing",
+    degraded: "degraded", disabled: "not configured", stopping: "stopping",
+    configured: "configured",
+  })[dependencyState(name)] ?? "unknown";
+  const listenerState = dependencyState("catalog_listener");
+  const catalogListener = listenerState === "pending" ? "connecting" : listenerState;
   const r2Private = provider === "mock" ? "development mock" : storageStatus("r2_private");
   const whatsApp = hasAutomaticWhatsApp() ? "deep links enabled; Meta configured" : "deep links enabled; Meta disabled";
   const geocoding = configuredGeocodingProvider() ? "Pelias configured" : "local catalog only";

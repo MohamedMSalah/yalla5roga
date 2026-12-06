@@ -12,14 +12,6 @@ import {
 import {
   GetMeetupPreferencesUseCase, ResetMeetupPreferencesUseCase, UpdateMeetupPreferencesUseCase,
 } from "../../usecases/meetups/meetup-preferences.usecases.js";
-import {
-  AddManualParticipantUseCase,
-  CreateStandaloneMeetupUseCase,
-  ListStandaloneParticipantsUseCase,
-  RemoveManualParticipantUseCase,
-  UpdateManualParticipantUseCase,
-} from "../../usecases/meetups/standalone-meetup.usecases.js";
-
 const scope = (uid: string, req: Request) => ({ uid, sessionId: String(req.params.sessionId).toLowerCase() });
 const searchId = (req: Request) => String(req.params.searchId).toLowerCase();
 
@@ -47,11 +39,6 @@ export class MeetupSessionController {
     const getPreferences = new GetMeetupPreferencesUseCase(flow);
     const resetPreferences = new ResetMeetupPreferencesUseCase(preferences);
     const cancel = new CancelMeetupSessionUseCase(flow);
-    const standalone = new CreateStandaloneMeetupUseCase(flow);
-    const list = new ListStandaloneParticipantsUseCase(flow);
-    const add = new AddManualParticipantUseCase(flow);
-    const update = new UpdateManualParticipantUseCase(flow);
-    const remove = new RemoveManualParticipantUseCase(flow);
     this.initialize = ownerResponse((uid, req) =>
       initialize.execute(uid, req.params.groupId as string, req.body?.outing_id ?? null));
     this.get = ownerResponse((uid, req) => get.execute(uid, req.params.sessionId as string));
@@ -84,14 +71,6 @@ export class MeetupSessionController {
     this.legacyPreferences = ownerResponse((uid, req) =>
       preferences.updateLegacy(uid, req.params.sessionId as string, req.body.optimization));
     this.cancel = ownerResponse((uid, req) => cancel.execute(uid, req.params.sessionId as string));
-    this.createStandalone = ownerResponse(uid => standalone.execute(uid));
-    this.listParticipants = ownerResponse((uid, req) => list.execute(uid, req.params.sessionId as string));
-    this.addParticipant = ownerResponse((uid, req) =>
-      add.execute(uid, req.params.sessionId as string, req.body), 201);
-    this.updateParticipant = ownerResponse((uid, req) =>
-      update.execute(uid, req.params.sessionId as string, req.params.participantId as string, req.body));
-    this.removeParticipant = ownerResponse((uid, req) =>
-      remove.execute(uid, req.params.sessionId as string, req.params.participantId as string));
   }
 
   readonly initialize;
@@ -114,9 +93,4 @@ export class MeetupSessionController {
   readonly filterOptions;
   readonly legacyPreferences;
   readonly cancel;
-  readonly createStandalone;
-  readonly listParticipants;
-  readonly addParticipant;
-  readonly updateParticipant;
-  readonly removeParticipant;
 }

@@ -149,7 +149,21 @@ pnpm build:apk:device
 pnpm build:apk:production
 ```
 
-Both commands build Release APKs split by ABI under `flutter/build/app/outputs/flutter-apk/`. The `device` flavor uses Android debug signing and can reach the configured development API. The `production` flavor validates the configured release keystore and requires a public HTTPS API origin. Register the signing certificate fingerprints for the Firebase Android registration in use. The build commands do not install or run the artifacts. [Release runbook](PRODUCTION_DEPLOYMENT.md)
+Both commands build Release APKs split by ABI under `flutter/build/app/outputs/flutter-apk/`. The `device` flavor uses Android debug signing and can reach the configured development API. The `production` flavor validates the configured release keystore and requires a public HTTPS API origin. Register the signing certificate fingerprints for the Firebase Android registration in use. The build commands do not install or run the artifacts. They also pass the allowlisted `--dart-define-from-file` values for the selected environment; a Release build created directly with `flutter build apk --release` and no defines cannot start the client. [Release runbook](PRODUCTION_DEPLOYMENT.md)
+
+To build only the physical device's `arm64-v8a` Release APK, use the device
+flavor with its local debug signer:
+
+```powershell
+node scripts/flutter-android.mjs device apk --arm64
+```
+
+The APK is written to
+`flutter/build/app/outputs/flutter-apk/app-device-arm64-release.apk`.
+Production Release never falls back to the debug signer; configure the approved
+keystore in ignored `flutter/android/key.properties` before building it. Android
+allows an in-place install that preserves app data only when the installed APK
+and replacement APK have compatible signing certificates.
 
 For local Debug and Profile compile checks, run these from `flutter/` with a
 client-only defines JSON file for the device flavor. Use `--target-platform
@@ -167,8 +181,9 @@ flutter build apk --profile --flavor device --dart-define-from-file=CLIENT_DEFIN
 | Phone missing, offline or unauthorized | Check `adb devices -l`, unlock the phone and authorize USB debugging. Verify the cable and Windows driver, or reconnect to the current wireless debugging endpoint. |
 | Device can launch but the API is unreachable | Check the selected profile, Android flavor, LAN address, workstation firewall and API listener. Use the bare origin so `/api` is appended once by the client. Production requires HTTPS. |
 | Firebase startup or phone sign-in fails | Match native registration and allowlisted defines to the same Firebase project, package and signing certificate. Check Phone Auth and the backend's Firebase configuration for that profile. |
+| App shows "This build is missing its app configuration" | Reinstall an APK produced by `pnpm build:apk:device`, `pnpm build:apk:production` or `node scripts/flutter-android.mjs device apk --arm64`. The installed build did not receive the allowlisted Dart defines. |
 | Gradle reports `No such host is known (dl.google.com)` or dependency download errors | Check DNS and access to the reported Google Maven artifact before retrying. A disabled repository or subsequent Kotlin plugin error can follow the first failed download. |
 | Flutter SDK upgrade ends with RPC reset, timeout or `early EOF` | Check `flutter --version` to confirm the installed version. Restore GitHub Git connectivity before retrying. Preserve local SDK edits and dependency caches. |
-| AGP 9 reports plugin compatibility errors | Retain the existing legacy Kotlin and DSL flags in Android Gradle properties until the app and plugins support the replacement settings. Confirm which plugin failed before changing tooling. |
+| AGP 9 Kotlin / DSL migration | AGP 9.1.1, Gradle 9.3.1, built-in Kotlin (`android.builtInKotlin=true`) aligned to KGP 2.4.21, and JDK 21 are the configured toolchain. `android.newDsl=false` remains until Flutter plugins finish the new DSL migration. Production Release still requires ignored `flutter/android/key.properties` (see `key.properties.example`); device Release keeps the debug signer. |
 
 For analyzer, widget and device verification, use the [testing guide](TESTING.md).

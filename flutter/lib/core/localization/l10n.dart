@@ -1313,6 +1313,22 @@ class L10n {
       _t('Message could not be sent', 'تعذّر إرسال الرسالة');
 
   String get appName => _t('Yalla 5roga', 'يلا خروجة');
+  String get startupPreparing =>
+      _t('Preparing Yalla 5roga…', 'بنجهز يلا خروجة…');
+  String get startupFailedTitle =>
+      _t('Could not start the app', 'تعذّر تشغيل التطبيق');
+  String get startupFailedMessage => _t(
+    'Check your connection and try again.',
+    'تحقّق من اتصالك وحاول مرة أخرى.',
+  );
+  String get startupTimeoutMessage => _t(
+    'The app took too long to start. Check your connection and try again.',
+    'التطبيق خد وقت طويل في التشغيل. تحقّق من اتصالك وحاول مرة أخرى.',
+  );
+  String get startupConfigFailedMessage => _t(
+    'This build is missing its app configuration. Reinstall it using the supported build command.',
+    'هذا الإصدار ناقص إعدادات التطبيق. أعد تثبيته باستخدام أمر البناء المعتمد.',
+  );
   String get arabic => _t('العربية', 'العربية');
   String get english => _t('English', 'English');
   String get cancel => _t('Cancel', 'إلغاء');

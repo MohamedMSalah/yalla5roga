@@ -4,6 +4,8 @@
 
 > **V2 implementation.** PostgreSQL stores the inbox, normalized preferences, token registrations, leased outbox and delivery logs. Authenticated HTTP checks and synthetic delivery tests run against isolated PostgreSQL. Device delivery and hosted-provider sign-off remain separate deployment checks. [Application cutover](database-v2/application-impact-report.md).
 
+> **2026-12-06 readiness probe.** `backend/scripts/fcm-validate-only-probe.ts` minted a Firebase Admin OAuth token and received HTTP 200 from FCM HTTP v1 `validate_only` for the newest registered Android token in the device profile. No notification was created or delivered. Credentials and token acceptance are verified; actual foreground/background device delivery remains **CONFIGURED BUT UNVERIFIED** until an authorized live send is observed. A real delivery test must record the outbox event, provider acceptance and the device's rendered notification separately. See [service probes](../backend/scripts/README.md#live-service-readiness-probes).
+
 Account deletion removes the departing recipient's inbox, push registrations and matching outbox events. It deactivates notifications for removed invitations and redacts copied chat previews in other recipients' inboxes while preserving their history. Delivery already accepted by a provider follows that provider's retention.
 
 FCM registration upserts on the globally unique token. The same device token can move between accounts in one write. The user lookup index supports push delivery. Inbox history and delivery attempts persist separately in Neon.

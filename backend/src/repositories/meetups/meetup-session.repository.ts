@@ -121,15 +121,6 @@ export class MeetupSessionRepository {
     });
   }
 
-  async initializeStandalone(tx: Prisma.TransactionClient, uid: string) {
-    const scope = { created_by_user_id: uid, session_type: "standalone" as const };
-    await this.expireDue(tx, scope);
-    const existing = await tx.meetup_sessions.findFirst({ where: { ...scope, status: "active" } });
-    return existing ?? tx.meetup_sessions.create({ data: {
-      ...scope, status: "active", expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    } });
-  }
-
   async initialize(tx: Prisma.TransactionClient, groupId: string, outingId: string | null, uid: string) {
     if (outingId && !await tx.outings.findFirst({ where: { id: outingId, group_id: groupId }, select: { id: true } })) {
       throw new NotFoundError("Group outing");

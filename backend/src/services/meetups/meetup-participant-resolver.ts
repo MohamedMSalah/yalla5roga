@@ -4,8 +4,6 @@ import type { Prisma, transportation_mode } from "@prisma/client";
 import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
 import type { MeetupReadinessSummary, MeetupSession, ParticipantReadiness } from "../../types/meetups/meetup-session.js";
 import type { RoutingParticipant } from "../../types/routing/routing-provider.js";
-import { canRequestLocation } from "./location-request-authorization.policy.js";
-import { isDeletedAccount } from "../users/account-deletion-access.js";
 import { ContextStartingLocationResolver } from "../users/context-starting-location-resolver.js";
 import { projectPrivacy } from "../../repositories/users/location-privacy.repository.js";
 
@@ -75,7 +73,6 @@ export class MeetupParticipantResolver {
         display_name: users.name.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, "").trim() || "Member",
         is_self: user_id === requester,
         status: location.location ? "READY" : "SETUP_REQUIRED", district: location.district,
-        ...(user_id !== requester && !isDeletedAccount(user_id) && canRequestLocation(location.status) && { request_target_user_id: user_id }),
       });
     }
     return { inputs, routingParticipants, readiness: summarizeMeetupReadiness(participants) };

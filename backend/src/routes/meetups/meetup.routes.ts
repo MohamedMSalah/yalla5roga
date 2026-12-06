@@ -4,7 +4,6 @@ import { authMiddleware } from "../../middleware/auth.middleware.js";
 import { validate } from "../../middleware/validate.middleware.js";
 import { limitMeetupSearchCommands } from "../../middleware/meetup-search-rate-limit.middleware.js";
 import { MeetupSessionController } from "../../controllers/meetups/meetup-session.controller.js";
-import { addManualParticipantBody, updateManualParticipantBody } from "../../validators/meetups/standalone-meetup.validator.js";
 import { meetupAreaIds, meetupPreferencesBody } from "../../validators/meetups/meetup-preferences.validator.js";
 import { meetupOptimizations } from "../../types/meetups/meetup-session.js";
 
@@ -12,9 +11,6 @@ const params = z.object({ sessionId: z.uuid() });
 const empty = z.strictObject({}).optional();
 const noInputs = validate({ params, body: empty, query: empty });
 const path = "/api/smart-meetups/:sessionId";
-const participants = path + "/participants";
-const participant = participants + "/:participantId";
-const participantParams = params.extend({ participantId: z.uuid() });
 const searchPath = path + "/searches";
 const search = searchPath + "/:searchId";
 const searchParams = params.extend({ searchId: z.uuid() });
@@ -28,18 +24,7 @@ export function createMeetupRoutes(auth: RequestHandler = authMiddleware) {
     params: z.object({ groupId: z.uuid() }), query: empty,
     body: z.strictObject({ outing_id: z.uuid().optional() }).optional(),
   }), controller.initialize);
-  router.post("/api/smart-meetups/standalone", auth, validate({ body: empty, query: empty }), controller.createStandalone);
   router.get("/api/smart-meetups/filter-options", auth, validate({ body: empty, query: empty }), controller.filterOptions);
-  router.get(participants, auth, noInputs, controller.listParticipants);
-  router.post(participants, auth, validate({
-    params, query: empty, body: addManualParticipantBody,
-  }), controller.addParticipant);
-  router.patch(participant, auth, validate({
-    params: participantParams, query: empty, body: updateManualParticipantBody,
-  }), controller.updateParticipant);
-  router.delete(participant, auth, validate({
-    params: participantParams, query: empty, body: empty,
-  }), controller.removeParticipant);
   router.get(path + "/results", auth, noInputs, controller.results);
   router.post(searchPath, auth, validate({
     params, query: empty, body: z.strictObject({ idempotency_key: searchKey, area_ids: meetupAreaIds.optional() }),

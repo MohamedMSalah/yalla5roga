@@ -1,4 +1,4 @@
-import type { meetup_sessions, meetup_calculations_status, Prisma, transportation_mode } from "@prisma/client";
+import type { meetup_sessions, meetup_calculations_status, Prisma } from "@prisma/client";
 import type { MeetupPreferences } from "./meetup-preferences.js";
 
 export type MeetupSession = meetup_sessions;
@@ -13,21 +13,11 @@ export const wireCalculationStatus = {
   routing_unavailable: "ROUTING_UNAVAILABLE", insufficient_data: "INSUFFICIENT_DATA",
 } as const satisfies Record<meetup_calculations_status, string>;
 export type CalculationStatus = typeof wireCalculationStatus[meetup_calculations_status];
-export type StandaloneParticipant = {
-  id: string;
-  participant_type: "OWNER" | "MANUAL";
-  display_name: string | null;
-  approximate_area: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  transportation_mode: transportation_mode | null;
-};
 export type ParticipantReadiness = {
   display_name: string;
   is_self: boolean;
   status: "READY" | "SETUP_REQUIRED";
   district: string | null;
-  request_target_user_id?: string;
 };
 
 export interface MeetupReadinessSummary {
