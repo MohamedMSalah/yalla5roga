@@ -7,7 +7,6 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 
 import '../../domain/entities/meetup_discovery.dart';
 import '../../domain/entities/meetup_session.dart';
-import '../providers/meetup_reachability_overlay.dart';
 import '../providers/meetup_search_provider.dart';
 import 'smart_meetup_continue_button.dart';
 import 'smart_meetup_search_stage_panel.dart';
@@ -76,17 +75,12 @@ class SmartMeetupSearchControls extends StatelessWidget {
                 : l10n.meetupSearchingFirst,
           MeetupDiscoveryStage.validatingParticipants =>
             l10n.meetupValidatingParticipants,
-          MeetupDiscoveryStage.calculatingReachability =>
-            l10n.meetupCalculatingReachability,
           MeetupDiscoveryStage.calculatingSharedRegion =>
             l10n.meetupFindingSharedRegion,
           MeetupDiscoveryStage.expandingReachability =>
             l10n.meetupExpandingReachability,
-          MeetupDiscoveryStage.geometryReady ||
           MeetupDiscoveryStage.candidatesSelected =>
             l10n.meetupCheckingCandidates,
-          MeetupDiscoveryStage.routingStarted ||
-          MeetupDiscoveryStage.routingProgress => l10n.meetupCheckingTravel,
           MeetupDiscoveryStage.ranking => l10n.meetupRankingPlaces,
         },
       (_, _, _, true, _) =>
@@ -95,25 +89,12 @@ class SmartMeetupSearchControls extends StatelessWidget {
             ? l10n.meetupSearchingMore
             : l10n.meetupSearchingFirst,
       (_, _, _, _, _) when search.staleSearch => l10n.meetupStaleResults,
-      (_, _, _, _, _) when code == 'ROUTING_INPUTS_REQUIRED' =>
+      (_, _, _, _, _) when code == 'LOCATION_INPUTS_REQUIRED' =>
         l10n.meetupSearchRoutingInputsRequired,
-      (_, _, _, _, _) when code == 'UNSUPPORTED_TRANSPORTATION' =>
-        l10n.meetupUnsupportedRoutingMode,
       (_, _, _, _, _) when code == 'PARTICIPANT_LIMIT' =>
         l10n.meetupSearchTooManyParticipants,
       (_, _, _, _, _) when code == 'DEADLINE_EXCEEDED' =>
         l10n.meetupSearchDeadline,
-      (_, _, _, _, _) when code == 'SHARED_AREA_EMPTY' =>
-        l10n.meetupNoSharedRegion,
-      (_, _, _, _, _)
-          when code == 'COVERAGE_UNAVAILABLE' ||
-              code == 'DESTINATIONS_UNREACHABLE' =>
-        l10n.meetupSearchRoutingCoverageUnavailable,
-      (_, _, _, _, _)
-          when code == 'ROUTING_UNAVAILABLE' ||
-              code == 'INVALID_REACHABLE_GEOMETRY' ||
-              code == 'REACHABLE_GEOMETRY_LIMIT' =>
-        l10n.meetupSearchRoutingFailed,
       (_, _, _, _, _) when search.atLimit => l10n.meetupSearchLimit(
         search.search!.maxResults,
       ),
@@ -168,19 +149,6 @@ class SmartMeetupSearchControls extends StatelessWidget {
           Text(
             l10n.meetupExcludedRoutingParticipants(excluded),
             style: context.texts.bodySmall,
-          ),
-        if (!busy &&
-            search.canUsePlaces &&
-            search.recommendations.value.isNotEmpty)
-          ValueListenableBuilder(
-            valueListenable: context.read<MeetupReachabilityOverlay>(),
-            builder: (context, frame, _) =>
-                frame != null && frame.regions.isEmpty && frame.roads.isEmpty
-                ? Text(
-                    l10n.meetupReachableContoursUnavailable,
-                    style: context.texts.bodySmall,
-                  )
-                : const SizedBox.shrink(),
           ),
         const SizedBox(height: 8),
         if (search.canCancel)

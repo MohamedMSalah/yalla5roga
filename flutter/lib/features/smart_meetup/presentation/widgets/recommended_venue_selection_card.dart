@@ -30,7 +30,7 @@ class RecommendedVenueSelectionCard extends StatelessWidget {
     final l10n = context.l10n;
     final palette = context.palette;
     final metadata = [
-      if (categoryLabel != null) categoryLabel!,
+      ?categoryLabel,
       recommendation.city?.label(l10n.locale.languageCode) ??
           place.localizedArea(l10n),
       place.branchLabel,

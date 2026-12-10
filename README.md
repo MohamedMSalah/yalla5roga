@@ -48,7 +48,7 @@ Friends and families can plan where to go without coordinating invitations, venu
 
 ## Architecture
 
-Flutter reads installed Discover coverage locally and uses REST for shared state and reconciliation. The API verifies Firebase identity and applies resource-level authorization before writes, room joins, or access to private location data. PostgreSQL owns application state, and Valhalla supplies the road-network inputs for Smart Meetup. [System architecture](docs/SYSTEM_ARCHITECTURE.md) · [System design](docs/SYSTEM_DESIGN.md)
+Flutter reads installed Discover coverage locally and uses REST for shared state and reconciliation. The API verifies Firebase identity and applies resource-level authorization before writes, room joins, or access to private location data. PostgreSQL owns application state, and Valhalla supplies optional personal travel estimates after a member opens a Smart Meetup place. [System architecture](docs/SYSTEM_ARCHITECTURE.md) · [System design](docs/SYSTEM_DESIGN.md)
 
 ```mermaid
 flowchart LR
@@ -64,7 +64,7 @@ flowchart LR
 ## Engineering highlights
 
 - **Local catalog updates.** Verified snapshots and cursor-based deltas populate SQLite. Viewport queries and ordinary search use installed coverage, with a bounded API fallback when coverage is unavailable. [Catalog synchronization](docs/development/DISCOVER_LOCAL_CATALOG.md#synchronization-and-storage)
-- **Spatial search and reachability.** PostGIS combines indexed geography and travel-time regions with road-network routing so Smart Meetup can rank reachable venues. [Database design](docs/DATABASE_ARCHITECTURE.md#smart-meetup-spatial-discovery)
+- **Smart Meetup.** PostGIS finds venue branches and ranks them by geographic distance and fairness. Place details can show personalized transportation estimates. [Database design](docs/DATABASE_ARCHITECTURE.md#smart-meetup-spatial-discovery)
 - **Realtime with REST recovery.** Authorized Socket.IO rooms notify active clients. Reconciliation through REST repairs missed events, and message IDs deduplicate chat delivery. [Backend architecture](docs/BACKEND_ARCHITECTURE.md)
 - **Account-scoped persistence.** Cached state is scoped to the current account and API origin. The public catalog, private pins, and native map packs have separate storage lifecycles. [Mobile architecture](docs/FLUTTER_ARCHITECTURE.md#maps-and-offline-storage)
 

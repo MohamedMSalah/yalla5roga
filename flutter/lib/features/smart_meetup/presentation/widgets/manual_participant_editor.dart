@@ -4,8 +4,6 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import 'package:yalla_5roga/core/widgets/custom_button.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
-import 'package:yalla_5roga/features/transportation/presentation/widgets/transportation_mode_selector.dart';
 
 import '../../domain/entities/standalone_participant.dart';
 import '../providers/smart_meetup_provider.dart';
@@ -61,7 +59,6 @@ class _ManualParticipantEditorState extends State<ManualParticipantEditor> {
   late final TextEditingController _name;
   Place? _point;
   String? _area;
-  TransportationMode? _mode;
   bool _saving = false;
   String? _error;
 
@@ -70,7 +67,6 @@ class _ManualParticipantEditorState extends State<ManualParticipantEditor> {
     super.initState();
     final participant = widget.participant;
     _name = TextEditingController(text: participant?.displayName);
-    _mode = participant?.transportation;
     _area = participant?.approximateArea;
     if (participant != null) {
       _point = Place(
@@ -146,7 +142,6 @@ class _ManualParticipantEditorState extends State<ManualParticipantEditor> {
         approximateArea: _area,
         latitude: point.latitude!,
         longitude: point.longitude!,
-        transportation: _mode,
       ),
       participantId: widget.participant?.id,
     );
@@ -201,11 +196,6 @@ class _ManualParticipantEditorState extends State<ManualParticipantEditor> {
             ),
             trailing: const Icon(Icons.map_outlined),
             onTap: enabled ? _pick : null,
-          ),
-          Text(l10n.transportationLocation, style: context.texts.titleSmall),
-          TransportationModeSelector(
-            value: _mode,
-            onChanged: enabled ? (mode) => setState(() => _mode = mode) : null,
           ),
           if (_error case final error?)
             Semantics(liveRegion: true, child: Text(error)),

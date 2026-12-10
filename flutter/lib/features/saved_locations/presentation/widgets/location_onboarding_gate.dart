@@ -19,13 +19,13 @@ class LocationOnboardingGate extends StatefulWidget {
 
 class _LocationOnboardingGateState extends State<LocationOnboardingGate> {
   late bool _requiresInitialLocation = widget.newAccount;
+  late bool _checkingCachedSetup = !widget.newAccount;
   bool _completed = false;
   bool _signingOut = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.newAccount) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_checkServer());
     });
@@ -34,16 +34,38 @@ class _LocationOnboardingGateState extends State<LocationOnboardingGate> {
   Future<void> _checkServer() async {
     final privacy = context.read<LocationPrivacyProvider>();
     final session = privacy.session;
+    if (widget.newAccount) {
+      await privacy.cacheLocationSetupRequired(true);
+      return;
+    }
+    final cached = await privacy.readLocationSetupRequired();
+    if (!mounted) return;
+    final current = !_completed && privacy.matchesSession(session);
+    setState(() {
+      _checkingCachedSetup = false;
+      if (current && cached == true) _requiresInitialLocation = true;
+    });
+    if (!current || cached == false) return;
     await privacy.ensureSettings();
     if (!mounted ||
         _completed ||
         !privacy.matchesSession(session) ||
         privacy.settingsReadFailure != null ||
-        privacy.isLoadingSettings)
+        privacy.isLoadingSettings) {
       return;
-    if (privacy.settings?.onboardingCompleted == false) {
-      setState(() => _requiresInitialLocation = true);
     }
+    final completed = privacy.settings?.onboardingCompleted;
+    if (completed != null) {
+      setState(() => _requiresInitialLocation = !completed);
+      await privacy.cacheLocationSetupRequired(!completed);
+    }
+  }
+
+  void _completeSetup() {
+    unawaited(
+      context.read<LocationPrivacyProvider>().cacheLocationSetupRequired(false),
+    );
+    setState(() => _completed = true);
   }
 
   Future<void> _signOut() async {
@@ -53,11 +75,18 @@ class _LocationOnboardingGateState extends State<LocationOnboardingGate> {
   }
 
   @override
-  Widget build(BuildContext context) => _requiresInitialLocation && !_completed
-      ? AddEditLocationPage(
-          makeDefault: true,
-          onSetupComplete: () => setState(() => _completed = true),
-          onSignOut: _signOut,
-        )
-      : const MainShell();
+  Widget build(BuildContext context) {
+    if (_checkingCachedSetup) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator.adaptive()),
+      );
+    }
+    return _requiresInitialLocation && !_completed
+        ? AddEditLocationPage(
+            makeDefault: true,
+            onSetupComplete: _completeSetup,
+            onSignOut: _signOut,
+          )
+        : const MainShell();
+  }
 }

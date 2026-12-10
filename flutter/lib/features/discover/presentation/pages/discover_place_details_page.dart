@@ -46,11 +46,13 @@ class DiscoverPlaceDetailsPage extends StatefulWidget {
     this.initialPlace,
     this.originLatitude,
     this.originLongitude,
+    this.overviewExtra,
   });
 
   final String placeId;
   final SuggestedPlace? initialPlace;
   final double? originLatitude, originLongitude;
+  final Widget? overviewExtra;
 
   /// Hero tag of the card cover that opened this page. Only the gallery image
   /// that matches the tapped cover takes part in the flight.
@@ -683,6 +685,7 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
                   child: _PlaceOverview(
                     place: place,
                     taxonomy: _taxonomy,
+                    extra: widget.overviewExtra,
                     onOpenDiscover: () => _openInDiscover(place),
                     onDirections: () => _chooseDirections(place),
                   ),
@@ -852,11 +855,13 @@ class _PlaceOverview extends StatefulWidget {
     required this.taxonomy,
     required this.onOpenDiscover,
     required this.onDirections,
+    this.extra,
   });
   final SuggestedPlace place;
   final PlaceCatalogProvider taxonomy;
   final VoidCallback onOpenDiscover;
   final VoidCallback onDirections;
+  final Widget? extra;
 
   @override
   State<_PlaceOverview> createState() => _PlaceOverviewState();
@@ -898,6 +903,10 @@ class _PlaceOverviewState extends State<_PlaceOverview> {
       key: PageStorageKey('place-overview-${place.id}'),
       padding: const EdgeInsets.all(AppSpacing.xl),
       children: [
+        if (widget.extra case final extra?) ...[
+          extra,
+          const SizedBox(height: AppSpacing.lg),
+        ],
         RatingsSummaryWidget(
           placeId: place.id,
           statistics: place.ratingStatistics,

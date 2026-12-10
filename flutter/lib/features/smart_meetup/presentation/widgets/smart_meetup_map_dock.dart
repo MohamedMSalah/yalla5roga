@@ -16,16 +16,13 @@ import 'smart_meetup_search_controls.dart';
 class SmartMeetupMapDock extends StatefulWidget {
   const SmartMeetupMapDock({
     super.key,
-    required this.account,
-    required this.onRoute,
     required this.onUse,
     required this.onDetails,
     required this.onVoting,
     required this.selectionLimit,
     required this.scrollController,
   });
-  final String? account;
-  final VoidCallback onRoute, onVoting;
+  final VoidCallback onVoting;
   final void Function(String, Set<String>) onUse;
   final ValueChanged<MeetupPlaceSelection> onDetails;
   final int selectionLimit;
@@ -174,7 +171,6 @@ class _SmartMeetupMapDockState extends State<SmartMeetupMapDock> {
                           )
                           .firstOrNull
                           ?.label(l10n.locale.languageCode),
-                      travelLabel: _ownTravel(context, row),
                       onChanged:
                           search.canUsePlaces &&
                               row.discoveryBatchId != null &&
@@ -200,12 +196,8 @@ class _SmartMeetupMapDockState extends State<SmartMeetupMapDock> {
                         children: [
                           SmartMeetupMapPlaceCard(
                             row: row,
-                            account: widget.account,
                             onDetails: search.canUsePlaces
                                 ? () => widget.onDetails(picked!)
-                                : null,
-                            onRoute: search.canUsePlaces
-                                ? widget.onRoute
                                 : null,
                             onSelect: search.canUsePlaces
                                 ? () => widget.onUse(row.discoveryBatchId!, {
@@ -239,15 +231,5 @@ class _SmartMeetupMapDockState extends State<SmartMeetupMapDock> {
         ),
       ),
     );
-  }
-
-  String? _ownTravel(BuildContext context, MeetupRecommendation row) {
-    final seconds = row.travelEstimates
-        .where((estimate) => estimate.participantId == widget.account)
-        .firstOrNull
-        ?.seconds;
-    return seconds == null
-        ? null
-        : context.l10n.routePreviewMinutes((seconds / 60).ceil());
   }
 }

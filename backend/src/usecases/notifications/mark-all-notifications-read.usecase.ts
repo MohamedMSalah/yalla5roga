@@ -10,8 +10,8 @@ export class MarkAllNotificationsReadUseCase {
     private readonly notifications: INotificationRepository = new NotificationRepository(),
   ) {}
 
-  /** Marks every unread notification for the caller as read. */
-  async execute(callerUid: string): Promise<MarkAllNotificationsReadResult> {
-    return this.notifications.markAllRead(callerUid);
+  /** Offline requests can restrict the update to notifications already seen. */
+  async execute(callerUid: string, throughCursor?: bigint): Promise<MarkAllNotificationsReadResult> {
+    return this.notifications.markAllRead(callerUid, throughCursor);
   }
 }

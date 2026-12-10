@@ -98,7 +98,7 @@ flowchart TB
 
 ## 3. Flutter ↔ backend communication
 
-- Protocol: HTTPS JSON REST under `/api/*`, plus Socket.IO on the same host/port (`/socket.io`) for chat delivery and scoped invalidations. Cached views hydrate before REST revalidation; only idempotent chat sends support offline replay (ADR-014).
+- Protocol: HTTPS JSON REST under `/api/*`, plus Socket.IO on the same host/port (`/socket.io`) for chat, inbox changes and scoped invalidations. Cached views hydrate before REST recovery. Chat sends and notification read receipts support offline replay (ADR-014, ADR-029).
 - Auth header: `Authorization: Bearer <Firebase ID token>` via Flutter `AuthInterceptor`; sockets use handshake `auth.token` (same ID token).
 - Envelope convention (backend): `{ success: boolean, data?: T, message?: string }` (errors via `errorMiddleware`).
 - Flutter paths are defined in `flutter/lib/core/constants/api_constants.dart` and include the `/api` prefix; `API_BASE_URL` is host-only (also the Socket.IO base URL).
@@ -179,6 +179,12 @@ sequenceDiagram
 flowchart LR
   UC[Use case / resolution] --> Pub[notification publisher / outing-notifier]
   Pub --> InApp[notifications table]
+  InApp --> Journal[Transactional notification journal]
+  Journal --> Socket[Authenticated Socket.IO user room]
+  Journal --> Recovery[Incremental sync API]
+  Socket --> SQLite[Flutter account-scoped SQLite inbox]
+  Recovery --> SQLite
+  SQLite --> Provider[NotificationsProvider]
   Pub --> Outbox[notification_events]
   Outbox --> Worker[notification-worker.job]
   Worker --> Push[PushChannel FCM]
@@ -187,7 +193,8 @@ flowchart LR
   Push --> Renderer[Android event icon and system notification]
   Renderer --> Flutter[Flutter notification tap handlers]
   Push --> Flutter
-  InApp --> Flutter
+  Flutter --> SQLite
+  Provider --> Flutter
   Flutter --> API[Authenticated destination and read APIs]
 ```
 
@@ -321,7 +328,7 @@ flowchart LR
 ```
 
 
-Discover retains its map/controller and selected place ID as the user switches tabs. The local query path is independent of Smart Meetup, whose isochrones and matrix-based recommendations run through the backend's PostGIS and Valhalla services. [Implementation and acceptance](development/DISCOVER_LOCAL_CATALOG.md)
+Discover retains its map/controller and selected place ID as the user switches tabs. The local query path is independent of Smart Meetup, whose geographic recommendations use PostGIS. [Implementation and acceptance](development/DISCOVER_LOCAL_CATALOG.md)
 
 ## On-demand realtime ownership — 2026-11-15
 
@@ -370,24 +377,18 @@ The existing notification worker delivers versioned Meetup hints on the shared S
 
 Both session types use adaptive network search and canonical geography filters. Flutter renders authorized graph edges when the optional expansion engine is available, with permitted contours as a fallback. [Client handoff](development/SMART_MEETUP_SEARCH.md#flutter-handoff)
 
-The API resolves consented routing inputs, asks Valhalla for individual contours, intersects the contours in PostGIS and retrieves place points covered by the shared geometry. Country, governorate and administrative area filters apply to venues. The matrix supplies measured time and distance for ranking. PostgreSQL stores up to ten new venues per batch, 50 unique venues per search, and the shared geometry for the calculation's input version.
+The API resolves consented locations, expands a shared area and ranks indexed PostGIS candidates by distance and fairness. PostgreSQL stores up to ten new branches per default batch and 50 unique branches per search. A separate endpoint asks Valhalla for travel options after a member opens a recommended place.
 
 ```mermaid
 flowchart LR
   Client[Authorized client] --> API[Smart Meetup API]
-  API --> Auth[Session access, consent and effective inputs]
-  Auth --> Search[Adaptive meetup search]
-  Search -->|One origin per isochrone| Valhalla[Private Valhalla]
-  Valhalla -->|Participant polygons| Search
-  Search -->|Intersection and indexed point coverage| PostGIS[(Neon Database V2 and PostGIS)]
-  PostGIS -->|Eligible place branches| Search
-  Search -->|Batched costing profiles| Valhalla
-  Valhalla -->|Time and distance cells| Rank[Backend ranking]
-  Rank -->|Versioned calculation and discovery ledger| PostGIS
-  Search --> Socket[Requester stage hints over Socket.IO]
-  API -->|Optional coarse authorized origins| Expansion[Private Valhalla expansion]
-  Expansion -->|Bounded graph edges| API
-  API -->|Ranked venues and authorized map geometry| Client
+  API --> Search[Geographic search]
+  Search -->|Indexed candidates and geodesic distances| PostGIS[(Neon and PostGIS)]
+  Search --> Rank[Place ranking]
+  Rank -->|Versioned batches| PostGIS
+  Client -->|Open a recommendation| Transport[Personal transportation]
+  Transport -->|Recheck access and selected branch| PostGIS
+  Transport -->|Authorized route estimates| Valhalla[Private Valhalla]
 ```
 
 The API process runs the job after it reserves a requester-scoped batch. PostgreSQL is authoritative for the ledger and reconnect status. The authenticated expansion endpoint projects permissible contour history from a bounded process cache. Group members receive their own travel estimates. Group shared geometry and metrics are withheld when another member contributed a route origin.

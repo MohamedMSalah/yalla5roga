@@ -24,15 +24,16 @@ void main() {
 
   tearDown(() => provider.dispose());
 
+  test('the results adapter supports all fifty prefetched ranks', () {
+    expect(_result(recommendationCount: 50).recommendations.last.rank, 50);
+    expect(() => _result(recommendationCount: 51), throwsFormatException);
+  });
+
   test(
     'current ranked results validate the exact calculation and selection',
     () async {
       await provider.load();
       expect(provider.canConsume, isTrue);
-      expect(
-        provider.result!.recommendations.single.averageDurationMinutes,
-        isNull,
-      );
       expect(provider.result!.recommendations.single.matchScore, isNull);
       final selected = await provider.validate({'place'});
       expect(repository.requestedCalculation, 'attempt');
@@ -166,6 +167,7 @@ MeetupResults _result({
   String status = 'READY',
   int version = 3,
   int attempt = 1,
+  int recommendationCount = 1,
   bool expired = false,
 }) {
   final now = DateTime.now();
@@ -191,15 +193,19 @@ MeetupResults _result({
     },
     'recommendations': [
       if (status == 'READY')
-        {
-          'rank': 1,
-          'placeId': 'place',
-          'place': {'id': 'place', 'name': 'Venue'},
-          'budgetLevel': 'AFFORDABLE',
-          'averageRating': 4.5,
-          'ratingCount': 2,
-          'explanationCodes': ['MATCHES_BUDGET'],
-        },
+        for (var rank = 1; rank <= recommendationCount; rank++)
+          {
+            'rank': rank,
+            'placeId': rank == 1 ? 'place' : 'place-$rank',
+            'place': {
+              'id': rank == 1 ? 'place' : 'place-$rank',
+              'name': 'Venue',
+            },
+            'budgetLevel': 'AFFORDABLE',
+            'averageRating': 4.5,
+            'ratingCount': 2,
+            'explanationCodes': ['MATCHES_BUDGET'],
+          },
     ],
   });
 }

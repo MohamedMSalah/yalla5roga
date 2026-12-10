@@ -172,6 +172,8 @@ PostgreSQL remains authoritative. Snapshots are historical views and do not conf
 
 ## Notifications
 
+Inbox read receipts and mark-all-read persist locally and replay after authenticated recovery. Mark-all applies to the inbox as observed when the user acts, preserving unread notifications created after its saved cutoff. [Persistent inbox synchronization](NOTIFICATIONS.md#persistent-inbox-synchronization).
+
 An explicit group invitation decline notifies its inviter. Explicit outing invitation acceptance and decline notify the outing creator. These decisions dismiss the original pending push for the invitee and retain the existing membership and authorization rules.
 
 Approved event set in PRODUCT_SCENARIOS Â§14. Outbox + PushChannel + WhatsApp channel implemented; **device FCM delivery NOT RUN**.
@@ -312,7 +314,7 @@ Only the owner can grant or withdraw consent to the current policy or exclude an
 
 Group and standalone discovery publish up to ten unseen, fully routed places per batch and up to 50 per requester search. Cancellation preserves committed batches. A change to the roster, permission, starting point, travel mode or stored preference supersedes searches that used the earlier inputs.
 
-The search uses a separate Valhalla reachable region for each participant with a valid, explicitly authorized origin and transportation mode. PostGIS intersects those regions. An administrative area is a catalog relationship and optional filter. A venue branch qualifies spatially when its own point is inside or on the resulting geometry. Sparse and initially disjoint results trigger bounded expansion. Routing failures and empty results have explicit states.
+The search builds a shared geographic area from authorized locations and expands it when eligible venues are sparse. Ranking includes maximum and average geodesic distance and the distribution between participants. The route engine provides personal transportation estimates only after someone opens a place.
 
 Balanced is the default. The ranking favors lower times and distances and considers the longest trip and travel-time spread across participants. Shortest total time, shortest distance and maximum fairness use different weights. Top Rated uses the catalog's Bayesian estimate, and Budget Friendly gives a preference to known lower budget tiers. Optional hard filters remain in force on every contour. Each eligible physical branch is evaluated independently.
 

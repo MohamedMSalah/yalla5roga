@@ -7,24 +7,23 @@ import express from "express";
 import { Server } from "socket.io";
 import { io as connect } from "socket.io-client";
 import { prisma } from "../src/config/database.js";
+import { meetupDiscoveryLimit, meetupRecommendationLimit } from "../src/config/meetup-discovery.js";
 import { swaggerSpec } from "../src/config/swagger.js";
 import { createAuthMiddleware } from "../src/middleware/auth.middleware.js";
 import { errorMiddleware } from "../src/middleware/error.middleware.js";
 import { meetupSearchCommandsPerMinute } from "../src/middleware/meetup-search-rate-limit.middleware.js";
 import { createMeetupRoutes } from "../src/routes/meetups/meetup.routes.js";
-import { MeetupDiscoveryRepository, saveDiscoveryConfiguration } from "../src/repositories/meetups/meetup-discovery.repository.js";
+import { discoverySearchPreferences, MeetupDiscoveryRepository, saveDiscoveryConfiguration } from "../src/repositories/meetups/meetup-discovery.repository.js";
 import { MeetupSessionRepository } from "../src/repositories/meetups/meetup-session.repository.js";
 import { discoveryFingerprint } from "../src/services/meetups/meetup-discovery-fingerprint.js";
 import { MeetupSubscriptionAuthorizationPolicy } from "../src/services/meetups/meetup-subscription-authorization.policy.js";
 import { SmartMeetupRealtimeService } from "../src/services/meetups/smart-meetup-realtime.service.js";
-import { RoadNetworkExpansionService } from "../src/services/routing/road-network-expansion.service.js";
 import { defaultMeetupPreferences } from "../src/types/meetups/meetup-preferences.js";
 import type { MeetupSession } from "../src/types/meetups/meetup-session.js";
-import type { RoutingParticipant } from "../src/types/routing/routing-provider.js";
 import { MeetupDiscoveryUseCases } from "../src/usecases/meetups/meetup-discovery.usecases.js";
 import { GetMeetupResultsUseCase } from "../src/usecases/meetups/meetup-result.usecases.js";
 import { MeetupSessionWorkflow } from "../src/usecases/meetups/meetup-session.usecases.js";
-import { meetupAreaIds, meetupPreferencesBody } from "../src/validators/meetups/meetup-preferences.validator.js";
+import { meetupAreaIds, meetupPreferencesBody, meetupSearchPreferencesBody } from "../src/validators/meetups/meetup-preferences.validator.js";
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
 
 test("a cancelled spatial statement has the documented meetup timeout", async t => {
@@ -65,23 +64,12 @@ test("Smart Meetup preference validation supports optional canonical geography a
   ]) assert.equal(meetupPreferencesBody.safeParse(invalid).success, false, JSON.stringify(invalid));
 });
 
-test("served Smart Meetup Swagger describes private animation, validates cursors and delegates cancellation", async t => {
+test("served Smart Meetup Swagger validates search cursors and delegates cancellation", async t => {
   const uid = "test-requester";
   const sessionId = randomUUID();
   const searchId = randomUUID();
   const batchId = randomUUID();
   const basePath = "/api/smart-meetups/{sessionId}/searches/{searchId}";
-  const subnet = {
-    type: "Polygon",
-    coordinates: [[[31, 30], [31.2, 30], [31.2, 30.2], [31, 30]]],
-  };
-  const networks = [{ slot: 0, batches: [[{ id: 0, coordinates: [[31, 30], [31.001, 30]] }]] }];
-  const expansion = t.mock.method(MeetupDiscoveryUseCases.prototype, "expansion", async (
-    _scope, _searchId, _batchId, _signal, includeNetworks,
-  ) => ({
-    networks: includeNetworks ? networks : [],
-    contours: [{ step: 1, contourMinutes: 15, sharedGeometry: subnet, participantRegions: [] }],
-  }));
   const cancelled = {
     searchId, sessionId, status: "CANCELLED", inputVersion: 1, resultCount: 0, batchSize: 10, maxResults: 50,
     areaIds: [],
@@ -89,7 +77,7 @@ test("served Smart Meetup Swagger describes private animation, validates cursors
       plannedMeetupAt: null, requireOpenAtMeetupTime: false },
     latestBatchId: batchId, createdAt: new Date(), expiresAt: new Date(),
     batch: { batchId, sequence: 1, inputVersion: 1, status: "CANCELLED", stage: "search_cancelled",
-      candidateCount: 0, routedCount: 0, placeIds: [], createdAt: new Date(), finishedAt: new Date() },
+      candidateCount: 0, rankedCount: 0, placeIds: [], createdAt: new Date(), finishedAt: new Date() },
   };
   const cancel = t.mock.method(MeetupDiscoveryUseCases.prototype, "cancel", async () => cancelled);
   const app = express();
@@ -102,36 +90,7 @@ test("served Smart Meetup Swagger describes private animation, validates cursors
     const spec = await (await fetch(base + "/api-docs/openapi.json")).json() as OpenApi;
     const path = basePath.replace("{sessionId}", sessionId).replace("{searchId}", searchId);
     const headers = { authorization: "Bearer local-test", "content-type": "application/json" };
-    const expansionOperation = spec.paths[basePath + "/expansion"].get;
     const cancelOperation = spec.paths[basePath + "/cancel"].post;
-    for (const [status, query, authorized] of [
-      [401, "?batch_id=" + batchId, false],
-      [400, "?batch_id=not-a-uuid", true],
-      [400, "?batch_id=" + batchId + "&include_networks=1", true],
-      [200, "?batch_id=" + batchId, true],
-      [200, "?batch_id=" + batchId + "&include_networks=true", true],
-    ] as const) {
-      const response = await fetch(base + path + "/expansion" + query, authorized ? { headers } : {});
-      assert.equal(response.status, status);
-      const payload = await response.json();
-      responseAssertion(spec, expansionOperation, status, "application/json", payload);
-      if (status === 200) {
-        assert.equal(response.headers.get("cache-control"), "private, no-store");
-        assert.deepEqual(payload.data.contours[0].sharedGeometry, subnet);
-        assert.deepEqual(payload.data.networks, query.endsWith("=true") ? networks : []);
-        assert.throws(() => responseAssertion(spec, expansionOperation, 200, "application/json", {
-          success: true, data: { ...payload.data, networks: [{ ...networks[0], slot: uid }] },
-        }));
-        assert.throws(() => responseAssertion(spec, expansionOperation, 200, "application/json", {
-          success: true, data: { networks: [], contours: [{ ...payload.data.contours[0],
-            sharedGeometry: { ...subnet, type: "LineString" } }] },
-        }));
-      }
-    }
-    assert.equal(expansion.mock.callCount(), 2);
-    assert.deepEqual(expansion.mock.calls[0].arguments.slice(0, 3), [{ uid, sessionId }, searchId, batchId]);
-    assert.equal(expansion.mock.calls[0].arguments[4], false);
-    assert.equal(expansion.mock.calls[1].arguments[4], true);
     const response = await fetch(base + path + "/cancel", { method: "POST", headers,
       body: JSON.stringify({ batch_id: batchId }) });
     assert.equal(response.status, 200);
@@ -159,80 +118,91 @@ test("served Smart Meetup Swagger describes private animation, validates cursors
       responseAssertion(spec, startOperation, 202, "application/json", await accepted.json());
     }
     assert.equal(start.mock.callCount(), meetupSearchCommandsPerMinute);
-    assert.deepEqual(start.mock.calls[0].arguments, [{ uid, sessionId }, "search", false, undefined, [areaId]]);
+    assert.deepEqual(start.mock.calls[0].arguments, [{ uid, sessionId }, "search", false, undefined, [areaId], undefined]);
     const rateLimited = await runSearch(startBody);
     assert.equal(rateLimited.status, 429);
     assert.ok(Number(rateLimited.headers.get("retry-after")) > 0);
     responseAssertion(spec, startOperation, 429, "application/json", await rateLimited.json());
-    const second = await runSearch(startBody, "Bearer second-user");
+    const second = await runSearch({
+      ...startBody, search_preferences: { categoryIds: ["cafe"], budgetLevels: ["MODERATE"],
+        minimumRating: 4.5, optimization: "SHORTEST_DISTANCE" },
+    }, "Bearer second-user");
     assert.equal(second.status, 202);
-    await second.json();
+    responseAssertion(spec, startOperation, 202, "application/json", await second.json());
+    assert.deepEqual(start.mock.calls.at(-1)?.arguments[5], {
+      categoryIds: ["cafe"], budgetLevels: ["MODERATE"], minimumRating: 4.5,
+      optimization: "SHORTEST_DISTANCE",
+    });
+    const defaults = await runSearch({ idempotency_key: "defaults", search_preferences: {} }, "Bearer second-user");
+    assert.equal(defaults.status, 202);
+    responseAssertion(spec, startOperation, 202, "application/json", await defaults.json());
+    assert.deepEqual(start.mock.calls.at(-1)?.arguments[5], {
+      categoryIds: [], budgetLevels: [], minimumRating: null,
+    });
+    const invalidPrivateInput = await runSearch({
+      idempotency_key: "bad-origin", search_preferences: { participantId: randomUUID() },
+    }, "Bearer second-user");
+    assert.equal(invalidPrivateInput.status, 400);
+    const both = await fetch(base + searches + "/restart", {
+      method: "POST", headers: { ...headers, authorization: "Bearer second-user" },
+      body: JSON.stringify({ idempotency_key: "both", preferences: {}, search_preferences: {} }),
+    });
+    assert.equal(both.status, 400);
   });
 });
 
-test("road replay runs outside the session lock and is returned only if requester consent remains current", async t => {
-  const uid = "road-requester";
-  const sessionId = randomUUID();
-  const id = randomUUID();
-  const batchId = randomUUID();
-  const preferences = defaultMeetupPreferences();
-  const session = { id: sessionId, session_type: "group", status: "active", input_version: 1 } as MeetupSession;
-  const batch = { id: batchId, status: "completed" };
-  const search = { id, status: "completed", input_version: 1, expires_at: new Date(Date.now() + 60_000),
-    configuration_snapshot: saveDiscoveryConfiguration("start", preferences),
-    configuration_fingerprint: discoveryFingerprint(preferences) };
+test("a member search snapshots optional filters without changing the group's preferences", async t => {
   const flow = new MeetupSessionWorkflow();
   const repository = new MeetupDiscoveryRepository();
-  const participants: RoutingParticipant[] = [
-    { id: uid, scope: uid, origin: { latitude: 30.04023, longitude: 31.20041 },
-      profile: { mode: "WALKING" }, routingAuthorized: true },
-    { id: "other-member", scope: "other-member", origin: { latitude: 30.08, longitude: 31.27 },
-      profile: { mode: "WALKING" }, routingAuthorized: true },
-  ];
+  const uid = "meetup-member", sessionId = randomUUID(), countryId = randomUUID();
+  const session = { id: sessionId, status: "active", input_version: 1,
+    expires_at: new Date(Date.now() + 60_000) } as MeetupSession;
+  const prior = { ...defaultMeetupPreferences(), categoryIds: ["different-category"],
+    minimumRating: 3 as const, optimization: "MAXIMUM_FAIRNESS" as const };
+  const saved: Parameters<typeof discoverySearchPreferences>[0][] = [];
   const tx = {
     $queryRaw: async () => [],
-    meetup_discovery_searches: { findFirst: async ({ where }: { where: { id: string; meetup_session_id: string; requester_id: string } }) =>
-      where.id === id && where.meetup_session_id === sessionId && where.requester_id === uid ? search : null },
+    meetup_discovery_searches: {
+      findUnique: async () => null,
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        const row = { ...data, id: randomUUID(), created_at: new Date() } as Parameters<typeof discoverySearchPreferences>[0];
+        saved.push(row);
+        return row;
+      },
+    },
+    meetup_discovery_batches: {
+      create: async ({ data }: { data: Record<string, unknown> }) =>
+        ({ ...data, id: randomUUID(), created_at: new Date(), finished_at: null }),
+    },
   } as unknown as Prisma.TransactionClient;
-  let locked = false;
-  let latest = batch;
-  t.mock.method(flow, "withSession", async (_uid: string, _id: string,
-    run: (tx: Prisma.TransactionClient, session: MeetupSession) => Promise<unknown>) => {
-    assert.equal(locked, false);
-    locked = true;
-    try { return await run(tx, session); } finally { locked = false; }
-  });
+  t.mock.method(flow, "withSession", async (
+    _uid: string, _id: string, run: (client: Prisma.TransactionClient, current: MeetupSession) => Promise<unknown>,
+  ) => run(tx, session));
   t.mock.method(flow.repository, "get", async () => session);
-  t.mock.method(flow, "resolve", async (_tx, _session, _uid, _preferences, capture) => {
-    capture?.(participants);
-    return { preferences, readiness: null };
-  });
-  t.mock.method(repository, "latest", async () => latest);
-  t.mock.method(repository, "batches", async () => [{ batch, calculation: null }]);
-  t.mock.method(repository, "count", async () => 0);
-  t.mock.getter(RoadNetworkExpansionService.prototype, "enabled", () => true);
-  let revokeDuringExpansion = false;
-  const roads = [{ slot: 0, batches: [[{ id: 0, coordinates: [[31.2, 30.04], [31.201, 30.04]] }]] }];
-  const engine = t.mock.method(RoadNetworkExpansionService.prototype, "expand", async (scopeKey, origins) => {
-    assert.equal(locked, false);
-    assert.deepEqual(JSON.parse(scopeKey), [uid, sessionId, id, 1]);
-    assert.deepEqual(origins, [{ slot: 0, point: { latitude: 30.04, longitude: 31.2 }, profile: { mode: "WALKING" } }]);
-    if (revokeDuringExpansion) participants[0].routingAuthorized = false;
-    return { networks: roads };
-  });
+  t.mock.method(flow, "resolve", async () => ({ preferences: prior, readiness: null }));
+  t.mock.method(flow.policy, "requireManager", () => { throw new Error("Member cannot update shared preferences"); });
+  t.mock.method(flow.preferences, "validateGeography", async () => ({ regions: [], countryId }));
+  t.mock.method(flow.preferences, "validateCategories", async () => {});
+  t.mock.method(repository, "current", async () => null);
   const discovery = new MeetupDiscoveryUseCases(new GetMeetupResultsUseCase(flow), repository);
-  const signal = new AbortController().signal;
-  assert.deepEqual(await discovery.expansion({ uid, sessionId }, id, batchId, signal), { networks: [], contours: [] });
-  await assert.rejects(discovery.expansion({ uid: "other-member", sessionId }, id, batchId, signal, true),
-    { message: "Meetup discovery search not found" });
-  latest = { ...batch, id: randomUUID() };
-  assert.deepEqual(await discovery.expansion({ uid, sessionId }, id, batchId, signal, true), { networks: [], contours: [] });
-  assert.equal(engine.mock.callCount(), 0);
-  latest = batch;
-  assert.deepEqual(await discovery.expansion({ uid, sessionId }, id, batchId, signal, true), { networks: roads, contours: [] });
-  revokeDuringExpansion = true;
-  assert.deepEqual(await discovery.expansion({ uid, sessionId }, id, batchId, signal, true), { networks: [], contours: [] });
-  assert.equal(engine.mock.callCount(), 2);
+  t.mock.method(discovery as unknown as { launch(): void }, "launch", () => {});
+  for (const filters of [
+    {},
+    { categoryIds: ["cafe"], budgetLevels: ["MODERATE"], minimumRating: 4.5, optimization: "SHORTEST_TOTAL_TIME" },
+    { minimumRating: 4, optimization: "SHORTEST_DISTANCE" },
+    { budgetLevels: ["AFFORDABLE", "EXPENSIVE"], optimization: "MAXIMUM_FAIRNESS" },
+  ]) {
+    const parsed = meetupSearchPreferencesBody.parse(filters);
+    const result = await discovery.start({ uid, sessionId }, randomUUID(), true, undefined, [], parsed);
+    const effective = { ...defaultMeetupPreferences(), ...parsed, countryId, areaIds: [],
+      optimization: parsed.optimization ?? "BALANCED" };
+    assert.deepEqual(discoverySearchPreferences(saved.at(-1)!, prior), effective);
+    assert.equal(saved.at(-1)!.configuration_fingerprint, discoveryFingerprint(effective));
+    assert.equal(result.preferences?.optimization, effective.optimization);
+    assert.equal(result.batchSize, meetupRecommendationLimit);
+    assert.equal(result.maxResults, meetupDiscoveryLimit);
+    assert.equal(result.resultCount, 0);
+  }
 });
 
 test("Socket.IO discovery stages reach only the authorized requester and exclude geometry", async t => {
@@ -275,9 +245,9 @@ test("Socket.IO discovery stages reach only the authorized requester and exclude
       assert.deepEqual(await requester.timeout(2000).emitWithAck("meetup:join", { sessionId }), { ok: true, inputVersion: 2 });
       assert.deepEqual(await member.timeout(2000).emitWithAck("meetup:join", { sessionId }), { ok: true, inputVersion: 2 });
       assert.deepEqual(await nonmember.timeout(2000).emitWithAck("meetup:join", { sessionId }), { ok: false, error: "FORBIDDEN" });
-      const eventName = "smart_meetup:expansion_geometry_ready";
-      const privateEvent = { sessionId, searchId, batchId, inputVersion: 2, stage: "expansion_geometry_ready" as const,
-        candidateCount: 20, routedCount: 0 };
+      const eventName = "smart_meetup:candidates_selected";
+      const privateEvent = { sessionId, searchId, batchId, inputVersion: 2, stage: "candidates_selected" as const,
+        candidateCount: 20, rankedCount: 0 };
       const raw = { ...privateEvent, geometry: { coordinates: [31, 30] }, participantId: "private" };
       const ownerEvents: unknown[] = [];
       const memberEvents: unknown[] = [];

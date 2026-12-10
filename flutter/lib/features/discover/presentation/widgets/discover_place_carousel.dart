@@ -23,66 +23,80 @@ class DiscoverPlaceCarousel extends StatefulWidget {
 }
 
 class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
-  final _pages = PageController(viewportFraction: .92);
+  late final PageController _pages;
   final _cardHeights = <String, double>{};
   int _pageIndex = 0;
+  int _generation = 0;
+  int _selectionRequest = 0;
+  int? _selectionWaitingForPage;
   String? _scrollTarget;
-  String? _centeredId;
-  String? _criteria;
   bool _dragging = false;
   int _scrollRevision = 0;
 
   @override
   void initState() {
     super.initState();
-    final initialIndex = widget.catalog.cardPlaces.indexWhere(
-      (place) => place.id == widget.catalog.selectedPlaceId,
-    );
-    _pageIndex = math.max(0, initialIndex);
-    _syncSelection();
+    final catalog = widget.catalog;
+    _generation = catalog.cardGeneration;
+    _selectionRequest = catalog.selectionRequest;
+    _pageIndex = math.max(0, catalog.cardIndexOf(catalog.selectedPlaceId));
+    _pages = PageController(viewportFraction: .92, initialPage: _pageIndex);
+    catalog.cardChanges.addListener(_cardsChanged);
+    _requestPage(_pageIndex);
   }
 
   @override
   void didUpdateWidget(covariant DiscoverPlaceCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _syncSelection();
+    final catalog = widget.catalog;
+    if (oldWidget.catalog != catalog) {
+      oldWidget.catalog.cardChanges.removeListener(_cardsChanged);
+      catalog.cardChanges.addListener(_cardsChanged);
+    }
+    final reset = _generation != catalog.cardGeneration;
+    if (reset) {
+      _generation = catalog.cardGeneration;
+      _scrollRevision++;
+      _scrollTarget = null;
+      _selectionWaitingForPage = null;
+      _dragging = false;
+      _cardHeights.clear();
+      final index = catalog.cardStartIndex;
+      _pageIndex = index;
+      final generation = _generation;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || generation != _generation || !_pages.hasClients) return;
+        _pages.jumpToPage(index);
+        _requestPage(index);
+      });
+    }
+    if (_selectionRequest != catalog.selectionRequest || reset) {
+      _selectionRequest = catalog.selectionRequest;
+      if (catalog.selectedPlaceId case final id?) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _focus(id));
+      }
+    }
   }
 
-  void _syncSelection() {
-    final catalog = widget.catalog;
-    final next =
-        '${catalog.privateOnly}:${catalog.filters.copyWith(clearBounds: true, clearRankingLocation: true, pageSize: 1).key(0)}';
-    final changed = _criteria != null && _criteria != next;
-    _criteria = next;
-    final selected = catalog.selectedPlaceId;
-    final index = catalog.cardPlaces.indexWhere(
-      (place) => place.id == selected,
-    );
-    if (index < 0) {
-      if (changed) {
-        _scrollRevision++;
-        _scrollTarget = null;
-        _centeredId = null;
-        _dragging = false;
+  void _cardsChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_selectionWaitingForPage case final index?) {
+      if (widget.catalog.cardAt(index) != null) {
+        _selectionWaitingForPage = null;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted &&
-              _pages.hasClients &&
-              _criteria == next &&
-              widget.catalog.selectedPlaceId == null) {
-            _pages.jumpToPage(0);
+          if (mounted && _pageIndex == index && !_dragging) {
+            widget.catalog.selectFromScroll(index);
           }
         });
       }
-      return;
     }
-    // A swipe already owns snapping. Do not start another scroll animation
-    // while its final scroll notification updates the shared selection.
-    if (selected == _centeredId &&
-        _pages.hasClients &&
-        _pages.page?.round() == index) {
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _focus(selected!));
+  }
+
+  void _requestPage(int index) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && index == _pageIndex) widget.catalog.ensureCards(index);
+    });
   }
 
   Future<void> _focus(String id) async {
@@ -92,14 +106,12 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
         widget.catalog.selectedPlaceId != id) {
       return;
     }
-    final index = widget.catalog.cardPlaces.indexWhere(
-      (place) => place.id == id,
-    );
+    final index = widget.catalog.cardIndexOf(id);
     if (index < 0 || _pages.page?.round() == index) return;
     final revision = ++_scrollRevision;
     _scrollTarget = id;
     try {
-      if (AppMotion.reduce(context)) {
+      if (AppMotion.reduce(context) || (index - _pageIndex).abs() > 2) {
         _pages.jumpToPage(index);
       } else {
         await _pages.animateToPage(
@@ -116,20 +128,18 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
   @override
   void dispose() {
     _scrollRevision++;
+    widget.catalog.cardChanges.removeListener(_cardsChanged);
     _pages.dispose();
     super.dispose();
   }
 
   double get _visibleHeight {
-    final places = widget.catalog.cardPlaces;
-    if (places.isEmpty) return 0;
-    final page = _pageIndex.clamp(0, places.length - 1);
-    double height = _cardHeights[places[page].id] ?? 208;
-    // Reserve enough space for the pages peeking in on either side.
+    final catalog = widget.catalog;
+    if (catalog.cardCount == 0) return 0;
+    final page = _pageIndex.clamp(0, catalog.cardCount - 1);
+    var height = _cardHeights[catalog.cardAt(page)?.id] ?? 208.0;
     for (final index in [page - 1, page + 1]) {
-      if (index >= 0 && index < places.length) {
-        height = math.max(height, _cardHeights[places[index].id] ?? 0);
-      }
+      height = math.max(height, _cardHeights[catalog.cardAt(index)?.id] ?? 0);
     }
     return height;
   }
@@ -137,7 +147,9 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
   void _recordHeight(String id, double height) {
     if (!mounted || _cardHeights[id] == height) return;
     final currentHeight = _visibleHeight;
+    _cardHeights.remove(id);
     _cardHeights[id] = height;
+    if (_cardHeights.length > 16) _cardHeights.remove(_cardHeights.keys.first);
     if (_visibleHeight != currentHeight) setState(() {});
   }
 
@@ -146,22 +158,23 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
     builder: (context, constraints) {
       final height = _visibleHeight;
       final scrollable = height > constraints.maxHeight;
-      final pages = SizedBox(
-        height: height,
-        child: _buildPages(context, scrollable: scrollable),
-      );
-      if (!scrollable) return pages;
       // Keep the card at its natural size in a short keyboard viewport.
       // Vertical scrolling exposes the rest without affecting horizontal paging.
       return SizedBox(
-        height: constraints.maxHeight,
+        height: math.min(height, constraints.maxHeight),
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: constraints.maxWidth < 360 ? 12 : 0,
+            horizontal: scrollable && constraints.maxWidth < 360 ? 12 : 0,
           ),
           child: SingleChildScrollView(
+            physics: scrollable
+                ? const ClampingScrollPhysics()
+                : const NeverScrollableScrollPhysics(),
             hitTestBehavior: HitTestBehavior.deferToChild,
-            child: pages,
+            child: SizedBox(
+              height: height,
+              child: _buildPages(context, scrollable: scrollable),
+            ),
           ),
         ),
       );
@@ -170,14 +183,17 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
 
   Widget _buildPages(BuildContext context, {required bool scrollable}) {
     final catalog = widget.catalog;
-    final places = catalog.cardPlaces;
+    final count = catalog.cardCount;
     return NotificationListener<ScrollNotification>(
       onNotification: (event) {
         if (event.depth != 0 || event.metrics.axis != Axis.horizontal) {
           return false;
         }
         if ((event is ScrollStartNotification && event.dragDetails != null) ||
-            (event is ScrollUpdateNotification && event.dragDetails != null)) {
+            (event is ScrollUpdateNotification && event.dragDetails != null) ||
+            (event is UserScrollNotification &&
+                event.direction != ScrollDirection.idle &&
+                _scrollTarget == null)) {
           _dragging = true;
           if (_scrollTarget != null) {
             _scrollRevision++;
@@ -189,56 +205,55 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
             _scrollTarget == null) {
           _dragging = false;
           final index = _pages.page?.round();
-          if (index != null && index >= 0 && index < places.length) {
-            _centeredId = places[index].id;
-            catalog.select(places[index]);
+          if (index != null) {
+            if (catalog.cardAt(index) == null) {
+              _selectionWaitingForPage = index;
+            } else {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _pageIndex == index && !_dragging) {
+                  catalog.selectFromScroll(index);
+                }
+              });
+            }
           }
         }
         return false;
       },
       child: PageView.builder(
         controller: _pages,
+        physics: const ClampingScrollPhysics(),
         allowImplicitScrolling: true,
         hitTestBehavior: HitTestBehavior.deferToChild,
         findChildIndexCallback: (key) {
           if (key is! ValueKey<String>) return null;
-          final index = places.indexWhere((place) => place.id == key.value);
+          final index = catalog.cardIndexOf(key.value);
           return index < 0 ? null : index;
         },
-        itemCount: places.length + (catalog.hasMoreCards ? 1 : 0),
+        itemCount: count + (catalog.hasMoreCards ? 1 : 0),
         onPageChanged: (index) {
           if (_pageIndex != index) setState(() => _pageIndex = index);
-          if (index == places.length) {
-            // Reaching the trailing page asks the catalog for places outside
-            // the current map viewport too.
-            if (catalog.hasMoreCards &&
-                !catalog.loading &&
-                catalog.error == null) {
-              catalog.load(more: true);
-            }
-          } else if (index >= places.length - 4 &&
-              catalog.hasMore &&
-              !catalog.loading &&
-              catalog.error == null) {
-            catalog.load(more: true);
-          }
+          _requestPage(index);
         },
         itemBuilder: (context, index) {
-          if (index == places.length) {
-            return Center(
-              child: catalog.loading
-                  ? const CircularProgressIndicator()
-                  : FilledButton.tonal(
-                      onPressed: () => catalog.load(more: true),
-                      child: Text(
-                        catalog.error != null
-                            ? context.l10n.catalogRetry
-                            : context.l10n.catalogMore,
-                      ),
-                    ),
+          final place = catalog.cardAt(index);
+          if (place == null) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+              child: Material(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(22),
+                child: catalog.cardPageFailed
+                    ? Center(
+                        child: FilledButton.tonal(
+                          onPressed: () =>
+                              catalog.ensureCards(index, retry: true),
+                          child: Text(context.l10n.catalogRetry),
+                        ),
+                      )
+                    : null,
+              ),
             );
           }
-          final place = places[index];
           final language = context.l10n.locale.languageCode;
           final category = catalog.categories
               .where((c) => c.id == place.categoryId)
@@ -267,6 +282,7 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
                       vibes: vibes,
                       distanceKm: catalog.distanceKm(place),
                       selected: catalog.selectedPlaceId == place.id,
+                      outsideViewport: catalog.isOutsideViewport(place),
                       onBranches: () async {
                         FocusScope.of(context).unfocus();
                         final branch = await pickPlaceBranch(

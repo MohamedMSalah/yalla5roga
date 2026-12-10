@@ -14,6 +14,7 @@ import 'package:yalla_5roga/features/discover/domain/entities/discover_viewport.
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
+import 'package:yalla_5roga/features/discover/presentation/providers/discover_card_pager.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
 
 /// Maintains Discover state while the shell keeps the map mounted.
@@ -23,7 +24,9 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     required this.location,
     this.preferences,
     this.preferenceKey = 'discover.map',
-  }) : super(
+    this.paging = const DiscoverPagingConfig(),
+  }) : _pager = DiscoverCardPager(paging),
+       super(
          searchAcrossBounds: true,
          maxPlaces: 160,
          retainCatalogOnChange: true,
@@ -46,6 +49,10 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   }
 
   void _seedBounds() {
+    setBounds(_initialBounds(), zoom: mapController.camera.position?.zoom);
+  }
+
+  String _initialBounds() {
     final camera = mapController.camera.position;
     final lat =
         (camera?.target.latitude ??
@@ -57,19 +64,19 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         userLocation?.longitude ??
         cairoMapCenter.longitude;
     double wrap(double value) => (value + 180) % 360 - 180;
-    setBounds(
-      [
-        wrap(lng - .15),
-        (lat - .15).clamp(-85, 85),
-        wrap(lng + .15),
-        (lat + .15).clamp(-85, 85),
-      ].map((coordinate) => coordinate.toStringAsFixed(4)).join(','),
-      zoom: camera?.zoom,
-    );
+    return [
+      wrap(lng - .15),
+      (lat - .15).clamp(-85, 85),
+      wrap(lng + .15),
+      (lat + .15).clamp(-85, 85),
+    ].map((coordinate) => coordinate.toStringAsFixed(4)).join(',');
   }
 
   DiscoverLocalCatalog? get _local => repository is DiscoverLocalCatalog
       ? repository as DiscoverLocalCatalog
+      : null;
+  DiscoverViewportCatalog? get _browse => repository is DiscoverViewportCatalog
+      ? repository as DiscoverViewportCatalog
       : null;
   CatalogInstallationControl? get installationControl =>
       repository is CatalogInstallationControl
@@ -83,20 +90,76 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   Future<void>? _synchronization;
   Timer? _scheduledQuery;
   Completer<void>? _localCancellation;
+  PlaceFilters? _runningFilters;
   int _queryEpoch = 0;
   bool _measuringFrames = false;
   Stopwatch? _startup;
-  DiscoverViewport? _loadedViewport;
   DiscoverViewport? _queriedViewport;
   int? _queriedLimit;
-  int _cardPageSize = 40;
   int _markerLimit = 192;
+  double _zoom = 13;
   List<SuggestedPlace>? _localPage;
-  int _cardOffset = 0;
-  bool _cardsExhausted = false;
+  final DiscoverPagingConfig paging;
+  final DiscoverCardPager _pager;
+  bool _usingPager = false;
+  int _centeredIndex = 0;
+  int selectionRequest = 0;
+  SuggestedPlace? _selectedCard, _externalCard;
+  int? _externalIndex;
   // Keep an explicit Home selection visible through filtered catalog refreshes.
   SuggestedPlace? _homePlace;
-  List<SuggestedPlace> get cardPlaces => _withHomePlace(places);
+  Listenable get cardChanges => _pager;
+  int get cardGeneration => _pager.generation;
+  int get cardStartIndex => _centeredIndex;
+  int get cachedCardCount => _usingPager ? _pager.cachedCards : cardCount;
+  bool get cardPageFailed => _usingPager && _pager.failed;
+  int get cardCount => _usingPager
+      ? (_pager.length == 0 && _externalCard != null ? 1 : _pager.length)
+      : _legacyCards.length;
+  List<SuggestedPlace> get _legacyCards => _withHomePlace(places);
+  SuggestedPlace? cardAt(int index) {
+    if (index < 0 || index >= cardCount) return null;
+    if (!_usingPager) return _legacyCards[index];
+    if (_externalIndex == index) return _externalCard;
+    final place = _pager.at(index);
+    final externalIndex = _externalIndex;
+    // Once the pinned venue is paginated, keep the two displayed slots unique.
+    return place != null &&
+            place.id == _externalCard?.id &&
+            externalIndex != null
+        ? _pager.at(externalIndex)
+        : place;
+  }
+
+  int cardIndexOf(String? id) {
+    if (id == null) return -1;
+    if (!_usingPager) return _legacyCards.indexWhere((item) => item.id == id);
+    final external = _externalIndex;
+    if (external == null) return _pager.indexOf(id);
+    if (_externalCard?.id == id) return external;
+    if (_pager.at(external)?.id == id) return _pager.indexOf(_externalCard?.id);
+    return _pager.indexOf(id);
+  }
+
+  void ensureCards(int index, {bool retry = false}) {
+    if (!_alive) return;
+    _centeredIndex = index;
+    final source = _browse;
+    if (_usingPager && source != null) {
+      unawaited(_pager.ensure(source, index, retry: retry));
+    } else if (hasMore && index >= cardCount - paging.prefetch && !loading) {
+      unawaited(load(more: true));
+    }
+  }
+
+  bool isOutsideViewport(SuggestedPlace place) {
+    final visible = DiscoverViewport.parse(_visibleBounds ?? '');
+    return visible != null &&
+        place.latitude != null &&
+        place.longitude != null &&
+        !visible.containsPoint(place.latitude, place.longitude);
+  }
+
   List<SuggestedPlace> get markerPlaces => _withHomePlace(_localPage ?? places);
   bool get catalogComplete => _coverage?.complete ?? false;
   bool get catalogSynchronizing => _synchronization != null;
@@ -122,7 +185,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
             filters.hasGeography) &&
         (!hasQueried || previous?.revision != _coverage?.revision)) {
       unawaited(load());
-    } else if (places.isNotEmpty) {
+    } else if (cardCount > 0) {
       _recordStartup();
     }
     unawaited(loadDefinitions());
@@ -153,7 +216,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
           ? DiscoverOperation.warmStartup
           : DiscoverOperation.coldStartup,
       timer.elapsed,
-      items: places.length,
+      items: cardCount,
       usedLocalCatalog: hasLocalCatalog,
     );
   }
@@ -189,7 +252,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
 
   @override
   void catalogDidChange() {
-    _loadedViewport = null;
+    _queriedViewport = null;
     unawaited(_catalogCommitted());
   }
 
@@ -197,6 +260,12 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     await _readCoverage();
     if (!_alive) return;
     if (_visibleBounds == null && hasLocalCatalog) _seedBounds();
+    if (_browse != null &&
+        !privateOnly &&
+        catalogComplete &&
+        _visibleBounds != null) {
+      unawaited(load());
+    }
     notifyListeners();
   }
 
@@ -277,7 +346,8 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   }
 
   void viewportChanged(String bounds, ml.CameraPosition position) {
-    setBounds(bounds, zoom: position.zoom);
+    // YallaMapView publishes camera idle after its own 400 ms debounce.
+    _setBounds(bounds, zoom: position.zoom, debounced: true);
     _savePreferences();
   }
 
@@ -320,8 +390,16 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   bool _alive = true;
   String? _visibleBounds;
 
-  SuggestedPlace? get selectedPlace =>
-      places.where((p) => p.id == selectedPlaceId).firstOrNull ?? _homePlace;
+  SuggestedPlace? get selectedPlace => selectedPlaceId == null
+      ? null
+      : _selectedCard ??
+            places.where((p) => p.id == selectedPlaceId).firstOrNull ??
+            _homePlace;
+
+  SuggestedPlace? get focusedMapPlace {
+    final place = selectedPlace;
+    return place != null && !isOutsideViewport(place) ? place : null;
+  }
 
   List<SuggestedPlace> _withHomePlace(List<SuggestedPlace> results) {
     final place = _homePlace;
@@ -335,49 +413,88 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     // A location fix started on an earlier visit must not override this focus.
     _manualMoves++;
     _homePlace = place;
-    _focusPlace(place);
+    _focusPlace(place, moveCamera: true);
   }
 
   void revealBranch(SuggestedPlace place) {
-    cancelPending();
-    final available = _localPage;
-    if (available != null && !available.any((item) => item.id == place.id)) {
-      _localPage = [place, ...available];
-    }
-    if (!places.any((p) => p.id == place.id)) {
-      places = [place, ...places];
-    }
-    select(place);
+    _homePlace = place;
+    _focusPlace(place, moveCamera: isOutsideViewport(place));
   }
 
-  void toggleMarker(SuggestedPlace place) {
-    if (selectedPlaceId != place.id) {
-      if (!places.any((item) => item.id == place.id)) {
-        places = [place, ...places];
-      }
-      select(place);
+  Future<void> toggleMarker(SuggestedPlace place) async {
+    if (selectedPlaceId == place.id) {
+      clearSelection();
       return;
     }
-    clearSelection();
+    final query = _queryEpoch;
+    final request = ++selectionRequest;
+    final index = cardIndexOf(place.id);
+    var card = cardAt(index);
+    final source = catalogComplete ? _browse : null;
+    if (card == null && source != null && !place.id.startsWith('private:')) {
+      try {
+        card = await source.browseCard(place.id);
+      } catch (_) {
+        // The pin still carries enough data to display a selectable card.
+      }
+    }
+    if (!_alive || query != _queryEpoch || request != selectionRequest) return;
+    final selected = card ?? place;
+    if (!_usingPager && index < 0) {
+      places = [selected, ...places];
+    }
+    _homePlace = !_usingPager && source != null ? selected : null;
+    _focusPlace(selected);
   }
 
   void clearSelection() {
+    selectionRequest++;
     if (selectedPlaceId == null) return;
     _homePlace = null;
+    _selectedCard = _externalCard = null;
+    _externalIndex = null;
     selectedPlaceId = null;
     notifyListeners();
   }
 
   void select(SuggestedPlace place) {
-    if (place.id == selectedPlaceId) return;
-    _homePlace = null;
-    _focusPlace(place);
+    final outside = isOutsideViewport(place);
+    _homePlace = outside ? place : null;
+    _focusPlace(place, moveCamera: outside);
   }
 
-  void _focusPlace(SuggestedPlace place) {
+  void selectFromScroll(int index) {
+    final place = _usingPager && index != _externalIndex
+        ? _pager.at(index)
+        : cardAt(index);
+    if (place == null || selectedPlaceId == place.id) return;
+    selectionRequest++;
+    _homePlace = null;
+    _externalCard = null;
+    _externalIndex = null;
+    _selectedCard = place;
     selectedPlaceId = place.id;
     notifyListeners();
-    if (place.latitude != null && place.longitude != null) {
+  }
+
+  void _focusPlace(SuggestedPlace place, {bool moveCamera = false}) {
+    selectionRequest++;
+    if (_usingPager) {
+      _externalCard = null;
+      _externalIndex = null;
+      if (_pager.indexOf(place.id) < 0) {
+        _externalCard = place;
+        _externalIndex = _centeredIndex.clamp(
+          0,
+          _pager.length > 0 ? _pager.length - 1 : 0,
+        );
+      }
+    }
+    _selectedCard = place;
+    selectedPlaceId = place.id;
+    notifyListeners();
+    if (moveCamera && place.latitude != null && place.longitude != null) {
+      _manualMoves++;
       mapController.focusSelection(LatLng(place.latitude!, place.longitude!));
     }
   }
@@ -385,35 +502,50 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   @override
   void cameraMoving() {
     _manualMoves++;
-    if (filters.search.trim().isEmpty && !filters.hasGeography) cancelPending();
+    if (_scheduledViewport) {
+      _scheduledQuery?.cancel();
+      _scheduledViewport = false;
+    }
   }
+
+  bool _scheduledViewport = false;
 
   @override
   void setBounds(String value, {double? zoom}) {
+    _setBounds(value, zoom: zoom, debounced: false);
+  }
+
+  void _setBounds(String value, {double? zoom, required bool debounced}) {
     final bounds = DiscoverViewport.parse(value);
     if (bounds == null) return;
     _visibleBounds = value;
-    if (filters.search.trim().isNotEmpty || filters.hasGeography) return;
     _setZoomLimits(zoom ?? 13);
     final previous = _queriedViewport;
-    if (_loadedViewport?.contains(bounds) == true &&
+    if (error == null &&
         _queriedLimit == _markerLimit &&
         previous != null &&
-        bounds.width >= previous.width * .55 &&
-        bounds.height >= previous.height * .55) {
+        previous.sameBrowsingArea(bounds, paging.viewportBuffer)) {
+      return;
+    }
+    if (debounced) {
+      unawaited(load());
       return;
     }
     cancelPending();
-    _scheduledQuery = Timer(const Duration(milliseconds: 120), load);
+    _scheduledViewport = true;
+    _scheduledQuery = Timer(paging.cameraDebounce, () {
+      _scheduledViewport = false;
+      unawaited(load());
+    });
   }
 
   void _setZoomLimits(double zoom) {
+    _zoom = zoom;
     _markerLimit = zoom < 10
         ? 384
         : zoom < 14
         ? 256
         : 128;
-    _cardPageSize = zoom < 10 ? 48 : 32;
   }
 
   void search(String value) {
@@ -429,12 +561,16 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   }) async {
     if (!_alive) return;
     cancelPending();
-    if (_homePlace != null) {
-      _homePlace = null;
-      selectedPlaceId = null;
-    }
+    _pager.invalidate(discard: true);
+    _homePlace = _selectedCard = _externalCard = null;
+    _externalIndex = null;
+    selectedPlaceId = null;
+    selectionRequest++;
+    _centeredIndex = 0;
+    places = const [];
+    _localPage = null;
     filters = value.copyWith(compact: true, clearBounds: true);
-    _loadedViewport = null;
+    _queriedViewport = null;
     hasMore = false;
     if (searchController.text != value.search) {
       searchController.value = TextEditingValue(
@@ -455,8 +591,10 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   @override
   void cancelPending() {
     super.cancelPending();
+    _pager.invalidate();
     _queryEpoch++;
     _scheduledQuery?.cancel();
+    _scheduledViewport = false;
     final cancelled = _localCancellation;
     if (cancelled != null && !cancelled.isCompleted) cancelled.complete();
     _localCancellation = null;
@@ -499,20 +637,20 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   @override
   Future<void> load({bool more = false, bool force = false}) async {
     if (!_alive) return;
-    if (!more) {
-      _cardOffset = 0;
-      _cardsExhausted = false;
+    final browse = _browse;
+    if (more && _usingPager && browse != null) {
+      await _pager.ensure(browse, _centeredIndex, retry: true, more: true);
+      return;
     }
     final available = _localPage;
     if (more && available != null) {
       if (loading) return;
       if (places.length < available.length) {
         if (!hasMore) return;
-        _publishPage(available, count: places.length + _cardPageSize);
+        _publishPage(available, count: places.length + paging.pageSize);
         notifyListeners();
         return;
       }
-      if (_cardsMayContinue) await _loadCardsBeyondViewport();
       return;
     }
     final currentFilters = filters;
@@ -524,20 +662,30 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
       await super.load(more: true, force: force);
       return;
     }
+    if (!force &&
+        _localCancellation != null &&
+        identical(_runningFilters, currentFilters) &&
+        _queriedViewport?.key == visible?.key &&
+        _queriedLimit == _markerLimit) {
+      return;
+    }
     cancelPending();
     final epoch = _queryEpoch;
     final cancelled = _localCancellation = Completer<void>();
+    _runningFilters = currentFilters;
     bool current() => _alive && epoch == _queryEpoch;
     final timer = Stopwatch()..start();
     final wasLocal = hasLocalCatalog;
-    final buffered = catalogWide ? null : visible?.buffered(.28);
+    final buffered = catalogWide
+        ? null
+        : visible?.buffered(paging.viewportBuffer);
     final local = _local;
     final selected = userLocation;
     final anchor = selected != null && !locationApproximate ? selected : null;
     final query = currentFilters.copyWith(
       bounds: buffered?.key,
       clearBounds: catalogWide,
-      pageSize: _cardPageSize,
+      pageSize: paging.pageSize,
       rankingLatitude: searching
           ? anchor?.latitude ?? visible?.centerLatitude
           : visible?.centerLatitude,
@@ -546,6 +694,8 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
           : visible?.centerLongitude,
     );
     hasQueried = true;
+    _queriedViewport = visible;
+    _queriedLimit = _markerLimit;
     loading = true;
     error = null;
     if (force && local != null && installationControl == null) {
@@ -571,15 +721,29 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
             : const <SuggestedPlace>[];
         if (!current()) return;
         ratingRankingAvailable = null;
-        _loadedViewport = buffered;
-        _queriedViewport = visible;
-        _queriedLimit = _markerLimit;
-        _publishPage(rows, count: _cardPageSize);
+        _usingPager = false;
+        _publishPage(rows, count: paging.pageSize);
         return;
       }
       if (local != null) {
         await _readCoverage();
         if (!current()) return;
+        if (browse != null && catalogComplete) {
+          final installedViewport =
+              visible ?? DiscoverViewport.parse(_initialBounds())!;
+          _visibleBounds ??= installedViewport.key;
+          _queriedViewport = installedViewport;
+          await _loadInstalled(
+            browse,
+            currentFilters,
+            installedViewport,
+            cancelled,
+            current,
+            timer,
+          );
+          return;
+        }
+        _usingPager = false;
         final page = await local.localPlaces(
           query,
           owner: privateOwner,
@@ -590,10 +754,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         final items = page.places;
         if (catalogComplete || items.isNotEmpty) {
           ratingRankingAvailable = page.rankingAvailable;
-          _loadedViewport = buffered;
-          _queriedViewport = visible;
-          _queriedLimit = _markerLimit;
-          _publishPage(items, count: _cardPageSize);
+          _publishPage(items, count: paging.pageSize);
           _diagnostics.recordDiscoverOperation(
             searching
                 ? DiscoverOperation.search
@@ -617,11 +778,12 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         return;
       }
       _localPage = null;
+      _usingPager = false;
       filters = query;
       // Incomplete coverage keeps the existing, cancellable API fallback.
       await super.load(force: force);
       if (_alive && filters == query) {
-        _loadedViewport = buffered;
+        filters = currentFilters;
         _queriedViewport = visible;
         _queriedLimit = _markerLimit;
         _recordStartup();
@@ -637,7 +799,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
           _diagnostics.recordDiscoverOperation(
             DiscoverOperation.coldStartup,
             _startup!.elapsed,
-            items: places.length,
+            items: cardCount,
             usedLocalCatalog: hasLocalCatalog,
           );
           _startup = null;
@@ -646,6 +808,91 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         }
         notifyListeners();
       }
+    }
+  }
+
+  Future<void> _loadInstalled(
+    DiscoverViewportCatalog source,
+    PlaceFilters criteria,
+    DiscoverViewport visible,
+    Completer<void> cancelled,
+    bool Function() current,
+    Stopwatch timer,
+  ) async {
+    final query = criteria.copyWith(
+      rankingLatitude: visible.centerLatitude,
+      rankingLongitude: visible.centerLongitude,
+    );
+    final previousCenter = cardAt(_centeredIndex)?.id;
+    final zoom = _zoom;
+    final cards = _pager.replace(
+      source,
+      query,
+      visible,
+      preferRating: zoom < 10,
+    );
+    final markers = _refreshMarkers(
+      source,
+      query,
+      visible,
+      zoom,
+      cancelled,
+      current,
+    );
+    try {
+      if (!await cards || !current()) return;
+      _usingPager = true;
+      places = const [];
+      hasMore = false;
+      ratingRankingAvailable = _pager.rankingAvailable;
+      _centeredIndex = _pager.indexOf(previousCenter);
+      if (_centeredIndex < 0) _centeredIndex = 0;
+      _externalCard = _pager.indexOf(_homePlace?.id) < 0 ? _homePlace : null;
+      _externalIndex = _externalCard == null ? null : _centeredIndex;
+      if (_homePlace == null && _pager.indexOf(selectedPlaceId) < 0) {
+        selectedPlaceId = null;
+        _selectedCard = null;
+      }
+      loading = false;
+      _diagnostics.recordDiscoverOperation(
+        criteria.search.trim().isNotEmpty
+            ? DiscoverOperation.search
+            : _hasFilters
+            ? DiscoverOperation.filter
+            : DiscoverOperation.viewport,
+        timer.elapsed,
+        items: cardCount,
+        usedLocalCatalog: true,
+      );
+      _recordStartup();
+      notifyListeners();
+    } finally {
+      await markers;
+    }
+  }
+
+  Future<void> _refreshMarkers(
+    DiscoverViewportCatalog source,
+    PlaceFilters query,
+    DiscoverViewport visible,
+    double zoom,
+    Completer<void> cancelled,
+    bool Function() current,
+  ) async {
+    try {
+      final rows = await source.browseMarkers(
+        query,
+        viewport: visible.buffered(paging.viewportBuffer),
+        grid: zoom < 10 ? 12 : (zoom < 14 ? 15 : 0),
+        limit: _markerLimit,
+        owner: privateOwner,
+        cancelled: () => cancelled.isCompleted,
+      );
+      if (!current()) return;
+      _localPage = rows;
+      notifyListeners();
+    } catch (_) {
+      // A marker-source failure must not discard the current card feed.
     }
   }
 
@@ -677,82 +924,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     hasMore = places.length < items.length && places.length < 160;
   }
 
-  int get _cardCap => (maxPlaces ?? 160).clamp(1, 160);
-
-  /// Viewport results feed the markers. Once their cards are exhausted, keep
-  /// paging the wider local catalog so the carousel can reach places outside
-  /// the current camera view.
-  bool get _cardsMayContinue =>
-      !privateOnly &&
-      filters.search.trim().isEmpty &&
-      !filters.hasGeography &&
-      _localPage != null &&
-      _local != null &&
-      !_cardsExhausted &&
-      places.length < _cardCap;
-
-  /// The carousel offers one more page while viewport cards remain or the
-  /// wider local catalog may still have places to append.
-  bool get hasMoreCards => hasMore || _cardsMayContinue;
-
-  Future<void> _loadCardsBeyondViewport() async {
-    final local = _local;
-    if (local == null || privateOnly) return;
-    if (_cardsExhausted || places.length >= _cardCap) return;
-    final viewport = _queriedViewport;
-    final query = filters.copyWith(
-      clearBounds: true,
-      pageSize: _cardPageSize,
-      rankingLatitude: viewport?.centerLatitude,
-      rankingLongitude: viewport?.centerLongitude,
-    );
-    cancelPending();
-    final epoch = _queryEpoch;
-    final cancelled = _localCancellation = Completer<void>();
-    bool current() => _alive && epoch == _queryEpoch;
-    loading = true;
-    error = null;
-    notifyListeners();
-    try {
-      final known = {for (final place in places) place.id};
-      final appended = <SuggestedPlace>[];
-      // The first request skips the whole rendered prefix so viewport rows do
-      // not consume several small pages before reaching unseen places.
-      for (var attempt = 0; attempt < 4 && !_cardsExhausted; attempt++) {
-        final first = _cardOffset == 0 && attempt == 0;
-        final page = await local.localPlaces(
-          query,
-          owner: privateOwner,
-          offset: _cardOffset,
-          limit: first ? places.length + _cardPageSize : _cardPageSize,
-          cancelled: cancelled.future,
-        );
-        if (!current()) return;
-        for (final place in page.places) {
-          if (known.add(place.id)) appended.add(place);
-        }
-        _cardOffset =
-            int.tryParse(page.nextCursor ?? '') ??
-            _cardOffset + page.places.length;
-        _cardsExhausted = page.nextCursor == null;
-        if (appended.isNotEmpty || _cardsExhausted) break;
-      }
-      final ordered = [
-        ...places,
-        ...appended,
-      ].take(_cardCap).toList(growable: false);
-      if (!listEquals(places, ordered)) places = ordered;
-    } catch (_) {
-      if (current()) error = 'catalog_load_failed';
-    } finally {
-      if (current()) {
-        _localCancellation = null;
-        if (!cancelled.isCompleted) cancelled.complete();
-        loading = false;
-        notifyListeners();
-      }
-    }
-  }
+  bool get hasMoreCards => _usingPager ? _pager.hasMore : hasMore;
 
   @override
   List<SuggestedPlace> orderResults(List<SuggestedPlace> results) {
@@ -863,6 +1035,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     unawaited(_installationListener?.cancel());
     deactivate();
     _locationExpiry?.cancel();
+    _pager.dispose();
     mapController.removeListener(_mapStateChanged);
     super.dispose();
   }

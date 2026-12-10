@@ -6,6 +6,44 @@ import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
+import 'package:yalla_5roga/features/discover/domain/entities/discover_viewport.dart';
+
+typedef DiscoverCardCursor = ({
+  num relevance,
+  num rank,
+  num tie,
+  String id,
+  String? catalogVersion,
+});
+typedef DiscoverCardPage = ({
+  List<SuggestedPlace> places,
+  DiscoverCardCursor? next,
+  bool? rankingAvailable,
+});
+
+/// Installed-catalog reads for Discover. These operations have no API fallback.
+abstract interface class DiscoverViewportCatalog {
+  Future<DiscoverCardPage> browseCards(
+    PlaceFilters filters, {
+    required bool Function() cancelled,
+    DiscoverViewport? viewport,
+    DiscoverViewport? excluding,
+    DiscoverCardCursor? after,
+    int limit = 20,
+    bool preferRating = false,
+  });
+
+  Future<List<SuggestedPlace>> browseMarkers(
+    PlaceFilters filters, {
+    required bool Function() cancelled,
+    required DiscoverViewport viewport,
+    required int grid,
+    required int limit,
+    String? owner,
+  });
+
+  Future<SuggestedPlace?> browseCard(String id);
+}
 
 typedef RatingPlacePage = ({
   List<SuggestedPlace> places,

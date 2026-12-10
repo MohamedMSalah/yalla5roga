@@ -11,6 +11,7 @@ import {
 } from "../../types/users/location-privacy.types.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors.js";
 import type { TransportationMode } from "../../types/users/transportation.types.js";
+import type { EffectiveStartingLocation } from "../../types/users/saved-location.types.js";
 
 const defaultVisibility: LocationVisibility = "APPROXIMATE";
 
@@ -202,16 +203,17 @@ export class CurrentUserLocationPreferencesUseCase extends LocationPrivacyUseCas
           privacy = await this.repository.get(tx, userId);
         }
       }
-      const preferences = await this.project(tx, owner, privacy);
+      const collection = includeLocations ? await this.savedLocations.listWithDefault(userId, tx) : null;
+      const defaultLocation = collection ? collection.defaultLocation : await this.savedLocations.getDefault(userId, tx);
+      const preferences = this.project(owner, privacy, defaultLocation);
       return {
         ...preferences, supportedTransportation,
-        ...(includeLocations && { locations: await this.savedLocations.list(userId, tx) }),
+        ...(collection && { locations: collection.locations }),
       };
     });
   }
 
-  private async project(tx: Prisma.TransactionClient, owner: PreferenceOwner, privacy: LocationPrivacy | null) {
-    const defaultLocation = await this.savedLocations.getDefault(owner.id, tx);
+  private project(owner: PreferenceOwner, privacy: LocationPrivacy | null, defaultLocation: EffectiveStartingLocation | null) {
     const settings = this.settingsProjection(owner, privacy, Boolean(defaultLocation));
     const version = new Date(Math.max(owner.updated_at.getTime(), settings.updated_at.getTime()));
     return {

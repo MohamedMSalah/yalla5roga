@@ -4,10 +4,10 @@ import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/dio_interceptors.dart';
 
 import '../../domain/entities/meetup_discovery.dart';
-import '../../domain/entities/meetup_reachability.dart';
+import '../../domain/entities/meetup_transportation.dart';
 import '../../domain/entities/meetup_preferences.dart';
 import '../models/meetup_discovery_model.dart';
-import '../models/meetup_reachability_model.dart';
+import '../models/meetup_transportation_model.dart';
 import '../../domain/entities/meetup_results.dart';
 import '../../domain/entities/meetup_session.dart';
 import '../../domain/entities/standalone_participant.dart';
@@ -45,29 +45,28 @@ class SmartMeetupRemoteDataSource {
         ),
       );
 
-  Future<MeetupExpansion> searchExpansion(
+  Future<List<MeetupTransportationOption>> transportation(
     String account,
-    String id,
-    String searchId,
-    String batchId, {
+    MeetupTransportationRequest request, {
     required Future<void> cancelled,
-    bool includeNetworks = false,
   }) async {
     final token = CancelToken();
     cancelled.then((_) => token.cancel());
-    return MeetupReachabilityModel.fromJson(
+    final path = ApiConstants.smartMeetup(request.sessionId);
+    return MeetupTransportationModel.fromJson(
       await _payload(
         _api.get<Map<String, dynamic>>(
-          '${ApiConstants.meetupSearches(id)}/$searchId/expansion',
+          '$path/recommendations/${request.placeId}/transportation',
           queryParameters: {
-            'batch_id': batchId,
-            if (includeNetworks) 'include_networks': 'true',
+            'calculation_id': request.calculationId,
+            'input_version': request.inputVersion,
           },
           options: _bound(account),
           cancelToken: token,
           useSnapshots: false,
         ),
       ),
+      request,
     );
   }
 
@@ -85,15 +84,37 @@ class SmartMeetupRemoteDataSource {
           if (areaIds.isNotEmpty) 'area_ids': areaIds.toList(),
         },
       ),
-      RestartMeetupSearch(:final key, :final preferences, :final areaIds) => (
-        '$base/restart',
-        {
-          'idempotency_key': key,
-          if (areaIds.isNotEmpty) 'area_ids': areaIds.toList(),
-          if (preferences != null)
-            'preferences': MeetupPreferencesModel.toJson(preferences),
-        },
-      ),
+      RestartMeetupSearch(
+        :final key,
+        :final preferences,
+        :final areaIds,
+        :final searchPreferences,
+      ) =>
+        (
+          '$base/restart',
+          {
+            'idempotency_key': key,
+            if (areaIds.isNotEmpty) 'area_ids': areaIds.toList(),
+            if (preferences != null)
+              'preferences': MeetupPreferencesModel.toJson(preferences),
+            if (searchPreferences != null)
+              'search_preferences': {
+                if (searchPreferences.categoryIds.isNotEmpty)
+                  'categoryIds': searchPreferences.categoryIds.toList(),
+                if (searchPreferences.budgetLevels.isNotEmpty)
+                  'budgetLevels': searchPreferences.budgetLevels
+                      .map(MeetupPreferencesModel.enumToApi)
+                      .toList(),
+                if (searchPreferences.minimumRating != null)
+                  'minimumRating': searchPreferences.minimumRating,
+                if (searchPreferences.optimization !=
+                    MeetupOptimization.balanced)
+                  'optimization': MeetupPreferencesModel.enumToApi(
+                    searchPreferences.optimization,
+                  ),
+              },
+          },
+        ),
       MoreMeetupSearch(:final key, :final searchId, :final after) => (
         '$base/$searchId/more',
         {'idempotency_key': key, 'after_batch_id': after},

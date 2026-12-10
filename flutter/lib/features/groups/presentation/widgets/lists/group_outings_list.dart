@@ -89,6 +89,7 @@ class GroupOutingsList extends StatelessWidget {
       );
     }
     final visible = preview ? outings.take(_previewSize).toList() : outings;
+    if (preview && isVoting && visible.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: EdgeInsets.only(top: preview ? 24 : 0),

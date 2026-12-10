@@ -1,50 +1,48 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
-import 'package:yalla_5roga/features/route_preview/domain/route_preview_entity.dart';
-import 'package:yalla_5roga/features/route_preview/presentation/route_preview_widgets.dart';
-import 'package:yalla_5roga/features/transportation/presentation/widgets/transportation_mode_chip.dart';
 
 import '../../domain/entities/meetup_preferences.dart';
 import '../../domain/entities/meetup_results.dart';
-import '../providers/meetup_map_route_provider.dart';
 import '../providers/meetup_preferences_provider.dart';
 import 'meetup_preference_chips.dart';
-import 'meetup_route_setup.dart';
-import 'meetup_travel_readout.dart';
 
 class SmartMeetupMapPlaceCard extends StatelessWidget {
   const SmartMeetupMapPlaceCard({
     super.key,
     required this.row,
-    required this.account,
     this.onDetails,
-    this.onRoute,
     this.onSelect,
     required this.onDismiss,
+    this.compact = false,
+    this.selecting = false,
   });
 
   final MeetupRecommendation row;
-  final String? account;
-  final VoidCallback? onDetails, onRoute, onSelect;
+  final VoidCallback? onDetails, onSelect;
   final VoidCallback onDismiss;
+  final bool compact, selecting;
 
   @override
   Widget build(BuildContext context) {
+    if (compact) {
+      return _CompactPlaceCard(
+        row: row,
+        onDetails: onDetails,
+        onSelect: onSelect,
+        onDismiss: onDismiss,
+        selecting: selecting,
+      );
+    }
     final l10n = context.l10n;
-    final route = context.watch<MeetupMapRouteProvider>();
     final place = row.place;
     final categories = context.watch<MeetupPreferencesProvider>().categories;
     final category = categories
         .where((item) => item.id == place.categoryId)
         .firstOrNull;
     final language = l10n.locale.languageCode;
-    final own = row.travelEstimates
-        .where((item) => item.participantId == account)
-        .firstOrNull;
     final title = place.localizedName(l10n);
     final budget = row.budgetLevel == BudgetLevel.unknown
         ? l10n.meetupUnknownPrice
@@ -109,7 +107,6 @@ class SmartMeetupMapPlaceCard extends StatelessWidget {
                 Text(budget, style: context.texts.labelMedium),
               ],
             ),
-            MeetupTravelReadout(estimate: own),
             Wrap(
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
@@ -122,73 +119,110 @@ class SmartMeetupMapPlaceCard extends StatelessWidget {
                   onPressed: onDetails,
                   child: Text(l10n.meetupViewPlace),
                 ),
-                TextButton(
-                  onPressed: route.loading ? null : onRoute,
-                  child: Text(
-                    route.loading
-                        ? l10n.meetupLoadingRoute
-                        : route.overlay == null
-                        ? l10n.meetupViewRoute
-                        : l10n.meetupHideRoute,
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactPlaceCard extends StatelessWidget {
+  const _CompactPlaceCard({
+    required this.row,
+    required this.selecting,
+    required this.onDetails,
+    required this.onSelect,
+    required this.onDismiss,
+  });
+
+  final MeetupRecommendation row;
+  final bool selecting;
+  final VoidCallback? onDetails, onSelect;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final place = row.place;
+    final category =
+        context
+            .watch<MeetupPreferencesProvider>()
+            .categories
+            .where((option) => option.id == place.categoryId)
+            .firstOrNull
+            ?.label(l10n.locale.languageCode) ??
+        (l10n.locale.languageCode == 'ar'
+            ? place.categoryNameAr
+            : place.categoryNameEn);
+    final rating = row.averageRating;
+    final facts = [
+      if (category.isNotEmpty) category,
+      if (rating != null)
+        l10n.meetupPlaceRatingSummary(rating, row.ratingCount),
+      if (row.budgetLevel != BudgetLevel.unknown) budgetSymbol(row.budgetLevel),
+    ];
+    return Material(
+      color: context.palette.surface,
+      elevation: 3,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: context.palette.border),
+        borderRadius: BorderRadius.circular(AppRadii.sheet),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.compact),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.sm,
+          children: [
+            Row(
+              spacing: AppSpacing.compact,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PlaceCoverImage.fromSuggested(
+                  place: place,
+                  width: 64,
+                  height: 64,
+                  radius: AppRadii.small,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpacing.xs,
+                    children: [
+                      Text(
+                        place.localizedName(l10n),
+                        style: context.texts.titleMedium,
+                      ),
+                      if (facts.isNotEmpty)
+                        Text(facts.join(' · '), style: context.texts.bodySmall),
+                    ],
                   ),
+                ),
+                IconButton(
+                  onPressed: onDismiss,
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  icon: const Icon(Icons.close_rounded),
                 ),
               ],
             ),
-            if (route.failure case final error?)
-              Semantics(
-                liveRegion: true,
-                child: Text(FailureMessageMapper.localize(error, l10n)),
-              )
-            else if (route.unavailable case final status?) ...[
-              RouteUnavailableWidget(status: status),
-              if (const {
-                RoutePreviewStatus.startingLocationRequired,
-                RoutePreviewStatus.transportationRequired,
-                RoutePreviewStatus.routingConsentRequired,
-              }.contains(status))
-                const MeetupRouteSetup(),
-            ],
-            ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: const EdgeInsets.only(bottom: AppSpacing.xs),
-              expandedCrossAxisAlignment: CrossAxisAlignment.start,
-              title: Text(
-                l10n.meetupParticipantTravel,
-                style: context.texts.titleSmall,
-              ),
+            Wrap(
+              spacing: AppSpacing.sm,
+              alignment: WrapAlignment.end,
               children: [
-                if (own != null)
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 14,
-                        child: Icon(
-                          TransportationModeChip.icon(own.mode),
-                          size: 16,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n.meetupYourTravel,
-                              style: context.texts.labelLarge,
-                            ),
-                            Text(
-                              TransportationModeChip.label(l10n, own.mode),
-                              style: context.texts.bodySmall,
-                            ),
-                            MeetupTravelReadout(estimate: own),
-                          ],
-                        ),
-                      ),
-                    ],
+                TextButton(
+                  onPressed: onDetails,
+                  child: Text(l10n.meetupViewPlace),
+                ),
+                FilledButton.icon(
+                  onPressed: onSelect,
+                  icon: const Icon(Icons.event_available_rounded),
+                  label: Text(
+                    selecting
+                        ? l10n.meetupSelectMapVenue
+                        : l10n.smartMeetupOutingHere,
                   ),
-                Text(
-                  l10n.meetupTravelVisibility,
-                  style: context.texts.bodySmall,
                 ),
               ],
             ),

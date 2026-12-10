@@ -126,16 +126,18 @@ export class StartingLocationOverrideRepository {
   async set(tx: Prisma.TransactionClient, userId: string, context: StartingLocationContext,
     input: StartingLocationOverrideInput, expiresAt: Date, now: Date) {
     const where = { user_id: userId, ...contextFields(context) };
+    const previous = await tx.starting_location_overrides.findFirst({ where });
+    const retainMode = context.kind === "meetup" && input.transportation_mode === undefined &&
+      previous && previous.expires_at > now;
     const values = {
       source_type: overrideSource[input.location_source],
-      transport_mode: input.transportation_mode ?? null,
+      transport_mode: retainMode ? previous.transport_mode : input.transportation_mode ?? null,
       saved_location_id: input.location_source === "PERSONAL_LOCATION" ? input.personal_location_id : null,
       saved_place_id: input.location_source === "SAVED_PLACE" ? input.saved_place_id : null,
       latitude: input.location_source === "MANUAL_POINT" ? input.latitude : null,
       longitude: input.location_source === "MANUAL_POINT" ? input.longitude : null,
       consent_policy_version: input.routing_consent_policy_version ?? input.consent_policy_version ?? null,
     };
-    const previous = await tx.starting_location_overrides.findFirst({ where });
     if (previous && previous.expires_at > now && previous.expires_at.getTime() === expiresAt.getTime() &&
         previous.source_type === values.source_type && previous.transport_mode === values.transport_mode &&
         previous.saved_location_id === values.saved_location_id && previous.saved_place_id === values.saved_place_id &&

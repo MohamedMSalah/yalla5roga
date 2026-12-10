@@ -61,8 +61,9 @@ class MeetupMapInteraction extends ChangeNotifier {
   Future<void> updateOrigins(
     MeetupSession? session,
     String? account,
-    StartingLocationRepository locations,
-  ) async {
+    StartingLocationRepository locations, {
+    bool compact = false,
+  }) async {
     final request = ++_originRequest;
     final participants =
         session?.standaloneParticipants
@@ -73,21 +74,23 @@ class MeetupMapInteraction extends ChangeNotifier {
     final guests = <PersonalMapMarker>[
       if (session?.status == MeetupSessionStatus.active)
         for (final (index, participant)
-            in (session?.readiness?.participants ??
-                    const <MeetupParticipantReadiness>[])
-                .indexed)
-          if (!participant.isSelf)
-            if (participant.visibleOrigin case final origin?)
-              if (validPoint(origin.latitude, origin.longitude))
-                (
-                  key: 'group-member-$index',
-                  point: LatLng(origin.latitude, origin.longitude),
-                  icon: origin.accuracyMeters == null
-                      ? Icons.person_outline
-                      : Icons.location_searching,
-                  isDefault: false,
-                  catalogPlaceId: null,
-                ),
+            in MeetupReachabilityOverlay.visibleGroupAreas(session).indexed)
+          if (participant.visibleOrigin case final origin?)
+            if (validPoint(origin.latitude, origin.longitude))
+              (
+                key: 'group-member-$index',
+                point: compact && origin.accuracyMeters == null
+                    ? LatLng(
+                        _areaCenter(origin.latitude),
+                        _areaCenter(origin.longitude),
+                      )
+                    : LatLng(origin.latitude, origin.longitude),
+                icon: origin.accuracyMeters == null
+                    ? Icons.person_outline
+                    : Icons.location_searching,
+                isDefault: false,
+                catalogPlaceId: null,
+              ),
       if (session?.status == MeetupSessionStatus.active)
         for (final participant in participants)
           if (validPoint(participant.latitude, participant.longitude))
@@ -119,7 +122,9 @@ class MeetupMapInteraction extends ChangeNotifier {
       _setOrigins([
         (
           key: account,
-          point: LatLng(point.latitude, point.longitude),
+          point: compact
+              ? _coarse(point.latitude, point.longitude)
+              : LatLng(point.latitude, point.longitude),
           icon: Icons.my_location,
           isDefault: true,
           catalogPlaceId: null,
@@ -137,6 +142,9 @@ class MeetupMapInteraction extends ChangeNotifier {
     (latitude * 1000 + .5).floor() / 1000,
     (longitude * 1000 + .5).floor() / 1000,
   );
+
+  // The same stable area cell used by the existing visibility projection.
+  static double _areaCenter(double value) => ((value * 20).floor() + .5) / 20;
 
   void _setOrigins(List<PersonalMapMarker> value, Map<String, String> colors) {
     if (listEquals(origins, value) && mapEquals(originColors, colors)) return;
@@ -191,6 +199,9 @@ class MeetupMapSelection extends ValueNotifier<MeetupPlaceSelection?> {
 
 /// Staggers only incoming markers. Existing points stay in the native source.
 class MeetupPinEntrance extends ChangeNotifier {
+  MeetupPinEntrance({this.highlightBest = false});
+
+  final bool highlightBest;
   final _shown = <String>{};
   final _recent = <String>{};
   Map<String, Place> _places = const {};
@@ -254,7 +265,9 @@ class MeetupPinEntrance extends ChangeNotifier {
       _places.values.where((place) => _shown.contains(place.id)),
     );
     highlighted = List.unmodifiable(
-      visible.where((place) => _recent.contains(place.id)),
+      highlightBest
+          ? visible.take(1)
+          : visible.where((place) => _recent.contains(place.id)),
     );
     notifyListeners();
   }

@@ -12,6 +12,7 @@ import 'package:yalla_5roga/features/chat/domain/entities/chat_message.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/entities/smart_meetup_realtime_event.dart';
 
 typedef OutingChatTokenProvider = Future<String?> Function({bool forceRefresh});
+typedef NotificationSocketEvent = ({int session, Map<String, dynamic>? data});
 
 /// Shared session Socket.IO client for chat and domain changes.
 ///
@@ -87,9 +88,13 @@ class OutingChatSocketClient {
       StreamController<OutingChatReadSocketEvent>.broadcast();
   final _arrivalController = StreamController<String>.broadcast();
   final _dataController = StreamController<RealtimeChange>.broadcast();
+  final _notificationController =
+      StreamController<NotificationSocketEvent>.broadcast();
   final _meetupController =
       StreamController<SmartMeetupRealtimeEvent>.broadcast();
   Stream<RealtimeChange> get dataChanges => _dataController.stream;
+  Stream<NotificationSocketEvent> get notificationChanges =>
+      _notificationController.stream;
   Stream<SmartMeetupRealtimeEvent> get meetupChanges =>
       _meetupController.stream;
 
@@ -291,6 +296,21 @@ class OutingChatSocketClient {
           if (payload == null) return;
           final event = SmartMeetupRealtimeEvent.fromDiscovery(stage, payload);
           if (event != null) _meetupController.add(event);
+        });
+      }
+      for (final topic in [
+        'notification:new',
+        'notification:updated',
+        'notification:deleted',
+        'notification:sync',
+      ]) {
+        socket.on(topic, (raw) {
+          if (_disposed || session != _session || _socket != socket) return;
+          if (topic == 'notification:sync') {
+            _notificationController.add((session: session, data: null));
+          } else if (raw is Map<String, dynamic>) {
+            _notificationController.add((session: session, data: raw));
+          }
         });
       }
       socket.on('outing:message', (raw) {
@@ -503,6 +523,7 @@ class OutingChatSocketClient {
     await _connectionController.close();
     await _arrivalController.close();
     await _dataController.close();
+    await _notificationController.close();
     await _meetupController.close();
   }
 

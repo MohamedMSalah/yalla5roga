@@ -6,6 +6,62 @@ import 'package:intl/intl.dart';
 /// Getter names match the copy they return.
 class L10n {
   String get groupCreateOutingAction => _t('Create an Outing', 'إنشاء خروجة');
+  String get smartMeetupSmartSearch => _t('Smart Search', 'بحث ذكي');
+  String get smartMeetupStartSearch => _t('Start Search', 'ابدأ البحث');
+  String get smartMeetupGroupMembers => _t('Group Members', 'أعضاء الجروب');
+  String get smartMeetupAllPlaces => _t('All places', 'كل الأماكن');
+  String get smartMeetupAnyBudget => _t('Any budget', 'أي ميزانية');
+  String get smartMeetupAnyRating => _t('Any rating', 'أي تقييم');
+  String get smartMeetupMinimumRating => _t('Minimum Rating', 'أقل تقييم');
+  String get smartMeetupOptimization => _t('Optimization', 'أولوية البحث');
+  String get smartMeetupShortestTime => _t('Shortest Time', 'أقل وقت');
+  String get smartMeetupTravelFairness =>
+      _t('Travel Fairness', 'مشاوير متقاربة');
+  String get smartMeetupBalancedHint => _t(
+    'Balance distance and fairness for the group.',
+    'وازن المسافة وتوزيعها على أعضاء الجروب.',
+  );
+  String get smartMeetupShortestTimeHint => _t(
+    'Reduce the group’s total travel time.',
+    'قلّل إجمالي وقت مشاوير الجروب.',
+  );
+  String get smartMeetupDistanceHint =>
+      _t('Favor places closer to the group.', 'اعرض الأماكن الأقرب للجروب.');
+  String get smartMeetupFairnessHint => _t(
+    'Favor places at similar distances for everyone.',
+    'اعرض الأماكن اللي مسافتها متقاربة لكل الأعضاء.',
+  );
+  String get smartMeetupApply => _t('Apply', 'تطبيق');
+  String get smartMeetupNetworkRequired => _t(
+    'Smart Meetup requires an internet connection. Connect to a network and try again.',
+    'المقابلة الذكية محتاجة اتصال بالإنترنت. اتصل بالشبكة وحاول تاني.',
+  );
+  String get smartMeetupSearching =>
+      _t('Searching for places…', 'بنبحث عن أماكن…');
+  String smartMeetupPlacesFound(int count) => _t(
+    count == 1 ? '1 place found' : '${n(count)} places found',
+    count == 1 ? 'لقينا مكان واحد' : 'عدد الأماكن اللي لقيناها ${n(count)}',
+  );
+  String get smartMeetupSearchFailed =>
+      _t('Search couldn’t finish. Try again.', 'البحث ما كملش. حاول تاني.');
+  String get smartMeetupNoPlaces =>
+      _t('No suitable places found.', 'ملقيناش أماكن مناسبة.');
+  String get smartMeetupNoCommonRoute => _t(
+    'No place found that everyone can reach.',
+    'ملقيناش مكان الكل يقدر يوصله.',
+  );
+  String get smartMeetupSearchAgain => _t('Search again', 'ابحث تاني');
+  String get smartMeetupSearchChanged => _t(
+    'Search details changed. Search again for current places.',
+    'تفاصيل البحث اتغيّرت. ابحث تاني عن الأماكن المناسبة.',
+  );
+  String get smartMeetupSearchUnavailable =>
+      _t('This search is no longer available.', 'البحث ده مبقاش متاح.');
+  String get smartMeetupOutingHere => _t('Outing Here', 'اعمل خروجة هنا');
+  String smartMeetupAverageTravel(int minutes) =>
+      _t('${n(minutes)} min average travel', 'متوسط المشوار ${n(minutes)} د');
+  String smartMeetupYourTravel(int minutes) =>
+      _t('${n(minutes)} min for you', '${n(minutes)} د لمشوارك');
   String get meetupBatchSizeHint =>
       _t('10 per search · up to 50 places', '١٠ في كل بحث · حتى ٥٠ مكان');
   String get meetupRecommendationMode =>
@@ -308,12 +364,10 @@ class L10n {
       _t('Checking who can be included…', 'بنراجع مين ممكن يدخل في الحساب…');
   String get meetupCalculatingReachability =>
       _t('Calculating reachable areas…', 'بنحسب المناطق اللي ممكن نوصل لها…');
-  String get meetupFindingSharedRegion => _t(
-    'Finding common reachability…',
-    'بنحسب المنطقة اللي الكل ممكن يوصل لها…',
-  );
+  String get meetupFindingSharedRegion =>
+      _t('Finding a shared search area…', 'بنحدد منطقة بحث مشتركة…');
   String get meetupExpandingReachability =>
-      _t('Expanding the reachable area…', 'بنوسّع المنطقة اللي ممكن نوصل لها…');
+      _t('Expanding the search area…', 'بنوسّع منطقة البحث…');
   String get meetupRankingPlaces =>
       _t('Ranking the places…', 'بنرتب الأماكن المرشحة…');
   String get meetupNoSharedRegion => _t(
@@ -325,16 +379,16 @@ class L10n {
     'حساب المسارات مش متاح لإحدى وسائل المواصلات المختارة.',
   );
   String get meetupSearchRoutingInputsRequired => _t(
-    'Set a starting point and allow private routing to find places.',
-    'حدد نقطة بداية واسمح بحساب المسارات بشكل خاص عشان تلاقي أماكن.',
+    'Set a starting point and allow its use to find places.',
+    'حدد نقطة بداية واسمح باستخدامها عشان تلاقي أماكن.',
   );
   String get meetupSearchRoutingCoverageUnavailable => _t(
     'Routing could not reach the current starting points or venues.',
     'حساب المسارات مقدرش يوصل لنقاط البداية أو الأماكن الحالية.',
   );
   String get meetupSearchTooManyParticipants => _t(
-    'Too many participants have routing inputs for this search.',
-    'عدد المشاركين اللي عندهم بيانات لحساب المسار أكبر من الحد المسموح.',
+    'Too many participants have starting locations for this search.',
+    'عدد المشاركين اللي عندهم نقطة بداية أكبر من الحد المسموح.',
   );
   String get meetupSearchMatrixIncomplete => _t(
     'Some travel estimates were unavailable.',
@@ -343,8 +397,8 @@ class L10n {
   String get meetupSearchDeadline =>
       _t('This search timed out. Try again.', 'وقت البحث خلص. جرّب تاني.');
   String meetupExcludedRoutingParticipants(int count) => _t(
-    'Participants missing usable routing inputs: $count',
-    'المشاركون اللي بيانات المسار عندهم مش متاحة: ${n(count)}',
+    'Participants without an authorized starting location: $count',
+    'المشاركون اللي مفيش نقطة بداية متاحة ليهم: ${n(count)}',
   );
   String get meetupReachableContoursUnavailable => _t(
     'Reachable areas are unavailable on the map.',
@@ -415,10 +469,8 @@ class L10n {
   );
 
   String get locationPrivacyTitle => _t('Location Privacy', 'خصوصية الموقع');
-  String get locationPrivacyControlTitle => _t(
-    'Control Your Location Visibility',
-    'تحكّم في ظهور موقعك',
-  );
+  String get locationPrivacyControlTitle =>
+      _t('Control Your Location Visibility', 'تحكّم في ظهور موقعك');
   String get locationPrivacyControlHint => _t(
     'Choose how your starting location is shared by default and customize it for each group.',
     'حدّد طريقة مشاركة نقطة بدايتك افتراضيًا وخصّصها لكل مجموعة.',
@@ -453,7 +505,8 @@ class L10n {
     'Use your saved starting point to calculate recommendations. Visibility is controlled separately.',
     'استخدم نقطة بدايتك المحفوظة لحساب الاقتراحات. تقدر تتحكّم في ظهورها من إعداد الخصوصية.',
   );
-  String get locationPrivacyGroupTitle => _t('Group Privacy', 'خصوصية المجموعة');
+  String get locationPrivacyGroupTitle =>
+      _t('Group Privacy', 'خصوصية المجموعة');
   String get locationPrivacyGroupHint => _t(
     'Customize your location visibility for each group.',
     'خصّص ظهور موقعك لكل مجموعة.',
@@ -549,6 +602,32 @@ class L10n {
     'مجموعاتك هتظهر هنا بعد ما تنضم لمجموعة أو تنشئ واحدة.',
   );
 
+  String get meetupYourTransportation =>
+      _t('Your transportation options', 'خيارات المواصلات ليك');
+  String get meetupTransportationBest => _t('Best', 'الأفضل');
+  String get meetupTransportationLoading =>
+      _t('Checking transportation options…', 'بنشوف خيارات المواصلات…');
+  String get meetupTransportationUnavailable =>
+      _t('Estimates are currently unavailable.', 'التقديرات مش متاحة دلوقتي.');
+  String get meetupTransportationEmpty => _t(
+    'No transportation estimates are available for this place.',
+    'مفيش تقديرات مواصلات للمكان ده.',
+  );
+  String get meetupTransportationError => _t(
+    'Could not load your transportation options.',
+    'مقدرناش نحمّل خيارات المواصلات.',
+  );
+  String get meetupTransportationNoRoute =>
+      _t('No route found', 'مفيش مسار متاح');
+  String get meetupTransportationUnsupported =>
+      _t('Routing data unavailable', 'بيانات المسار مش متاحة');
+  String get meetupTransportationLocation =>
+      _t('Set your starting location', 'حدد نقطة بدايتك');
+  String get meetupTransportationConsent =>
+      _t('Allow use of your starting location', 'اسمح باستخدام نقطة بدايتك');
+  String get transportationPublic =>
+      _t('Public transportation', 'المواصلات العامة');
+
   String get transportationTitle => _t('Transportation', 'المواصلات');
   String get transportationDefault =>
       _t('Default transportation', 'المواصلات الافتراضية');
@@ -593,10 +672,8 @@ class L10n {
   String get savedLocationAdd => _t('Add Location', 'أضف مكان');
   String get savedLocationEdit => _t('Edit location', 'عدّل المكان');
   String get savedLocationDelete => _t('Delete location', 'احذف المكان');
-  String get savedLocationDeletePrompt => _t(
-    'Delete this location from your account?',
-    'تحذف المكان ده من حسابك؟',
-  );
+  String get savedLocationDeletePrompt =>
+      _t('Delete this location from your account?', 'تحذف المكان ده من حسابك؟');
   String get savedLocationSave => _t('Save Location', 'احفظ المكان');
   String get savedLocationApply => _t('Apply', 'تطبيق');
   String get savedLocationAutomaticallyUsed => _t(
@@ -607,8 +684,10 @@ class L10n {
     'Choose the starting location Smart Meetup will use automatically.',
     'اختار نقطة البداية اللي المقابلة الذكية هتستخدمها تلقائيًا.',
   );
-  String get savedLocationDefaultUpdated =>
-      _t('Default starting location updated', 'تم تحديث نقطة البداية الافتراضية');
+  String get savedLocationDefaultUpdated => _t(
+    'Default starting location updated',
+    'تم تحديث نقطة البداية الافتراضية',
+  );
   String get savedLocationEmptyHint => _t(
     'Add a starting location to make Smart Meetup easier.',
     'أضف نقطة بداية علشان تسهّل المقابلة الذكية.',
@@ -656,8 +735,10 @@ class L10n {
   String get savedLocationQuickTypes => _t('Quick types', 'أنواع سريعة');
   String get savedLocationList => _t('Saved locations', 'الأماكن المحفوظة');
   String get savedLocationChoose => _t('Choose a location', 'اختار مكان');
-  String get savedLocationSearch =>
-      _t('Search for a place, address, or area', 'ابحث عن مكان أو عنوان أو منطقة');
+  String get savedLocationSearch => _t(
+    'Search for a place, address, or area',
+    'ابحث عن مكان أو عنوان أو منطقة',
+  );
   String get savedLocationMapHint =>
       _t('Move the map to position the pin', 'حرّك الخريطة لتحديد مكان الدبوس');
   String get savedLocationMapAction => _t('Select on map', 'حدد على الخريطة');
@@ -1140,6 +1221,7 @@ class L10n {
   String get catalogRetry =>
       _t('Could not load places. Retry', 'تعذر تحميل الأماكن. حاول تاني');
   String get catalogMore => _t('Load more', 'عرض المزيد');
+  String get discoverOutsideMap => _t('Outside map area', 'خارج نطاق الخريطة');
   String catalogKm(num value) => '${n(value)} ${_t('km', 'كم')}';
   String catalogDistanceLabel(double kilometers) => kilometers < 1
       ? '${n((kilometers * 1000).round())} ${_t('m', 'م')}'

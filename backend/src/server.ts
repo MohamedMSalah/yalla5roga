@@ -20,7 +20,7 @@ import { startMediaCleanupJob } from "./jobs/media-cleanup.job.js";
 import { loadDeletedAccounts, startAccountDeletionJob } from "./jobs/account-deletion.job.js";
 import { attachRealtime } from "./realtime/index.js";
 import { bindChatEmitter } from "./realtime/chat-emitter.js";
-import { startCatalogListener } from "./services/places/catalog-notifications.js";
+import { startDatabaseChangeListener } from "./realtime/database-change-listener.js";
 import { enabled, environment } from "./monitoring/config.js";
 import { dependencyState, privateMonitoringAvailable, recordDatabaseReady, setDependency } from "./monitoring/health.js";
 import { errorCode, logger } from "./monitoring/logger.js";
@@ -214,7 +214,7 @@ async function start() {
     }),
     account_deletion: () => startAccountDeletionJob(),
     }),
-    catalog_listener: () => startCatalogListener(),
+    catalog_listener: () => startDatabaseChangeListener(),
   });
   if (sharedDevelopment) logger.warn("Shared production services: automatic mutation and cleanup jobs are disabled");
   for (const [name, begin] of components) {

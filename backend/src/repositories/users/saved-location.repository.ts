@@ -12,7 +12,7 @@ import type { TransportationMode } from "../../types/users/transportation.types.
 import { ConflictError, NotFoundError, ValidationError } from "../../utils/errors.js";
 import type { ISavedLocationRepository } from "./i-saved-location.repository.js";
 
-type Point = { latitude: number | null; longitude: number | null; name: string; address?: string | null };
+type Point = { latitude: number | null; longitude: number | null; name: string };
 
 type SavedLocationRow = Awaited<ReturnType<SavedLocationDataSource["create"]>>;
 
@@ -57,7 +57,6 @@ function effectivePoint(
     name,
     latitude,
     longitude,
-    address: point.address ?? null,
     approximate_area,
     location_type,
     place_id,
@@ -99,6 +98,16 @@ export class SavedLocationRepository implements ISavedLocationRepository {
     const index = saved.findIndex(location => location.is_default);
     if (index > 0) saved.unshift(...saved.splice(index, 1));
     return saved;
+  }
+
+  async listWithDefault(userId: string, tx: Prisma.TransactionClient) {
+    const locations = await this.list(userId, tx);
+    const selected = locations.find(location => location.is_default);
+    const defaultLocation = selected
+      ? effectivePoint("saved_location", selected.id, selected, selected.approximate_area, selected.location_type,
+        selected.place_id, selected.preferred_transportation_mode, selected.privacy_mode)
+      : locations.length === 0 ? await this.getDefault(userId, tx) : null;
+    return { locations, defaultLocation };
   }
 
   async get(userId: string, id: string) {

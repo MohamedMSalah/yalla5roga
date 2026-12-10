@@ -22,6 +22,7 @@ import 'package:yalla_5roga/features/discover/data/datasources/catalog_snapshot_
 import 'package:yalla_5roga/features/discover/data/datasources/discover_remote_datasource.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/local_catalog_search.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/places_local_store.dart';
+import 'package:yalla_5roga/features/discover/domain/entities/discover_viewport.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
@@ -35,6 +36,7 @@ class DiscoverRepositoryImpl
         DiscoverRepository,
         CatalogInstallationControl,
         DiscoverLocalCatalog,
+        DiscoverViewportCatalog,
         PlaceGeographyCatalog,
         ViewportCatalog {
   DiscoverRepositoryImpl({
@@ -688,6 +690,81 @@ class DiscoverRepositoryImpl
       (complete: false, hasCatalog: false, generation: null, revision: null);
 
   @override
+  Future<DiscoverCardPage> browseCards(
+    PlaceFilters filters, {
+    required bool Function() cancelled,
+    DiscoverViewport? viewport,
+    DiscoverViewport? excluding,
+    DiscoverCardCursor? after,
+    int limit = 20,
+    bool preferRating = false,
+  }) async {
+    final store = local;
+    const empty = (
+      places: <SuggestedPlace>[],
+      next: null,
+      rankingAvailable: null,
+    );
+    if (store == null) return empty;
+    final epoch = _catalogEpoch;
+    bool obsolete() => cancelled() || epoch != _catalogEpoch;
+    final page = await store.browsePage(
+      filters,
+      viewport: viewport,
+      excluding: excluding,
+      after: after,
+      limit: limit,
+      preferRating: preferRating,
+      cancelled: obsolete,
+    );
+    final state = filters.topRated ? await store.compactState() : null;
+    if (obsolete()) return empty;
+    return (
+      places: page.rows.map(remote.parsePlace).toList(),
+      next: page.next,
+      rankingAvailable: state == null ? null : state.priorCount > 0,
+    );
+  }
+
+  @override
+  Future<List<SuggestedPlace>> browseMarkers(
+    PlaceFilters filters, {
+    required bool Function() cancelled,
+    required DiscoverViewport viewport,
+    required int grid,
+    required int limit,
+    String? owner,
+  }) async {
+    final store = local;
+    if (store == null) return [];
+    final epoch = _catalogEpoch;
+    bool superseded() => cancelled() || epoch != _catalogEpoch;
+    final results = await store.browseMarkerRows(
+      filters,
+      viewport: viewport,
+      grid: grid,
+      limit: limit,
+      cancelled: superseded,
+    );
+    if (superseded()) return [];
+    final personal = owner == null
+        ? const <SuggestedPlace>[]
+        : await _localPersonal(
+            store,
+            owner,
+            filters.copyWith(bounds: viewport.key),
+          );
+    if (superseded()) return [];
+    return [...results.map(remote.parsePlace), ...personal];
+  }
+
+  @override
+  Future<SuggestedPlace?> browseCard(String id) async {
+    final row = await local?.browseCardRow(id);
+    return row == null ? null : remote.parsePlace(row);
+  }
+
+  @override
   Future<RatingPlacePage> localPlaces(
     PlaceFilters filters, {
     String? owner,
@@ -725,10 +802,29 @@ class DiscoverRepositoryImpl
         rankingAvailable: available,
       );
     }
-    var personal = <SuggestedPlace>[];
-    if (owner != null &&
-        offset == 0 &&
-        filters.budgets.isEmpty &&
+    final personal = owner != null && offset == 0
+        ? await _localPersonal(store, owner, filters)
+        : const <SuggestedPlace>[];
+    if (superseded()) {
+      return (
+        places: const <SuggestedPlace>[],
+        nextCursor: null,
+        rankingAvailable: available,
+      );
+    }
+    return (
+      places: [...rows.take(cap).map(remote.parsePlace), ...personal],
+      nextCursor: rows.length > cap ? (offset + cap).toString() : null,
+      rankingAvailable: available,
+    );
+  }
+
+  Future<List<SuggestedPlace>> _localPersonal(
+    PlacesLocalStore store,
+    String owner,
+    PlaceFilters filters,
+  ) async {
+    if (filters.budgets.isEmpty &&
         filters.categoryGroups.isEmpty &&
         !filters.hasGeography &&
         filters.brandId == null &&
@@ -738,7 +834,7 @@ class DiscoverRepositoryImpl
         final private = await store.privatePlaces(owner, filters);
         final name = filters.search.trim();
         final query = name.isEmpty ? null : CatalogSearchQuery(name);
-        personal = private
+        return private
             .where(
               (row) =>
                   query == null ||
@@ -754,18 +850,7 @@ class DiscoverRepositoryImpl
         // Public results remain usable if private storage cannot open.
       }
     }
-    if (superseded()) {
-      return (
-        places: const <SuggestedPlace>[],
-        nextCursor: null,
-        rankingAvailable: available,
-      );
-    }
-    return (
-      places: [...rows.take(cap).map(remote.parsePlace), ...personal],
-      nextCursor: rows.length > cap ? (offset + cap).toString() : null,
-      rankingAvailable: available,
-    );
+    return [];
   }
 
   @override

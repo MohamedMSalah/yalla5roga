@@ -4,8 +4,7 @@ import { authMiddleware } from "../../middleware/auth.middleware.js";
 import { validate } from "../../middleware/validate.middleware.js";
 import { limitMeetupSearchCommands } from "../../middleware/meetup-search-rate-limit.middleware.js";
 import { MeetupSessionController } from "../../controllers/meetups/meetup-session.controller.js";
-import { meetupAreaIds, meetupPreferencesBody } from "../../validators/meetups/meetup-preferences.validator.js";
-import { meetupOptimizations } from "../../types/meetups/meetup-session.js";
+import { meetupAreaIds, meetupOptimization, meetupPreferencesBody, meetupSearchPreferencesBody } from "../../validators/meetups/meetup-preferences.validator.js";
 
 const params = z.object({ sessionId: z.uuid() });
 const empty = z.strictObject({}).optional();
@@ -27,19 +26,23 @@ export function createMeetupRoutes(auth: RequestHandler = authMiddleware) {
   router.get("/api/smart-meetups/filter-options", auth, validate({ body: empty, query: empty }), controller.filterOptions);
   router.get(path + "/results", auth, noInputs, controller.results);
   router.post(searchPath, auth, validate({
-    params, query: empty, body: z.strictObject({ idempotency_key: searchKey, area_ids: meetupAreaIds.optional() }),
+    params, query: empty, body: z.strictObject({ idempotency_key: searchKey, area_ids: meetupAreaIds.optional(),
+      search_preferences: meetupSearchPreferencesBody.optional() }),
   }), limitSearch, controller.startSearch);
   router.get(searchPath + "/current", auth, noInputs, controller.currentSearch);
   router.post(searchPath + "/restart", auth, validate({
     params, query: empty, body: z.strictObject({ idempotency_key: searchKey, preferences: meetupPreferencesBody.optional(),
-      area_ids: meetupAreaIds.optional() }),
+      area_ids: meetupAreaIds.optional(), search_preferences: meetupSearchPreferencesBody.optional() })
+      .refine(body => !body.preferences || !body.search_preferences, "Choose either shared or search preferences"),
   }), limitSearch, controller.restartSearch);
   router.get(search, auth, validate({ params: searchParams, body: empty, query: empty }), controller.searchStatus);
-  router.get(search + "/expansion", auth, validate({
-    params: searchParams, body: empty, query: z.strictObject({
-      batch_id: z.uuid(), include_networks: z.enum(["true", "false"]).optional(),
+  router.get(path + "/recommendations/:placeId/transportation", auth, validate({
+    params: params.extend({ placeId: z.uuid() }), body: empty,
+    query: z.strictObject({
+      calculation_id: z.uuid(),
+      input_version: z.string().regex(/^[1-9]\d*$/).refine(value => Number.isSafeInteger(Number(value))),
     }),
-  }), controller.searchExpansion);
+  }), controller.transportation);
   router.get(search + "/results", auth, validate({
     params: searchParams, body: empty, query: z.strictObject({ batch_id: z.uuid().optional() }),
   }), controller.searchResults);
@@ -64,7 +67,7 @@ export function createMeetupRoutes(auth: RequestHandler = authMiddleware) {
   }), controller.updatePreferences);
   router.post(path + "/preferences/reset", auth, noInputs, controller.resetPreferences);
   router.patch(path + "/preferences", auth, validate({
-    params, query: empty, body: z.strictObject({ optimization: z.enum(meetupOptimizations) }),
+    params, query: empty, body: z.strictObject({ optimization: meetupOptimization }),
   }), controller.legacyPreferences);
   router.delete(path, auth, noInputs, controller.cancel);
 

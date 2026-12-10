@@ -1,54 +1,31 @@
 import { Prisma, type place_budgets_budget_level } from "@prisma/client";
-import { valhallaMaxRoundPositions } from "../../config/valhalla.js";
+import type { MeetupLocationPoint } from "../../types/meetups/meetup-session.js";
 import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
-import { AppError } from "../../utils/errors.js";
+import { meetupOptimizationPolicyVersion } from "../../types/meetups/meetup-result.js";
 
 type Position = [longitude: number, latitude: number];
 export type ReachableGeometry =
   | { type: "Polygon"; coordinates: Position[][] }
   | { type: "MultiPolygon"; coordinates: Position[][][] };
 
+export type GeographicArea = {
+  origins: readonly MeetupLocationPoint[];
+  radiusMeters: number;
+};
+
+type GeographicCandidateRow = { id: string; meters: number[] };
+
+function originsSql(origins: GeographicArea["origins"]) {
+  return Prisma.sql`SELECT ordinality, ST_SetSRID(ST_MakePoint(longitude,latitude),4326) AS point
+    FROM unnest(${origins.map(point => point.longitude)}::float8[], ${origins.map(point => point.latitude)}::float8[])
+    WITH ORDINALITY AS input(longitude,latitude,ordinality)`;
+}
+
 const catalogPrices: Record<MeetupPreferences["budgetLevels"][number], place_budgets_budget_level[]> = {
   AFFORDABLE: ["free", "budget"],
   MODERATE: ["moderate"],
   EXPENSIVE: ["expensive", "luxury"],
 };
-
-function invalidGeometry() {
-  return new AppError(502, "Routing returned an invalid reachable region", "MEETUP_INVALID_REACHABLE_GEOMETRY");
-}
-
-function validateRegions(regions: readonly (readonly unknown[])[]) {
-  let positions = 0;
-  const checkRing = (ring: unknown) => {
-    if (!Array.isArray(ring) || ring.length < 4) throw invalidGeometry();
-    positions += ring.length;
-    if (positions > valhallaMaxRoundPositions) {
-      throw new AppError(503, "The reachable regions exceeded the processing limit", "MEETUP_GEOMETRY_LIMIT");
-    }
-    for (const point of ring) {
-      if (!Array.isArray(point) || point.length !== 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1]) ||
-          Math.abs(point[0]) > 180 || Math.abs(point[1]) > 90) throw invalidGeometry();
-    }
-    const first = ring[0], last = ring[ring.length - 1];
-    if (first[0] !== last[0] || first[1] !== last[1]) throw invalidGeometry();
-  };
-  for (const features of regions) {
-    if (!features.length) throw invalidGeometry();
-    for (const feature of features) {
-      if (typeof feature !== "object" || feature === null || !("type" in feature) || !("coordinates" in feature)) {
-        throw invalidGeometry();
-      }
-      const polygons = feature.type === "Polygon" ? [feature.coordinates] :
-        feature.type === "MultiPolygon" ? feature.coordinates : null;
-      if (!Array.isArray(polygons) || !polygons.length) throw invalidGeometry();
-      for (const polygon of polygons) {
-        if (!Array.isArray(polygon) || !polygon.length) throw invalidGeometry();
-        for (const ring of polygon) checkRing(ring);
-      }
-    }
-  }
-}
 
 function meetupCatalogFilters(preferences: MeetupPreferences) {
   const country = preferences.countryId ? Prisma.sql`AND g.country_id = ${preferences.countryId}::uuid` : Prisma.empty;
@@ -123,43 +100,60 @@ function openingHoursSql(preferences: MeetupPreferences, evaluatedAt: Date) {
 }
 
 export class MeetupSpatialRepository {
-  async intersect(tx: Prisma.TransactionClient, participantRegions: readonly (readonly unknown[])[]): Promise<ReachableGeometry | null> {
-    return (await this.resolve(tx, participantRegions, false)).shared;
+  async coveringRadius(tx: Prisma.TransactionClient, points: GeographicArea["origins"]) {
+    const [row] = await tx.$queryRaw<Array<{ radius: number }>>`
+      WITH origins AS (${originsSql(points)}),
+      center AS (SELECT ST_Centroid(ST_Collect(point)::geography) AS point FROM origins)
+      SELECT coalesce(max(ST_Distance(origins.point::geography, center.point)),0) AS radius
+      FROM origins CROSS JOIN center
+    `;
+    return row.radius;
   }
 
-  async resolve(tx: Prisma.TransactionClient, participantRegions: readonly (readonly unknown[])[], includeRegions = true):
-    Promise<{ shared: ReachableGeometry | null; regions: ReachableGeometry[] }> {
-    if (!participantRegions.length) return { shared: null, regions: [] };
-    validateRegions(participantRegions);
-    const [row] = await tx.$queryRaw<Array<{
-      geometry: ReachableGeometry | null; normalized: ReachableGeometry[] | null; invalid: boolean;
-    }>>`
-      WITH RECURSIVE parsed AS MATERIALIZED (
-        SELECT region.ordinality AS participant, ST_SetSRID(ST_GeomFromGeoJSON((feature.value - 'crs')::text),4326) AS g
-        FROM jsonb_array_elements(${JSON.stringify(participantRegions)}::jsonb) WITH ORDINALITY AS region(value,ordinality)
-        CROSS JOIN LATERAL jsonb_array_elements(region.value) AS feature(value)
-      ), polygons AS MATERIALIZED (
-        SELECT participant, ST_CollectionExtract(CASE WHEN ST_IsValid(g,0) THEN g ELSE ST_MakeValid(g) END,3) AS g
-        FROM parsed
-      ), regions AS MATERIALIZED (
-        SELECT participant, ST_UnaryUnion(ST_Collect(g)) AS g, bool_or(ST_IsEmpty(g)) AS invalid
-        FROM polygons GROUP BY participant
-      ), overlap AS (
-        SELECT participant,g FROM regions WHERE participant=1
-        UNION ALL
-        SELECT regions.participant, ST_CollectionExtract(ST_Intersection(overlap.g,regions.g),3)
-        FROM overlap JOIN regions ON regions.participant=overlap.participant+1
-        WHERE NOT ST_IsEmpty(overlap.g)
+  async geographicCandidates(tx: Prisma.TransactionClient, preferences: MeetupPreferences, area: GeographicArea,
+    evaluatedAt: Date, excludedIds: readonly string[], take: number) {
+    const { radiusMeters, origins } = area;
+    const hours = openingHoursSql(preferences, evaluatedAt);
+    const [result] = await tx.$queryRaw<Array<{ geometry: ReachableGeometry | null; rows: GeographicCandidateRow[] }>>`
+      WITH origins AS MATERIALIZED (${originsSql(origins)}),
+      -- The conservative bounds preserve the geometry index. Geography distances
+      -- below enforce the exact equal-radius constraint for every origin.
+      extents AS (
+        SELECT ST_X(point) AS x, ST_Y(point) AS y, ${radiusMeters}::float8 / 110000 AS dy,
+          ${radiusMeters}::float8 / (110000 * cos(radians(least(89.99,
+            abs(ST_Y(point)) + ${radiusMeters}::float8 / 110000)))) AS dx
+        FROM origins
+      ), bounds AS (
+        SELECT max(CASE WHEN abs(y)+dy>=90 OR abs(x)+dx>=180 THEN -180 ELSE x-dx END) AS xmin,
+          min(CASE WHEN abs(y)+dy>=90 OR abs(x)+dx>=180 THEN 180 ELSE x+dx END) AS xmax,
+          greatest(-90,max(y-dy)) AS ymin, least(90,min(y+dy)) AS ymax
+        FROM extents
+      ), shared AS (
+        SELECT ST_MakeEnvelope(xmin,ymin,xmax,ymax,4326) AS box FROM bounds WHERE xmin<xmax AND ymin<ymax
+      ), spatial_candidates AS MATERIALIZED (
+        SELECT p.id, p.location FROM places p CROSS JOIN shared WHERE p.location && shared.box
+      )${hours.clock ? Prisma.sql`, ${hours.clock}` : Prisma.empty},
+      measured AS MATERIALIZED (
+        SELECT p.id, distances.meters, distances.farthest, distances.average
+        FROM spatial_candidates spatial JOIN discoverable_places p ON p.id=spatial.id
+        JOIN areas a ON a.id=p.area_id JOIN governorates g ON g.id=a.governorate_id
+        ${hours.join}
+        CROSS JOIN LATERAL (
+          SELECT array_agg(meters ORDER BY ordinality) AS meters, max(meters) AS farthest, avg(meters) AS average
+          FROM (SELECT ordinality, ST_Distance(spatial.location::geography, point::geography) AS meters FROM origins) d
+        ) distances
+        WHERE ${meetupCatalogFilters(preferences)} ${hours.predicate}
+          AND p.id <> ALL(${[...excludedIds]}::uuid[]) AND distances.farthest <= ${radiusMeters}
+      ), ranked AS (
+        SELECT id, meters, farthest, average FROM measured ORDER BY farthest, average, id LIMIT ${take}
       )
-      SELECT (SELECT ST_AsGeoJSON(ST_ForcePolygonCCW(g),17,0)::jsonb FROM overlap
-             WHERE participant=${participantRegions.length}::bigint AND NOT ST_IsEmpty(g) AND ST_IsValid(g,0)) AS geometry,
-             CASE WHEN ${includeRegions} THEN (SELECT jsonb_agg(ST_AsGeoJSON(ST_ForcePolygonCCW(g),17,0)::jsonb
-               ORDER BY participant) FROM regions WHERE NOT ST_IsEmpty(g)) END AS normalized,
-             (SELECT bool_or(invalid OR NOT ST_IsValid(g,0)) FROM regions) OR
-             EXISTS (SELECT 1 FROM overlap WHERE NOT ST_IsValid(g,0)) AS invalid
+      SELECT
+        (SELECT ST_AsGeoJSON(ST_ForcePolygonCCW(
+          CASE WHEN ${origins.length}::int=1 THEN (SELECT ST_Buffer(point::geography,${radiusMeters}::float8,24)::geometry FROM origins)
+          ELSE box END),17,0)::jsonb FROM shared) AS geometry,
+        coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'meters',meters) ORDER BY farthest,average,id) FROM ranked),'[]'::jsonb) AS rows
     `;
-    if (!row || row.invalid) throw invalidGeometry();
-    return { shared: row.geometry, regions: row.normalized ?? [] };
+    return result;
   }
 
   async candidateIds(tx: Prisma.TransactionClient, preferences: MeetupPreferences, geometry: ReachableGeometry | undefined,
@@ -195,7 +189,10 @@ export class MeetupSpatialRepository {
       WHERE r.calculation_id=ANY(${[...calculationIds]}::uuid[]) AND p.id=ANY(${[...placeIds]}::uuid[])
         AND r.ranking_details->'publishedPoint'=jsonb_build_object('latitude',p.latitude,'longitude',p.longitude)
         AND (
-          (c.status IN ('ready','partial') AND c.shared_area IS NOT NULL AND p.location && c.shared_area AND ST_Covers(c.shared_area,p.location))
+          (c.status IN ('ready','partial') AND (
+            c.optimization_policy_version=${meetupOptimizationPolicyVersion}
+            OR (c.shared_area IS NOT NULL AND p.location && c.shared_area AND ST_Covers(c.shared_area,p.location))
+          ))
           OR (${includeExpiredPins} AND c.expires_at<=statement_timestamp() AND c.status IN ('ready','partial','stale'))
         )
         AND ${meetupCatalogFilters(preferences)} ${hours.predicate}

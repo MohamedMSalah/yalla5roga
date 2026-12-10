@@ -10,6 +10,7 @@ import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_session
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/providers/smart_meetup_provider.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/meetup_preferences_summary.dart';
+import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/meetup_preferences_bottom_sheet.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/meetup_primary_action.dart';
 
 void main() {
@@ -82,7 +83,12 @@ void main() {
     await tap(open);
     await tap(cairo);
     await tap(giza);
-    await tap(find.widgetWithText(ExpansionTile, 'Place category'));
+    await tap(
+      find.descendant(
+        of: find.byType(MeetupPreferencesBottomSheet),
+        matching: find.widgetWithText(ExpansionTile, 'Place category'),
+      ),
+    );
     await tap(find.widgetWithText(FilterChip, 'Museums'));
     await tap(affordable);
     await tap(moderate);

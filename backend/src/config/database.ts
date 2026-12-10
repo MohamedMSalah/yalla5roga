@@ -91,6 +91,7 @@ const requiredV2Migrations = [
   "20261205010000_saved_location_parents_house",
   "20261206000000_per_location_privacy_and_notifications",
   "20261210000000_current_user_location_settings",
+  "20261210040000_notification_inbox_sync",
 ];
 
 export async function assertDatabaseV2(): Promise<void> {
@@ -101,7 +102,8 @@ export async function assertDatabaseV2(): Promise<void> {
     rows = await prisma.$queryRaw<Array<{ migration_name: string; ready: boolean }>>`
       SELECT migration_name,
         to_regclass('catalog_state') IS NOT NULL
-        AND to_regclass('outing_participants') IS NOT NULL AS ready
+        AND to_regclass('outing_participants') IS NOT NULL
+        AND to_regclass('notification_sync_changes') IS NOT NULL AS ready
       FROM _prisma_migrations
       WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
     `;

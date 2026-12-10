@@ -1,4 +1,5 @@
 import { NotificationDatasource } from "../../datasources/notifications/notification.datasource.js";
+import { NotificationSyncDatasource } from "../../datasources/notifications/notification-sync.datasource.js";
 import type { NotificationPreferences } from "../../services/notifications/notification-preferences.js";
 import type {
   CreateNotificationInput,
@@ -12,7 +13,14 @@ import type {
 } from "./i-notification.repository.js";
 
 export class NotificationRepository implements INotificationRepository {
-  constructor(private readonly datasource = new NotificationDatasource()) {}
+  constructor(
+    private readonly datasource = new NotificationDatasource(),
+    private readonly sync = new NotificationSyncDatasource(),
+  ) {}
+  changes(uid: string, cursor: bigint, limit: number) {
+    return this.sync.changes(uid, cursor, limit);
+  }
+
   summary(uid: string) {
     return this.datasource.summary(uid);
   }
@@ -43,8 +51,8 @@ export class NotificationRepository implements INotificationRepository {
     return this.datasource.update(id, data);
   }
 
-  markAllRead(userId: string): Promise<{ count: number }> {
-    return this.datasource.markAllRead(userId);
+  markAllRead(userId: string, throughCursor?: bigint): Promise<{ count: number }> {
+    return this.datasource.markAllRead(userId, throughCursor);
   }
 
   delete(id: string): Promise<Notification> {

@@ -117,19 +117,29 @@ export class NotificationDatasource {
     });
   }
 
-  markAllRead(userId: string): Promise<{ count: number }> {
+  markAllRead(userId: string, throughCursor?: bigint): Promise<{ count: number }> {
     return prisma.$transaction(async (tx) => {
       const now = new Date();
-      const result = await tx.notifications.updateMany({
-        where: { user_id: userId, read_at: null, created_at: { lte: now } },
-        data: { read_at: now },
-      });
+      const result = throughCursor === undefined
+        ? await tx.notifications.updateMany({
+            where: { user_id: userId, read_at: null, created_at: { lte: now } },
+            data: { read_at: now },
+          })
+        : { count: await tx.$executeRaw`
+            UPDATE notifications n SET read_at = ${now}
+            WHERE n.user_id = ${userId} AND n.read_at IS NULL AND (
+              SELECT max(cursor) FROM notification_sync_changes
+              WHERE user_id = n.user_id AND notification_id = n.id AND kind = 'new'
+            ) <= ${throughCursor}
+          ` };
       if (result.count)
         await persistNotificationControl(tx, {
           recipients: [userId],
           type: "conversation_read",
           eventKey: `notifications_read:${userId}:${now.toISOString()}`,
-          data: { readAll: "true", createdAt: now.toISOString() },
+          data: throughCursor === undefined
+            ? { readAll: "true", createdAt: now.toISOString() }
+            : { readAll: "true", readThroughCursor: throughCursor.toString() },
         });
       return result;
     });

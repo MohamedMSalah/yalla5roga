@@ -7,6 +7,9 @@ import { notificationPreferences } from "./notification-preferences.js";
 import { notificationData } from "../../types/notifications/notification.types.js";
 import { localizePush } from "./native-push-payload.js";
 import { DepartureReminderEligibilityPolicy, fingerprint } from "./departure-reminder-eligibility.policy.js";
+import { NotificationSyncDatasource } from "../../datasources/notifications/notification-sync.datasource.js";
+
+const notificationSync = new NotificationSyncDatasource();
 
 export const controlTypes = new Set([
   "chat_updated",
@@ -33,18 +36,9 @@ export async function resolvePush(
   const prefs = notificationPreferences(user.user_notification_preferences_via_user_id);
   const messageId =
     typeof payload.messageId === "string" ? payload.messageId : null;
-  const inbox = inboxEventKey
-    ? await prisma.notifications.findFirst({
-        where: { user_id: uid, event_key: inboxEventKey },
-      })
-    : messageId
-      ? await prisma.notifications.findFirst({
-          where: {
-            user_id: uid,
-            event_key: `chat_message:${messageId}:${uid}`,
-          },
-        })
-      : null;
+  const key = inboxEventKey ?? (messageId ? `chat_message:${messageId}:${uid}` : null);
+  const inbox = key ? await notificationSync.findForPush(uid, key) : null;
+  if (!control && inboxEventKey && !inbox) return null;
   const metadata = notificationData(inbox?.data ?? null);
   const data: Record<string, unknown> = {
     ...metadata,
@@ -52,7 +46,16 @@ export async function resolvePush(
     type,
     notificationType: type,
     ...(inbox
-      ? { notificationId: inbox.id, createdAt: inbox.created_at.toISOString() }
+      ? {
+          notificationId: inbox.id,
+          createdAt: inbox.created_at.toISOString(),
+          updatedAt: inbox.updated_at.toISOString(),
+          inboxType: inbox.type,
+          isRead: String(inbox.read_at !== null),
+          actionRequired: String(inbox.action_required),
+          revision: inbox.revision,
+          createdCursor: inbox.createdCursor,
+        }
       : {}),
     lockScreenPreview: String(prefs.lockScreenPreview),
     unreadCount: String(

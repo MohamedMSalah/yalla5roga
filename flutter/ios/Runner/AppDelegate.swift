@@ -78,15 +78,31 @@ import MapLibre
             UIApplication.shared.applicationIconBadgeNumber = max(0, count)
             result(nil)
           }
+        } else if call.method == "hasRemoteNotification", let data = call.arguments as? [String: String],
+                  let uid = data["recipientUserId"], let id = data["notificationId"] {
+          UNUserNotificationCenter.current().getDeliveredNotifications { notifications in
+            let exists = notifications.contains { item in
+              let info = item.request.content.userInfo
+              return info["recipientUserId"] as? String == uid && info["notificationId"] as? String == id
+            }
+            DispatchQueue.main.async { result(exists) }
+          }
         } else if call.method == "clearRemoteNotifications", let data = call.arguments as? [String: String],
                   let uid = data["recipientUserId"] {
           let center = UNUserNotificationCenter.current()
+          let explicitIds = data["notificationIds"].map { Set($0.split(separator: ",").map(String.init)) }
           center.getDeliveredNotifications { notifications in
             let ids = notifications.filter { item in
               let info = item.request.content.userInfo
               guard info["recipientUserId"] as? String == uid else { return false }
               if data["clearAccount"] == "true" { return true }
               if let id = data["notificationId"] { return info["notificationId"] as? String == id }
+              if let explicitIds, let id = info["notificationId"] as? String { return explicitIds.contains(id) }
+              if let through = data["readThroughCursor"] {
+                guard let cutoff = Int64(through), let raw = info["createdCursor"] as? String,
+                      let created = Int64(raw), created > 0 else { return false }
+                return created <= cutoff
+              }
               if data["readAll"] != "true" {
                 let keys = ["invitationId", "messageId", "outingId"]
                 guard let key = keys.first(where: { data[$0] != nil }),

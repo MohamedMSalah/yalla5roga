@@ -172,7 +172,7 @@ The shared development profile probes the public manifest without enabling the p
 
 ## Routing service boundary
 
-Smart Meetup combines authorized location inputs with PostGIS and the Valhalla provider. The road graph, provider health and runtime flags determine available modes. Approval of a routing feature or a passing local test does not establish availability on a deployed graph. Consult the [search workflow](development/SMART_MEETUP_SEARCH.md) and [Valhalla operations](development/VALHALLA_ROUTING.md) for capabilities and verification.
+Smart Meetup uses PostGIS for geographic search and ranking. The transportation service uses Valhalla and its transit coverage after a place is selected. Approval of a routing feature or a passing local test does not establish availability on a deployed graph. Consult the [search workflow](development/SMART_MEETUP_SEARCH.md) and [Valhalla operations](development/VALHALLA_ROUTING.md) for capabilities and verification.
 
 ## 13. Notifications
 
@@ -363,9 +363,9 @@ Calculation code uses `ResolveAuthorizedStartingLocationUseCase` or the service'
 
 `SmartMeetupRealtimeService` registers an authorized session room on the existing transport. `MeetupEventPublisher` delivers its event type through an internal channel of the existing notification outbox worker. It checks the current audience and version before delivery and skips superseded input versions. The existing calculation invalidation service, session mutations and database triggers share the same outbox transaction boundary.
 
-The Smart Meetup router delegates to the existing session and discovery workflow. Group and Quick Meetup resolve effective starting points and travel modes with the same consent rules. Each authorized origin gets a Valhalla isochrone. PostGIS repairs polygonal input where possible, unites each participant's features and intersects all participant regions. Travel-time contours increase within a configured deadline when the overlap is empty or the eligible routed result is sparse.
+The search expands a common geographic area around consented origins. The ranking service orders eligible branches by geographic burden and fairness. The separate transportation endpoint checks private-routing consent and returns available estimates for a selected branch.
 
-The candidate filter uses the V2 catalog eligibility view, administrative joins and the GiST-indexed place point. It checks exact coverage before sending a destination to Valhalla. The matrix measures each included participant against each shortlisted venue with compatible costing profiles. Ranking combines time, distance, worst journeys and fairness. Optional catalog priorities use Bayesian ratings and comparable budget levels. Each distinct place ID is a candidate, including multiple branches of one brand.
+The candidate filter combines administrative joins and the GiST-indexed place point with an exact geography distance check. Optional catalog priorities use Bayesian ratings and budget levels. Each branch remains a distinct candidate.
 
 Incremental discovery reserves and publishes each batch under the session row lock. Routing and spatial search run outside that transaction. Publication revalidates requester access, input version, lease, and venue eligibility and coordinates. A cancelled, expired or superseded reservation cannot publish. An expired lease allows recovery after interruption. Only fully routed venues are published. The authenticated expansion endpoint returns permitted GeoJSON contours captured during that same calculation. Socket.IO delivers stage metadata, and REST recovers current results.
 
@@ -377,7 +377,7 @@ The standalone use cases check creator ownership before reading or mutating gues
 
 The starting-location override controller delegates to set, get-effective and clear use cases. The use cases bind authorization and writes to one owner and context in a database transaction. `ContextStartingLocationResolver` resolves consent-scoped references for Group Smart Meetup readiness, Quick Meetup and the owner endpoint. It uses `EffectiveTransportationResolver` to apply the same precedence across contexts. The existing meetup expiry job removes expired overrides. Database triggers invalidate versions and handle lifecycle and access revocation across write paths. The routing use cases resolve current effective inputs and require explicit contextual routing consent before sending exact starting points to Valhalla.
 
-Meetup preference read, update and reset use cases reuse the session workflow and authorization. A change locks and increments the session's input version before replacing preference rows, clears the old calculation state and prepares the current version in the same transaction. The catalog candidate service takes a shortlist of place IDs and returns hard-filtered candidates with rating and price evidence. The ranking service consumes filtered candidates and validated matrix cells before publication.
+Meetup preference read, update and reset use cases reuse the session workflow and authorization. A change locks and increments the session's input version before replacing preference rows, clears the old calculation state and prepares the current version in the same transaction. The catalog candidate service takes a shortlist of place IDs and returns hard-filtered candidates with rating and price evidence. Ranking consumes candidates and geodesic distances before publication.
 
 
 ## Place ratings and reviews

@@ -225,7 +225,7 @@ Validated chunks commit through Prisma with source-identity upserts, aliases, di
 
 Use a digest-pinned Valhalla sidecar on a private backend network and the entire Geofabrik Egypt extract. Retain immutable graph releases with an atomic active selection and a rollback target. The existing application profiles select the private backend origin independently. The existing personal route endpoints keep ownership of authorization and destination resolution. The graph stores road-network data and supports cross-governorate routes. The provider keeps road measurements independent of catalog eligibility and ranking. The API batches private participant origins authorized for routing, exposes only the caller’s rows, and retains results in a bounded graph-versioned memory cache. Transit schedules and departure reminder scheduling have separate application requirements. [Valhalla runbook](development/VALHALLA_ROUTING.md)
 
-Smart Meetup uses Valhalla for individual isochrones and matrix cells. Database V2 already provides PostGIS, a spatial place index, and versioned calculation geometry. The backend uses those primitives to intersect regions, check exact place coverage, and rank eligible branches. Administrative filters constrain catalog eligibility. [Smart Meetup search](development/SMART_MEETUP_SEARCH.md)
+Smart Meetup geographic search and transportation follow ADR-028.
 
 ## ADR-027 — Database V2 persistence and staged application cutover
 
@@ -233,3 +233,15 @@ Smart Meetup uses Valhalla for individual isochrones and matrix cells. Database 
 - **Decision:** Use the normalized Database V2 schema and PostgreSQL protections as the single persistence contract. Start all forward migrations from the verified single baseline, and preserve its applied checksum. Use the geographic hierarchy, media and provenance relations, scoped outing membership and votes, consent checks, and catalog generation documented in the [database architecture](DATABASE_ARCHITECTURE.md).
 - **Scope:** This decision supersedes legacy storage details in ADR-004, ADR-006, ADR-009, ADR-017, ADR-018, ADR-021, ADR-023 and ADR-025 wherever they conflict with V2. Product decisions for identity, delivery consent, ballots, media, auditing and open-data provenance still apply. The PostgreSQL functions now own V2 voting invariants while the backend must authorize and invoke the appropriate transactions.
 - **Consequence:** Implement the [application cutover](database-v2/application-impact-report.md) in a separate release. Start compatible code only after staging verification with disposable PostgreSQL/PostGIS.
+
+## ADR-028 — Smart Meetup geographic ranking and personal transportation (2026-12-10)
+
+PostGIS searches consented locations using indexed candidate retrieval and exact geodesic distances. The ranking service orders eligible branches by the distribution of geographic distances and catalog preferences. Incremental discovery preserves committed branch IDs and order during routing outages.
+
+A private endpoint uses Valhalla after the caller opens a place. It rechecks current access, location consent and the selected result. Policy-versioned calculations preserve the legacy routed records. [Search and transportation](development/SMART_MEETUP_SEARCH.md)
+
+## ADR-029 — Durable notification inbox and read replay (2026-12-11)
+
+PostgreSQL records inbox changes in the same transaction as the notification write and assigns consecutive cursors within each account. The existing PostgreSQL listener and authenticated Socket.IO user rooms deliver committed changes. The PostgreSQL journal supports incremental recovery after reconnects or service restarts. It retains routing metadata for synchronization and omits historical notification bodies.
+
+The existing account-scoped SQLite database stores the inbox, tombstones and the pending read queue. The application session owns synchronization, and Provider updates the badge and visible cards after SQLite commits. This extends ADR-014's offline command policy to inbox read receipts and mark-all-read. The existing outbox and FCM worker continue to own native delivery. [Inbox synchronization](NOTIFICATIONS.md#persistent-inbox-synchronization).

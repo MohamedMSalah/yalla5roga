@@ -70,7 +70,7 @@ The backend reads `SMART_MEETUP_BATCH_SIZE` and `SMART_MEETUP_MAX_RESULTS` for d
 
 The backend derives Smart Meetup filters from the V2 country, governorate and area hierarchy. Use the canonical IDs returned by filter options. The current mobile flow retains compatibility governorate selections.
 
-Keep the routing origin and its controls in the backend environment. The mobile app uses authenticated API endpoints for search, estimates and route previews. Candidate page size, the matrix pair budget, routing timeouts and expansion limits govern server work. They add no user-facing travel time or distance filter.
+Keep the routing origin and its controls in the backend environment. The mobile app uses authenticated API endpoints for search, estimates and route previews. `SMART_MEETUP_MAX_CANDIDATES` and `SMART_MEETUP_MAX_PARTICIPANTS` bound search work. Routing settings govern the independent estimates and route previews.
 
 ### Smart Meetup location request limits
 

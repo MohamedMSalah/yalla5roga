@@ -84,6 +84,14 @@ class PushNotificationPayload {
 
   bool get isInteractiveAction => actionType != null;
 
+  bool get isControl => const {
+    'catalog_update',
+    'conversation_read',
+    'invitation_resolved',
+    'chat_deleted',
+    'chat_updated',
+  }.contains(type);
+
   /// Android resource names come from known event types, never from push data.
   String get androidSmallIcon => switch (type) {
     'chat' || 'chat_message' || 'chat_updated' => 'ic_notification_message',

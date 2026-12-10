@@ -14,6 +14,9 @@ export class NotificationStateUseCase {
   summary(uid: string) {
     return this.notifications.summary(uid);
   }
+  changes(uid: string, cursor: bigint, limit: number) {
+    return this.notifications.changes(uid, cursor, limit);
+  }
   async preferences(uid: string) {
     return (await this.summary(uid)).preferences;
   }

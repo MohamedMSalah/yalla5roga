@@ -25,7 +25,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<NotificationsProvider>().refresh();
+      if (mounted) context.read<NotificationsProvider>().refreshPreferences();
     });
   }
 
@@ -67,7 +67,11 @@ class _NotificationSettingsBody extends StatelessWidget {
       ('groupEvents', l.notificationGroupUpdates, Icons.groups_outlined),
       ('outings', l.notificationOutings, Icons.event_outlined),
       ('voting', l.notificationVoting, Icons.how_to_vote_outlined),
-      ('invitationNotifications', l.notificationInvitations, Icons.mail_outline),
+      (
+        'invitationNotifications',
+        l.notificationInvitations,
+        Icons.mail_outline,
+      ),
       ('smartMeetup', l.notificationSmartMeetup, Icons.auto_awesome_outlined),
     ];
     return SafeArea(
@@ -156,9 +160,7 @@ class _NotificationSettingsBody extends StatelessWidget {
                       subtitle: l.notificationDepartureHint,
                       value: departure.value?.enabled ?? false,
                       onChanged:
-                          muted ||
-                              departure.busy ||
-                              departure.value == null
+                          muted || departure.busy || departure.value == null
                           ? null
                           : (enabled) => departure.update(enabled: enabled),
                     ),

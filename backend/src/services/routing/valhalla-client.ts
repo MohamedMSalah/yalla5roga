@@ -1,3 +1,4 @@
+import type { MeetupTransitMode } from "../../types/meetups/transportation-recommendation.js";
 import { z } from "zod";
 import { setTimeout as delay } from "node:timers/promises";
 import { valhallaMaxIsochroneMinutes, type ValhallaConfig } from "../../config/valhalla.js";
@@ -139,6 +140,21 @@ export class ValhallaClient {
       distance_meters: Math.round(trip.summary.length * 1000),
       geometry: decodeShape(trip.legs[0].shape),
     };
+  }
+
+  async transitJourney(mode: MeetupTransitMode, origin: Point, destination: Point, signal: AbortSignal): Promise<Journey> {
+    const metro = mode === "METRO";
+    const payload = await this.request("route", {
+      locations: [locate(origin), locate(destination)], costing: "multimodal", units: "kilometers",
+      directions_type: "maneuvers", date_time: { type: 0 },
+      ...(metro && { costing_options: { transit: { use_bus: 0, use_rail: 1 } } }),
+    }, signal);
+    const { trip } = tripResponse.parse(payload);
+    const transit = trip.legs[0].maneuvers?.filter(step => step.travel_mode === "transit") ?? [];
+    if (!transit.length || (metro && !transit.every(step => step.travel_type === "metro"))) {
+      throw new ValhallaError("no_transit");
+    }
+    return { duration_seconds: trip.summary.time, distance_meters: Math.round(trip.summary.length * 1000) };
   }
 
   async matrixBatch(costing: RoadCosting, sources: readonly Point[], targets: readonly Point[],

@@ -1,49 +1,25 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:yalla_5roga/core/cache/private_app_database.dart';
 
 /// Private app storage. Each row belongs to one API origin and signed-in account.
 class PersonalLocationCache {
   PersonalLocationCache(this._activeAccount, this._origin, {Database? database})
-    : _database = database == null ? null : Future.value(database);
+    : _database = PrivateAppDatabase(database: database);
 
   final String? Function() _activeAccount;
   final String _origin;
-  Future<Database>? _database;
+  final PrivateAppDatabase _database;
 
-  static const table = 'personal_location_cache';
-  static const createTable =
-      'CREATE TABLE $table (origin TEXT NOT NULL, owner TEXT NOT NULL, '
-      'kind TEXT NOT NULL, body TEXT NOT NULL, '
-      'PRIMARY KEY (origin, owner, kind))';
+  static const table = PrivateAppDatabase.personalLocations;
+  static const createTable = PrivateAppDatabase.createPersonalLocations;
   static const _scope = 'origin = ? AND owner = ?';
-
-  Future<Database> _open() =>
-      _database ??= _openStorage().onError<Object>((error, stack) {
-        _database = null;
-        Error.throwWithStackTrace(error, stack);
-      });
-
-  Future<Database> _openStorage() async {
-    final directory = '${await getDatabasesPath()}/device_personal_locations';
-    if (Platform.isIOS) {
-      await const MethodChannel('yalla5roga/places_backup')
-          .invokeMethod<void>('excludeDirectory', directory);
-    }
-    return openDatabase(
-      '$directory/personal_location_cache.db',
-      version: 1,
-      onConfigure: (database) => database.execute('PRAGMA secure_delete = ON'),
-      onCreate: (database, _) => database.execute(createTable),
-    );
-  }
 
   Future<Map<String, dynamic>?> read(String owner, String key) async {
     if (_activeAccount() != owner) return null;
     try {
-      final database = await _open();
+      final database = await _database.open();
       final rows = await database.query(
         table,
         columns: ['body'],
@@ -65,7 +41,7 @@ class PersonalLocationCache {
   ) async {
     if (_activeAccount() != owner) return false;
     try {
-      final database = await _open();
+      final database = await _database.open();
       if (_activeAccount() != owner) return false;
       if (value == null) {
         await database.delete(
@@ -91,7 +67,7 @@ class PersonalLocationCache {
 
   Future<void> clear(String owner) async {
     try {
-      final database = await _open();
+      final database = await _database.open();
       await database.delete(table, where: _scope, whereArgs: [_origin, owner]);
     } on Object {
       // An unavailable cache must not block the account transition.

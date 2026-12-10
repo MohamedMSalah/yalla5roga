@@ -11,6 +11,7 @@ typedef ReachableMapRoad = ({
   String color,
   bool shared,
   bool leading,
+  double opacity,
 });
 
 typedef ReachabilityMapFrame = ({
@@ -19,11 +20,9 @@ typedef ReachabilityMapFrame = ({
 });
 
 class ReachabilityMapLayer {
-  static const _source = 'yalla-reachability';
-  static const _empty = <String, dynamic>{
-    'type': 'FeatureCollection',
-    'features': [],
-  };
+  static const _regions = 'yalla-reachability-regions';
+  static const _roads = 'yalla-reachability-roads';
+  static const _highlights = 'yalla-reachability-highlights';
 
   bool _installed = false;
   ReachabilityMapFrame? _shown;
@@ -42,27 +41,21 @@ class ReachabilityMapLayer {
   }) async {
     if (identical(latest(), _shown)) return;
     if (!_installed) {
-      await map.addGeoJsonSource(_source, _empty);
-      if (!current()) return;
+      for (final source in [_regions, _roads, _highlights]) {
+        await map.addGeoJsonSource(source, _collection(const []));
+        if (!current()) return;
+      }
       const color = ['get', 'color'];
       for (final shared in [false, true]) {
-        final id = shared ? '$_source-shared' : '$_source-individual';
+        final id = shared ? '$_regions-shared' : '$_regions-individual';
         final contourColor = shared ? (dark ? '#C4A2FF' : '#603F9B') : color;
         final filter = [
-          'all',
-          [
-            '==',
-            ['get', 'layer'],
-            'region',
-          ],
-          [
-            '==',
-            ['get', 'shared'],
-            shared,
-          ],
+          '==',
+          ['get', 'shared'],
+          shared,
         ];
         await map.addFillLayer(
-          _source,
+          _regions,
           '$id-fill',
           ml.FillLayerProperties(
             fillColor: contourColor,
@@ -75,7 +68,7 @@ class ReachabilityMapLayer {
         );
         if (!current()) return;
         await map.addLineLayer(
-          _source,
+          _regions,
           '$id-outline',
           ml.LineLayerProperties(
             lineColor: contourColor,
@@ -89,27 +82,29 @@ class ReachabilityMapLayer {
         );
         if (!current()) return;
       }
-      for (final (name, width, opacity) in [
-        ('road', 2.4, .72),
-        ('leading', 3.5, .94),
-        ('shared-road', 3.8, .94),
+      for (final (source, name, width, opacity, shared) in [
+        (_roads, 'connected', 2.4, .67, false),
+        (_roads, 'overlap', 3.2, .86, true),
+        (_highlights, 'leading', 3.3, .93, false),
       ]) {
         await map.addLineLayer(
-          _source,
-          '$_source-$name',
+          source,
+          '$source-$name',
           ml.LineLayerProperties(
-            lineColor: name == 'shared-road'
-                ? (dark ? '#F0E7FF' : '#482D73')
-                : color,
-            lineOpacity: opacity,
+            lineColor: shared ? (dark ? '#F0E7FF' : '#482D73') : color,
+            lineOpacity: [
+              '*',
+              opacity,
+              ['get', 'opacity'],
+            ],
             lineWidth: width,
             lineJoin: 'round',
             lineCap: 'round',
           ),
           filter: [
             '==',
-            ['get', 'layer'],
-            name,
+            ['get', 'shared'],
+            shared,
           ],
           belowLayerId: below,
           enableInteraction: false,
@@ -119,45 +114,56 @@ class ReachabilityMapLayer {
       _installed = true;
     }
     final frame = latest();
-    await map.setGeoJsonSource(
-      _source,
-      frame == null
-          ? _empty
-          : {
-              'type': 'FeatureCollection',
-              'features': [
-                for (final region in frame.regions)
-                  {
-                    'type': 'Feature',
-                    'geometry': {
-                      'type': 'MultiPolygon',
-                      'coordinates': region.coordinates,
-                    },
-                    'properties': {
-                      'layer': 'region',
-                      'shared': region.shared,
-                      'color': region.color,
-                    },
-                  },
-                for (final road in frame.roads)
-                  {
-                    'type': 'Feature',
-                    'geometry': {
-                      'type': 'LineString',
-                      'coordinates': road.coordinates,
-                    },
-                    'properties': {
-                      'layer': road.shared
-                          ? 'shared-road'
-                          : road.leading
-                          ? 'leading'
-                          : 'road',
-                      'color': road.color,
-                    },
-                  },
-              ],
-            },
-    );
-    if (current()) _shown = frame;
+    if (!identical(frame?.regions, _shown?.regions)) {
+      await map.setGeoJsonSource(
+        _regions,
+        _collection([
+          for (final region in frame?.regions ?? const <ReachableMapRegion>[])
+            _feature(
+              'MultiPolygon',
+              region.coordinates,
+              region.color,
+              region.shared,
+            ),
+        ]),
+      );
+      if (!current()) return;
+    }
+    if (!identical(frame?.roads, _shown?.roads)) {
+      final roads = <Map<String, dynamic>>[];
+      final highlights = <Map<String, dynamic>>[];
+      for (final road in frame?.roads ?? const <ReachableMapRoad>[]) {
+        (road.leading ? highlights : roads).add(
+          _feature(
+            'LineString',
+            road.coordinates,
+            road.color,
+            road.shared,
+            opacity: road.opacity,
+          ),
+        );
+      }
+      await map.setGeoJsonSource(_roads, _collection(roads));
+      if (!current()) return;
+      await map.setGeoJsonSource(_highlights, _collection(highlights));
+      if (!current()) return;
+    }
+    _shown = frame;
   }
+
+  static Map<String, dynamic> _collection(
+    List<Map<String, dynamic>> features,
+  ) => {'type': 'FeatureCollection', 'features': features};
+
+  static Map<String, dynamic> _feature(
+    String type,
+    Object coordinates,
+    String color,
+    bool shared, {
+    double? opacity,
+  }) => {
+    'type': 'Feature',
+    'geometry': {'type': type, 'coordinates': coordinates},
+    'properties': {'color': color, 'shared': shared, 'opacity': ?opacity},
+  };
 }

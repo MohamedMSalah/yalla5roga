@@ -20,7 +20,10 @@ class MeetupSearchProvider extends ChangeNotifier {
     required this.realtime,
     required this.account,
     required MeetupSession initial,
-  }) : _session = initial,
+    MeetupPreferences? searchPreferences,
+  }) : _searchPreferences = searchPreferences,
+       _startFresh = searchPreferences != null,
+       _session = initial,
        id = initial.id,
        _minimumVersion = initial.inputVersion {
     _scheduleExpiry();
@@ -52,6 +55,8 @@ class MeetupSearchProvider extends ChangeNotifier {
   bool _needsResults = true;
   bool _reconcileAfterWork = false;
   bool _startOnOpen = true;
+  bool _startFresh;
+  MeetupPreferences? _searchPreferences;
   bool _working = false;
   int _generation = 0;
   int _minimumVersion;
@@ -97,6 +102,14 @@ class MeetupSearchProvider extends ChangeNotifier {
   bool get canCancel => authorized && !busy && !offline && running;
   bool get inputsVerified => authorized && _sessionVerified;
   bool get canUsePlaces => !offline && inputsVerified && !staleSearch;
+  bool get needsNewSearch =>
+      inputsVerified &&
+      !offline &&
+      !_working &&
+      !_startFresh &&
+      !_startOnOpen &&
+      search == null &&
+      failure == null;
 
   void setActive(bool active) {
     if (_disposed || active == _active) return;
@@ -264,6 +277,11 @@ class MeetupSearchProvider extends ChangeNotifier {
         }
         notifyListeners();
       }
+      if (_startFresh && _active && inputsVerified && !offline) {
+        _startFresh = _startOnOpen = false;
+        await _submit(_newSearch(), generation);
+        return;
+      }
       final realtimeRevision = _realtimeRevision;
       final response = await repository.currentSearch(account!, id);
       if (!_valid(generation)) return;
@@ -282,7 +300,12 @@ class MeetupSearchProvider extends ChangeNotifier {
       if (current == null) {
         if (_startOnOpen && _active && failure == null && inputsVerified) {
           _startOnOpen = false;
-          await _submit(MeetupSearchCommand.start(_key()), generation);
+          await _submit(
+            _searchPreferences == null
+                ? MeetupSearchCommand.start(_key())
+                : _newSearch(),
+            generation,
+          );
         }
         return;
       }
@@ -426,6 +449,12 @@ class MeetupSearchProvider extends ChangeNotifier {
     (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
   ).join();
 
+  MeetupSearchCommand _newSearch() => MeetupSearchCommand.restart(
+    _key(),
+    null,
+    searchPreferences: _searchPreferences,
+  );
+
   void _run(MeetupSearchCommand command) {
     if (!authorized || offline || busy || account == null) return;
     if (_working) {
@@ -462,7 +491,10 @@ class MeetupSearchProvider extends ChangeNotifier {
       _visibleLimit = _recommendations.value.length + _pageSize;
     }
     _run(switch (current) {
-      null => MeetupSearchCommand.start(_key()),
+      null =>
+        _searchPreferences == null
+            ? MeetupSearchCommand.start(_key())
+            : _newSearch(),
       MeetupDiscovery(status: final status) when status.ended =>
         MeetupSearchCommand.restart(_key(), null, areaIds: current.areaIds),
       _ => MeetupSearchCommand.more(_key(), current.id, current.latestBatchId),
@@ -488,12 +520,25 @@ class MeetupSearchProvider extends ChangeNotifier {
   }
 
   void restart() => _run(
-    MeetupSearchCommand.restart(
-      _key(),
-      null,
-      areaIds: staleSearch ? const {} : (search?.areaIds ?? const {}),
-    ),
+    _searchPreferences != null
+        ? _newSearch()
+        : MeetupSearchCommand.restart(
+            _key(),
+            null,
+            areaIds: staleSearch ? const {} : (search?.areaIds ?? const {}),
+          ),
   );
+
+  void changeSearchPreferences(MeetupPreferences preferences) {
+    if (!authorized || running || busy || offline) return;
+    _searchPreferences = preferences;
+    if (!inputsVerified || !_active) {
+      _startFresh = _needsSession = true;
+      _queueRead();
+      return;
+    }
+    _run(_newSearch());
+  }
 
   Future<void> recheckInputs() async {
     _needsSession = _needsResults = true;

@@ -51,7 +51,6 @@ abstract final class MeetupSessionModel {
         'approximate_area': draft.approximateArea,
         'latitude': draft.latitude,
         'longitude': draft.longitude,
-        'transportation_mode': draft.transportation?.code,
       };
 
   static MeetupReadinessSummary _readiness(Map<String, dynamic> json) =>

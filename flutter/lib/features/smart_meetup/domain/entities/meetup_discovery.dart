@@ -20,13 +20,9 @@ enum MeetupSearchStatus {
 enum MeetupDiscoveryStage {
   started('search_started'),
   validatingParticipants('participant_validation'),
-  calculatingReachability('reachable_regions_calculating'),
-  calculatingSharedRegion('shared_region_calculating'),
+  calculatingSharedRegion('shared_area_calculating'),
   expandingReachability('expansion_started'),
-  geometryReady('expansion_geometry_ready'),
   candidatesSelected('candidates_selected'),
-  routingStarted('routing_started'),
-  routingProgress('routing_progress'),
   ranking('recommendations_ranking');
 
   const MeetupDiscoveryStage(this.wireValue);
@@ -51,7 +47,7 @@ class MeetupDiscovery {
     this.areaIds = const {},
     this.stage,
     this.failureCode,
-    this.routingParticipantCount,
+    this.locationParticipantCount,
     this.excludedParticipantCount,
     this.sharedGeometry,
     this.recommendations = const [],
@@ -62,7 +58,7 @@ class MeetupDiscovery {
   final String id, batchId, latestBatchId;
   final int inputVersion, resultCount, maxResults, batchSequence;
   final int batchInputVersion;
-  final int? routingParticipantCount, excludedParticipantCount;
+  final int? locationParticipantCount, excludedParticipantCount;
   final MeetupSearchStatus status;
   final MeetupDiscoveryStage? stage;
   final MeetupPreferences preferences;
@@ -84,6 +80,7 @@ sealed class MeetupSearchCommand {
     String key,
     MeetupPreferences? preferences, {
     Set<String> areaIds,
+    MeetupPreferences? searchPreferences,
   }) = RestartMeetupSearch;
   const factory MeetupSearchCommand.more(
     String key,
@@ -105,9 +102,11 @@ class RestartMeetupSearch extends MeetupSearchCommand {
     this.key,
     this.preferences, {
     this.areaIds = const {},
+    this.searchPreferences,
   });
   final String key;
   final MeetupPreferences? preferences;
+  final MeetupPreferences? searchPreferences;
   final Set<String> areaIds;
 }
 

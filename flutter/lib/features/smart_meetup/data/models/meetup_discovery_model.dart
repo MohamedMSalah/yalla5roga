@@ -34,7 +34,7 @@ abstract final class MeetupDiscoveryModel {
       areaIds: Set.unmodifiable(
         (json['areaIds'] as List? ?? const []).cast<String>(),
       ),
-      routingParticipantCount: json['routingParticipantCount'] as int?,
+      locationParticipantCount: json['locationParticipantCount'] as int?,
       excludedParticipantCount: json['excludedParticipantCount'] as int?,
       sharedGeometry: MeetupReachabilityModel.readGeometry(
         json['sharedGeometry'],

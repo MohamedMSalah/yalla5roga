@@ -283,7 +283,7 @@ test("served Saved Locations operations enforce ownership and maintain a single 
       assert.deepEqual(bookmarkDefault, {
         source: "saved_place", reference_id: place.id, place_id: place.id,
         name: "Fixture library", latitude: 30, longitude: 31, approximate_area: "Fixture district",
-        location_type: "custom", address: null, preferred_transportation_mode: null,
+        location_type: "custom", preferred_transportation_mode: null,
         privacy_mode: "approximate", is_default: true,
       });
       await call("DELETE", bookmark, 200, "owner", undefined, place.id);

@@ -21,14 +21,18 @@ const preferencesPath = sessionPath + "/preferences";
 const resetPath = preferencesPath + "/reset";
 const filterOptionsPath = "/api/smart-meetups/filter-options";
 const locationRequestsPath = sessionPath + "/location-requests";
+const searchesPath = sessionPath + "/searches";
+const searchPath = searchesPath + "/{searchId}";
 const operations = [
   ["POST", groupPath], ["GET", sessionPath], ["GET", sessionPath + "/readiness"],
   ["POST", sessionPath + "/refresh"], ["PATCH", preferencesPath], ["DELETE", sessionPath],
   ["GET", sessionPath + "/results"], ["POST", sessionPath + "/calculate"],
   ["GET", sessionPath + "/calculations/{calculationId}"],
   ["GET", preferencesPath], ["PUT", preferencesPath], ["POST", resetPath], ["GET", filterOptionsPath],
-  ["POST", standalonePath], ["GET", participantsPath], ["POST", participantsPath],
-  ["PATCH", participantPath], ["DELETE", participantPath], ["POST", locationRequestsPath],
+  ["POST", searchesPath], ["GET", searchesPath + "/current"], ["POST", searchesPath + "/restart"],
+  ["GET", searchPath], ["GET", searchPath + "/results"],
+  ["GET", sessionPath + "/recommendations/{placeId}/transportation"],
+  ["POST", searchPath + "/more"], ["POST", searchPath + "/cancel"],
 ];
 
 test("served Swagger documents every authenticated Smart Meetup operation", async () => {

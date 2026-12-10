@@ -354,7 +354,10 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
         source: _source,
         referenceId: _reference,
         point: _point,
-        transportation: _mode,
+        transportation:
+            widget.location.scope.context == StartingLocationContext.outing
+            ? _mode
+            : null,
         routingConsentPolicyVersion: _routingConsent
             ? widget.location.value?.routingConsentPolicyVersion
             : null,
@@ -438,12 +441,15 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
                 child: Text(l.startingSaveInMyLocations),
               ),
             ),
-          Text(l.transportationLocation, style: context.texts.titleSmall),
-          Text(l.startingTransportationFallback),
-          TransportationModeSelector(
-            value: _mode,
-            onChanged: _busy ? null : (mode) => setState(() => _mode = mode),
-          ),
+          if (widget.location.scope.context ==
+              StartingLocationContext.outing) ...[
+            Text(l.transportationLocation, style: context.texts.titleSmall),
+            Text(l.startingTransportationFallback),
+            TransportationModeSelector(
+              value: _mode,
+              onChanged: _busy ? null : (mode) => setState(() => _mode = mode),
+            ),
+          ],
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _consent,

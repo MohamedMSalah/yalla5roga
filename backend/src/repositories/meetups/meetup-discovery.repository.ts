@@ -20,17 +20,23 @@ export function projectDiscoveryBatch({ meetup_discovery_results_via_search_id_b
 export function discoveryConfiguration(search: DiscoverySearch) {
   const value = search.configuration_snapshot;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return { command: null, preferences: null, areaIds: [] };
+    return { command: null, preferences: null, areaIds: [], requesterPreferences: false };
   }
   const result = meetupPreferencesBody.safeParse(value.preferences);
   const areaIds = Array.isArray(value.areaIds) ? value.areaIds.filter((id): id is string => typeof id === "string") : [];
   return { command: typeof value.command === "string" ? value.command : null,
-    preferences: result.success ? result.data : null, areaIds };
+    preferences: result.success ? result.data : null, areaIds, requesterPreferences: value.requesterPreferences === true };
 }
 
-export function saveDiscoveryConfiguration(command: string, { areaIds = [], ...preferences }: MeetupPreferences): Prisma.InputJsonObject {
+export function discoverySearchPreferences(search: DiscoverySearch, fallback: MeetupPreferences): MeetupPreferences {
+  const { preferences, areaIds, requesterPreferences } = discoveryConfiguration(search);
+  return { ...(requesterPreferences && preferences ? preferences : fallback), areaIds };
+}
+
+export function saveDiscoveryConfiguration(command: string, { areaIds = [], ...preferences }: MeetupPreferences,
+  requesterPreferences = false): Prisma.InputJsonObject {
   const { plannedMeetupAt, countryId, governorateIds, optimization, ...filters } = preferences;
-  return { command, areaIds, preferences: {
+  return { command, areaIds, ...(requesterPreferences && { requesterPreferences }), preferences: {
     ...filters, plannedMeetupAt: plannedMeetupAt?.toISOString() ?? null,
     ...(countryId && { countryId }), ...(governorateIds && { governorateIds }), ...(optimization && { optimization }),
   } };

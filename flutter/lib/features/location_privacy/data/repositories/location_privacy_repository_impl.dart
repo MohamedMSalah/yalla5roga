@@ -15,17 +15,18 @@ class LocationPrivacyRepositoryImpl implements LocationPrivacyRepository {
     this._remote,
     this._network,
     this._account, {
-    PersonalLocationCache? cache,
-  }) : _cache = cache;
+    this.cache,
+  });
 
   final LocationPrivacyRemoteDataSource _remote;
   final NetworkInfo _network;
   final String? Function() _account;
-  final PersonalLocationCache? _cache;
+  final PersonalLocationCache? cache;
 
   static const _settingsKey = 'privacy-settings';
   static const _groupsKey = 'privacy-groups';
   static const _pendingKey = 'privacy-pending';
+  static const _onboardingKey = 'initial-location-required';
 
   Future<Either<Failure, T>> _request<T>(
     Future<T> Function(String) request,
@@ -96,7 +97,7 @@ class LocationPrivacyRepositoryImpl implements LocationPrivacyRepository {
   Future<void> cacheSettings(LocationPrivacySettings? settings) async {
     final owner = _account();
     if (owner == null) return;
-    await _cache?.write(
+    await cache?.write(
       owner,
       _settingsKey,
       settings == null ? null : LocationPrivacySettingsModel.toJson(settings),
@@ -107,7 +108,7 @@ class LocationPrivacyRepositoryImpl implements LocationPrivacyRepository {
     String owner,
     List<GroupLocationPrivacy> groups,
   ) async {
-    await _cache?.write(owner, _groupsKey, {
+    await cache?.write(owner, _groupsKey, {
       'groups': groups.map(GroupLocationPrivacyModel.toJson).toList(),
     });
   }
@@ -125,7 +126,7 @@ class LocationPrivacyRepositoryImpl implements LocationPrivacyRepository {
     final owner = _account();
     if (owner == null) return null;
     try {
-      final raw = await _cache?.read(owner, key);
+      final raw = await cache?.read(owner, key);
       return raw == null || _account() != owner ? null : parse(raw);
     } catch (_) {
       return null;
@@ -135,6 +136,18 @@ class LocationPrivacyRepositoryImpl implements LocationPrivacyRepository {
   @override
   Future<LocationPrivacySettings?> readCachedSettings() =>
       _read(_settingsKey, LocationPrivacySettingsModel.fromJson);
+
+  @override
+  Future<bool?> readLocationSetupRequired() =>
+      _read(_onboardingKey, (data) => data['required'] as bool);
+
+  @override
+  Future<void> cacheLocationSetupRequired(bool value) async {
+    final owner = _account();
+    if (owner != null) {
+      await cache?.write(owner, _onboardingKey, {'required': value});
+    }
+  }
 
   @override
   Future<List<GroupLocationPrivacy>?> readCachedGroups() =>
@@ -157,7 +170,7 @@ class LocationPrivacyRepositoryImpl implements LocationPrivacyRepository {
   ) async {
     final owner = _account();
     if (owner == null) return false;
-    return (await _cache?.write(
+    return (await cache?.write(
               owner,
               _pendingKey,
               changes.isEmpty

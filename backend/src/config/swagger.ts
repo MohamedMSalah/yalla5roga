@@ -1099,9 +1099,54 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             is_read: { type: "boolean" },
             read_at: { ...dateTime, nullable: true },
             created_at: dateTime,
+            updated_at: dateTime,
           },
         },
         NotificationResponse: itemResponse("Notification"),
+        NotificationSyncCursor: {
+          type: "string",
+          pattern: "^(0|[1-9][0-9]{0,18})$",
+          description: "Per-account committed cursor, serialized as a decimal string.",
+        },
+        NotificationSyncItem: {
+          allOf: [
+            { $ref: "#/components/schemas/Notification" },
+            {
+              type: "object",
+              required: ["updated_at", "revision", "created_cursor"],
+              properties: {
+                revision: { $ref: "#/components/schemas/NotificationSyncCursor" },
+                created_cursor: { $ref: "#/components/schemas/NotificationSyncCursor" },
+              },
+            },
+          ],
+        },
+        NotificationSyncEvent: {
+          type: "object",
+          required: ["cursor", "kind", "user_id", "notification_id", "notification"],
+          properties: {
+            cursor: { $ref: "#/components/schemas/NotificationSyncCursor" },
+            kind: { type: "string", enum: ["new", "updated", "deleted"] },
+            user_id: firebaseUid,
+            notification_id: uuid,
+            notification: {
+              type: "object",
+              nullable: true,
+              allOf: [{ $ref: "#/components/schemas/NotificationSyncItem" }],
+              description: "Latest committed state. Null for a deletion tombstone.",
+            },
+          },
+        },
+        NotificationSyncPage: {
+          type: "object",
+          required: ["events", "cursor", "has_more"],
+          properties: {
+            events: { type: "array", items: { $ref: "#/components/schemas/NotificationSyncEvent" } },
+            cursor: { $ref: "#/components/schemas/NotificationSyncCursor" },
+            has_more: { type: "boolean" },
+          },
+        },
+        NotificationSyncResponse: itemResponse("NotificationSyncPage"),
         NotificationListResponse: {
           allOf: [
             listResponse("Notification"),

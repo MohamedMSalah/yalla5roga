@@ -1,5 +1,22 @@
 # Yalla 5roga — Notifications
 
+## Persistent inbox synchronization
+
+Neon PostgreSQL owns the inbox. A migration records each insert, update and delete under a per-recipient cursor. The cursor and notification change commit together. The backend uses PostgreSQL LISTEN/NOTIFY to publish committed changes through the recipient's authenticated Socket.IO room. The existing outbox worker delivers eligible native alerts separately.
+
+| Socket.IO event | Payload |
+|---|---|
+| `notification:new` | An inbox item was created. |
+| `notification:updated` | The item or its read state changed. |
+| `notification:deleted` | The client removes the item and stores a tombstone. |
+| `notification:sync` | Request incremental recovery after the server's database listener reconnects or delivery is interrupted. |
+
+The three change events carry `cursor`, `kind`, `user_id`, `notification_id` and `notification`. Cursors are decimal strings. The item contains its revision and creation cursor, read state, timestamps, localized copy and the authorized navigation payload. Delete events carry `notification: null`. `GET /api/notifications/sync` returns the same changes in pages with `cursor` and `has_more`.
+
+The Flutter session attaches once to the existing authenticated socket. The notification datasource writes socket, REST and eligible FCM deliveries to the existing SQLite database, scoped by API origin and Firebase UID. The signed-in inbox hydrates from SQLite, updates the badge and keyed rows after commits, and retains its scrollable list. Opening the inbox reads the current provider state. Startup, resume, connectivity recovery, socket reconnection and detected gaps request cursor-based recovery. Read actions apply locally and persist pending commands through offline sessions. A queued mark-all uses the creation cutoff plus any locally seen IDs beyond that cutoff.
+
+Android and iOS display an eligible FCM alert once through the platform in the background and through the existing local renderer in the foreground. Socket events update the inbox and badge. FCM data is stored when the OS grants application execution. A later session catches up from PostgreSQL if execution was suspended. [Firebase message handling and lifecycle limits](https://firebase.google.com/docs/cloud-messaging/flutter/receive-messages).
+
 > **2026-12-05 source update:** ordinary Android/iOS FCM events use system-displayable alerts; silent controls stay data-only. Only source consistency and formatting were checked. Tests, analysis, builds and device verification were deliberately skipped.
 
 > **V2 implementation.** PostgreSQL stores the inbox, normalized preferences, token registrations, leased outbox and delivery logs. Authenticated HTTP checks and synthetic delivery tests run against isolated PostgreSQL. Device delivery and hosted-provider sign-off remain separate deployment checks. [Application cutover](database-v2/application-impact-report.md).
@@ -23,6 +40,12 @@ FCM registration upserts on the globally unique token. The same device token can
 flowchart LR
   Trigger[Use case / vote resolution] --> Fanout[outing-notifier / publisher]
   Fanout --> Inbox[notifications table]
+  Inbox --> Journal[PostgreSQL sync journal]
+  Journal --> Socket[Authenticated user room]
+  Journal --> Recovery[Incremental sync API]
+  Socket --> Local[Account-scoped SQLite inbox]
+  Recovery --> Local
+  Local --> Badge[NotificationsProvider inbox and badge]
   Fanout --> Outbox[notification_events]
   Special[Special-event create transaction] --> Outbox
   Outbox --> Worker[notification-worker.job]
@@ -31,8 +54,9 @@ flowchart LR
   Worker --> Logs[notification_delivery_logs]
   Push --> FCM[Firebase Cloud Messaging]
   FCM --> OS[Android / APNs native alert]
+  FCM --> Local
   OS --> Tap[Flutter notification tap]
-  Inbox --> Tap
+  Badge --> Tap
   Tap --> Shell[Authenticated MainShell]
   Shell --> Target[Authorized destination]
   Shell --> Read[Mark inbox item read]

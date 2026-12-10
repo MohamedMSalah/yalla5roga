@@ -472,7 +472,11 @@ class YallaMapMarkers {
       YallaMapSelectionMode.multiple => selection.selected,
     };
     return {
-      for (final p in [...selection.selected, ...places])
+      for (final p in [
+        ...selection.selected,
+        ...places,
+        ?selection.focusedPlace,
+      ])
         if (p.id.isNotEmpty &&
             (p.id == selection.focusedId || chosen.any(p.matchesSelection)))
           p.id: p,

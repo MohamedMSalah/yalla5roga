@@ -70,7 +70,7 @@ export function extendSavedLocationsOpenApi(spec: {
   };
   const effective = {
     ...point, source: "saved_location", reference_id: exampleId,
-    location_type: "home", place_id: null, address: null, preferred_transportation_mode: null,
+    location_type: "home", place_id: null, preferred_transportation_mode: null,
     privacy_mode: "approximate", is_default: true,
   };
   const ref = (schema: string) => ({ $ref: `#/components/schemas/${schema}` });
@@ -97,7 +97,7 @@ export function extendSavedLocationsOpenApi(spec: {
   };
   const effectiveSchema = object({
     source, reference_id: uuid, name: text(100), ...coordinates, approximate_area: area,
-    location_type: input.location_type, place_id: input.place_id, address: input.address, preferred_transportation_mode: storedMode,
+    location_type: input.location_type, place_id: input.place_id, preferred_transportation_mode: storedMode,
     privacy_mode: privacy, is_default: { type: "boolean", enum: [true] },
   });
   const account = object({ default_transportation_mode: storedMode });

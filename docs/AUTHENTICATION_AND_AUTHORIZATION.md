@@ -220,9 +220,11 @@ Quick Meetup requires the Firebase UID that created the standalone session on ev
 
 Preference reads follow the session's visibility. Preference replacement and reset require the active session creator and, for a Group meetup, current membership. The filter-options endpoint requires authentication and provides active catalog labels and supported values.
 
-Recommendation reads and discovery follow the same session visibility. An exact batch lookup is scoped by both IDs. The server rechecks the current input version and venue eligibility before releasing places. The matrix service takes exact origins only when each participant has the required contextual routing consent. Recommendation responses project the authenticated caller’s estimate and status. Publication and routing evidence are internal operations.
+Recommendation reads and discovery follow the same session visibility. An exact batch lookup is scoped by both IDs. The server rechecks the current input version and venue eligibility before releasing places. Geographic search uses authorized location inputs. The personal transportation endpoint rechecks current membership, private-routing consent and the requested branch before sending the caller’s origin to Valhalla. The response includes the caller’s measurements and availability only.
 
 Incremental discovery also binds every search, batch and calculation lookup to its verified requester. The shared meetup socket room rechecks current session access and sends incremental stage events only to that requester's sockets. Using new shared preferences in a restart requires session-manager access.
+
+Any authorized requester can apply optional filters to their own search. The shared area and geographic score details are withheld when a second participant contributes. Personal transportation responses contain no origins, route geometry or participant identifiers.
 
 ## Temporary starting-location authorization
 

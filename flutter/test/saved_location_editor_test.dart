@@ -67,8 +67,12 @@ void main() {
                 Responsive.init(context);
                 return child!;
               },
-              home: AddEditLocationPage(
-                onSetupComplete: () => completed = true,
+              home: StatefulBuilder(
+                builder: (context, setState) => completed
+                    ? const Scaffold(body: Text('Setup complete'))
+                    : AddEditLocationPage(
+                        onSetupComplete: () => setState(() => completed = true),
+                      ),
               ),
             ),
           ),
@@ -136,11 +140,13 @@ void main() {
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(completed, isTrue);
+      expect(find.text('Setup complete'), findsOneWidget);
       expect(api.received?.name, 'The Workshop');
       expect(api.received?.latitude, point.latitude);
       expect(api.received?.longitude, point.longitude);
       expect(api.received?.address, isNull);
       expect(api.received?.setAsDefault, isTrue);
+      await tester.pump(const Duration(seconds: 2));
     },
   );
 }

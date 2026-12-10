@@ -1,7 +1,7 @@
 import type { Prisma, transportation_mode } from "@prisma/client";
 import type { LocationPrivacy } from "../../repositories/users/location-privacy.repository.js";
 import { StartingLocationOverrideRepository } from "../../repositories/users/starting-location-override.repository.js";
-import { privateRoutingConsentVersion, type StartingLocationContext, type StartingLocationOverride } from "../../types/users/starting-location-override.js";
+import { privateRoutingConsentVersion, startingLocationContextConsentVersion, type StartingLocationContext, type StartingLocationOverride } from "../../types/users/starting-location-override.js";
 import type { SavedLocationPrivacy } from "../../types/users/saved-location.types.js";
 import { EffectiveTransportationResolver } from "./effective-transportation-resolver.js";
 import { LocationPrivacyPolicy } from "./location-privacy-policy.js";
@@ -11,14 +11,12 @@ type Owner = {
   groupId?: string | null;
   privacy: LocationPrivacy | null;
   excluded: boolean;
-  accountMode: transportation_mode | null;
+  accountMode?: transportation_mode | null;
   groupVisibility?: "exact" | "approximate" | "hidden" | null;
 };
 
 type Personal = NonNullable<Awaited<ReturnType<StartingLocationOverrideRepository["personal"]>>>;
 type Bookmark = NonNullable<Awaited<ReturnType<StartingLocationOverrideRepository["bookmark"]>>>;
-
-const defaultTransportation = "CAR" as const;
 
 export class ContextStartingLocationResolver {
   constructor(
@@ -58,7 +56,7 @@ export class ContextStartingLocationResolver {
   }
 
   async resolveMany(tx: Prisma.TransactionClient, context: StartingLocationContext, owners: Owner[],
-    now: Date, outingId?: string | null) {
+    now: Date, outingId?: string | null, locationOnly = false) {
     const eligible = owners.filter(owner => !owner.excluded);
     const ids = eligible.map(owner => owner.userId);
     const [sessionOverrides, outingOverrides] = await Promise.all([
@@ -99,10 +97,10 @@ export class ContextStartingLocationResolver {
       const selection = byDefaultOwner.get(owner.userId);
       const temporary = override && this.temporary(override);
       const location = temporary || (selection && this.referenced(selection.saved_location, selection.saved_place)) || null;
-      const transportation = this.transportation.resolvePreferences(
+      const transportation = locationOnly ? { mode: null, source: "unspecified" as const } : this.transportation.resolvePreferences(
         primary?.transportation_mode ?? override?.transportation_mode,
         location?.mode,
-        owner.accountMode ?? (context.kind === "meetup" ? defaultTransportation : null),
+        owner.accountMode ?? null,
       );
       const status = location ? "READY" : owner.excluded ? "GROUP_EXCLUDED" :
         defaultAuthorized.has(owner.userId) ? "STARTING_LOCATION_REQUIRED" : "CONSENT_REQUIRED";
@@ -118,18 +116,23 @@ export class ContextStartingLocationResolver {
         ? override.consent_policy_version === privateRoutingConsentVersion &&
           (override.location_source === "DEFAULT" || temporary)
         : automatic));
+      const locationAuthorized = routingAuthorized || Boolean(!owner.excluded && location &&
+        override?.consent_policy_version === startingLocationContextConsentVersion &&
+        (override.location_source === "DEFAULT" || temporary));
       const sharedArea = visibility === "HIDDEN"
         ? { status: "HIDDEN" as const, district: null }
         : this.privacy.sharedArea(null, location?.district ?? null);
       const district = temporary ? null : sharedArea.district;
       return [owner.userId, {
-        status, location, transportation, routingAuthorized, override: primary ?? override ?? null, temporary: Boolean(temporary),
+        status, location, transportation, routingAuthorized, locationAuthorized, override: primary ?? override ?? null, temporary: Boolean(temporary),
         district, visibility,
         visiblePoint: this.privacy.visiblePoint(visibility, location?.point ?? null),
         dependency: [!temporary && this.privacy.hasValidConsent(owner.privacy) ? owner.privacy.location_usage_consent_at : null, owner.excluded,
-          override?.id, override?.updated_at, override?.expires_at, primary?.id, primary?.updated_at,
+          override?.id, override?.expires_at, override?.consent_policy_version,
+          ...(!locationOnly ? [override?.updated_at, primary?.id, primary?.updated_at] : []),
           temporary ? null : selection?.saved_location_id, temporary ? null : selection?.saved_place_id,
-          location?.point, routingAuthorized, district, visibility, locationPrivacy, location ? transportation : null],
+          location?.point, locationOnly ? locationAuthorized : routingAuthorized, district, visibility, locationPrivacy,
+          ...(!locationOnly && location ? [transportation] : [])],
       }] as const;
     }));
   }

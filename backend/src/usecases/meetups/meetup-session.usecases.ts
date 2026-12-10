@@ -2,9 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { MeetupPreferencesRepository } from "../../repositories/meetups/meetup-preferences.repository.js";
 import { MeetupSessionAuthorizationPolicy, MeetupSessionRepository } from "../../repositories/meetups/meetup-session.repository.js";
 import { MeetupInputVersionService, MeetupParticipantResolver } from "../../services/meetups/meetup-participant-resolver.js";
-import { routingUnavailable, wireCalculationStatus, wireSessionStatus, type CalculationStatus, type MeetupCalculationCoordinator, type MeetupOptimization, type MeetupReadinessSummary, type MeetupSession } from "../../types/meetups/meetup-session.js";
+import { awaitingCalculation, wireCalculationStatus, wireSessionStatus, type CalculationStatus, type MeetupLocationParticipant, type MeetupCalculationCoordinator, type MeetupOptimization, type MeetupReadinessSummary, type MeetupSession } from "../../types/meetups/meetup-session.js";
 import { ConflictError, NotFoundError } from "../../utils/errors.js";
-import type { RoutingParticipant } from "../../types/routing/routing-provider.js";
 import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
 import { MeetupEventPublisher } from "../../services/meetups/meetup-event-publisher.js";
 import { catalogCalculationStatus } from "../../types/meetups/meetup-result.js";
@@ -25,30 +24,18 @@ export class MeetupSessionWorkflow {
     readonly policy = new MeetupSessionAuthorizationPolicy(),
     private readonly participants = new MeetupParticipantResolver(),
     private readonly versions = new MeetupInputVersionService(),
-    private readonly coordinator: MeetupCalculationCoordinator = routingUnavailable,
+    private readonly coordinator: MeetupCalculationCoordinator = awaitingCalculation,
     readonly preferences = new MeetupPreferencesRepository(),
     private readonly events = new MeetupEventPublisher(),
   ) {}
 
   async resolve(tx: Prisma.TransactionClient, session: MeetupSession, uid: string, currentPreferences?: MeetupPreferences,
-    captureRoutingParticipants?: (participants: RoutingParticipant[]) => void) {
+    captureLocationParticipants?: (participants: MeetupLocationParticipant[]) => void) {
     const preferences = currentPreferences ?? await this.preferences.get(tx, session);
     const optimization = await this.preferences.optimization(tx, session.id);
     if (session.status !== "active") return sessionView(session, uid, preferences, null, optimization, "STALE");
-    const { readiness, inputs, routingParticipants } = await this.participants.resolve(tx, session, uid);
-    if (captureRoutingParticipants) {
-      const canRoute = routingParticipants.some(person => person.routingAuthorized);
-      const allowed = canRoute ? await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT coalesce(p.user_id,p.id::text) AS id
-        FROM meetup_participants p LEFT JOIN user_location_privacy pr ON pr.user_id=p.user_id
-        WHERE p.meetup_session_id=${session.id}::uuid AND v2_routing_allowed(p.id)
-          AND (p.user_id IS NULL OR pr.authorization_revision IS NOT NULL)
-      ` : [];
-      const authorized = new Set(allowed.map(person => person.id));
-      captureRoutingParticipants(routingParticipants.map(person => (
-        person.routingAuthorized && !authorized.has(person.id) ? { ...person, routingAuthorized: false } : person
-      )));
-    }
+    const { readiness, inputs, locationParticipants } = await this.participants.resolve(tx, session, uid);
+    captureLocationParticipants?.(locationParticipants);
     const digest = this.versions.digest(session.id, preferences, inputs);
     session = await this.repository.get(tx, session.id);
     const changed = digest !== session.input_fingerprint;

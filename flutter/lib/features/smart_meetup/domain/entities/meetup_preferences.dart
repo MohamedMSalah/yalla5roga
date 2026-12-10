@@ -2,12 +2,7 @@ enum BudgetLevel { affordable, moderate, expensive, unknown }
 
 enum OptimizationPriority { topRated, budgetFriendly }
 
-enum MeetupOptimization {
-  balanced,
-  shortestTotalTime,
-  shortestDistance,
-  maximumFairness,
-}
+enum MeetupOptimization { balanced, shortestDistance, maximumFairness }
 
 class MeetupPreferences {
   const MeetupPreferences({

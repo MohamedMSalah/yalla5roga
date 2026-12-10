@@ -48,6 +48,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
     bool approximate,
     bool? dark,
     String? selected,
+    SuggestedPlace? focusedPlace,
     Place? pending,
     double topInset,
     double bottomInset,
@@ -109,7 +110,8 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
       accuracy: catalog.locationAccuracy,
       approximate: catalog.locationApproximate,
       dark: widget.darkBasemap,
-      selected: catalog.selectedPlaceId,
+      selected: catalog.focusedMapPlace?.id,
+      focusedPlace: catalog.focusedMapPlace,
       pending: widget.pending,
       topInset: widget.topInset,
       bottomInset: widget.bottomInset,
@@ -146,13 +148,18 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
           privatePlaces: _privatePlaces,
           categories: catalog.categories,
           selection: YallaMapPlaceSelection(
-            focusedId: catalog.selectedPlaceId,
+            focusedId: inputs.selected,
+            focusedPlace: inputs.focusedPlace?.toOutingPlace(),
             selected: [?widget.pending],
           ),
           onPlaceTap: (place) {
-            final match = catalog.markerPlaces
-                .where((p) => p.id == place.id)
-                .firstOrNull;
+            final match =
+                catalog.markerPlaces
+                    .where((p) => p.id == place.id)
+                    .firstOrNull ??
+                (inputs.focusedPlace?.id == place.id
+                    ? inputs.focusedPlace
+                    : null);
             if (match != null) {
               FocusScope.of(context).unfocus();
               catalog.toggleMarker(match);
@@ -163,6 +170,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
             widget.onPoint(point);
           },
           onUserMove: catalog.cameraMoving,
+          idleDebounce: catalog.paging.cameraDebounce,
           onViewportChanged: catalog.viewportChanged,
           onMarkerUpdate: RequestDiagnostics.enabled
               ? (duration, count) =>

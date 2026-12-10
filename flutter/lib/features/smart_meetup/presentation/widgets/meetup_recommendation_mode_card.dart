@@ -46,8 +46,6 @@ class MeetupRecommendationModeCard extends StatelessWidget {
                           MeetupOptimization.balanced => Icons.balance_rounded,
                           MeetupOptimization.shortestDistance =>
                             Icons.near_me_outlined,
-                          MeetupOptimization.shortestTotalTime =>
-                            Icons.timer_outlined,
                           MeetupOptimization.maximumFairness =>
                             Icons.groups_outlined,
                         },

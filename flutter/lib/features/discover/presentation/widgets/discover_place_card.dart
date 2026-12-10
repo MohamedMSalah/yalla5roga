@@ -22,6 +22,7 @@ class DiscoverPlaceCard extends StatelessWidget {
     required this.onCreate,
     this.distanceKm,
     this.onBranches,
+    this.outsideViewport = false,
   });
 
   final SuggestedPlace place;
@@ -29,6 +30,7 @@ class DiscoverPlaceCard extends StatelessWidget {
   final String vibes;
   final double? distanceKm;
   final bool selected;
+  final bool outsideViewport;
   final VoidCallback? onBranches;
   final VoidCallback onSelect, onDetails, onCreate;
 
@@ -182,6 +184,8 @@ class DiscoverPlaceCard extends StatelessWidget {
                       ),
                       if (distance != null)
                         Text(distance, style: metadataStyle),
+                      if (outsideViewport)
+                        Text(l10n.discoverOutsideMap, style: metadataStyle),
                       if (secondary.isNotEmpty &&
                           secondary != label &&
                           secondary != locality)

@@ -77,9 +77,9 @@ class StartingLocationOverrideUseCase {
   }
 
   protected async effective(tx: Prisma.TransactionClient, context: StartingLocationContext,
-    scope: Awaited<ReturnType<StartingLocationOverrideUseCase["scope"]>>) {
+    scope: Awaited<ReturnType<StartingLocationOverrideUseCase["scope"]>>, locationOnly = false) {
     const { owner, now, linkedOutingId } = scope;
-    const effective = (await this.resolver.resolveMany(tx, context, [owner], now, linkedOutingId)).get(owner.userId)!;
+    const effective = (await this.resolver.resolveMany(tx, context, [owner], now, linkedOutingId, locationOnly)).get(owner.userId)!;
     const { location, temporary, transportation } = effective;
     const override = effective.override && (context.kind === "outing" || effective.override.meetup_session_id === context.id)
       ? effective.override : null;
@@ -114,9 +114,9 @@ export class GetEffectiveStartingLocationUseCase extends StartingLocationOverrid
     return this.repository.transaction(async tx => (await this.read(tx, userId, context)).effective);
   }
 
-  async read(tx: Prisma.TransactionClient, userId: string, context: StartingLocationContext) {
+  async read(tx: Prisma.TransactionClient, userId: string, context: StartingLocationContext, locationOnly = false) {
     const scope = await this.scope(tx, userId, context);
-    const { view, dependency, routingAuthorized } = await this.effective(tx, context, scope);
+    const { view, dependency, routingAuthorized } = await this.effective(tx, context, scope, locationOnly);
     return { effective: view, dependency, routingAuthorized, expiresAt: scope.expiresAt };
   }
 }

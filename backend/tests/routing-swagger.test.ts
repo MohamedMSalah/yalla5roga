@@ -12,7 +12,7 @@ import { createFixtureGroups, createFixturePlaces } from "./support/meetups-v2-f
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
 
 const meetupPath = "/api/smart-meetups/{sessionId}";
-const matrixPath = meetupPath + "/results/my-travel-estimates";
+const matrixPath = meetupPath + "/recommendations/{placeId}/transportation";
 const routePath = meetupPath + "/recommendations/{placeId}/my-route";
 const startingPath = meetupPath + "/my-starting-location";
 const choices = {
@@ -29,7 +29,7 @@ const secondTarget = { lat: 29.9753, lon: 31.1376 };
 const thirdTarget = { lat: 30.03, lon: 31.18 };
 const fourthTarget = { lat: 30.02, lon: 31.20 };
 
-test("served Swagger contracts verify private, batched and graph-versioned travel estimates",
+test("served Swagger contracts verify private transportation and preserve personal route previews",
   { skip: !isolatedDatabase, timeout: 60_000 }, async t => {
   const live = process.env.YALLA_TEST_VALHALLA_URL;
   if (live) {
@@ -198,61 +198,30 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
         return result;
       };
       const discovered = await refresh();
-      assert.equal(matrixCalls.length, 6);
-      const discoveredOrder = discovered.recommendations.map((row: { placeId: string }) => row.placeId);
-      for (const row of discovered.recommendations) {
-        assert.equal(row.estimateStatus, "REACHABLE");
-        assert.ok(row.myTravelTimeSeconds > 0 && row.myRoadDistanceMeters > 0);
-        assert.deepEqual(row.travelEstimates.map((estimate: { participant_id: string }) => estimate.participant_id), [ids.car]);
-        assert.equal(row.discoveryBatchId, discovered.calculation.id);
-      }
+      assert.equal(matrixCalls.length, 0);
+      assert.equal(routes, 0);
+      assert.ok(discovered.recommendations.every(row => !("travelEstimates" in row)));
       await call("GET", matrixPath, { token: "", status: 401 });
       await call("GET", matrixPath, { token: "outsider", status: 403 });
       await call("GET", matrixPath, { extra: "&participant_id=car2", status: 400 });
       const beforeConsent = await call("GET", matrixPath, { token: "unconsented" });
-      assert.equal(beforeConsent.estimates[0].status, "ROUTING_CONSENT_REQUIRED");
-      const metro = await call("GET", matrixPath, { token: "metro" });
-      assert.equal(metro.estimates[0].status, "ROUTING_CONSENT_REQUIRED");
-      assert.equal(metro.estimates[0].duration_seconds, null);
-      assert.equal(matrixCalls.length, 6);
+      assert.ok(beforeConsent.options.every(row => row.availability === "CONSENT_REQUIRED"));
+      assert.equal(matrixCalls.length, 0);
 
       const first = await call("GET", matrixPath);
-      assert.equal(matrixCalls.length, 7);
-      assert.deepEqual(matrixCalls.at(-1)?.sources, [origin]);
-      const carRequest = matrixCalls.find(call => call.costing === "auto")!;
-      assert.deepEqual(carRequest.sources.map(point => point.lat).sort(), [30.0444, 31.2001]);
-      assert.equal(carRequest.targets.length, 4);
-      assert.ok(matrixCalls.every(call => !call.sources.some(source => source.lat === 30.11112)));
-      assert.equal(routes, 0);
-      const measured: Record<string, unknown> = {};
-      for (const token of available) {
-        const data = token === "car" ? first : await call("GET", matrixPath, { token });
-        assert.equal(data.estimates.length, venueIds.length);
-        const row = data.estimates[0];
-        assert.equal(row.participant_id, ids[token]);
-        assert.equal(row.transportation_mode, choices[token]);
-        assert.equal(row.status, "REACHABLE");
-        assert.ok(row.duration_seconds > 0 && row.distance_meters > 0);
-        assert.equal(row.estimate_quality, "ESTIMATED");
-        assert.match(row.routing_graph_version, /^valhalla:3\.9\.3/);
-        assert.ok(!("origin" in row) && !("geometry" in row));
-        measured[token] = [row.duration_seconds, row.distance_meters];
-      }
-      if (live) t.diagnostic("Cairo–Giza matrix seconds/meters " + JSON.stringify(measured));
-      assert.equal(matrixCalls.length, 12);
+      const road = first.options.filter(row => row.availability === "AVAILABLE");
+      assert.ok(road.length > 0);
+      assert.equal(road.filter(row => row.isBest).length, 1);
+      assert.equal(road[0].isBest, true);
+      assert.ok(first.options.filter(row => ["METRO", "PUBLIC_TRANSPORTATION"].includes(row.mode))
+        .every(row => row.availability === "UNSUPPORTED" && row.durationSeconds === null));
+      assert.ok(matrixCalls.every(call => call.sources.length === 1 && call.sources[0].lat === origin.lat));
+      const beforeCache = matrixCalls.length;
       assert.deepEqual(await call("GET", matrixPath), first);
+      assert.equal(matrixCalls.length, beforeCache);
       const acrossRegion = await call("GET", matrixPath, { token: "car2" });
-      if (live) assert.ok(acrossRegion.estimates[0].distance_meters > 200_000);
-      assert.equal(matrixCalls.length, 13);
-
-      const oldQuery = query;
-      await call("PUT", meetupPath + "/preferences", { body: { ...prefs, budgetLevels: ["AFFORDABLE"] } });
-      await call("GET", matrixPath, { status: 409 });
-      const samePlaces = await refresh();
-      assert.deepEqual(samePlaces.recommendations.map((row: { placeId: string }) => row.placeId), discoveredOrder);
-      assert.notEqual(query, oldQuery);
-      assert.deepEqual((await call("GET", matrixPath)).estimates, first.estimates);
-      assert.equal(matrixCalls.length, 19);
+      if (live) assert.ok(acrossRegion.options.find(row => row.mode === "CAR")?.distanceMeters > 200_000);
+      assert.ok(matrixCalls.some(call => call.sources[0].lat === 31.2001));
 
       const preview = await call("GET", routePath);
       assert.equal(preview.routing.status, "AVAILABLE");
@@ -267,71 +236,22 @@ test("served Swagger contracts verify private, batched and graph-versioned trave
       placeId = randomUUID();
       await call("GET", routePath, { status: 404 });
 
+      placeId = venueIds[0];
       await setOrigin("car", { lat: 30.0432, lon: 31.2385 });
-      const beforeOrigin = matrixCalls.length;
-      await refresh();
+      await call("GET", matrixPath, { status: 409 });
+      const afterMove = await refresh();
       await call("GET", matrixPath);
-      assert.equal(matrixCalls.length, beforeOrigin + 7);
       assert.deepEqual(matrixCalls.at(-1)?.sources, [{ lat: 30.0432, lon: 31.2385 }]);
 
-      await setOrigin("car", firstTarget, true, "WALKING");
-      const beforeMode = matrixCalls.length;
-      await refresh();
-      const changedMode = (await call("GET", matrixPath)).estimates.find((row: { place_id: string }) => row.place_id === venueIds[0]);
-      assert.equal(changedMode.transportation_mode, "WALKING");
-      assert.equal(changedMode.status, "REACHABLE");
-      assert.equal(changedMode.distance_meters, 0);
-      assert.equal(changedMode.duration_seconds, 0);
-      assert.equal(matrixCalls.length, beforeMode + 7);
-      assert.equal(matrixCalls.at(-1)?.costing, "pedestrian");
+      graphEpoch++;
+      fault = "transient";
+      const unavailable = await call("GET", matrixPath);
+      assert.ok(unavailable.options.every(row => !row.isBest && row.durationSeconds === null));
+      const before = matrixCalls.length;
+      const preserved = await refresh();
+      assert.deepEqual(preserved.recommendations.map(row => row.placeId), afterMove.recommendations.map(row => row.placeId));
+      assert.equal(matrixCalls.length, before);
 
-      // Simulate replacement of the active graph. The fault injector runs at the HTTP edge.
-      for (const [error, expected] of [
-        ["transient", "TEMPORARILY_UNAVAILABLE"], ["malformed", "ROUTING_ERROR"], ["unreachable", "UNREACHABLE"],
-      ] as const) {
-        graphEpoch++; graphBump++; fault = error;
-        const data = await call("GET", matrixPath);
-        for (const row of data.estimates) {
-          assert.equal(row.status, expected);
-          assert.equal(row.duration_seconds, null);
-          assert.equal(row.distance_meters, null);
-        }
-        assert.notEqual(data.estimates[0].routing_graph_version, first.estimates[0].routing_graph_version);
-      }
-      assert.equal(failureRequests, 2, "the caller's costing profile retries at most once");
-      await refresh();
-      graphEpoch++; graphBump++; fault = "retry"; failureRequests = 0;
-      assert.equal((await call("GET", matrixPath)).estimates[0].status, "REACHABLE");
-      assert.equal(failureRequests, 1);
-      if (!live) {
-        graphEpoch++; fault = "stall";
-        assert.equal((await call("GET", matrixPath)).estimates[0].status, "TEMPORARILY_UNAVAILABLE");
-        assert.equal(stalls, 1);
-      }
-
-      for (const failure of ["long", "unreachable", "transient"] as const) {
-        graphEpoch++; graphBump++; fault = failure;
-        await call("PUT", meetupPath + "/preferences", { body: {
-          ...prefs, plannedMeetupAt: new Date(Date.UTC(2026, 11, 3, 12, graphBump)).toISOString(),
-        } });
-        if (failure === "long") {
-          const result = await refresh();
-          for (const row of result.recommendations) {
-            assert.equal(row.estimateStatus, "REACHABLE");
-            assert.ok(row.myTravelTimeSeconds >= 29_000 && row.myRoadDistanceMeters >= 250_000);
-          }
-        } else {
-          const result = await call("POST", meetupPath + "/calculate");
-          assert.deepEqual(result.recommendations, []);
-          assert.equal(result.status, failure === "unreachable" ? "NO_MATCHING_VENUES" : "ROUTING_UNAVAILABLE");
-        }
-      }
-      fault = null;
-      await setOrigin("metro", origin);
-      const metroBlocked = await call("POST", meetupPath + "/calculate");
-      assert.equal(metroBlocked.status, "ROUTING_UNAVAILABLE");
-      assert.equal(metroBlocked.calculation.safeFailureCode, "UNSUPPORTED_TRANSPORTATION");
-      assert.deepEqual(metroBlocked.recommendations, []);
     });
   } finally {
     engine.closeAllConnections();

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/local_catalog_search.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/catalog_snapshot.dart';
+import 'package:yalla_5roga/features/discover/domain/entities/discover_viewport.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/viewport_region.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
@@ -16,6 +17,7 @@ import 'package:yalla_5roga/features/place_reviews/domain/entities/place_rating_
 
 part 'places_catalog_index.dart';
 part 'places_catalog_query.dart';
+part 'places_catalog_browse.dart';
 part 'places_catalog_ingestion.dart';
 
 typedef CatalogSyncState = ({
@@ -50,6 +52,8 @@ class PlacesLocalStore {
   bool _useRTree = false;
   bool _useFts = false;
   Future<_CatalogTaxonomy>? _taxonomy;
+  Future<bool>? _jsonAvailable;
+  int _browseRatingRevision = 0;
 
   Future<Database?> open() => _opening ??= _open().then(
     (db) {
@@ -108,6 +112,7 @@ class PlacesLocalStore {
       return true;
     }
 
+    var publicRatingChanged = false;
     // Patch cached public payloads in place so reopening offline preserves new counts.
     await db.transaction((tx) async {
       final place = (await tx.query(
@@ -120,6 +125,7 @@ class PlacesLocalStore {
         final payload =
             jsonDecode(place['data'] as String) as Map<String, dynamic>;
         if (update(payload)) {
+          publicRatingChanged = true;
           await tx.update(
             'catalog',
             {'data': jsonEncode(payload)},
@@ -175,6 +181,7 @@ class PlacesLocalStore {
         }
       }
     });
+    if (publicRatingChanged) _browseRatingRevision++;
   }
 
   Future<Database?> _open() async {

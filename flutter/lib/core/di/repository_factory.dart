@@ -40,8 +40,8 @@ import 'package:yalla_5roga/features/location_privacy/data/datasources/location_
 import 'package:yalla_5roga/features/location_privacy/data/repositories/location_privacy_repository_impl.dart';
 import 'package:yalla_5roga/features/location_privacy/domain/repositories/location_privacy_repository.dart';
 import 'package:yalla_5roga/features/notifications/data/datasources/notifications_remote_datasource.dart';
+import 'package:yalla_5roga/features/notifications/data/datasources/notifications_local_datasource.dart';
 import 'package:yalla_5roga/features/notifications/data/repositories/notifications_repository_impl.dart';
-import 'package:yalla_5roga/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:yalla_5roga/features/outings/data/datasources/outings_remote_datasource.dart';
 import 'package:yalla_5roga/features/outings/data/datasources/saved_outings_local_datasource.dart';
 import 'package:yalla_5roga/features/outings/data/datasources/saved_outings_remote_datasource.dart';
@@ -93,10 +93,15 @@ class RepositoryFactory {
         networkInfo,
       );
 
-  NotificationsRepository notifications() {
+  NotificationsRepositoryImpl notifications(
+    NotificationsLocalDataSource local, {
+    required String? Function() activeUserId,
+  }) {
     return NotificationsRepositoryImpl(
       remote: NotificationsRemoteDataSourceImpl(apiClient),
       networkInfo: networkInfo,
+      local: local,
+      activeUserId: activeUserId,
     );
   }
 
@@ -164,16 +169,15 @@ class RepositoryFactory {
   LocationPrivacyRepository locationPrivacy(
     String? Function() activeAccount, {
     PersonalLocationCache? cache,
-  }) =>
-      LocationPrivacyRepositoryImpl(
-        LocationPrivacyRemoteDataSource(apiClient),
-        networkInfo,
-        () {
-          final owner = activeAccount();
-          return owner == firebaseAuth.currentUser?.uid ? owner : null;
-        },
-        cache: cache,
-      );
+  }) => LocationPrivacyRepositoryImpl(
+    LocationPrivacyRemoteDataSource(apiClient),
+    networkInfo,
+    () {
+      final owner = activeAccount();
+      return owner == firebaseAuth.currentUser?.uid ? owner : null;
+    },
+    cache: cache,
+  );
 
   LocationRepository geocoding(DiscoverLocalCatalog catalog) {
     return GeocodingHttpRepository(apiClient, catalog: catalog);

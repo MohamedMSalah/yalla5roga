@@ -50,6 +50,8 @@ model users {
   meetup_location_requests_via_requested_by  meetup_location_requests[]     @relation("meetup_location_requests_requested_by_users")
   meetup_discovery_searches_via_requester_id meetup_discovery_searches[]    @relation("meetup_discovery_searches_requester_id_users")
   notifications_via_user_id                  notifications[]                @relation("notifications_user_id_users")
+  notification_sync_head                    notification_sync_heads?
+  notification_sync_changes                 notification_sync_changes[]
   notification_events_via_recipient_user_id  notification_events[]          @relation("notification_events_recipient_user_id_users")
 }
 
@@ -1573,12 +1575,32 @@ model notifications {
   read_at         DateTime? @db.Timestamptz(6)
   data            Json      @default("{}") @db.JsonB
   created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime  @default(now()) @db.Timestamptz(6)
   users_ref       users     @relation("notifications_user_id_users", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "notifications_user_id_fkey")
   groups_ref      groups?   @relation("notifications_group_id_groups", fields: [group_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "notifications_group_id_fkey")
   outings_ref     outings?  @relation("notifications_outing_id_outings", fields: [outing_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "notifications_outing_id_fkey")
 
   @@index([user_id, created_at(sort: Desc)])
   @@index([user_id, read_at])
+}
+
+model notification_sync_heads {
+  user_id   String @id @db.VarChar(128)
+  cursor    BigInt
+  users_ref users  @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+model notification_sync_changes {
+  user_id         String @db.VarChar(128)
+  cursor          BigInt
+  notification_id String @db.Uuid
+  kind            String @db.VarChar(7)
+  transaction_id  BigInt?
+  users_ref       users  @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([user_id, cursor])
+  @@index([user_id, notification_id, cursor], map: "notification_sync_changes_notification_idx")
+  @@index([transaction_id, user_id, cursor], map: "notification_sync_changes_transaction_idx")
 }
 
 model notification_events {

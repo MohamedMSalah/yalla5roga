@@ -1,7 +1,5 @@
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
-
 import 'meetup_preferences.dart';
 import 'meetup_session.dart';
 
@@ -30,30 +28,19 @@ class MeetupRecommendation {
     required this.budgetLevel,
     required this.explanationCodes,
     this.averageRating,
-    this.averageDurationMinutes,
     this.matchScore,
     this.city,
     this.discoveryBatchId,
-    this.travelEstimates = const [],
   });
 
   final SuggestedPlace place;
   final MeetupCityOption? city;
   final String? discoveryBatchId;
-  final List<MeetupTravelEstimate> travelEstimates;
   final int rank, ratingCount;
   final BudgetLevel budgetLevel;
   final List<String> explanationCodes;
   final double? averageRating, matchScore;
-  final int? averageDurationMinutes;
 }
-
-typedef MeetupTravelEstimate = ({
-  String participantId,
-  TransportationMode? mode,
-  double? seconds,
-  double? meters,
-});
 
 class MeetupResults {
   const MeetupResults({

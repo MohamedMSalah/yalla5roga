@@ -42,9 +42,46 @@ class DiscoverViewport {
     return offset + other.width <= width;
   }
 
+  bool containsPoint(double? latitude, double? longitude) =>
+      latitude != null &&
+      longitude != null &&
+      latitude >= south &&
+      latitude <= north &&
+      (width >= 360 || (longitude - west + 360) % 360 <= width);
+
+  bool sameBrowsingArea(DiscoverViewport other, double buffer) =>
+      buffered(buffer).contains(other) &&
+      other.width >= width * (1 - buffer) &&
+      other.height >= height * (1 - buffer) &&
+      other.width <= width * (1 + buffer) &&
+      other.height <= height * (1 + buffer);
+
   DiscoverViewport buffered(double fraction) {
-    final longitudePad = width * fraction;
-    final latitudePad = height * fraction;
+    return _padded(width * fraction, height * fraction);
+  }
+
+  DiscoverViewport centered(double fraction) {
+    final inset = (1 - fraction) * .5;
+    return DiscoverViewport._(
+      _wrap(west + width * inset),
+      south + height * inset,
+      _wrap(west + width * (1 - inset)),
+      north - height * inset,
+    );
+  }
+
+  DiscoverViewport expanded(double fraction, {required double maxKm}) {
+    final latitudeDegrees = maxKm / 111.32;
+    final longitudeDegrees =
+        latitudeDegrees /
+        math.max(.1, math.cos(centerLatitude * math.pi / 180));
+    return _padded(
+      math.min(width * fraction, longitudeDegrees),
+      math.min(height * fraction, latitudeDegrees),
+    );
+  }
+
+  DiscoverViewport _padded(double longitudePad, double latitudePad) {
     final fullWidth = width + 2 * longitudePad >= 360;
     return DiscoverViewport._(
       fullWidth ? -180 : _wrap(west - longitudePad),

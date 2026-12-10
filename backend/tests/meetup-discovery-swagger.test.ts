@@ -9,11 +9,11 @@ import { prisma } from "../src/config/database.js";
 import { defaultMeetupPreferences } from "../src/types/meetups/meetup-preferences.js";
 import type { MeetupResult } from "../src/types/meetups/meetup-result.js";
 import { isolatedDatabase } from "./support/isolated-database.js";
-import { clearFixtureAccounts, createFixturePlaces } from "./support/meetups-v2-fixtures.js";
-import { allowMeetupFixtureCategories, mockMeetupFixtureRouting, removeMeetupFixtureCategories } from "./support/meetup-routing-fixture.js";
+import { clearFixtureAccounts, createFixtureGroups, createFixturePlaces } from "./support/meetups-v2-fixtures.js";
+import { allowMeetupFixtureCategories, removeMeetupFixtureCategories } from "./support/meetup-routing-fixture.js";
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
 
-const startPath = "/api/smart-meetups/standalone";
+const startPath = "/api/groups/{groupId}/smart-meetup";
 const sessionPath = "/api/smart-meetups/{sessionId}";
 const calculatePath = sessionPath + "/calculate";
 
@@ -26,7 +26,7 @@ test("served Swagger discovery enforces shared coverage, geographic filters, con
   t.mock.method(getAuth(firebase), "verifyIdToken", async () => ({
     uid, firebase: { sign_in_provider: "custom" },
   }));
-  mockMeetupFixtureRouting(t);
+  const groupId = randomUUID();
   const cairo = { latitude: 30.0459, longitude: 31.236 };
   const giza = { latitude: 29.9753, longitude: 31.1376 };
   const place = {
@@ -45,13 +45,14 @@ test("served Swagger discovery enforces shared coverage, geographic filters, con
     { ...place, status: "temporarily_closed" },
     { ...place, is_active: false },
     { ...place, city: "Cairo", latitude: 31.2001, longitude: 29.9187 },
-    { ...place, name: "Outside contour in selected district", latitude: 30.18, search_region_id: "EG-C" },
+    { ...place, name: "Outside first radius in selected district", latitude: 30.18, search_region_id: "EG-C" },
     { ...place, name: "Low rating" },
     { ...place, name: "Unrated" },
   ].map(row => ({ id: randomUUID(), ...row }));
   const commonIds = new Set(fixtures.slice(0, 54).map(row => row.id));
   try {
     await prisma.users.create({ data: { id: uid, name: "Discovery fixture", phone: "+2012" + randomInt(10000000, 99999999) } });
+    await createFixtureGroups([{ id: groupId, owner: uid, name: "Discovery fixture" }]);
     await prisma.place_categories.createMany({ data: categories.map(id => ({
       id, name_en: "Discovery fixture", name_ar: "اختبار", category_group_id: "activities", icon_key: "test", map_pin_asset_key: "test",
     })) });
@@ -69,7 +70,7 @@ test("served Swagger discovery enforces shared coverage, geographic filters, con
       let sessionId = "";
       let searchId = "";
       async function call<T>(method: string, path: string, body?: unknown, status = 200, calculationId = ""): Promise<T> {
-        const res = await fetch(base + path.replace("{sessionId}", sessionId).replace("{calculationId}", calculationId)
+        const res = await fetch(base + path.replace("{groupId}", groupId).replace("{sessionId}", sessionId).replace("{calculationId}", calculationId)
           .replace("{searchId}", searchId), {
           method,
           headers: { authorization: "Bearer discovery", "content-type": "application/json" },
@@ -85,7 +86,7 @@ test("served Swagger discovery enforces shared coverage, geographic filters, con
       const locationPath = sessionPath + "/my-starting-location";
       const consent = await call<{ consent_policy_version: string; routing_consent_policy_version: string }>("GET", locationPath);
       const location = await call<{ routing_consent_granted: boolean }>("PUT", locationPath, {
-        location_source: "MANUAL_POINT", ...cairo, transportation_mode: "CAR",
+        location_source: "MANUAL_POINT", ...cairo,
         consent_policy_version: consent.consent_policy_version, routing_consent_policy_version: consent.routing_consent_policy_version,
       });
       assert.equal(location.routing_consent_granted, true);
@@ -107,15 +108,19 @@ test("served Swagger discovery enforces shared coverage, geographic filters, con
       const unfilteredCategory = await calculate();
       assert.equal(unfilteredCategory.recommendations.length, 10, JSON.stringify(unfilteredCategory));
       assert.ok(unfilteredCategory.recommendations.every(row =>
-        row.place.name !== "Outside contour in selected district" &&
-        [common, small, rare].includes(row.place.category_id ?? "") && row.routingMetrics?.participantCount === 1));
+        row.place.name !== "Outside first radius in selected district" &&
+        [common, small, rare].includes(row.place.category_id ?? "") && row.geographicMetrics?.participantCount === 1));
 
       await setCategories([common]);
       let batch = await calculate();
       const initialId = batch.calculation!.id;
       const version = batch.inputVersion;
       const seen = new Set<string>();
-      assert.equal((await calculate()).calculation!.id, initialId);
+      await prisma.users.update({ where: { id: uid }, data: { default_transport_mode: "MOTORCYCLE" } });
+      const afterTransportationPreferenceChange = await calculate();
+      assert.equal(afterTransportationPreferenceChange.calculation!.id, initialId);
+      assert.equal(afterTransportationPreferenceChange.inputVersion, version);
+      assert.deepEqual(afterTransportationPreferenceChange.recommendations, batch.recommendations);
       for (let page = 0; page < 5; page++) {
         const batchId = batch.calculation!.id;
         assert.equal(batch.recommendations.length, 10);
