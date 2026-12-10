@@ -14,6 +14,9 @@ class NotificationItem {
     this.messageId,
     this.meetupSessionId,
     this.expiresAt,
+    this.title,
+    this.updatedAt,
+    this.payload = const {},
   });
 
   final String id;
@@ -34,6 +37,9 @@ class NotificationItem {
   final String? messageId;
   final String? meetupSessionId;
   final String? expiresAt;
+  final String? title;
+  final DateTime? updatedAt;
+  final Map<String, dynamic> payload;
 
   /// Legacy alias used by older UI / JSON payloads.
   String? get eventId => outingId;
@@ -65,6 +71,9 @@ class NotificationItem {
       messageId: messageId,
       meetupSessionId: meetupSessionId,
       expiresAt: expiresAt,
+      title: title,
+      updatedAt: updatedAt,
+      payload: payload,
     );
   }
 }
@@ -74,9 +83,11 @@ class NotificationsFeed {
     required this.unreadCount,
     required this.items,
     this.preferences = const {},
+    this.localRevision,
   });
 
   final int unreadCount;
   final List<NotificationItem> items;
   final Map<String, bool> preferences;
+  final int? localRevision;
 }

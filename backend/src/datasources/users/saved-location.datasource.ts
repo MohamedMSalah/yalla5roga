@@ -42,7 +42,6 @@ const personalPointFields = {
   id: true,
   ...pointFields,
   approximate_area: true,
-  address: true,
   location_type: true,
   place_id: true,
   preferred_transport_mode: true,

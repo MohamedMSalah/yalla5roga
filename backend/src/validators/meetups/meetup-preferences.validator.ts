@@ -14,6 +14,9 @@ function distinctArray<T extends z.ZodType>(entry: T) {
 const geographicId = z.uuid().transform(value => value.toLowerCase());
 export const meetupAreaIds = distinctArray(geographicId);
 
+export const meetupOptimization = z.enum([...meetupOptimizations, "SHORTEST_TOTAL_TIME"])
+  .transform(value => value === "SHORTEST_TOTAL_TIME" ? "SHORTEST_DISTANCE" : value);
+
 export const meetupPreferencesBody = z.strictObject({
   countryId: geographicId.optional(),
   governorateIds: distinctArray(geographicId).optional(),
@@ -24,5 +27,9 @@ export const meetupPreferencesBody = z.strictObject({
   additionalPriorities: distinctArray(z.enum(OptimizationPriority)).default([]),
   plannedMeetupAt: z.iso.datetime({ offset: true }).transform(value => new Date(value)).nullable().default(null),
   requireOpenAtMeetupTime: z.boolean().default(false),
-  optimization: z.enum(meetupOptimizations).optional(),
+  optimization: meetupOptimization.optional(),
+});
+
+export const meetupSearchPreferencesBody = meetupPreferencesBody.pick({
+  categoryIds: true, budgetLevels: true, minimumRating: true, optimization: true,
 });

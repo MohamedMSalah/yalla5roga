@@ -96,7 +96,7 @@ class ApiClient {
           : uid == null
           ? options
           : (options ?? Options()).copyWith(
-              extra: {...?options?.extra, expectedUserIdKey: uid},
+              extra: {expectedUserIdKey: uid, ...?options?.extra},
             );
       final response = await dio.get<T>(
         path,

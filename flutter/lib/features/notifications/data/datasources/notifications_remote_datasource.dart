@@ -3,18 +3,28 @@ import 'package:yalla_5roga/core/constants/api_constants.dart';
 import 'package:yalla_5roga/core/error/exceptions.dart';
 import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/api_payload.dart';
+import 'package:yalla_5roga/core/network/dio_interceptors.dart';
 import 'package:yalla_5roga/features/notifications/data/models/notification_model.dart';
+import 'package:yalla_5roga/features/notifications/domain/entities/notification_sync.dart';
 
-abstract class NotificationsRemoteDataSource {
-  Future<NotificationsFeedModel> getNotifications();
+abstract interface class NotificationsRemoteDataSource {
+  Future<NotificationSyncPage> getSyncPage(String userId, int afterCursor);
 
-  Future<int> markAllRead();
+  Future<void> markAllRead(String userId, int throughCursor);
 
-  Future<int> markRead(String id);
+  Future<({bool missing, NotificationModel? item})> markRead(
+    String userId,
+    String id,
+  );
 }
 
 abstract interface class NotificationPreferencesRemoteDataSource {
-  Future<Map<String, bool>> updatePreferences(Map<String, bool> patch);
+  Future<Map<String, bool>> getPreferences(String userId);
+
+  Future<Map<String, bool>> updatePreferences(
+    String userId,
+    Map<String, bool> patch,
+  );
 }
 
 class NotificationsRemoteDataSourceImpl
@@ -25,109 +35,100 @@ class NotificationsRemoteDataSourceImpl
 
   final ApiClient _client;
 
+  static Options _bound(String userId) =>
+      Options(extra: {expectedUserIdKey: userId});
+
   @override
-  Future<NotificationsFeedModel> getNotifications() async {
+  Future<NotificationSyncPage> getSyncPage(
+    String userId,
+    int afterCursor,
+  ) async {
     try {
-      final items = <Map<String, dynamic>>[];
-      final cursors = <String>{};
-      String? cursor;
-      var preferences = <String, bool>{};
-      int? totalUnread;
-      do {
-        final response = await _client.get<Map<String, dynamic>>(
-          ApiConstants.notifications,
-          queryParameters: {'limit': 100, 'cursor': ?cursor},
-        );
-        items.addAll(
-          apiObjectList(
-            response.data,
-            aliases: const ['notifications', 'items'],
-          ),
-        );
-        final raw = response.data;
-        totalUnread ??= raw?['unreadCount'] as int?;
-        if (raw?['preferences'] is Map)
-          preferences = Map<String, bool>.from(raw!['preferences'] as Map);
-        cursor =
-            apiString((raw?['pagination'] as Map?)?['nextCursor']) ??
-            apiString(raw?['next_cursor']);
-        if (cursor != null && !cursors.add(cursor)) break;
-      } while (cursor != null);
-      final models = [
-        for (final item in items) NotificationModel.fromJson(_normalize(item)),
-      ];
-      final unreadCount =
-          totalUnread ?? models.where((item) => item.unread).length;
-      return NotificationsFeedModel(
-        unreadCount: unreadCount,
-        items: models,
-        preferences: preferences,
+      final response = await _client.get<Map<String, dynamic>>(
+        ApiConstants.notificationsSync,
+        queryParameters: {'cursor': '$afterCursor', 'limit': 100},
+        options: _bound(userId),
+        useSnapshots: false,
       );
+      return NotificationSyncPageModel.fromJson(apiPayload(response.data));
     } on DioException catch (error) {
       throw _unwrap(error);
     }
   }
 
   @override
-  Future<Map<String, bool>> updatePreferences(Map<String, bool> patch) async {
-    final response = await _client.patch<Map<String, dynamic>>(
-      '${ApiConstants.notifications}/preferences',
-      data: patch,
-    );
-    return Map<String, bool>.from(apiPayload(response.data));
+  Future<Map<String, bool>> getPreferences(String userId) async {
+    try {
+      final response = await _client.get<Map<String, dynamic>>(
+        ApiConstants.notificationPreferences,
+        options: _bound(userId),
+        useSnapshots: false,
+      );
+      return Map<String, bool>.from(apiPayload(response.data));
+    } on DioException catch (error) {
+      throw _unwrap(error);
+    }
   }
 
   @override
-  Future<int> markAllRead() async {
+  Future<Map<String, bool>> updatePreferences(
+    String userId,
+    Map<String, bool> patch,
+  ) async {
+    try {
+      final response = await _client.patch<Map<String, dynamic>>(
+        ApiConstants.notificationPreferences,
+        data: patch,
+        options: _bound(userId),
+      );
+      return Map<String, bool>.from(apiPayload(response.data));
+    } on DioException catch (error) {
+      throw _unwrap(error);
+    }
+  }
+
+  @override
+  Future<void> markAllRead(String userId, int throughCursor) async {
     try {
       await _client.patch<Map<String, dynamic>>(
         ApiConstants.notificationsReadAll,
+        data: {'through_cursor': '$throughCursor'},
+        options: _bound(userId),
       );
-      final feed = await getNotifications();
-      return feed.unreadCount;
     } on DioException catch (error) {
       throw _unwrap(error);
     }
   }
 
   @override
-  Future<int> markRead(String id) async {
+  Future<({bool missing, NotificationModel? item})> markRead(
+    String userId,
+    String id,
+  ) async {
     try {
-      await _client.patch<Map<String, dynamic>>(
+      final response = await _client.patch<Map<String, dynamic>>(
         ApiConstants.notificationRead(id),
+        options: _bound(userId),
       );
-      final feed = await getNotifications();
-      return feed.unreadCount;
+      final item = NotificationModel.fromJson(apiPayload(response.data));
+      if (item.id != id || item.userId != userId || item.unread) {
+        throw const FormatException('Invalid notification read response');
+      }
+      return (missing: false, item: item);
     } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      if (status == 404 || status == 403) return (missing: true, item: null);
       throw _unwrap(error);
     }
   }
 
-  Map<String, dynamic> _normalize(Map<String, dynamic> json) {
-    final isRead = apiBool(json['is_read']) || apiBool(json['isRead']);
-    return {
-      ...json,
-      'unread': json.containsKey('unread') ? apiBool(json['unread']) : !isRead,
-      'image':
-          apiString(json['image_url']) ??
-          apiString(json['image']) ??
-          apiString(json['imageUrl']),
-      'outingId':
-          apiString(json['outing_id']) ??
-          apiString(json['outingId']) ??
-          apiString(json['eventId']),
-      'groupId': apiString(json['group_id']) ?? apiString(json['groupId']),
-      'action': apiBool(json['action_required']) || apiBool(json['action']),
-      'createdAt':
-          apiString(json['created_at']) ?? apiString(json['createdAt']),
-      'time': apiString(json['time']) ?? apiString(json['created_at']) ?? '',
-    };
-  }
-
   AppException _unwrap(DioException error) {
-    if (error.error is AppException) {
-      return error.error as AppException;
-    }
-    return ServerException(error.message ?? 'Server error');
+    final cause = error.error;
+    if (cause is AppException) return cause;
+    return ServerException(
+      error.message ?? 'Server error',
+      null,
+      error.response?.statusCode,
+    );
   }
 }

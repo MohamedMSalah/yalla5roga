@@ -19,9 +19,9 @@ import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_menu
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_list.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/lists/group_outings_list.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
-import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/features/shell/presentation/shell_route_navigation.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/pages/group_smart_meetup_page.dart';
+import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/smart_meetup_network_gate.dart';
 
 class GroupDetailsPage extends StatefulWidget {
   const GroupDetailsPage({super.key, required this.groupId});
@@ -38,6 +38,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
 
   bool _loading = true;
   bool _openingCreate = false;
+  bool _openingMeetup = false;
   late final GroupsProvider _groups;
 
   @override
@@ -84,6 +85,25 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
     Get.to(() => GroupHistoryPage(groupId: widget.groupId, section: section));
   }
 
+  Future<void> _openMeetup() async {
+    if (_openingMeetup) return;
+    _openingMeetup = true;
+    final auth = context.read<AuthProvider>();
+    final account = auth.user?.id;
+    try {
+      if (!await requireSmartMeetupNetwork(context) ||
+          !mounted ||
+          account != auth.user?.id) {
+        return;
+      }
+      final group = _groups.findById(widget.groupId);
+      if (group == null || !_groups.canParticipate(group, account)) return;
+      await Get.to(() => GroupSmartMeetupPage(groupId: widget.groupId));
+    } finally {
+      _openingMeetup = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -94,19 +114,8 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
       (provider) =>
           accountId == null ? null : provider.findById(widget.groupId),
     );
-    final outingCount = context.select((OutingsProvider provider) {
-      final counts = provider.groupOutingCounts;
-      return group == null || counts == null ? null : counts[group.id] ?? 0;
-    });
     final canParticipate =
         group != null && _groups.canParticipate(group, accountId);
-    final activeVotes = context.select(
-      (OutingsProvider provider) => provider.hasLoaded && group != null
-          ? provider.activeVotes
-                .where((outing) => outing.groupId == group.id)
-                .length
-          : null,
-    );
 
     return ColoredBox(
       color: context.palette.background,
@@ -134,28 +143,17 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
                     )
             : GroupPageList(
                 children: [
-                  GroupDetailsHero(
-                    group: group,
-                    memberCount: group.acceptedMemberCount,
-                    outingCount: outingCount ?? group.outingCount,
-                    activeVotes: activeVotes,
-                    role: canParticipate
-                        ? _groups.roleLabel(group.cuserRole, l10n)
-                        : null,
-                  ),
+                  GroupDetailsHero(group: group),
                   if (canParticipate) ...[
                     const SizedBox(height: 14),
                     GroupDetailsActions(
                       onCreate: _createOuting,
-                      onMeetup: () => Get.to(
-                        () => GroupSmartMeetupPage(groupId: widget.groupId),
-                      ),
+                      onMeetup: _openMeetup,
                     ),
                     GroupOutingsList(
                       group: group,
                       section: GroupOutingsSection.activeVotes,
                       preview: true,
-                      onCreate: _createOuting,
                       onSeeAll: () =>
                           _showOutings(GroupOutingsSection.activeVotes),
                     ),

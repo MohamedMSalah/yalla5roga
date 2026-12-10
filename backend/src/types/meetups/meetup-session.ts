@@ -2,8 +2,16 @@ import type { meetup_sessions, meetup_calculations_status, Prisma } from "@prism
 import type { MeetupPreferences } from "./meetup-preferences.js";
 import type { LocationVisibility, StartingPoint } from "../users/location-privacy.types.js";
 
+export type MeetupLocationPoint = { latitude: number; longitude: number };
+
+export type MeetupLocationParticipant = {
+  id: string;
+  origin: MeetupLocationPoint | null;
+  locationAuthorized: boolean;
+};
+
 export type MeetupSession = meetup_sessions;
-export const meetupOptimizations = ["BALANCED", "SHORTEST_TOTAL_TIME", "SHORTEST_DISTANCE", "MAXIMUM_FAIRNESS"] as const;
+export const meetupOptimizations = ["BALANCED", "SHORTEST_DISTANCE", "MAXIMUM_FAIRNESS"] as const;
 export type MeetupOptimization = typeof meetupOptimizations[number];
 export const wireSessionStatus = {
   active: "ACTIVE", completed: "COMPLETED", cancelled: "CANCELLED", expired: "EXPIRED",
@@ -40,6 +48,6 @@ export interface MeetupCalculationCoordinator {
     preferences: MeetupPreferences): Promise<meetup_calculations_status>;
 }
 
-export const routingUnavailable: MeetupCalculationCoordinator = {
-  async prepare() { return "routing_unavailable"; },
+export const awaitingCalculation: MeetupCalculationCoordinator = {
+  async prepare() { return "queued"; },
 };

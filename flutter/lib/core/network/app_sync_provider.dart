@@ -15,6 +15,7 @@ import 'package:yalla_5roga/features/chat/presentation/providers/outing_chat_pro
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/group_activity_state.dart';
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
+import 'package:yalla_5roga/features/notifications/data/services/notification_sync_service.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 
@@ -34,6 +35,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     this.groupActivity,
     required this.outings,
     required this.notifications,
+    this.notificationSync,
     required this.invitations,
     this.clearMediaCache,
     this.savedOutings,
@@ -54,7 +56,12 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     socket.setForeground(_foreground);
+    notificationSync?.setForeground(_foreground);
     onCatalogForeground?.call(_foreground);
+    if (notificationSync != null) {
+      _bindNotificationAccount(auth.user?.id);
+      unawaited(_readInitialNotificationConnectivity());
+    }
   }
 
   final SavedOutingsProvider? savedOutings;
@@ -69,6 +76,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   final GroupActivityState? groupActivity;
   final OutingsProvider outings;
   final NotificationsProvider notifications;
+  final NotificationSyncService? notificationSync;
   final InvitationsProvider invitations;
   final Future<void> Function()? onNotificationRecovery;
   final Future<void> Function()? onSavedLocationRecovery;
@@ -121,7 +129,6 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void notificationsChanged({String? groupId, String? outingId}) {
     if (_uid == null || _disposed) return;
-    _inboxDirty = true;
     if (groupId != null) _groupIds.add(groupId);
     if (outingId != null) _outingIds.add(outingId);
     _scheduleSync();
@@ -149,7 +156,6 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _groupsDirty = false;
   bool _outingsDirty = false;
   bool _profileDirty = false;
-  bool _inboxDirty = false;
   bool _chatDirty = false;
   bool _locationSettingsDirty = false;
   final _groupIds = <String>{};
@@ -184,7 +190,10 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   void _accountChanged() {
     if (_disposed) return;
     final uid = auth.user?.id;
-    if (uid == _uid) return;
+    if (uid == _uid) {
+      _bindNotificationAccount(uid);
+      return;
+    }
     final previous = _uid;
     _uid = uid;
     final generation = ++_generation;
@@ -203,8 +212,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _socketConnected = false;
     _recovering = null;
     _lastCatchUp = null;
-    _catchUp = _groupsDirty = _outingsDirty = _profileDirty = _inboxDirty =
-        _chatDirty = false;
+    _catchUp = _groupsDirty = _outingsDirty = _profileDirty = _chatDirty =
+        false;
     _locationSettingsDirty = false;
     _groupIds.clear();
     _activityIds.clear();
@@ -217,7 +226,6 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       groups.clear();
       outings.clear();
       chat.clear();
-      notifications.clear();
       invitations.clear();
       unawaited(snapshots.clear(previous));
       unawaited(queue.clear(previous));
@@ -225,8 +233,25 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       final clearMedia = clearMediaCache;
       if (clearMedia != null) unawaited(clearMedia(previous));
     }
+    _bindNotificationAccount(uid);
     _startup = uid == null ? null : _initialize(uid, generation);
     notifyListeners();
+  }
+
+  void _bindNotificationAccount(String? userId) {
+    notifications.bindAccount(userId);
+    notificationSync?.bindAccount(userId);
+  }
+
+  Future<void> _readInitialNotificationConnectivity() async {
+    try {
+      final online = await network.isConnected;
+      if (_disposed) return;
+      socket.setNetworkAvailable(online);
+      notificationSync?.setNetworkAvailable(online);
+    } catch (_) {
+      // Connectivity transitions and app resume can re-enable recovery.
+    }
   }
 
   Future<void> _initialize(String uid, int generation) async {
@@ -242,6 +267,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (_disposed || (_uid != uid || generation != _generation)) return;
     _online = online;
     socket.setNetworkAvailable(online);
+    notificationSync?.setNetworkAvailable(online);
     _catchUp = true;
     _profileDirty = true;
     notifyListeners();
@@ -258,12 +284,16 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _networkChanged(bool online) {
     if (_disposed) return;
-    if (_online == online) return;
+    if (_online == online) {
+      notificationSync?.setNetworkAvailable(online);
+      return;
+    }
+    socket.setNetworkAvailable(online);
+    notificationSync?.setNetworkAvailable(online);
     _online = online;
     if (online && _foreground) {
       unawaited(onCatalogRecovery?.call(force: true) ?? Future<void>.value());
     }
-    socket.setNetworkAvailable(online);
     if (_uid == null) return;
     notifyListeners();
     if (!online) {
@@ -329,7 +359,6 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         await onNotificationRecovery?.call();
         if (_disposed || (_uid != uid || generation != _generation)) return;
         if (onSavedLocationRecovery case final recover?) unawaited(recover());
-        _inboxDirty = true;
         if (synchronized) {
           _groupsDirty = _outingsDirty = true;
           // Synchronization returned the canonical profile already.
@@ -356,7 +385,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (!replayed) {
       // A server restart/expired cursor invalidates these account snapshots
       // even when their normal TTL has not elapsed. Catalogs/saved data stay put.
-      _groupsDirty = _outingsDirty = _inboxDirty = true;
+      _groupsDirty = _outingsDirty = true;
       _locationSettingsDirty = true;
     }
     // Chat messages themselves are not journaled: only the active threads
@@ -371,6 +400,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (_foreground) return;
       _foreground = true;
       socket.setForeground(true);
+      notificationSync?.setForeground(true);
       if (onCatalogForeground != null) {
         onCatalogForeground!.call(true);
       } else {
@@ -384,6 +414,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       _foreground = false;
       onCatalogForeground?.call(false);
       socket.setForeground(false);
+      notificationSync?.setForeground(false);
       _debounce?.cancel();
       _retry?.cancel();
       _retry = null;
@@ -404,6 +435,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     _online = online;
     socket.setNetworkAvailable(online);
+    notificationSync?.setNetworkAvailable(online);
     notifyListeners();
     _recover('app_resume');
   }
@@ -489,7 +521,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       case 'profile':
         _profileDirty = true;
       case 'inbox':
-        _inboxDirty = true;
+        // The inbox has its own durable notification stream and cursor.
+        return;
       case 'personal_locations':
         _locationSettingsDirty = true;
       default:
@@ -532,7 +565,6 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         !_groupsDirty &&
         !_outingsDirty &&
         !_profileDirty &&
-        !_inboxDirty &&
         !_chatDirty &&
         !_locationSettingsDirty &&
         _activityIds.isEmpty &&
@@ -554,11 +586,9 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _catchUp = false;
     final forceGroups = _groupsDirty;
     final forceOutings = _outingsDirty;
-    final forceInbox = _inboxDirty;
     final loadGroups = full || _groupsDirty;
     final loadOutings = full || _outingsDirty;
     final profile = _profileDirty;
-    final inbox = full || _inboxDirty;
     final chatChanged = full || _chatDirty;
     final locationSettings = full || _locationSettingsDirty;
     _locationSettingsDirty = false;
@@ -566,14 +596,12 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _activityIds.clear();
     final groupIds = {..._groupIds, if (full) ..._visibleGroupIds};
     final outingIds = {..._outingIds, if (full) ..._visibleOutingIds};
-    _groupsDirty = _outingsDirty = _profileDirty = _inboxDirty = _chatDirty =
-        false;
+    _groupsDirty = _outingsDirty = _profileDirty = _chatDirty = false;
     _groupIds.clear();
     _outingIds.clear();
     if (!loadGroups &&
         !loadOutings &&
         !profile &&
-        !inbox &&
         !chatChanged &&
         !locationSettings &&
         activityIds.isEmpty &&
@@ -591,7 +619,6 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (profile) await auth.refreshProfile();
       if (_disposed || (_uid != uid || generation != _generation)) return;
       await Future.wait([
-        if (inbox) notifications.refresh(forceRefresh: forceInbox),
         if (loadGroups) groups.loadGroups(forceRefresh: forceGroups),
         if (loadOutings) outings.load(forceRefresh: forceOutings),
         if (chatChanged) chat.recoverActiveChats(),
@@ -649,7 +676,6 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
             _groupsDirty ||
             _outingsDirty ||
             _profileDirty ||
-            _inboxDirty ||
             _chatDirty ||
             _locationSettingsDirty ||
             _activityIds.isNotEmpty ||
@@ -668,7 +694,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _groupIds.addAll(_activeGroupIds);
     _outingIds.addAll(_activeOutingIds);
     _catchUp = true;
-    _groupsDirty = _outingsDirty = _inboxDirty = true;
+    _groupsDirty = _outingsDirty = true;
     // Force a real recovery even inside the resume/handshake coalescing window.
     _lastCatchUp = null;
     // Five delayed retries, then retain dirty state until resume, network
@@ -744,6 +770,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _catalogNotice?.cancel();
     onCatalogForeground?.call(false);
     _disposed = true;
+    notificationSync?.dispose();
     for (final owner in _realtimeConsumers.keys.toList()) {
       socket.release(owner);
     }

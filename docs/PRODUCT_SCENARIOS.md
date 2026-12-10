@@ -395,7 +395,7 @@ The first personal location becomes the default. Deleting it selects the oldest 
 
 The My Locations map layer shows the owner's personal locations and the effective default in Discover and outing maps. A map user may select a point for the current session independently of the saved default.
 
-Car is the account fallback. The inline selector enables modes the active engine can use for Smart Meetup matrices. An explicit session or linked outing choice takes precedence, followed by the saved point's transportation and the account default. An unsupported stored mode requires the user to choose a supported alternative.
+Account and saved-location transportation preferences are used by supported outing travel workflows. Smart Meetup uses authorized locations for search and lets the member compare transportation options for a selected result.
 
 ## Smart Meetup location privacy
 
@@ -405,19 +405,19 @@ Internal routing requires a current saved-default opt-in or explicit consent for
 
 ## Group Smart Meetup
 
-Accepted members can open Smart Meetup directly from Group Details and see everyone currently in the group. The page shows who has an authorized starting point, how many members need setup, and whether routing is available. It provides a copyable setup request and links to the signed-in member's location and privacy settings.
+Accepted members open Smart Search from Group Details. The app explains the internet requirement if they are offline. Smart Meetup shows optional Meetup Preferences, the accepted group roster, and Start Search. Start Search opens the map immediately and prepares the authorized session in the background. The server includes eligible participants automatically. If usable inputs are missing, the map explains what the viewer can do. Results based on only some members say so.
 
-Group and Quick Meetup can search for venues inside a shared reachable region calculated from consented road-network trips. Planners can search with the default Balanced strategy or select geographic and venue preferences. Country, governorate and area selections constrain eligible venues. Category, budget, rating and opening hours remain optional. The API returns up to ten ranked venues by default and appends up to 50 distinct venues for the same inputs.
+Group and Quick Meetup can search for venues inside a shared reachable region calculated from consented road-network trips. Group Smart Search defaults to All places, Any budget, Any rating and Balanced. Changes apply only to the requester's search. Existing callers can still use the geographic and opening-hours filters. The API returns up to ten ranked venues by default and appends up to 50 distinct venues for the same inputs.
 
-The requester can recover an incremental search after reconnecting. Cancelling a running batch preserves earlier pins. Changing participant inputs or preferences supersedes results based on the earlier version. The intended map experience animates permitted contours, then renders ranked venues. Server contour output is implemented. Mobile contour rendering is a client integration item. Route previews are available for selected places. Unsupported modes, absent routing coverage and empty searches have explicit outcomes.
+The requester can recover an incremental search after reconnecting. Changing participant inputs or preferences supersedes results based on the earlier version. The same map shows the search, any permitted road replay and the committed category pins. The replay uses connected streets near visible approximate areas and fades as results arrive. Tapping a pin opens a dismissible place card with details and Outing Here, which starts the existing outing flow with that place and group. The map offers more places when available. Unsupported modes, absent routing coverage and empty searches have explicit outcomes.
 
 ## Quick Meetup
 
-Quick Meetup lets a signed-in planner add temporary guest points without a group or guest accounts. The planner alone can access the session and manage its guests. It uses the same governorate search and routing availability as Group Smart Meetup. Guest locations are approximate and the temporary entries expire with the session. Quick Meetup uses planner-entered guest points for internal routing when the planner permits routing for the session.
+Quick Meetup lets a signed-in planner add temporary guest points without a group or guest accounts. The planner alone can access the session and manage its guests. The current group-only backend does not serve standalone sessions.
 
 ## Temporary starting location and transportation
 
-Registered participants can choose their own temporary starting point and transportation in Group Smart Meetup, Quick Meetup and individual outings. A temporary point requires explicit context-specific consent. Reset returns to authorized defaults. The choices expire with the plan. Voting candidates, confirmed venues and permanent defaults are preserved.
+Registered participants can choose a temporary starting point for Group Smart Meetup. Individual outings also support transportation overrides. A temporary point requires explicit context-specific consent. Reset returns to authorized defaults. The choices expire with the plan. Voting candidates, confirmed venues and permanent defaults are preserved.
 
 
 ## Place ratings and reviews

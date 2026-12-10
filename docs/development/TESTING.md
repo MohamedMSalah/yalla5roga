@@ -56,7 +56,7 @@ Use a physical Android device for Android acceptance, a compatible staging API a
 - Send and receive an outing chat message, reconnect and confirm exactly one stable message after replay. Check read-only behavior for closed chat and an account without access.
 - Open an inbox item and an FCM notification from foreground and cold-start states. Confirm each tap opens the authorized context once.
 - Pan Discover, inspect pins and a place's details and ratings, download a map pack and restart offline. Check the expected map region, cached catalog, offline chat feedback and restoration after reconnect.
-- Start Group and Quick Meetup, change consent or a starting input, continue or cancel a search and verify stale selection recovery. Check caller-only route details and unsupported mode or unavailable routing feedback. Apply the [Flutter search handoff](SMART_MEETUP_SEARCH.md#flutter-handoff) acceptance criteria when the compatibility work lands.
+- Start Group Smart Meetup, change consent or a starting point, continue or cancel a search, and verify stale selection recovery. Check caller-only transportation and unavailable routing states. [Search verification](SMART_MEETUP_SEARCH.md#swagger-verification)
 - For upgrades, test a populated legacy catalog cache and a pending chat send. Check that refreshed catalog data and cursors reconcile while device-only pins and native offline packs remain accessible.
 
 Keep production release decisions in the [deployment runbook](PRODUCTION_DEPLOYMENT.md) and [V2 cutover](../database-v2/application-impact-report.md).

@@ -23,6 +23,7 @@ import 'package:yalla_5roga/core/utils/app_permissions.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/meetup_discovery_repository.dart';
+import 'package:yalla_5roga/features/smart_meetup/domain/repositories/meetup_transportation_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
 import 'package:yalla_5roga/features/notifications/domain/repositories/location_travel_notification_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/smart_meetup_realtime.dart';
@@ -109,6 +110,9 @@ class App extends StatelessWidget {
         Provider<LocationRepository>.value(value: deps.geocoding),
         Provider<SmartMeetupRepository>.value(value: deps.smartMeetup),
         Provider<MeetupDiscoveryRepository>.value(value: deps.meetupDiscovery),
+        Provider<MeetupTransportationRepository>.value(
+          value: deps.meetupTransportation,
+        ),
         Provider<LocationTravelNotificationRepository>.value(
           value: deps.locationTravelNotifications,
         ),

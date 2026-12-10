@@ -4,21 +4,28 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yalla_5roga/core/constants/app_constants.dart';
+import 'package:yalla_5roga/features/notifications/data/datasources/notifications_local_datasource.dart';
+import 'package:yalla_5roga/features/notifications/data/models/fcm_inbox_notification.dart';
+import 'package:yalla_5roga/features/notifications/data/models/notification_model.dart';
 import 'package:yalla_5roga/features/notifications/data/services/local_notifications_service.dart';
 import 'package:yalla_5roga/features/notifications/domain/entities/push_notification_payload.dart';
 
 typedef PushMessageCallback = void Function(PushNotificationPayload payload);
 
-/// Firebase Cloud Messaging client for this app (receive-only; no backend sync).
+/// Owns native push delivery, inbox ingress, and notification opens.
 class FcmMessagingService {
   FcmMessagingService({
     required this._prefs,
     required this._localNotifications,
+    required this._inbox,
+    required this._currentUserId,
     FirebaseMessaging? messaging,
   }) : _messaging = messaging ?? FirebaseMessaging.instance;
 
   final SharedPreferences _prefs;
   final LocalNotificationsService _localNotifications;
+  final NotificationsLocalDataSource _inbox;
+  final String? Function() _currentUserId;
   final FirebaseMessaging _messaging;
   static const _catalogSignalKey = 'catalog.fcm.background_signal';
   static const _catalogHandledKey = 'catalog.fcm.handled_signal';
@@ -36,7 +43,6 @@ class FcmMessagingService {
   String? _previousToken;
   int _catalogHandledSignal = 0;
   PushMessageCallback? onOpenedFromNotification;
-  VoidCallback? onReceived;
   VoidCallback? onCatalogUpdate;
 
   String? get token => _token;
@@ -80,7 +86,7 @@ class FcmMessagingService {
 
     try {
       await _localNotifications.initialize(
-        onTap: (payload) => onOpenedFromNotification?.call(payload),
+        onTap: (payload) => unawaited(_open(payload)),
       );
 
       // The local service presents foreground messages on both platforms.
@@ -182,7 +188,10 @@ class FcmMessagingService {
   Future<PushNotificationPayload?> takeInitialMessage() async {
     try {
       final local = await _localNotifications.takeInitialMessage();
-      if (local != null) return local;
+      if (local != null) {
+        await _persistInbox(local);
+        return local;
+      }
     } catch (error) {
       debugPrint('[FCM] local launch details failed: $error');
     }
@@ -191,7 +200,9 @@ class FcmMessagingService {
       final message = await _messaging.getInitialMessage();
       if (message == null) return null;
       if (_handleCatalogSignal(message)) return null;
-      return PushNotificationPayload.fromRemoteMessage(message);
+      final payload = PushNotificationPayload.fromRemoteMessage(message);
+      await _persistInbox(payload);
+      return payload;
     } catch (error, stack) {
       debugPrint('[FCM] getInitialMessage failed: $error\n$stack');
       return null;
@@ -200,25 +211,48 @@ class FcmMessagingService {
 
   Future<void> _onForegroundMessage(RemoteMessage message) async {
     if (_handleCatalogSignal(message)) return;
-    if (kDebugMode) {
-      debugPrint('[FCM][foreground] id=${message.messageId}');
-    }
     final payload = PushNotificationPayload.fromRemoteMessage(message);
+    if (!await _persistInbox(payload)) return;
     try {
       await _localNotifications.showFromPayload(payload);
-    } catch (error) {
-      debugPrint('[FCM] System display deferred: $error');
+    } catch (_) {
+      debugPrint('[FCM] System display deferred');
     }
-    onReceived?.call();
   }
 
   void _onMessageOpenedApp(RemoteMessage message) {
     if (_handleCatalogSignal(message)) return;
-    if (kDebugMode) {
-      debugPrint('[FCM][opened] id=${message.messageId}');
-    }
-    final payload = PushNotificationPayload.fromRemoteMessage(message);
+    unawaited(_open(PushNotificationPayload.fromRemoteMessage(message)));
+  }
+
+  Future<void> _open(PushNotificationPayload payload) async {
+    await _persistInbox(payload);
     onOpenedFromNotification?.call(payload);
+  }
+
+  Future<bool> _persistInbox(PushNotificationPayload payload) =>
+      persistInbox(payload, _inbox, _currentUserId);
+
+  static Future<bool> persistInbox(
+    PushNotificationPayload payload,
+    NotificationsLocalDataSource inbox,
+    String? Function() currentUserId,
+  ) async {
+    final uid = currentUserId();
+    if (uid == null || payload.recipientUserId != uid) return false;
+    final record = FcmInboxNotification.fromPayload(payload, uid);
+    if (record == null) return true;
+    try {
+      return await inbox.upsertPush(
+        uid,
+        NotificationModel.fromJson(record.json),
+        cursor: record.cursor,
+        isCurrent: () => currentUserId() == uid,
+      );
+    } catch (_) {
+      debugPrint('[FCM] Inbox persistence deferred');
+      return currentUserId() == uid;
+    }
   }
 
   bool _handleCatalogSignal(RemoteMessage message) {
@@ -228,6 +262,7 @@ class FcmMessagingService {
   }
 
   Future<void> _onTokenRefresh(String token) async {
+    if (_currentUserId() == null) return;
     await _storeToken(token);
   }
 

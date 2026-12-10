@@ -26,6 +26,8 @@ abstract interface class LocationPrivacyRepository {
 
   Future<LocationPrivacySettings?> readCachedSettings();
   Future<void> cacheSettings(LocationPrivacySettings? settings);
+  Future<bool?> readLocationSetupRequired();
+  Future<void> cacheLocationSetupRequired(bool value);
   Future<List<GroupLocationPrivacy>?> readCachedGroups();
   Future<void> cacheGroups(List<GroupLocationPrivacy> groups);
   Future<List<PendingLocationPrivacyChange>> readPendingPrivacy();

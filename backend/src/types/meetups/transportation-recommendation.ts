@@ -1,0 +1,16 @@
+export const meetupRoadModes = ["CAR", "MOTORCYCLE", "BICYCLE", "WALKING"] as const;
+export const meetupTransitModes = ["METRO", "PUBLIC_TRANSPORTATION"] as const;
+export const meetupTransportationModes = [...meetupRoadModes, ...meetupTransitModes] as const;
+export const transportationAvailability = ["AVAILABLE", "NO_ROUTE", "UNSUPPORTED", "TEMPORARILY_UNAVAILABLE",
+  "STARTING_LOCATION_REQUIRED", "CONSENT_REQUIRED"] as const;
+
+export type MeetupTransitMode = typeof meetupTransitModes[number];
+export type MeetupTransportationMode = typeof meetupTransportationModes[number];
+export type TransportationAvailability = typeof transportationAvailability[number];
+export type TransportationOption = {
+  mode: MeetupTransportationMode;
+  availability: TransportationAvailability;
+  durationSeconds: number | null;
+  distanceMeters: number | null;
+  isBest: boolean;
+};

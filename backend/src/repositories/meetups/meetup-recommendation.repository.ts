@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
-import type { RoutingPoint, TravelEstimate } from "../../types/routing/routing-provider.js";
-import type { MeetupCalculation, MeetupRoutingMetrics } from "../../types/meetups/meetup-result.js";
+import type { MeetupLocationPoint } from "../../types/meetups/meetup-session.js";
+import type { MeetupCalculation, MeetupGeographicMetrics } from "../../types/meetups/meetup-result.js";
 import { discoverableCatalogIds } from "../users/location-privacy.repository.js";
 
 const cardFields = {
@@ -30,22 +30,16 @@ const cardFields = {
 } satisfies Prisma.placesSelect;
 
 export class MeetupRecommendationRepository {
-  list(tx: Prisma.TransactionClient, calculationId: string, userId: string) {
-    return this.listBatches(tx, [calculationId], userId);
+  list(tx: Prisma.TransactionClient, calculationId: string) {
+    return this.listBatches(tx, [calculationId]);
   }
 
-  async listBatches(tx: Prisma.TransactionClient, calculationIds: string[], userId: string) {
+  async listBatches(tx: Prisma.TransactionClient, calculationIds: string[]) {
     if (!calculationIds.length) return [];
     const rows = await tx.meetup_recommendations.findMany({
       where: { calculation_id: { in: calculationIds } }, orderBy: [{ calculation_id: "asc" }, { rank: "asc" }],
       include: {
         places_ref: { select: cardFields },
-        meetup_calculations_ref: { select: { completed_at: true, routing_graph_version: true } },
-        meetup_travel_estimates_via_recommendation_id: {
-          where: { meetup_participants_ref: { user_id: userId } },
-          select: { transport_mode: true, route_status: true, duration_seconds: true, distance_meters: true,
-            meetup_participants_ref: { select: { user_id: true } } },
-        },
       },
     });
     const publicIds = await discoverableCatalogIds(tx, rows.map(row => row.place_id));
@@ -58,8 +52,7 @@ export class MeetupRecommendationRepository {
       GROUP BY p.brand_id,g.country_id
     ` : [];
     const brands = new Map(counts.map(row => [`${row.brand_id}:${row.country_id}`,row.count]));
-    return rows.flatMap(({ places_ref: row, meetup_calculations_ref: calculation,
-      meetup_travel_estimates_via_recommendation_id: travel, ...recommendation }) => {
+    return rows.flatMap(({ places_ref: row, ...recommendation }) => {
       if (!publicIds.has(row.id)) return [];
       const region = row.areas_ref.governorates_ref;
       const city = { id: region.administrative_code ?? region.id, name_en: region.name_en, name_ar: region.name_ar };
@@ -67,16 +60,6 @@ export class MeetupRecommendationRepository {
       const image = row.place_images_via_place_id[0]?.media_assets_ref;
       const branchCount = row.brand_id && row.brands_ref?.is_active ? brands.get(`${row.brand_id}:${region.country_id}`) ?? 0 : 0;
       const brandId = branchCount > 0 ? row.brand_id : null;
-      const estimates: TravelEstimate[] = travel.flatMap(estimate => {
-        const participant = estimate.meetup_participants_ref.user_id;
-        if (!participant || !calculation.completed_at) return [];
-        const status = estimate.route_status === "available" ? "REACHABLE"
-          : estimate.route_status === "unsupported_mode" ? "UNSUPPORTED_TRANSPORTATION" : "TEMPORARILY_UNAVAILABLE";
-        return [{ participant_id: participant, place_id: row.id, transportation_mode: estimate.transport_mode,
-          duration_seconds: estimate.duration_seconds, distance_meters: estimate.distance_meters, status,
-          reason_code: null, estimate_quality: status === "REACHABLE" ? "ESTIMATED" : null,
-          calculated_at: calculation.completed_at.toISOString(), routing_graph_version: calculation.routing_graph_version }];
-      });
       const place = {
         id: row.id, name: row.name, name_ar: row.name_ar, name_en: row.name_en, area: row.areas_ref.name_en,
         address: row.address, vibe: group === "food_drinks" ? "food" : group === "outdoor" ? "outdoor" : row.category_id === "cinemas" ? "movie" : "activity",
@@ -87,7 +70,7 @@ export class MeetupRecommendationRepository {
         brand_id: brandId, brand_name: brandId ? row.brands_ref!.name : null, branch_count: branchCount,
         branch_id: row.id, vibes: row.place_vibes_via_place_id.map(vibe => vibe.vibe_id),
       };
-      return [{ recommendation, place, rating: row.place_rating_statistics_via_place_id, city, estimates }];
+      return [{ recommendation, place, rating: row.place_rating_statistics_via_place_id, city }];
     });
   }
 
@@ -97,82 +80,23 @@ export class MeetupRecommendationRepository {
   }
 
   async create(tx: Prisma.TransactionClient, calculation: MeetupCalculation, rows: ReadonlyArray<{
-    placeId: string; explanationCodes: string[]; estimates: TravelEstimate[]; catalogExhausted?: boolean;
-    metrics?: MeetupRoutingMetrics; publishedPoint?: RoutingPoint;
+    placeId: string; explanationCodes: string[]; catalogExhausted?: boolean;
+    metrics: MeetupGeographicMetrics; publishedPoint: MeetupLocationPoint;
   }>) {
-    if (!rows.length) return { recommendations: [], allVenuesRouted: false, routingGraphVersion: null };
-    const participants = await tx.$queryRaw<Array<{ id: string; user_id: string | null; authorization_revision: string | null }>>`
-      SELECT p.id,p.user_id,pr.authorization_revision FROM meetup_participants p
-      LEFT JOIN user_location_privacy pr ON pr.user_id=p.user_id
-      WHERE p.meetup_session_id=${calculation.meetup_session_id}::uuid AND v2_routing_allowed(p.id)
-    `;
-    const byId = new Map(participants.map(participant => [participant.user_id ?? participant.id, participant]));
-    const members = new Map<string, Prisma.meetup_calculation_participantsCreateManyInput>();
-    for (const row of rows) for (const estimate of row.estimates) {
-      const participant = byId.get(estimate.participant_id);
-      const mode = estimate.transportation_mode;
-      if (!participant || !mode || members.has(participant.id)) continue;
-      const reachable = rows.some(row => row.estimates.some(current => current.participant_id === estimate.participant_id &&
-        current.status === "REACHABLE" && current.duration_seconds !== null && current.distance_meters !== null));
-      members.set(participant.id, {
-        calculation_id: calculation.id, participant_id: participant.id, transport_mode: mode,
-        authorization_revision: participant.authorization_revision, input_fingerprint: calculation.input_fingerprint,
-        routing_status: reachable && mode !== "METRO" ? "included" : mode === "METRO" ? "unsupported_mode" : "no_route",
-      });
-    }
-    if (members.size) await tx.meetup_calculation_participants.createMany({ data: [...members.values()] });
     const recommendations = [];
-    const routingGraphVersions = new Set<string | null>();
-    let allVenuesRouted = true;
     for (const [index, row] of rows.entries()) {
-      const available = row.estimates.filter(estimate => {
-        const participant = byId.get(estimate.participant_id);
-        return participant && members.get(participant.id)?.routing_status === "included" &&
-          estimate.status === "REACHABLE" && estimate.duration_seconds !== null && estimate.distance_meters !== null;
-      });
-      const durations = available.flatMap(estimate => estimate.duration_seconds === null ? [] : [Math.round(estimate.duration_seconds)]);
-      for (const estimate of available) routingGraphVersions.add(estimate.routing_graph_version);
-      if (!durations.length || available.length !== row.estimates.length) allVenuesRouted = false;
-      const total = durations.reduce((sum, item) => sum + item, 0);
-      const minimum = durations.length ? Math.min(...durations) : 0;
-      const maximum = durations.length ? Math.max(...durations) : 0;
-      const recommendation = await tx.meetup_recommendations.create({
-        data: { calculation_id: calculation.id, place_id: row.placeId, rank: index + 1, explanation_codes: row.explanationCodes,
-          average_duration_seconds: durations.length ? total / durations.length : 0, minimum_duration_seconds: minimum,
-          maximum_duration_seconds: maximum, total_duration_seconds: BigInt(total),
-          total_distance_meters: available.reduce((sum, estimate) => sum + (estimate.distance_meters ?? 0), 0),
-          duration_spread_seconds: maximum - minimum, fairness_score: row.metrics?.fairnessScore ?? 0,
-          match_score: row.metrics?.matchScore ?? 0, bayesian_rating: row.metrics?.bayesianRating,
-          ranking_details: row.metrics || row.publishedPoint || row.catalogExhausted !== undefined ? {
-            ...(row.catalogExhausted !== undefined && { catalogExhausted: row.catalogExhausted }),
-            ...(row.metrics && { routingMetrics: row.metrics }),
-            ...(row.publishedPoint && { publishedPoint: row.publishedPoint }),
-          } : undefined,
+      recommendations.push(await tx.meetup_recommendations.create({
+        data: {
+          calculation_id: calculation.id, place_id: row.placeId, rank: index + 1, explanation_codes: row.explanationCodes,
+          average_duration_seconds: 0, minimum_duration_seconds: 0, maximum_duration_seconds: 0,
+          total_duration_seconds: 0n, total_distance_meters: 0, duration_spread_seconds: 0,
+          fairness_score: row.metrics.fairnessScore, match_score: row.metrics.matchScore, bayesian_rating: row.metrics.bayesianRating,
+          ranking_details: { catalogExhausted: row.catalogExhausted ?? false, geographicMetrics: row.metrics,
+            publishedPoint: row.publishedPoint },
         },
-      });
-      await tx.meetup_calculation_candidates.create({ data: {
-        calculation_id: calculation.id, place_id: row.placeId, candidate_order: index + 1,
-        routing_status: durations.length ? (durations.length === members.size ? "routed" : "partial") : "unreachable",
-      } });
-      const estimates = row.estimates.flatMap(estimate => {
-        const participant = byId.get(estimate.participant_id);
-        const member = participant && members.get(participant.id);
-        if (!member) return [];
-        const routed = member.routing_status === "included" && estimate.status === "REACHABLE" &&
-          estimate.duration_seconds !== null && estimate.distance_meters !== null;
-        const routeStatus = routed ? "available" : estimate.status === "UNSUPPORTED_TRANSPORTATION" ? "unsupported_mode" : "unavailable";
-        return [{ recommendation_id: recommendation.id, participant_id: member.participant_id,
-          transport_mode: member.transport_mode, route_status: routeStatus,
-          duration_seconds: routed && estimate.duration_seconds !== null ? Math.round(estimate.duration_seconds) : null,
-          distance_meters: routed ? estimate.distance_meters : null,
-        } satisfies Prisma.meetup_travel_estimatesCreateManyInput];
-      });
-      if (estimates.length) await tx.meetup_travel_estimates.createMany({ data: estimates, skipDuplicates: true });
-      recommendations.push(recommendation);
+      }));
     }
-    const [graphVersion] = routingGraphVersions;
-    return { recommendations, allVenuesRouted,
-      routingGraphVersion: routingGraphVersions.size === 1 ? graphVersion ?? null : null };
+    return recommendations;
   }
 
   async discovered(tx: Prisma.TransactionClient, sessionId: string, inputVersion: number) {

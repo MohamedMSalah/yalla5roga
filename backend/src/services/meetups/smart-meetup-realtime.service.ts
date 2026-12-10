@@ -25,8 +25,8 @@ const events = {
 } as const;
 const revoked = "smart_meetup:subscription_revoked";
 const processingStages = new Set<DiscoveryStage>([
-  "search_started", "participant_validation", "reachable_regions_calculating", "shared_region_calculating",
-  "expansion_started", "expansion_geometry_ready", "candidates_selected", "routing_started", "routing_progress",
+  "search_started", "participant_validation", "shared_area_calculating",
+  "expansion_started", "candidates_selected",
   "recommendations_ranking",
 ]);
 
@@ -111,7 +111,7 @@ export class SmartMeetupRealtimeService {
   }
 
   async deliverDiscovery(io: Server, requester: string, event: DiscoveryEvent) {
-    const { sessionId, searchId, batchId, inputVersion, stage, candidateCount, routedCount } = event;
+    const { sessionId, searchId, batchId, inputVersion, stage, candidateCount, rankedCount } = event;
     const room = meetupRealtimeRoom(sessionId);
     const ids = [...(io.sockets.adapter.rooms.get(room) ?? [])];
     if (!ids.length) return;
@@ -126,7 +126,7 @@ export class SmartMeetupRealtimeService {
     ]);
     if (!search || !state?.active || !this.policy.permits(state, requester) ||
         (stage !== "search_cancelled" && state.input_version !== inputVersion)) return;
-    const payload = { sessionId, searchId, batchId, inputVersion, stage, candidateCount, routedCount };
+    const payload = { sessionId, searchId, batchId, inputVersion, stage, candidateCount, rankedCount };
     for (const id of ids) {
       const socket = io.sockets.sockets.get(id);
       if (socket?.data.uid === requester && socket.rooms.has(room)) {

@@ -10,11 +10,11 @@ const budgetToRow: Record<MeetupPreferences["budgetLevels"][number], meetup_pref
 };
 
 const optimizationToRow = {
-  BALANCED: "balanced", SHORTEST_TOTAL_TIME: "fastest_overall", SHORTEST_DISTANCE: "shortest_distance",
+  BALANCED: "balanced", SHORTEST_DISTANCE: "shortest_distance",
   MAXIMUM_FAIRNESS: "equal_travel",
 } as const;
 const optimizationToWire = {
-  balanced: "BALANCED", fastest_overall: "SHORTEST_TOTAL_TIME", shortest_distance: "SHORTEST_DISTANCE",
+  balanced: "BALANCED", fastest_overall: "SHORTEST_DISTANCE", shortest_distance: "SHORTEST_DISTANCE",
   equal_travel: "MAXIMUM_FAIRNESS",
 } as const;
 

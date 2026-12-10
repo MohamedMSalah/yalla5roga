@@ -38,14 +38,50 @@ import { notificationIdParamsSchema } from "../../validators/notifications/notif
  *         $ref: "#/components/responses/Unauthorized"
  *       "500":
  *         $ref: "#/components/responses/InternalServerError"
+ * /api/notifications/sync:
+ *   get:
+ *     tags: [Notifications]
+ *     summary: Recover committed notification changes
+ *     description: >
+ *       Account-scoped, ascending cursor feed. Start at zero and persist the
+ *       returned cursor atomically with applied events. Repeat while has_more is
+ *       true. Deleted entries are tombstones and carry no private content.
+ *     operationId: syncNotifications
+ *     parameters:
+ *       - in: query
+ *         name: cursor
+ *         required: false
+ *         schema: { $ref: "#/components/schemas/NotificationSyncCursor" }
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         schema: { type: integer, minimum: 1, maximum: 100, default: 100 }
+ *     responses:
+ *       "200":
+ *         description: Changes for the authenticated account
+ *         content:
+ *           application/json:
+ *             schema: { $ref: "#/components/schemas/NotificationSyncResponse" }
+ *       "400": { $ref: "#/components/responses/BadRequest" }
+ *       "401": { $ref: "#/components/responses/Unauthorized" }
+ *       "500": { $ref: "#/components/responses/InternalServerError" }
  * /api/notifications/read:
  *   patch:
  *     tags: [Notifications]
  *     summary: Mark all notifications as read
  *     description: >
- *       Bulk-updates every unread notification owned by the Firebase UID on
- *       the Bearer token. Returns how many rows were changed.
+ *       Bulk-updates unread notifications owned by the bearer. Offline
+ *       clients may send through_cursor to preserve notifications created
+ *       after the original action. Returns how many rows were changed.
  *     operationId: markAllNotificationsRead
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               through_cursor: { $ref: "#/components/schemas/NotificationSyncCursor" }
  *     responses:
  *       "200":
  *         description: Bulk update result
@@ -53,6 +89,8 @@ import { notificationIdParamsSchema } from "../../validators/notifications/notif
  *           application/json:
  *             schema:
  *               $ref: "#/components/schemas/MarkAllNotificationsReadResponse"
+ *       "400":
+ *         $ref: "#/components/responses/BadRequest"
  *       "401":
  *         $ref: "#/components/responses/Unauthorized"
  *       "500":
@@ -91,6 +129,7 @@ const controller = new NotificationController();
 
 // Static `/read` before `/:id/read`.
 router.get("/", controller.list);
+router.get("/sync", controller.sync);
 router.patch("/read", controller.markAllAsRead);
 router.get("/preferences", controller.preferences);
 router.patch("/preferences", controller.updatePreferences);

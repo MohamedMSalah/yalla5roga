@@ -1,11 +1,10 @@
 import type { meetup_calculations, meetup_recommendations, place_budgets_budget_level } from "@prisma/client";
 import type { BudgetLevel, MeetupPreferences } from "./meetup-preferences.js";
-import type { TravelEstimate } from "../routing/routing-provider.js";
 import { wireCalculationStatus, type CalculationStatus, type wireSessionStatus } from "./meetup-session.js";
 
 export type MeetupCalculation = meetup_calculations;
 export type MeetupRecommendation = meetup_recommendations;
-export const meetupOptimizationPolicyVersion = "4";
+export const meetupOptimizationPolicyVersion = "5";
 export { meetupDiscoveryLimit, meetupRecommendationLimit } from "../../config/meetup-discovery.js";
 
 export const catalogExplanationCodes = [
@@ -46,23 +45,14 @@ export interface PublicMeetupRecommendation {
   budgetLevel: BudgetLevel;
   explanationCodes: (typeof catalogExplanationCodes)[number][];
   discoveryBatchId: string;
-  travelEstimates: readonly TravelEstimate[];
-  myTravelTimeSeconds: number | null;
-  myRoadDistanceMeters: number | null;
-  estimateStatus: TravelEstimate["status"];
-  routingMetrics?: MeetupRoutingMetrics;
+  geographicMetrics?: MeetupGeographicMetrics;
 }
 
-export type MeetupRoutingMetrics = {
+export type MeetupGeographicMetrics = {
   participantCount: number;
-  averageTravelTimeSeconds: number;
-  maximumTravelTimeSeconds: number;
-  totalTravelTimeSeconds: number;
-  averageTravelDistanceMeters: number;
-  maximumTravelDistanceMeters: number;
-  totalTravelDistanceMeters: number;
-  travelTimeSpreadSeconds: number;
-  travelTimeStdDevSeconds: number;
+  averageDistanceMeters: number;
+  maximumDistanceMeters: number;
+  distanceSpreadMeters: number;
   fairnessScore: number;
   bayesianRating: number | null;
   matchScore: number;

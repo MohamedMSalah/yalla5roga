@@ -43,7 +43,7 @@ export async function persistNotifications(
   input: NotificationInput,
 ) {
   const createdAt = (input.createdAt ?? new Date()).toISOString();
-  const rows = [...new Set(input.recipients)].map((uid) => {
+  const rows = [...new Set(input.recipients)].sort().map((uid) => {
     const original = `${input.eventKey}:${uid}`;
     const key =
       original.length <= 180

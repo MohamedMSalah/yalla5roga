@@ -1,38 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_error_state.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/filter_chip_row.dart';
 import 'package:yalla_5roga/features/notifications/domain/entities/notification_item.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/fcm_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/widgets/lists/notifications_list.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
-import 'package:yalla_5roga/features/notifications/presentation/widgets/notifications_skeleton.dart';
 
-class NotificationsPage extends StatefulWidget {
+class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
 
-  @override
-  State<NotificationsPage> createState() => _NotificationsPageState();
-}
-
-class _NotificationsPageState extends State<NotificationsPage> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<NotificationsProvider>().refresh();
-    });
-  }
-
-  Future<void> _open(NotificationItem item) =>
+  Future<void> _open(BuildContext context, NotificationItem item) =>
       context.read<FcmProvider>().openInboxItem(item);
 
-  Future<void> _markAll() async {
+  Future<void> _markAll(BuildContext context) async {
     final l10n = context.l10n;
     final marked = await context.read<NotificationsProvider>().markAllRead();
-    if (marked && mounted) {
+    if (marked && context.mounted) {
       AppSnackBar.show(l10n.allNotificationsRead);
     }
   }
@@ -40,8 +25,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final notifications = context.watch<NotificationsProvider>();
-    final unreadCount = notifications.unreadCount;
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
@@ -49,19 +32,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(l10n.notifications, style: context.texts.titleMedium),
-            Text(
-              l10n.unreadUpdates(unreadCount),
-              style: context.texts.labelSmall,
+            Selector<NotificationsProvider, int>(
+              selector: (_, provider) => provider.unreadCount,
+              builder: (context, count, _) => Text(
+                l10n.unreadUpdates(count),
+                style: context.texts.labelSmall,
+              ),
             ),
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: l10n.markAllRead,
-            onPressed: unreadCount == 0 || notifications.isUpdating
-                ? null
-                : _markAll,
-            icon: const Icon(Icons.done_all_rounded),
+          Selector<NotificationsProvider, bool>(
+            selector: (_, provider) =>
+                provider.unreadCount > 0 && !provider.isUpdating,
+            builder: (context, enabled, _) => IconButton(
+              tooltip: l10n.markAllRead,
+              onPressed: enabled ? () => _markAll(context) : null,
+              icon: const Icon(Icons.done_all_rounded),
+            ),
           ),
         ],
       ),
@@ -80,43 +68,27 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     spacing: 12,
                     runSpacing: 8,
                     children: [
-                      FilterChipRow(
-                        labels: [
-                          l10n.all,
-                          '${l10n.unread} (${l10n.n(unreadCount)})',
-                        ],
-                        index: notifications.filter,
-                        onChanged: notifications.setFilter,
+                      Selector<NotificationsProvider, (int, int)>(
+                        selector: (_, provider) =>
+                            (provider.filter, provider.unreadCount),
+                        builder: (context, state, _) => FilterChipRow(
+                          labels: [
+                            l10n.all,
+                            '${l10n.unread} (${l10n.n(state.$2)})',
+                          ],
+                          index: state.$1,
+                          onChanged: context
+                              .read<NotificationsProvider>()
+                              .setFilter,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 Expanded(
-                  child: notifications.isLoading && notifications.items.isEmpty
-                      ? const NotificationsSkeleton()
-                      : notifications.errorMessage != null &&
-                            notifications.items.isEmpty
-                      ? AppErrorState(
-                          message: notifications.errorMessage!,
-                          onRetry: () =>
-                              notifications.refresh(forceRefresh: true),
-                        )
-                      : ListView(
-                          padding: Responsive.pagePadding(),
-                          children: [
-                            if (notifications.errorMessage != null)
-                              AppErrorState(
-                                message: notifications.errorMessage!,
-                                onRetry: () =>
-                                    notifications.refresh(forceRefresh: true),
-                              ),
-                            NotificationsList(
-                              items: notifications.visible,
-                              unreadOnly: notifications.filter == 1,
-                              onOpen: _open,
-                            ),
-                          ],
-                        ),
+                  child: NotificationsList(
+                    onOpen: (item) => _open(context, item),
+                  ),
                 ),
               ],
             ),

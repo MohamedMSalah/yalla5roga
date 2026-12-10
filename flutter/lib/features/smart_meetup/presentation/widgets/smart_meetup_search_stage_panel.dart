@@ -15,20 +15,16 @@ class SmartMeetupSearchStagePanel extends StatelessWidget {
     final l10n = context.l10n;
     // Only a received processing stage advances this display.
     final active = switch (search.stage) {
-      MeetupDiscoveryStage.routingStarted ||
-      MeetupDiscoveryStage.routingProgress => 2,
       MeetupDiscoveryStage.ranking => 3,
-      MeetupDiscoveryStage.calculatingReachability ||
+      MeetupDiscoveryStage.candidatesSelected => 2,
       MeetupDiscoveryStage.calculatingSharedRegion ||
-      MeetupDiscoveryStage.expandingReachability ||
-      MeetupDiscoveryStage.geometryReady ||
-      MeetupDiscoveryStage.candidatesSelected => 1,
+      MeetupDiscoveryStage.expandingReachability => 1,
       _ => 0,
     };
     final labels = [
       l10n.meetupValidatingParticipants,
+      l10n.meetupFindingSharedRegion,
       l10n.meetupCheckingCandidates,
-      l10n.meetupCheckingTravel,
       l10n.meetupRankingPlaces,
       l10n.meetupPreparingResults,
     ];

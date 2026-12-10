@@ -30,7 +30,7 @@ abstract class NotificationActionIds {
       retry = 'retry_action';
 }
 
-/// One renderer for FCM in foreground, background and a terminated Android process.
+/// Renders foreground FCM and legacy or control data messages.
 class LocalNotificationsService {
   LocalNotificationsService({
     this.client,
@@ -46,6 +46,8 @@ class LocalNotificationsService {
   final String Function()? language;
   final _plugin = FlutterLocalNotificationsPlugin();
   final _store = SharedPreferencesAsync();
+  final _presenting = <(String, String)>{};
+  final _pendingRemovals = <String, Set<String>>{};
   var _initialized = false;
   SharedPreferences? _preferences;
   L10n get _l10n => L10n(
@@ -208,6 +210,8 @@ class LocalNotificationsService {
               const {'mentions', 'invitations', 'reminders'}.contains(entry.key)
               ? Importance.high
               : Importance.defaultImportance,
+          playSound: true,
+          enableVibration: true,
           showBadge: true,
         ),
       );
@@ -215,6 +219,13 @@ class LocalNotificationsService {
     _initialized = true;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       await _nativeActions.invokeMethod<void>('actionsReady');
+    }
+    final uid = currentUserId?.call();
+    final pending = _pendingRemovals.remove(uid);
+    if (uid != null && pending != null) {
+      for (final id in pending) {
+        await removeInboxNotification(uid, id);
+      }
     }
   }
 
@@ -303,6 +314,16 @@ class LocalNotificationsService {
         return;
       }
       if (incoming.data['readAll'] == 'true') {
+        final through = incoming.data['readThroughCursor'];
+        if (through != null) {
+          final cursor = int.tryParse(through);
+          if (cursor == null || cursor <= 0) return;
+          await _cancelWhere(uid, (p) {
+            final created = int.tryParse(p.data['createdCursor'] ?? '');
+            return created != null && created > 0 && created <= cursor;
+          });
+          return;
+        }
         final cutoff = incoming.createdAt ?? DateTime.now();
         await _cancelWhere(uid, (p) => p.createdAt?.isAfter(cutoff) != true);
         return;
@@ -339,6 +360,23 @@ class LocalNotificationsService {
       return;
     }
     final update = control == 'chat_updated';
+    final notificationId = incoming.notificationId;
+    if (notificationId == null) return;
+    final key = (uid, notificationId);
+    if (!update && !_presenting.add(key)) return;
+    try {
+      await _presentInboxAlert(incoming, uid, notificationId, update: update);
+    } finally {
+      if (!update) _presenting.remove(key);
+    }
+  }
+
+  Future<void> _presentInboxAlert(
+    PushNotificationPayload incoming,
+    String uid,
+    String notificationId, {
+    required bool update,
+  }) async {
     if (!update &&
         ((incoming.destination == NotificationDestination.chat &&
                 incoming.outingId != null &&
@@ -351,8 +389,7 @@ class LocalNotificationsService {
       return;
     }
     var payload = incoming;
-    final notificationId = incoming.notificationId;
-    if (notificationId == null) return;
+    if (!update && await _hasRemoteAlert(uid, notificationId)) return;
     final savedKey = '${_prefix(uid)}$notificationId';
     if (update && await _store.getString(savedKey) == null) return;
     if (update &&
@@ -362,10 +399,8 @@ class LocalNotificationsService {
       await _cancel(incoming);
       return;
     }
-    final event = incoming.deduplicationId;
-    final seenKey = '${_prefix(uid)}seen.$event';
-    if (!update && event != null && await _store.getBool(seenKey) == true)
-      return;
+    final seenKey = '${_prefix(uid)}seen.$notificationId';
+    if (!update && await _store.getBool(seenKey) == true) return;
     // A queued payload can be stale after an edit, deletion or membership removal.
     // Prefer authoritative content. Offline display contains no private message text.
     try {
@@ -384,6 +419,8 @@ class LocalNotificationsService {
       payload = PushNotificationPayload.fromData({
         ...verified,
         'eventId': incoming.eventId ?? incoming.pushId ?? '',
+        if (incoming.data['createdCursor'] != null)
+          'createdCursor': incoming.data['createdCursor']!,
         'type': type,
         'notificationType': type,
       });
@@ -407,7 +444,7 @@ class LocalNotificationsService {
       return;
     if (currentUserId?.call() != uid) return;
     await _render(payload, silent: update);
-    if (event != null) await _store.setBool(seenKey, true);
+    await _store.setBool(seenKey, true);
     // Bounded persisted deduplication; display records are pruned on resume.
     final seen = (await _store.getKeys())
         .where((k) => k.startsWith('${_prefix(uid)}seen.'))
@@ -415,6 +452,22 @@ class LocalNotificationsService {
     for (final key in seen.take((seen.length - 300).clamp(0, seen.length))) {
       await _store.remove(key);
     }
+  }
+
+  Future<bool> _hasRemoteAlert(String uid, String id) async {
+    if (kIsWeb) return false;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      final tag = '${_remotePrefix(uid)}$id';
+      return (await _plugin.getActiveNotifications()).any((n) => n.tag == tag);
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return await _nativeActions.invokeMethod<bool>('hasRemoteNotification', {
+            'recipientUserId': uid,
+            'notificationId': id,
+          }) ??
+          false;
+    }
+    return false;
   }
 
   String _category(PushNotificationPayload p) => p.channelKey;
@@ -572,7 +625,9 @@ class LocalNotificationsService {
           categoryIdentifier: p.iosCategory,
           threadIdentifier: _notificationGroup(p),
           badgeNumber: unread,
-          presentAlert: true,
+          presentAlert: !silent,
+          presentBanner: !silent,
+          presentList: true,
           presentBadge: true,
           presentSound: !silent,
         ),
@@ -593,7 +648,10 @@ class LocalNotificationsService {
 
   Future<void> _cancel(PushNotificationPayload p) async {
     await _plugin.cancel(id: systemId(p));
-    if (p.recipientUserId != null && p.notificationId != null) {
+    if (!kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        p.recipientUserId != null &&
+        p.notificationId != null) {
       await _plugin.cancel(
         id: 0,
         tag: '${_remotePrefix(p.recipientUserId!)}${p.notificationId}',
@@ -753,7 +811,18 @@ class LocalNotificationsService {
     if (!_initialized || uid == null) return;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       await _nativeActions.invokeMethod<void>('setBadge', unreadCount);
+      final readIds = items
+          .where((item) => !item.unread)
+          .map((item) => item.id);
+      if (readIds.isNotEmpty || preferences['pushEnabled'] == false) {
+        await _nativeActions.invokeMethod<void>('clearRemoteNotifications', {
+          'recipientUserId': uid,
+          if (preferences['pushEnabled'] == false) 'clearAccount': 'true',
+          'notificationIds': readIds.join(','),
+        });
+      }
     }
+    if (currentUserId?.call() != uid) return;
     await _store.setInt('${_prefix(uid)}unread', unreadCount);
     await _store.setBool(
       _pushEnabledKey(uid),
@@ -766,7 +835,8 @@ class LocalNotificationsService {
       if (tag != null &&
           tag.startsWith(_remotePrefix(uid)) &&
           (preferences['pushEnabled'] == false ||
-              byId[tag.substring(_remotePrefix(uid).length)]?.unread != true)) {
+              byId[tag.substring(_remotePrefix(uid).length)]?.unread ==
+                  false)) {
         await _plugin.cancel(id: card.id ?? 0, tag: tag);
       }
     }
@@ -775,7 +845,7 @@ class LocalNotificationsService {
       uid,
       (p) =>
           !active.contains(systemId(p)) ||
-          byId[p.notificationId]?.unread != true ||
+          byId[p.notificationId]?.unread == false ||
           preferences['pushEnabled'] == false ||
           p.destination == NotificationDestination.chat &&
               (p.data['directMention'] == 'true'
@@ -794,16 +864,23 @@ class LocalNotificationsService {
         Map<String, dynamic>.from(jsonDecode(raw) as Map),
       );
       final item = byId[p.notificationId];
+      final body = p.data['redacted'] == 'true'
+          ? _l10n.notifications
+          : item?.body;
+      final preview = preferences.containsKey('lockScreenPreview')
+          ? preferences['lockScreenPreview'] == true
+          : p.lockScreenPreview;
       if (item != null &&
           active.contains(systemId(p)) &&
-          p.data['actionFailure'] != 'true') {
+          p.data['actionFailure'] != 'true' &&
+          (body != p.body ||
+              preview != p.lockScreenPreview ||
+              '$unreadCount' != p.data['unreadCount'])) {
         await _render(
           PushNotificationPayload.fromData({
             ...p.toLocalPayloadMap(),
-            'body': p.data['redacted'] == 'true'
-                ? _l10n.notifications
-                : item.body,
-            'lockScreenPreview': '${preferences['lockScreenPreview'] == true}',
+            'body': ?body,
+            'lockScreenPreview': '$preview',
             'unreadCount': '$unreadCount',
           }),
           silent: true,
@@ -812,7 +889,32 @@ class LocalNotificationsService {
     }
   }
 
+  Future<void> removeInboxNotification(
+    String userId,
+    String notificationId,
+  ) async {
+    if (currentUserId?.call() != userId) return;
+    if (!_initialized) {
+      (_pendingRemovals[userId] ??= {}).add(notificationId);
+      return;
+    }
+    await _cancelWhere(userId, (p) => p.notificationId == notificationId);
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      await _plugin.cancel(
+        id: 0,
+        tag: '${_remotePrefix(userId)}$notificationId',
+      );
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      await _nativeActions.invokeMethod<void>('clearRemoteNotifications', {
+        'recipientUserId': userId,
+        'notificationId': notificationId,
+      });
+    }
+  }
+
   Future<void> clearAccount(String uid) async {
+    _pendingRemovals.remove(uid);
     await _store.remove(_pushEnabledKey(uid));
     await _cancelWhere(uid, (_) => true);
     for (final key in await _store.getKeys()) {

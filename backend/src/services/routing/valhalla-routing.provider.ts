@@ -1,3 +1,4 @@
+import type { MeetupTransitMode } from "../../types/meetups/transportation-recommendation.js";
 import type { ReachableRegion, RoutingMeasurement, RoutingOutcome, RoutingPoint, RoutingProfile, RoutingProvider, RoutingUnavailable }
   from "../../types/routing/routing-provider.js";
 import { ValhallaClient, ValhallaError, valhallaCosting } from "./valhalla-client.js";
@@ -38,6 +39,17 @@ export class ValhallaRoutingProvider implements RoutingProvider {
       return { status: "REACHABLE", value } as const;
     } catch (error) {
       signal.throwIfAborted();
+      return failure(error);
+    }
+  }
+
+  async transitJourney(mode: MeetupTransitMode, origin: RoutingPoint, destination: RoutingPoint, signal: AbortSignal):
+    Promise<RoutingOutcome<RoutingMeasurement>> {
+    try {
+      return { status: "REACHABLE", value: await this.client.transitJourney(mode, origin, destination, signal) };
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof ValhallaError && error.kind === "no_transit") return unreachable;
       return failure(error);
     }
   }

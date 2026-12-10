@@ -13,6 +13,7 @@ import 'package:yalla_5roga/features/smart_meetup/presentation/pages/group_smart
 import 'package:yalla_5roga/features/smart_meetup/presentation/pages/quick_meetup_page.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/pages/smart_meetup_map_page.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/providers/smart_meetup_provider.dart';
+import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/smart_meetup_network_gate.dart';
 
 class SmartMeetupLocationSource extends StatelessWidget {
   const SmartMeetupLocationSource({
@@ -29,6 +30,14 @@ class SmartMeetupLocationSource extends StatelessWidget {
     required int limit,
     required bool refresh,
   }) async {
+    final auth = context.read<AuthProvider>();
+    final owner = auth.user?.id;
+    if (owner == null ||
+        !await requireSmartMeetupNetwork(context) ||
+        !context.mounted ||
+        owner != auth.user?.id) {
+      return null;
+    }
     Future<MeetupResultHandoffModel?> openPreferences() async =>
         Get.to<MeetupResultHandoffModel>(
           () => groupId == null
@@ -36,9 +45,6 @@ class SmartMeetupLocationSource extends StatelessWidget {
               : GroupSmartMeetupPage(groupId: groupId, selectionLimit: limit),
         );
     if (!refresh) return openPreferences();
-    final auth = context.read<AuthProvider>();
-    final owner = auth.user?.id;
-    if (owner == null) return null;
     final meetup = SmartMeetupProvider(
       context.read<SmartMeetupRepository>(),
       groupId,

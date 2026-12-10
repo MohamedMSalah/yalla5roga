@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/features/transportation/presentation/widgets/transportation_mode_chip.dart';
 
 import '../../domain/entities/standalone_participant.dart';
 
@@ -93,27 +92,6 @@ class ManualParticipantCard extends StatelessWidget {
                     color: context.palette.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      TransportationModeChip.icon(participant.transportation),
-                      size: 15,
-                      color: context.palette.brandStrong,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        TransportationModeChip.label(
-                          l10n,
-                          participant.transportation,
-                        ),
-                        style: context.texts.labelSmall,
-                      ),
-                    ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -125,11 +103,7 @@ class ManualParticipantCard extends StatelessWidget {
       leading: Icon(owner ? ownerIcon : guestIcon),
       title: Text(title),
       subtitle: Text(
-        [
-          if (!owner && label != null) l10n.meetupGuest,
-          location,
-          TransportationModeChip.label(l10n, participant.transportation),
-        ].join(' · '),
+        [if (!owner && label != null) l10n.meetupGuest, location].join(' · '),
       ),
       onTap: onFocus,
       trailing: !owner && (onEdit != null || onRemove != null)

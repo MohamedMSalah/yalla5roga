@@ -328,7 +328,7 @@ class _DiscoverPageState extends State<_AccountDiscover>
                       ),
                     ),
                   ),
-                if (catalog.cardPlaces.isNotEmpty)
+                if (catalog.cardCount > 0)
                   LayoutId(
                     id: _DiscoverOverlay.cards,
                     child: DiscoverPlaceCarousel(
@@ -596,7 +596,7 @@ DiscoverResultsStatus? _resultsStatus(
   DiscoverMapProvider catalog, {
   required bool offline,
 }) {
-  final empty = catalog.cardPlaces.isEmpty;
+  final empty = catalog.cardCount == 0;
   final progress = catalog.catalogInstallation;
   if (offline) {
     if (!catalog.hasLocalCatalog && !catalog.privateOnly && empty) {

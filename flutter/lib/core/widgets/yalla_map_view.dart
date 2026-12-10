@@ -263,6 +263,10 @@ class _YallaMapViewState extends State<YallaMapView>
         oldWidget.personalRoute != widget.personalRoute ||
         !identical(oldWidget.categories, widget.categories) ||
         oldWidget.selection.focusedId != widget.selection.focusedId ||
+        !identical(
+          oldWidget.selection.focusedPlace,
+          widget.selection.focusedPlace,
+        ) ||
         oldWidget.selection.mode != widget.selection.mode ||
         !identical(oldWidget.selection.selected, widget.selection.selected) ||
         oldWidget.userLocation != widget.userLocation ||
@@ -858,6 +862,7 @@ class _YallaMapViewState extends State<YallaMapView>
           widget.privatePlaces,
           widget.places,
           widget.selection.selected,
+          [?widget.selection.focusedPlace],
         ]) {
           final place = list.where((p) => p.id == id).firstOrNull;
           if (place != null) {

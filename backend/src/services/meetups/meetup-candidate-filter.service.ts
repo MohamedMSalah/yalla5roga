@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { BudgetLevel, MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
-import type { RoutingPoint } from "../../types/routing/routing-provider.js";
-import { MeetupSpatialRepository, type ReachableGeometry } from "../../repositories/meetups/meetup-spatial.repository.js";
+import type { MeetupLocationPoint } from "../../types/meetups/meetup-session.js";
+import { MeetupSpatialRepository, type GeographicArea, type ReachableGeometry } from "../../repositories/meetups/meetup-spatial.repository.js";
 import { BayesianRatingService } from "../places/bayesian-rating.service.js";
 import { ResolvePlaceBudgetLevelService, type ComparablePlacePrice } from "./resolve-place-budget-level.service.js";
 
@@ -26,18 +26,25 @@ export interface MeetupCandidate {
   areaId?: string;
   governorateId?: string;
   countryId?: string;
-  point: RoutingPoint;
+  point: MeetupLocationPoint;
 }
+
+export type GeographicCandidate = { candidate: MeetupCandidate; distancesMeters: number[] };
 
 export class MeetupCandidateFilterService {
   constructor(private readonly budgets = new ResolvePlaceBudgetLevelService(),
     private readonly ratings = new BayesianRatingService(), private readonly spatial = new MeetupSpatialRepository()) {}
 
-  async withinSharedArea(tx: Prisma.TransactionClient, preferences: MeetupPreferences, geometry: ReachableGeometry,
+  async withinSharedArea(tx: Prisma.TransactionClient, preferences: MeetupPreferences, area: GeographicArea,
     excluded: readonly string[], limit: number, evaluatedAt: Date) {
-    const rows = await this.spatial.candidateIds(tx, preferences, geometry, evaluatedAt, { excluded, take: limit + 1 });
-    const candidates = await this.loadCatalogCandidates(tx, rows.slice(0, limit).map(row => row.id));
-    return { candidates, limited: rows.length > limit };
+    const { rows, geometry } = await this.spatial.geographicCandidates(tx, preferences, area, evaluatedAt, excluded, limit + 1);
+    const selected = rows.slice(0, limit);
+    const distances = new Map(selected.map(row => [row.id, row.meters]));
+    const candidates = await this.loadCatalogCandidates(tx, selected.map(row => row.id),
+      preferences.additionalPriorities.includes("TOP_RATED"));
+    return { geometry, candidates: candidates.map(candidate => ({
+      candidate, distancesMeters: distances.get(candidate.placeId)!,
+    })), limited: rows.length > limit };
   }
 
   async findCatalogCandidates(tx: Prisma.TransactionClient, placeIds: readonly string[],
@@ -66,9 +73,9 @@ export class MeetupCandidateFilterService {
     return global && Number(global.rating_count) > 0 ? Number(global.rating_sum) / Number(global.rating_count) : null;
   }
 
-  private async loadCatalogCandidates(tx: Prisma.TransactionClient, ids: string[]): Promise<MeetupCandidate[]> {
+  private async loadCatalogCandidates(tx: Prisma.TransactionClient, ids: string[], includeRatingPrior = false): Promise<MeetupCandidate[]> {
     if (!ids.length) return [];
-    const prior = await this.ratingPrior(tx);
+    const prior = includeRatingPrior ? await this.ratingPrior(tx) : null;
     const places = await tx.places.findMany({
       where: { id: { in: ids } },
       orderBy: { id: "asc" },

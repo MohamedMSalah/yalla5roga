@@ -702,9 +702,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
                                   ListTile(
                                     leading: const Icon(Icons.place_outlined),
                                     title: Text(hit.name),
-                                    subtitle: hit.area.isEmpty
-                                        ? null
-                                        : Text(hit.area),
+                                    subtitle: _searchSubtitle(hit),
                                     onTap: busy ? null : () => _useHit(hit),
                                   ),
                                 if (search.attribution case final attribution?)
@@ -739,7 +737,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
   Widget? _searchSubtitle(LocationHit hit) {
     final details = {
       hit.address ?? hit.area,
-      if (hit.governorate case final governorate?) governorate,
+      ?hit.governorate,
     }.where((value) => value.isNotEmpty);
     return details.isEmpty ? null : Text(details.join(', '));
   }

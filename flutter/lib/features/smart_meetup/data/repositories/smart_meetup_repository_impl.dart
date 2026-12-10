@@ -4,7 +4,8 @@ import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
 
 import '../../domain/entities/meetup_discovery.dart';
-import '../../domain/entities/meetup_reachability.dart';
+import '../../domain/entities/meetup_transportation.dart';
+import '../../domain/repositories/meetup_transportation_repository.dart';
 import '../../domain/entities/meetup_preferences.dart';
 import '../../domain/repositories/meetup_discovery_repository.dart';
 import '../../domain/entities/meetup_results.dart';
@@ -14,7 +15,10 @@ import '../../domain/repositories/smart_meetup_repository.dart';
 import '../datasources/smart_meetup_remote_datasource.dart';
 
 class SmartMeetupRepositoryImpl
-    implements SmartMeetupRepository, MeetupDiscoveryRepository {
+    implements
+        SmartMeetupRepository,
+        MeetupDiscoveryRepository,
+        MeetupTransportationRepository {
   const SmartMeetupRepositoryImpl(this._remote, this._network);
   final SmartMeetupRemoteDataSource _remote;
   final NetworkInfo _network;
@@ -33,22 +37,12 @@ class SmartMeetupRepositoryImpl
   ) => _request(() => _remote.searchResults(account, sessionId, searchId));
 
   @override
-  Future<Either<Failure, MeetupExpansion>> searchExpansion(
+  Future<Either<Failure, List<MeetupTransportationOption>>> transportation(
     String account,
-    String sessionId,
-    String searchId,
-    String batchId, {
+    MeetupTransportationRequest request, {
     required Future<void> cancelled,
-    bool includeNetworks = false,
   }) => _request(
-    () => _remote.searchExpansion(
-      account,
-      sessionId,
-      searchId,
-      batchId,
-      cancelled: cancelled,
-      includeNetworks: includeNetworks,
-    ),
+    () => _remote.transportation(account, request, cancelled: cancelled),
   );
 
   @override

@@ -18,100 +18,16 @@ extension _CatalogQuery on PlacesLocalStore {
             facetIndex: (await (_taxonomy ??= _readTaxonomy(db))).facetIndex,
           );
     if (cancelled()) return [];
-    final conditions = _CatalogConditions();
-
-    if (filters.bounds case final bounds?) {
-      final [w, s, e, n] = bounds.split(',').map(double.parse).toList();
-      if (_useRTree) {
-        conditions.add(
-          'p.rowid IN (SELECT place_row FROM catalog_rtree WHERE north>=? AND south<=? AND '
-          '${w <= e ? 'east>=? AND west<=?' : '(east>=? OR west<=?)'})',
-          [s, n, w, e],
-        );
-      }
-      conditions.add(
-        'p.lat BETWEEN ? AND ? AND ${w <= e ? 'p.lng BETWEEN ? AND ?' : '(p.lng>=? OR p.lng<=?)'}',
-        [s, n, w, e],
-      );
-    }
-    if (featured) conditions.add('p.featured = 1');
-    if (legacyVibe != null) {
-      conditions.add('p.legacy_vibe = ?', [legacyVibe.name]);
-    }
-    for (final field in {
-      'p.brand': filters.brandId,
-      'p.country_id': filters.geography.countryId,
-      'p.governorate_id': filters.geography.governorateId,
-      'p.area_id': filters.geography.areaId,
-    }.entries) {
-      if (field.value case final String id) {
-        conditions.add('${field.key} = ?', [id]);
-      }
-    }
-    conditions.inList('p.category', filters.categories);
-    conditions.inList('i.category_group', filters.categoryGroups);
-    conditions.inList('i.budget', filters.budgets);
-    conditions.vibe(filters.vibes);
-    if (query?.budget case final String budget) {
-      conditions.add('i.budget = ?', [budget]);
-    }
-    for (final entry
-        in (query?.constraints ?? const <String, Set<String>>{}).entries) {
-      if (entry.key == 'vibe') {
-        conditions.vibe(entry.value);
-      } else {
-        final column = switch (entry.key) {
-          'category' => 'p.category',
-          'category_group' => 'i.category_group',
-          'brand' => 'p.brand',
-          'country' || 'governorate' || 'area' => 'p.${entry.key}_id',
-          _ => null,
-        };
-        if (column != null) conditions.inList(column, entry.value);
-      }
-    }
-    final minRating = math.max(filters.minRating ?? 0, query?.minRating ?? 0);
-    if (minRating > 0) {
-      conditions.add(
-        'i.average_rating >= ? AND i.rating_count > 0 AND i.rating_sum >= i.rating_count * ?',
-        [minRating, minRating],
-      );
-    }
-
-    String similarity(double lat, double lng) {
-      const rad = math.pi / 180;
-      final cos = math.cos(lat * rad);
-      return '(i.x * ${cos * math.cos(lng * rad)} + '
-          'i.y * ${cos * math.sin(lng * rad)} + i.z * ${math.sin(lat * rad)})';
-    }
-
+    final prepared = _prepareCatalogQuery(
+      filters,
+      query,
+      featured: featured,
+      legacyVibe: legacyVibe,
+    );
+    final (:conditions, :rank, :distanceRank) = prepared;
     final lat = filters.latitude, lng = filters.longitude;
     final rankLat = filters.rankingLatitude ?? lat;
     final rankLng = filters.rankingLongitude ?? lng;
-    final distanceRank = rankLat == null || rankLng == null
-        ? 'NULL'
-        : similarity(rankLat, rankLng);
-    if (lat != null && lng != null) {
-      conditions.add('p.lat IS NOT NULL AND p.lng IS NOT NULL');
-      if (filters.brandId == null || filters.compact) {
-        final exact = similarity(lat, lng);
-        final radius = filters.radiusKm.clamp(0, math.pi * 6371.0088);
-        final latRange = radius * 180 / (math.pi * 6371.0088);
-        conditions.add('p.lat BETWEEN ? AND ?', [
-          lat - latRange,
-          lat + latRange,
-        ]);
-        conditions.add('$exact >= ?', [math.cos(radius / 6371.0088)]);
-      }
-    }
-
-    final prior = _compactState;
-    final hasPrior = (prior?.priorCount ?? 0) > 0;
-    final rank = hasPrior
-        ? 'CASE WHEN i.rating_count > 0 THEN '
-              '(i.rating_sum + ${prior!.weight * prior.priorSum / prior.priorCount})'
-              '/ (i.rating_count + ${prior.weight}) ELSE 0.0 END'
-        : '0.0';
     final boundedLimit = limit < 0 ? 500 : limit.clamp(1, 500);
     final boundedSkip = math.max(0, skip);
     final from =
@@ -223,6 +139,111 @@ extension _CatalogQuery on PlacesLocalStore {
     ];
     final ids = ordered.skip(boundedSkip).take(boundedLimit).toList();
     return _readSearchPage(db, ids, lat, lng, cancelled);
+  }
+
+  ({_CatalogConditions conditions, String rank, String distanceRank})
+  _prepareCatalogQuery(
+    PlaceFilters filters,
+    CatalogSearchQuery? query, {
+    bool featured = false,
+    OutingVibe? legacyVibe,
+    DiscoverViewport? viewport,
+    DiscoverViewport? excluding,
+    bool spatialIndex = true,
+  }) {
+    final conditions = _CatalogConditions();
+
+    if (viewport != null) {
+      _addBrowseBounds(conditions, viewport, spatialIndex: spatialIndex);
+    } else if (filters.bounds case final bounds?) {
+      if (DiscoverViewport.parse(bounds) case final viewport?) {
+        _addBrowseBounds(conditions, viewport, spatialIndex: spatialIndex);
+      } else {
+        conditions.add('0');
+      }
+    }
+    if (excluding != null) {
+      _addBrowseBounds(conditions, excluding, exclude: true);
+    }
+    if (featured) conditions.add('p.featured = 1');
+    if (legacyVibe != null) {
+      conditions.add('p.legacy_vibe = ?', [legacyVibe.name]);
+    }
+    for (final field in {
+      'p.brand': filters.brandId,
+      'p.country_id': filters.geography.countryId,
+      'p.governorate_id': filters.geography.governorateId,
+      'p.area_id': filters.geography.areaId,
+    }.entries) {
+      if (field.value case final String id) {
+        conditions.add('${field.key} = ?', [id]);
+      }
+    }
+    conditions.inList('p.category', filters.categories);
+    conditions.inList('i.category_group', filters.categoryGroups);
+    conditions.inList('i.budget', filters.budgets);
+    conditions.vibe(filters.vibes);
+    if (query?.budget case final String budget) {
+      conditions.add('i.budget = ?', [budget]);
+    }
+    for (final entry
+        in (query?.constraints ?? const <String, Set<String>>{}).entries) {
+      if (entry.key == 'vibe') {
+        conditions.vibe(entry.value);
+      } else {
+        final column = switch (entry.key) {
+          'category' => 'p.category',
+          'category_group' => 'i.category_group',
+          'brand' => 'p.brand',
+          'country' || 'governorate' || 'area' => 'p.${entry.key}_id',
+          _ => null,
+        };
+        if (column != null) conditions.inList(column, entry.value);
+      }
+    }
+    final minRating = math.max(filters.minRating ?? 0, query?.minRating ?? 0);
+    if (minRating > 0) {
+      conditions.add(
+        'i.average_rating >= ? AND i.rating_count > 0 AND i.rating_sum >= i.rating_count * ?',
+        [minRating, minRating],
+      );
+    }
+
+    String similarity(double lat, double lng) {
+      const rad = math.pi / 180;
+      final cos = math.cos(lat * rad);
+      return '(i.x * ${cos * math.cos(lng * rad)} + '
+          'i.y * ${cos * math.sin(lng * rad)} + i.z * ${math.sin(lat * rad)})';
+    }
+
+    final lat = filters.latitude, lng = filters.longitude;
+    final rankLat = filters.rankingLatitude ?? lat;
+    final rankLng = filters.rankingLongitude ?? lng;
+    final distanceRank = rankLat == null || rankLng == null
+        ? 'NULL'
+        : similarity(rankLat, rankLng);
+    if (lat != null && lng != null) {
+      conditions.add('p.lat IS NOT NULL AND p.lng IS NOT NULL');
+      if (filters.brandId == null || filters.compact) {
+        final exact = similarity(lat, lng);
+        final radius = filters.radiusKm.clamp(0, math.pi * 6371.0088);
+        final latRange = radius * 180 / (math.pi * 6371.0088);
+        conditions.add('p.lat BETWEEN ? AND ?', [
+          lat - latRange,
+          lat + latRange,
+        ]);
+        conditions.add('$exact >= ?', [math.cos(radius / 6371.0088)]);
+      }
+    }
+
+    final prior = _compactState;
+    final hasPrior = (prior?.priorCount ?? 0) > 0;
+    final rank = hasPrior
+        ? 'CASE WHEN i.rating_count > 0 THEN '
+              '(i.rating_sum + ${prior!.weight * prior.priorSum / prior.priorCount})'
+              '/ (i.rating_count + ${prior.weight}) ELSE 0.0 END'
+        : '0.0';
+    return (conditions: conditions, rank: rank, distanceRank: distanceRank);
   }
 
   Future<_DirectNameHead?> _directNameHead(

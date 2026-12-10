@@ -92,6 +92,7 @@ export function localizePush(data: Record<string, unknown>, language: string): R
 
 const dataKeys = [
   "notificationId", "eventId", "pushId", "recipientUserId", "type", "notificationType", "actionType", "createdAt",
+  "updatedAt", "inboxType", "isRead", "actionRequired", "revision", "createdCursor", "readThroughCursor",
   "groupId", "outingId", "invitationId", "sessionId", "messageId", "inputVersion", "calculationAttempt", "requesterId",
   "expiresAt", "deadline", "schedule", "roundNumber", "votingState", "senderId", "senderName", "conversationTitle",
   "messageSentAt", "mention", "directMention", "chatOpen", "lockScreenPreview", "unreadCount", "title", "body",
@@ -142,11 +143,13 @@ export function buildNativePush(payload: Record<string, unknown>, control: boole
     apns: {
       headers: {
         "apns-push-type": control ? "background" : "alert", "apns-priority": control ? "5" : "10",
-        "apns-expiration": String(Math.floor(expires / 1000))
+        "apns-expiration": String(Math.floor(expires / 1000)),
+        ...(!control && data.notificationId && { "apns-collapse-id": data.notificationId }),
       },
       payload: {
         aps: control ? { contentAvailable: true } : {
           alert: { ...alert, ...(preview && data.conversationTitle && { subtitle: data.conversationTitle }) },
+          contentAvailable: true,
           sound: "default", category: kind.category, threadId: thread,
           ...(Number.isSafeInteger(badge) && badge >= 0 && { badge }),
         }

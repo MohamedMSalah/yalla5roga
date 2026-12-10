@@ -19,12 +19,14 @@ class PushMessagingRepositoryImpl implements PushMessagingRepository {
   final FcmTokenRemoteDataSource? tokenRemote;
   final String? Function()? currentUserId;
   final _registrations = <String, Future<void>>{};
+  Future<void> _registrationQueue = Future.value();
   String? _registeredKey;
   String? _registeredToken;
   Timer? _retry;
   int _retryCount = 0;
   int _accountEpoch = 0;
   bool _initialized = false;
+  bool _registrationPaused = false;
   StreamSubscription<String?>? _tokenSubscription;
 
   @override
@@ -76,22 +78,36 @@ class PushMessagingRepositoryImpl implements PushMessagingRepository {
   Future<void> _syncTokenQuietly(String? token) async {
     final remote = tokenRemote;
     final uid = currentUserId?.call();
-    if (remote == null || uid == null || token == null || token.isEmpty) return;
+    if (_registrationPaused ||
+        remote == null ||
+        uid == null ||
+        token == null ||
+        token.isEmpty) {
+      return;
+    }
     final epoch = _accountEpoch;
     final language = await remote.notificationLanguage();
-    if (currentUserId?.call() != uid || epoch != _accountEpoch) return;
+    if (currentUserId?.call() != uid ||
+        epoch != _accountEpoch ||
+        token != messaging.token) {
+      return;
+    }
     final key = '$uid|$token|$language';
     if (_registeredKey == key) return;
+    final pendingKey = '$epoch|$key';
     return _registrations.putIfAbsent(
-      key,
-      () => _register(
-        remote,
-        token,
-        uid,
-        key,
-        language,
-        epoch,
-      ).whenComplete(() => _registrations.remove(key)),
+      pendingKey,
+      () => _registrationQueue = _registrationQueue
+          .then((_) async {
+            if (currentUserId?.call() == uid &&
+                epoch == _accountEpoch &&
+                token == messaging.token) {
+              await _register(remote, token, uid, key, language, epoch);
+            }
+          })
+          .whenComplete(() {
+            _registrations.remove(pendingKey);
+          }),
     );
   }
 
@@ -134,6 +150,17 @@ class PushMessagingRepositoryImpl implements PushMessagingRepository {
   }
 
   void resetRegistration() {
+    _registrationPaused = false;
+    _resetRegistrationTracking();
+  }
+
+  Future<void> pauseRegistrationForLogout() {
+    _registrationPaused = true;
+    _resetRegistrationTracking();
+    return _registrationQueue;
+  }
+
+  void _resetRegistrationTracking() {
     _accountEpoch++;
     _registeredKey = null;
     _registeredToken = null;
@@ -145,7 +172,8 @@ class PushMessagingRepositoryImpl implements PushMessagingRepository {
   Future<void> refreshRegistration() => _syncTokenQuietly(messaging.token);
 
   Future<void> dispose() async {
-    resetRegistration();
+    _registrationPaused = true;
+    _resetRegistrationTracking();
     await _tokenSubscription?.cancel();
     await messaging.dispose();
   }

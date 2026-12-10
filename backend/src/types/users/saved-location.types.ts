@@ -50,7 +50,6 @@ export type EffectiveStartingLocation = SavedTransportationPreference & {
   name: string;
   latitude: number;
   longitude: number;
-  address: string | null;
   approximate_area: string | null;
   location_type: SavedLocationInput["location_type"];
   place_id: string | null;

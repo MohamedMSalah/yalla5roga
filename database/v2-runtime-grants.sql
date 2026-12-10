@@ -63,6 +63,11 @@ GRANT SELECT, UPDATE ON public.catalog_state TO :"runtime_role";
 GRANT SELECT, INSERT ON public.catalog_changes TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.catalog_changes_id_seq TO :"runtime_role";
 
+-- The inbox trigger advances the account head and appends journal entries in
+-- the notification transaction. The API reads changes but never rewrites them.
+GRANT SELECT, INSERT ON public.notification_sync_heads, public.notification_sync_changes TO :"runtime_role";
+GRANT UPDATE (cursor) ON public.notification_sync_heads TO :"runtime_role";
+
 -- Includes functions invoked from V2 triggers under the application role.
 -- Catalog generation reset remains an operator action.
 GRANT EXECUTE ON FUNCTION

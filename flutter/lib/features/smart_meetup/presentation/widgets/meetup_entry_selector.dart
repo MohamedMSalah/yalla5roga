@@ -12,6 +12,7 @@ import 'package:yalla_5roga/features/groups/presentation/widgets/invite_friends_
 
 import '../pages/group_smart_meetup_page.dart';
 import '../pages/quick_meetup_page.dart';
+import 'smart_meetup_network_gate.dart';
 
 enum _MeetupEntry { group, quick }
 
@@ -22,6 +23,11 @@ class MeetupEntrySelector extends StatelessWidget {
     final auth = context.read<AuthProvider?>();
     final account = auth?.user?.id;
     if (account == null) return;
+    if (!await requireSmartMeetupNetwork(context) ||
+        !context.mounted ||
+        auth?.user?.id != account) {
+      return;
+    }
     FocusScope.of(context).unfocus();
     final entry = await AppBottomSheet.show<_MeetupEntry>(
       context: context,
@@ -29,7 +35,11 @@ class MeetupEntrySelector extends StatelessWidget {
     );
     if (!context.mounted || auth?.user?.id != account || entry == null) return;
     if (entry == _MeetupEntry.quick) {
-      await Get.to(() => const QuickMeetupPage());
+      if (await requireSmartMeetupNetwork(context) &&
+          context.mounted &&
+          auth?.user?.id == account) {
+        await Get.to(() => const QuickMeetupPage());
+      }
       return;
     }
 
@@ -67,7 +77,12 @@ class MeetupEntrySelector extends StatelessWidget {
         },
       ),
     );
-    if (groupId != null && context.mounted && auth?.user?.id == account) {
+    if (groupId != null &&
+        context.mounted &&
+        auth?.user?.id == account &&
+        await requireSmartMeetupNetwork(context) &&
+        context.mounted &&
+        auth?.user?.id == account) {
       await Get.to(() => GroupSmartMeetupPage(groupId: groupId));
     }
   }

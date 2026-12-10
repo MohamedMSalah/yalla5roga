@@ -7,11 +7,13 @@ class YallaMapPlaceSelection {
   const YallaMapPlaceSelection({
     this.mode = YallaMapSelectionMode.browse,
     this.focusedId,
+    this.focusedPlace,
     this.showChecks = false,
     this.selected = const [],
   });
   final YallaMapSelectionMode mode;
   final String? focusedId;
+  final Place? focusedPlace;
   final bool showChecks;
   final List<Place> selected;
   bool contains(Place place) => selected.any(place.matchesSelection);

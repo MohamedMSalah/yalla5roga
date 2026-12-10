@@ -162,9 +162,7 @@ class _Chat extends Fake implements OutingChatProvider {
 
 class _Inbox extends Fake implements NotificationsProvider {
   @override
-  void clear() {}
-  @override
-  Future<void> refresh({bool forceRefresh = false}) async {}
+  void bindAccount(String? userId) {}
 }
 
 class _Invitations extends Fake implements InvitationsProvider {

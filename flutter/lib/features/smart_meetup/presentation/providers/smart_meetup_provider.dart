@@ -19,6 +19,7 @@ class SmartMeetupProvider extends ChangeNotifier {
     this.groupId,
     this._account, {
     this.realtime,
+    this.loadOptionsWithSession = true,
   }) : preferences = MeetupPreferencesProvider(_repository, _account);
   SmartMeetupProvider.standalone(
     SmartMeetupRepository repository,
@@ -29,6 +30,7 @@ class SmartMeetupProvider extends ChangeNotifier {
   final String? groupId;
   final String? _account;
   final SmartMeetupRealtime? realtime;
+  final bool loadOptionsWithSession;
   final MeetupPreferencesProvider preferences;
 
   final _refresh = MeetupRefreshDebouncer();
@@ -292,7 +294,8 @@ class SmartMeetupProvider extends ChangeNotifier {
         accepted = true;
         _watchSession();
         final options = preferences.options;
-        if (preferences.failure == null &&
+        if (loadOptionsWithSession &&
+            preferences.failure == null &&
             (options == null ||
                 !options.supportsSelection(value.preferences))) {
           unawaited(preferences.loadOptions(refresh: options != null));

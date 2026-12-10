@@ -25,7 +25,6 @@ import 'package:yalla_5roga/features/smart_meetup/domain/entities/smart_meetup_r
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/meetup_discovery_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/smart_meetup_realtime.dart';
-import 'package:yalla_5roga/features/smart_meetup/presentation/providers/meetup_map_route_provider.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/providers/meetup_map_state.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/providers/meetup_preferences_provider.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/providers/meetup_reachability_overlay.dart';
@@ -66,19 +65,22 @@ void main() {
     pins.dispose();
   });
 
-  test('Find More reveals already-ranked places without another search', () async {
-    backend.snapshot = _snapshot(25, MeetupSearchStatus.exhausted, 'first');
-    search.setActive(true);
-    await _flush();
-    expect(search.recommendations.value, hasLength(10));
-    expect(search.canContinue, isTrue);
-    search.more();
-    expect(search.recommendations.value, hasLength(20));
-    search.more();
-    expect(search.recommendations.value, hasLength(25));
-    expect(search.canContinue, isFalse);
-    expect(backend.commands, isEmpty);
-  });
+  test(
+    'Find More reveals already-ranked places without another search',
+    () async {
+      backend.snapshot = _snapshot(25, MeetupSearchStatus.exhausted, 'first');
+      search.setActive(true);
+      await _flush();
+      expect(search.recommendations.value, hasLength(10));
+      expect(search.canContinue, isTrue);
+      search.more();
+      expect(search.recommendations.value, hasLength(20));
+      search.more();
+      expect(search.recommendations.value, hasLength(25));
+      expect(search.canContinue, isFalse);
+      expect(backend.commands, isEmpty);
+    },
+  );
 
   test(
     'a pending batch preserves existing pins, selection, and exact handoff',
@@ -155,14 +157,14 @@ void main() {
     final pending = backend.pendingStatus = Completer();
     await search.recheckInputs();
     await _flush();
-    realtime.progress('second', MeetupDiscoveryStage.routingProgress);
+    realtime.progress('second', MeetupDiscoveryStage.ranking);
     final observed = <MeetupDiscoveryStage?>[];
     search.addListener(() => observed.add(search.stage));
     backend.snapshot = _snapshot(
       1,
       MeetupSearchStatus.running,
       'second',
-      stage: MeetupDiscoveryStage.routingProgress,
+      stage: MeetupDiscoveryStage.ranking,
     );
     pending.complete(
       Right(
@@ -176,7 +178,7 @@ void main() {
     );
     await _flush();
     expect(observed, isNotEmpty);
-    expect(observed, everyElement(MeetupDiscoveryStage.routingProgress));
+    expect(observed, everyElement(MeetupDiscoveryStage.ranking));
   });
 
   test(
@@ -273,324 +275,6 @@ void main() {
       );
     },
   );
-
-  testWidgets(
-    'authorized contours advance through steps and clear when leaving the map',
-    (tester) async {
-      backend.contourResponse = Completer();
-      final overlay = MeetupReachabilityOverlay();
-      void sync() => overlay.synchronize(search);
-      search.addListener(sync);
-      addTearDown(() {
-        search.removeListener(sync);
-        overlay.dispose();
-      });
-      backend.snapshot = _snapshot(1, MeetupSearchStatus.running, 'second');
-      search.setActive(true);
-      await tester.pump(const Duration(milliseconds: 1));
-      expect(backend.contourRequests, 1);
-      backend.contourResponse.complete(
-        const Right(MeetupExpansion(contours: _contours)),
-      );
-      await tester.pump();
-      expect(overlay.value?.regions.single.coordinates, _polygon);
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(
-        overlay.value?.regions.where((region) => region.shared),
-        hasLength(1),
-      );
-      expect(
-        overlay.value?.regions.where((region) => !region.shared),
-        hasLength(1),
-      );
-      search.setActive(false);
-      sync();
-      expect(overlay.value, isNull);
-      search.accountChanged(null);
-      await tester.pump(const Duration(seconds: 4));
-    },
-  );
-
-  testWidgets('reduce motion shows the latest available contours immediately', (
-    tester,
-  ) async {
-    backend.contourResponse = Completer();
-    final overlay = MeetupReachabilityOverlay()..setReducedMotion(true, search);
-    void sync() => overlay.synchronize(search);
-    search.addListener(sync);
-    addTearDown(() {
-      search.removeListener(sync);
-      overlay.dispose();
-    });
-    backend.snapshot = _snapshot(1, MeetupSearchStatus.running, 'second');
-    search.setActive(true);
-    await tester.pump(const Duration(milliseconds: 1));
-    backend.contourResponse.complete(
-      const Right(MeetupExpansion(contours: _contours)),
-    );
-    await tester.pump();
-    expect(overlay.value?.regions.any((region) => region.shared), isTrue);
-    search.setActive(false);
-    sync();
-    search.accountChanged(null);
-    await tester.pump(const Duration(seconds: 4));
-  });
-
-  test('cancelling a search aborts its contour request and ignores a late response', () async {
-    final overlay = MeetupReachabilityOverlay();
-    void sync() => overlay.synchronize(search);
-    search.addListener(sync);
-    addTearDown(() {
-      search.removeListener(sync);
-      overlay.dispose();
-    });
-    backend.snapshot = _snapshot(1, MeetupSearchStatus.running, 'second');
-    search.setActive(true);
-    await _flush();
-    expect(backend.contourRequests, 1);
-    search.cancel();
-    await _flush();
-    expect(backend.contourCancelled, isTrue);
-    backend.contourResponse.complete(
-      const Right(MeetupExpansion(contours: _contours)),
-    );
-    await _flush();
-    expect(overlay.value, isNull);
-    expect(pins.visible, hasLength(1));
-  });
-
-  test(
-    'authorized graph edges take precedence over contour animation',
-    () async {
-      final overlay = MeetupReachabilityOverlay()
-        ..setReducedMotion(true, search);
-      void sync() => overlay.synchronize(search);
-      search.addListener(sync);
-      addTearDown(() {
-        search.removeListener(sync);
-        overlay.dispose();
-      });
-      backend.snapshot = _snapshot(1, MeetupSearchStatus.running, 'second');
-      search.setActive(true);
-      await _flush();
-      expect(backend.requestedNetworks, isTrue);
-      final expansion = MeetupReachabilityModel.fromJson({
-        'networks': [
-          {
-            'slot': 0,
-            'batches': [
-              [
-                {
-                  'id': 0,
-                  'coordinates': [
-                    [31.2, 30.1],
-                    [31.3, 30.2],
-                  ],
-                },
-                {
-                  'id': 1,
-                  'coordinates': [
-                    [200, 30.1],
-                    [31.3, 30.2],
-                  ],
-                },
-              ],
-            ],
-          },
-          {
-            'slot': 1,
-            'batches': [
-              [
-                {
-                  'id': 2,
-                  'coordinates': [
-                    [32.2, 31.1],
-                    [32.3, 31.2],
-                  ],
-                },
-              ],
-            ],
-          },
-        ],
-      });
-      backend.contourResponse.complete(
-        Right(
-          MeetupExpansion(networks: expansion.networks, contours: _contours),
-        ),
-      );
-      await _flush();
-      expect(overlay.value!.regions, isEmpty);
-      expect(overlay.value!.roads.single.coordinates, [
-        [31.2, 30.1],
-        [31.3, 30.2],
-      ]);
-      expect(overlay.value!.roads.single.shared, isFalse);
-      expect(overlay.value!.roads.single.leading, isFalse);
-      final map = _MapSourceFixture();
-      await ReachabilityMapLayer().render(
-        map,
-        () => overlay.value,
-        below: 'pins',
-        dark: false,
-        current: () => true,
-      );
-      final features = map.source!['features'] as List;
-      final feature = features.single as Map<String, dynamic>;
-      expect(feature['geometry'], {
-        'type': 'LineString',
-        'coordinates': [
-          [31.2, 30.1],
-          [31.3, 30.2],
-        ],
-      });
-    },
-  );
-
-  test(
-    'account changes clear selected and visible places during a request',
-    () async {
-      search.setActive(true);
-      await _flush();
-      selection.select(search.recommendations.value.single);
-      backend.pending = Completer();
-      search.more();
-      search.accountChanged('different-account');
-      backend.pending!.complete(
-        Right(_snapshot(2, MeetupSearchStatus.completed, 'second')),
-      );
-      await _flush();
-      expect(selection.value, isNull);
-      expect(search.recommendations.value, isEmpty);
-      expect(pins.visible, isEmpty);
-      expect(search.canUsePlaces, isFalse);
-    },
-  );
-
-  for (final (language, dark) in [('en', false), ('ar', true)]) {
-    testWidgets('map default country and travel details render in $language', (
-      tester,
-    ) async {
-      final runtimeFonts = GoogleFonts.config.allowRuntimeFetching;
-      GoogleFonts.config.allowRuntimeFetching = false;
-      addTearDown(() => GoogleFonts.config.allowRuntimeFetching = runtimeFonts);
-      await tester.binding.setSurfaceSize(const Size(340, 680));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      final options = MeetupPreferencesProvider(backend, 'account')
-        ..options = const MeetupFilterOptions(
-          categories: [
-            MeetupCategoryOption('restaurant', 'Restaurant', 'مطعم'),
-          ],
-          defaultCountryId: 'egypt',
-          countries: [MeetupCountryOption('egypt', 'Egypt', 'مصر')],
-          governorates: [
-            MeetupGovernorateOption(
-              'cairo',
-              'Cairo',
-              'القاهرة',
-              countryId: 'egypt',
-            ),
-            MeetupGovernorateOption(
-              'giza',
-              'Giza',
-              'الجيزة',
-              countryId: 'egypt',
-            ),
-          ],
-        );
-      final route = MeetupMapRouteProvider(
-        _RouteFixture(),
-        'account',
-        'meetup',
-      );
-      final auth = _AuthFixture();
-      addTearDown(options.dispose);
-      addTearDown(route.dispose);
-      addTearDown(auth.dispose);
-      final locale = Locale(language);
-      final l10n = L10n(locale);
-      final row = backend.snapshot.recommendations.single;
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider<MeetupSearchProvider>.value(value: search),
-            ChangeNotifierProvider<MeetupPreferencesProvider>.value(
-              value: options,
-            ),
-            ChangeNotifierProvider<AuthProvider>.value(value: auth),
-            ChangeNotifierProvider<MeetupMapRouteProvider>.value(value: route),
-          ],
-          child: MaterialApp(
-            theme: dark ? AppTheme.dark(locale) : AppTheme.light(locale),
-            locale: locale,
-            supportedLocales: L10n.supportedLocales,
-            localizationsDelegates: const [
-              L10n.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            home: Scaffold(
-              body: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    SmartMeetupMapHeader(
-                      groupId: null,
-                      onFilters: () {},
-                      onList: () {},
-                      onMap: () {},
-                      listView: false,
-                    ),
-                    SmartMeetupMapPlaceCard(
-                      row: row,
-                      account: 'account',
-                      onDismiss: () {},
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        find.widgetWithText(
-          Chip,
-          options.options!.countries.single.label(language),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.widgetWithText(
-          Chip,
-          options.options!.governorates.last.label(language),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.text(l10n.meetupEstimatedTime(l10n.routePreviewMinutes(13))),
-        findsOneWidget,
-      );
-      expect(
-        find.text(
-          l10n.meetupEstimatedRoadDistance(l10n.routePreviewMeters(6200)),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text(l10n.meetupTravelVisibility), findsNothing);
-      await tester.tap(find.text(l10n.meetupParticipantTravel));
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.meetupTravelVisibility), findsOneWidget);
-      expect(find.text(l10n.transportationCar), findsOneWidget);
-      expect(
-        find.text(l10n.meetupEstimatedTime(l10n.routePreviewMinutes(99))),
-        findsNothing,
-      );
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
-  }
 }
 
 class _AuthFixture extends ChangeNotifier implements AuthProvider {
@@ -635,24 +319,6 @@ const ReachableGeometry _secondPolygon = [
     ],
   ],
 ];
-const _contours = [
-  MeetupReachableContour(
-    step: 1,
-    contourMinutes: 15,
-    participantRegions: [
-      (participantId: 'account', geometry: _polygon),
-      (participantId: 'private-other', geometry: _secondPolygon),
-    ],
-    sharedGeometry: null,
-  ),
-  MeetupReachableContour(
-    step: 2,
-    contourMinutes: 30,
-    participantRegions: [(participantId: 'account', geometry: _secondPolygon)],
-    sharedGeometry: _secondPolygon,
-  ),
-];
-
 MeetupDiscovery _snapshot(
   int count,
   MeetupSearchStatus status,
@@ -673,7 +339,7 @@ MeetupDiscovery _snapshot(
   stage:
       stage ??
       (status == MeetupSearchStatus.running
-          ? MeetupDiscoveryStage.geometryReady
+          ? MeetupDiscoveryStage.calculatingSharedRegion
           : null),
   recommendations: List.generate(
     count,
@@ -694,31 +360,18 @@ MeetupDiscovery _snapshot(
       explanationCodes: const [],
       city: const MeetupCityOption('cairo', 'Cairo', 'القاهرة'),
       discoveryBatchId: index == 0 ? 'first' : batch,
-      travelEstimates: const [
-        (
-          participantId: 'account',
-          mode: TransportationMode.car,
-          seconds: 780,
-          meters: 6200,
-        ),
-        (
-          participantId: 'other',
-          mode: TransportationMode.walking,
-          seconds: 5940,
-          meters: 99999,
-        ),
-      ],
     ),
   ),
 );
 
 class _MapSourceFixture implements ml.MapLibreMapController {
-  Map<String, dynamic>? source;
+  final sources = <String, Map<String, dynamic>>{};
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
     if (invocation.memberName == #setGeoJsonSource) {
-      source = invocation.positionalArguments[1] as Map<String, dynamic>;
+      sources[invocation.positionalArguments[0] as String] =
+          invocation.positionalArguments[1] as Map<String, dynamic>;
     }
     return Future<void>.value();
   }
@@ -745,26 +398,10 @@ class _DiscoveryFixture
   Completer<Either<Failure, MeetupDiscovery>>? pending;
   Completer<Either<Failure, MeetupDiscovery>>? pendingStatus;
   String? checkedCalculation;
-  var contourResponse = Completer<Either<Failure, MeetupExpansion>>();
   int contourRequests = 0;
   bool contourCancelled = false;
   bool requestedNetworks = false;
   bool searchMissing = false;
-
-  @override
-  Future<Either<Failure, MeetupExpansion>> searchExpansion(
-    String account,
-    String sessionId,
-    String searchId,
-    String batchId, {
-    required Future<void> cancelled,
-    bool includeNetworks = false,
-  }) {
-    contourRequests++;
-    requestedNetworks = includeNetworks;
-    cancelled.then((_) => contourCancelled = true);
-    return contourResponse.future;
-  }
 
   @override
   Future<Either<Failure, MeetupSession>> refresh(

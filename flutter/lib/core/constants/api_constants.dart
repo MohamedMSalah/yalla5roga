@@ -88,6 +88,8 @@ class ApiConstants {
 
   // Notifications
   static const String notifications = '/api/notifications';
+  static const String notificationsSync = '$notifications/sync';
+  static const String notificationPreferences = '$notifications/preferences';
   static const String notificationsReadAll = '/api/notifications/read';
 
   static String notificationRead(String id) => '/api/notifications/$id/read';

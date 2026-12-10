@@ -23,6 +23,6 @@ export interface INotificationRepository {
   ): Promise<NotificationPageResult>;
   create(data: CreateNotificationInput): Promise<Notification>;
   update(id: string, data: UpdateNotificationInput): Promise<Notification>;
-  markAllRead(userId: string): Promise<{ count: number }>;
+  markAllRead(userId: string, throughCursor?: bigint): Promise<{ count: number }>;
   delete(id: string): Promise<Notification>;
 }

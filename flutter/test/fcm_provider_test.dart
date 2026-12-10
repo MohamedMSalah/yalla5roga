@@ -45,6 +45,7 @@ void main() {
     final second = provider.refreshToken();
 
     expect(identical(first, second), isTrue);
+    await Future<void>.delayed(Duration.zero);
     expect(messaging.refreshCalls, 1);
 
     messaging.complete('token-1');

@@ -1,37 +1,33 @@
 
 import { createHash } from "node:crypto";
-import type { Prisma, transportation_mode } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
-import type { MeetupReadinessSummary, MeetupSession, ParticipantReadiness } from "../../types/meetups/meetup-session.js";
-import type { RoutingParticipant } from "../../types/routing/routing-provider.js";
+import type { MeetupLocationParticipant, MeetupReadinessSummary, MeetupSession, ParticipantReadiness } from "../../types/meetups/meetup-session.js";
 import { ContextStartingLocationResolver } from "../users/context-starting-location-resolver.js";
 import { projectPrivacy } from "../../repositories/users/location-privacy.repository.js";
 
 async function syncRegisteredMeetupParticipants(tx: Prisma.TransactionClient, sessionId: string,
-  participants: readonly RoutingParticipant[]) {
+  participants: readonly MeetupLocationParticipant[]) {
   if (!participants.length) return;
   const rows = await tx.meetup_participants.findMany({
     where: { meetup_session_id: sessionId, user_id: { in: participants.map(row => row.id) } },
-    select: { user_id: true, participation_status: true, location_status: true, transport_mode: true },
+    select: { user_id: true, participation_status: true, location_status: true },
   });
   const existing = new Map(rows.map(row => [row.user_id, row]));
-  type State = { participation_status: "accepted"; location_status: "available" | "consent_required";
-    transport_mode: transportation_mode | null };
+  type State = { participation_status: "accepted"; location_status: "available" | "consent_required" };
   const creates: Prisma.meetup_participantsCreateManyInput[] = [];
   const updates = new Map<string, { data: State; ids: string[] }>();
   for (const participant of participants) {
     const data = {
       participation_status: "accepted",
       location_status: participant.origin ? "available" : "consent_required",
-      transport_mode: participant.profile?.mode ?? null,
     } satisfies State;
     const row = existing.get(participant.id);
     if (!row) {
       creates.push({ ...data, meetup_session_id: sessionId, participant_type: "registered_user", user_id: participant.id });
       continue;
     }
-    if (row.participation_status === data.participation_status && row.location_status === data.location_status &&
-        row.transport_mode === data.transport_mode) continue;
+    if (row.participation_status === data.participation_status && row.location_status === data.location_status) continue;
     const key = JSON.stringify(data);
     const update = updates.get(key) ?? { data, ids: [] };
     update.ids.push(participant.id);
@@ -52,7 +48,9 @@ export function summarizeMeetupReadiness(participants: ParticipantReadiness[]): 
 
 export class MeetupInputVersionService {
   digest(sessionId: string, preferences: MeetupPreferences, inputs: unknown[]) {
-    return createHash("sha256").update(JSON.stringify([sessionId, preferences, inputs])).digest("hex");
+    // The prefix lets database triggers distinguish geographic sessions from
+    // sessions still being handled by the previous backend during rollout.
+    return "geo5" + createHash("sha256").update(JSON.stringify([sessionId, preferences, inputs])).digest("hex").slice(0, 60);
   }
 }
 
@@ -68,7 +66,7 @@ export class MeetupParticipantResolver {
           select: { visibility_override: true, routing_usage_override: true },
         },
         users_ref: { select: {
-        name: true, default_transport_mode: true, user_location_privacy_via_user_id: true,
+        name: true, user_location_privacy_via_user_id: true,
       } } },
     });
     const eligible = session.outing_id === null ? members : await this.outingMembers(tx, session.outing_id, members);
@@ -77,29 +75,28 @@ export class MeetupParticipantResolver {
         const privacy = projectPrivacy(user.user_location_privacy_via_user_id);
         const group = overrides[0];
         return { userId: user_id, groupId, privacy, excluded: group?.routing_usage_override === false,
-          groupVisibility: group?.visibility_override, accountMode: user.default_transport_mode };
-      }), new Date(), session.outing_id,
+          groupVisibility: group?.visibility_override };
+      }), new Date(), session.outing_id, true,
     );
     const inputs = [];
-    const routingParticipants: RoutingParticipant[] = [];
+    const locationParticipants: MeetupLocationParticipant[] = [];
     const participants: ParticipantReadiness[] = [];
     for (const { users_ref: users, user_id, joined_at } of eligible) {
       const location = locations.get(user_id)!;
       inputs.push([user_id, joined_at, location.dependency]);
-      const mode = location.transportation.mode;
-      routingParticipants.push({ id: user_id, scope: user_id, origin: location.location?.point ?? null,
-        profile: mode ? { mode } : null, routingAuthorized: location.routingAuthorized });
+      locationParticipants.push({ id: user_id, origin: location.location?.point ?? null,
+        locationAuthorized: location.locationAuthorized });
       participants.push({
         display_name: users.name.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, "").trim() || "Member",
         is_self: user_id === requester,
-        status: location.location ? "READY" : "SETUP_REQUIRED", district: location.district,
+        status: location.locationAuthorized ? "READY" : "SETUP_REQUIRED", district: location.district,
         visibility: location.visibility,
         // The caller's own precise details use the current-user starting-point endpoint.
         starting_point: user_id === requester ? null : location.visiblePoint,
       });
     }
-    if (!requesterOnly) await syncRegisteredMeetupParticipants(tx, session.id, routingParticipants);
-    return { inputs, routingParticipants, readiness: summarizeMeetupReadiness(participants) };
+    if (!requesterOnly) await syncRegisteredMeetupParticipants(tx, session.id, locationParticipants);
+    return { inputs, locationParticipants, readiness: summarizeMeetupReadiness(participants) };
   }
 
   private async outingMembers<T extends { user_id: string }>(tx: Prisma.TransactionClient, outingId: string, members: T[]): Promise<T[]> {

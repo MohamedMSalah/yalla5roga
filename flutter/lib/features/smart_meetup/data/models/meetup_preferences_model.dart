@@ -25,7 +25,12 @@ abstract final class MeetupPreferencesModel {
       requireOpenAtMeetupTime: json['requireOpenAtMeetupTime'] as bool,
       optimization: json['optimization'] == null
           ? MeetupOptimization.balanced
-          : _parse(MeetupOptimization.values, json['optimization']),
+          : _parse(
+              MeetupOptimization.values,
+              json['optimization'] == 'SHORTEST_TOTAL_TIME'
+                  ? 'SHORTEST_DISTANCE'
+                  : json['optimization'],
+            ),
     );
   }
 
@@ -84,9 +89,9 @@ abstract final class MeetupPreferencesModel {
         optimizations: json['optimizations'] == null
             ? MeetupOptimization.values
             : List.unmodifiable(
-                (json['optimizations'] as List).map(
-                  (value) => _parse(MeetupOptimization.values, value),
-                ),
+                (json['optimizations'] as List)
+                    .where((value) => value != 'SHORTEST_TOTAL_TIME')
+                    .map((value) => _parse(MeetupOptimization.values, value)),
               ),
         categories: List.unmodifiable(
           (json['categories'] as List).map((item) {

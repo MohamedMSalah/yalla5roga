@@ -17,6 +17,7 @@ import 'package:yalla_5roga/core/cache/cached_remote.dart';
 import 'package:yalla_5roga/core/config/app_config.dart';
 import 'package:yalla_5roga/core/di/repository_factory.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/meetup_discovery_repository.dart';
+import 'package:yalla_5roga/features/smart_meetup/domain/repositories/meetup_transportation_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
 import 'package:yalla_5roga/features/notifications/domain/repositories/location_travel_notification_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/data/datasources/socket_smart_meetup_realtime.dart';
@@ -47,11 +48,13 @@ import 'package:yalla_5roga/features/groups/presentation/providers/groups_provid
 import 'package:yalla_5roga/features/invites/presentation/providers/invite_deep_link_provider.dart';
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
 import 'package:yalla_5roga/features/notifications/data/datasources/fcm_token_remote_datasource.dart';
+import 'package:yalla_5roga/features/notifications/data/datasources/notifications_local_datasource.dart';
 import 'package:yalla_5roga/features/notifications/data/repositories/push_messaging_repository_impl.dart';
 import 'package:yalla_5roga/features/notifications/data/services/fcm_messaging_service.dart';
 import 'package:yalla_5roga/features/notifications/data/services/local_notifications_service.dart';
 import 'package:yalla_5roga/features/notifications/data/services/interactive_notification_handler.dart';
 import 'package:yalla_5roga/features/notifications/data/services/notification_action_dispatcher.dart';
+import 'package:yalla_5roga/features/notifications/data/services/notification_sync_service.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/fcm_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 import 'package:yalla_5roga/features/outings/data/datasources/outing_arrivals_remote_datasource.dart';
@@ -92,6 +95,7 @@ class AppDependencies {
     required this.geocoding,
     required this.smartMeetup,
     required this.meetupDiscovery,
+    required this.meetupTransportation,
     required this.locationTravelNotifications,
     required this.smartMeetupRealtime,
     required this.startingLocation,
@@ -127,6 +131,7 @@ class AppDependencies {
   final LocationRepository geocoding;
   final SmartMeetupRepository smartMeetup;
   final MeetupDiscoveryRepository meetupDiscovery;
+  final MeetupTransportationRepository meetupTransportation;
   final LocationTravelNotificationRepository locationTravelNotifications;
   final SmartMeetupRealtime smartMeetupRealtime;
   final StartingLocationRepository startingLocation;
@@ -250,20 +255,41 @@ class AppDependencies {
     localNotifications.onAction = (payload) async {
       await notificationActions.dispatch(payload);
     };
+    final notificationsLocal = NotificationsLocalDataSource(
+      origin: appConfig.apiBaseUrl,
+    );
     final fcmMessaging = FcmMessagingService(
       prefs: prefs,
       localNotifications: localNotifications,
+      inbox: notificationsLocal,
+      currentUserId: uid,
     );
-    fcmMessaging.onReceived = () => activeSync?.notificationsChanged();
     fcmMessaging.onCatalogUpdate = discoverRepository.catalogUpdateReceived;
+    final pushMessaging = PushMessagingRepositoryImpl(
+      messaging: fcmMessaging,
+      tokenRemote: FcmTokenRemoteDataSource(
+        apiClient,
+        language: () => locale.locale.languageCode,
+      ),
+      currentUserId: uid,
+    );
     firebaseAuth.beforeSignOut = () async {
       final previous = uid();
-      final token = fcmMessaging.token;
-      if (token != null) {
+      try {
+        await pushMessaging.pauseRegistrationForLogout().timeout(
+          const Duration(seconds: 5),
+        );
+      } catch (_) {
+        // Continue unregistering and deleting the current token.
+      }
+      final tokens = {fcmMessaging.token, fcmMessaging.previousToken}.nonNulls;
+      if (previous != null && tokens.isNotEmpty) {
         try {
-          await FcmTokenRemoteDataSource(apiClient)
-              .unregister(token, expectedUserId: previous)
-              .timeout(const Duration(seconds: 5));
+          final remote = FcmTokenRemoteDataSource(apiClient);
+          await Future.wait([
+            for (final token in tokens)
+              remote.unregister(token, expectedUserId: previous),
+          ]).timeout(const Duration(seconds: 5));
         } catch (_) {
           /* Offline logout still clears local identity. */
         }
@@ -281,14 +307,6 @@ class AppDependencies {
         await localNotifications.clearAccount(previous);
       }
     };
-    final pushMessaging = PushMessagingRepositoryImpl(
-      messaging: fcmMessaging,
-      tokenRemote: FcmTokenRemoteDataSource(
-        apiClient,
-        language: () => locale.locale.languageCode,
-      ),
-      currentUserId: uid,
-    );
     // FCM (local notifications + getToken) is deferred until after first frame.
     locale.addListener(() => unawaited(pushMessaging.refreshRegistration()));
     final fcm = FcmProvider(
@@ -360,9 +378,23 @@ class AppDependencies {
     );
 
     final chatRepository = repos.outingChat(queue);
+    final notificationsRepository = repos.notifications(
+      notificationsLocal,
+      activeUserId: () => auth.user?.id,
+    );
+    final notificationSync = NotificationSyncService(
+      repository: notificationsRepository,
+      socket: outingChatSocket,
+    );
     final notifications = NotificationsProvider(
-      repository: repos.notifications(),
-      onSynchronized: localNotifications.reconcile,
+      repository: notificationsRepository,
+      inbox: notificationsRepository,
+      onSynchronized: (userId, items, unread, preferences) async {
+        if (uid() == userId) {
+          await localNotifications.reconcile(items, unread, preferences);
+        }
+      },
+      onDeleted: localNotifications.removeInboxNotification,
     );
     final invitations = InvitationsProvider(repository: repos.invitations());
     late final AppSyncProvider sync;
@@ -415,6 +447,7 @@ class AppDependencies {
       groups: groups,
       outings: outings,
       notifications: notifications,
+      notificationSync: notificationSync,
       invitations: invitations,
       clearMediaCache: mediaUrls.clearForAccount,
       onNotificationRecovery: notificationActions.retryPending,
@@ -463,6 +496,7 @@ class AppDependencies {
       geocoding: repos.geocoding(discoverRepository),
       smartMeetup: meetup,
       meetupDiscovery: meetup,
+      meetupTransportation: meetup,
       locationTravelNotifications: repos.locationTravelNotifications(),
       smartMeetupRealtime: activeMeetupRealtime,
       startingLocation: repos.startingLocation(),

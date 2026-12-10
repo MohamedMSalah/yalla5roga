@@ -123,6 +123,12 @@ class LocationPrivacyProvider extends ChangeNotifier {
   Future<void> ensureSettings() =>
       settings == null ? refreshSettings() : Future.value();
 
+  Future<bool?> readLocationSetupRequired() =>
+      _repository.readLocationSetupRequired();
+
+  Future<void> cacheLocationSetupRequired(bool value) =>
+      _repository.cacheLocationSetupRequired(value);
+
   Future<void> ensureGroups() =>
       groups == null ? refreshGroups() : Future.value();
 

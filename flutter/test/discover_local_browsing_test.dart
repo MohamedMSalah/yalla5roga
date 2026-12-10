@@ -118,73 +118,110 @@ class _PrivateCatalog extends _Catalog implements ViewportCatalog {
   }
 }
 
-class _BeyondViewportCatalog extends Fake
-    implements DiscoverRepository, DiscoverLocalCatalog {
-  final calls = <PlaceFilters>[];
+class _PagingCatalog extends _Catalog implements DiscoverViewportCatalog {
+  _PagingCatalog()
+    : venues = [
+        for (var index = 0; index < 1051; index++)
+          SuggestedPlace(
+            id: 'venue-${index.toString().padLeft(4, '0')}',
+            name: 'Museum $index',
+            latitude: 30.0,
+            longitude: index < 1000 ? 31.06 : (index < 1050 ? 31.30 : 33.0),
+            area: 'Giza',
+            vibe: OutingVibe.food,
+            coverImageUrl: '',
+          ),
+      ];
 
-  @override
-  Stream<CatalogInstallationProgress?> get catalogInstallation =>
-      const Stream.empty();
-
-  @override
-  Stream<void> get catalogChanges => const Stream.empty();
+  final List<SuggestedPlace> venues;
+  final cardCalls = <(String, String?, String?)>[];
+  var markerCalls = 0;
+  var markerLookups = 0;
+  var revision = '42';
+  Completer<void>? cardGate;
+  bool Function()? cardCancellation;
+  bool failNext = false;
 
   @override
   Future<CatalogCoverage> catalogCoverage() async =>
-      (complete: true, hasCatalog: true, generation: 'v2', revision: '42');
+      (complete: true, hasCatalog: true, generation: 'v2', revision: revision);
 
   @override
-  Future<void> checkCatalogVersion({bool force = false}) async {}
-
-  @override
-  Future<Either<Failure, List<CatalogDefinition>>> getDefinitions(
-    String kind, {
-    bool forceRefresh = false,
-  }) async => const Right([]);
-
-  @override
-  Future<RatingPlacePage> localPlaces(
+  Future<DiscoverCardPage> browseCards(
     PlaceFilters filters, {
-    String? owner,
-    int offset = 0,
-    int limit = 100,
-    Future<void>? cancelled,
+    required bool Function() cancelled,
+    DiscoverViewport? viewport,
+    DiscoverViewport? excluding,
+    DiscoverCardCursor? after,
+    int limit = 20,
+    bool preferRating = false,
   }) async {
-    calls.add(filters);
-    if (filters.bounds != null) {
-      return (
-        places: [_place('near')],
-        nextCursor: null,
-        rankingAvailable: true,
-      );
+    cardCalls.add((filters.search, viewport?.key, after?.id));
+    if (failNext) {
+      failNext = false;
+      throw StateError('Local read failed');
     }
-    final all = [
-      for (var index = 0; index < 70; index++) _place('outside $index'),
-    ];
-    final page = all.skip(offset).take(limit).toList(growable: false);
-    final next = offset + page.length;
+    final gate = cardGate;
+    if (gate != null) {
+      cardGate = null;
+      cardCancellation = cancelled;
+      await gate.future;
+    }
+    final rows = venues
+        .where(
+          (place) =>
+              (after == null || place.id.compareTo(after.id) > 0) &&
+              (viewport?.containsPoint(place.latitude, place.longitude) ??
+                  true) &&
+              !(excluding?.containsPoint(place.latitude, place.longitude) ??
+                  false) &&
+              ('${place.name} ${place.id}'.toLowerCase().contains(
+                filters.search.toLowerCase(),
+              )),
+        )
+        .take(limit + 1)
+        .toList();
+    final page = rows.take(limit).toList();
     return (
       places: page,
-      nextCursor: next < all.length ? '$next' : null,
-      rankingAvailable: true,
+      rankingAvailable: null,
+      next: rows.length <= limit
+          ? null
+          : (
+              relevance: 0,
+              rank: 0,
+              tie: 0,
+              id: page.last.id,
+              catalogVersion: revision,
+            ),
     );
   }
 
   @override
-  Future<Either<Failure, List<SuggestedPlace>>> queryPlaces(
+  Future<List<SuggestedPlace>> browseMarkers(
     PlaceFilters filters, {
-    int offset = 0,
-    bool forceRefresh = false,
-    Future<void>? cancelled,
-  }) async => const Right([]);
+    required bool Function() cancelled,
+    required DiscoverViewport viewport,
+    required int grid,
+    required int limit,
+    String? owner,
+  }) async {
+    markerCalls++;
+    final place = venues[850];
+    return [
+      if (viewport.containsPoint(place.latitude, place.longitude) &&
+          '${place.name} ${place.id}'.toLowerCase().contains(
+            filters.search.toLowerCase(),
+          ))
+        place,
+    ];
+  }
 
   @override
-  Future<Either<Failure, RatingPlacePage>> queryRatingPage(
-    PlaceFilters filters, {
-    String? cursor,
-    Future<void>? cancelled,
-  }) async =>
-      const Right((places: [], nextCursor: null, rankingAvailable: true));
+  Future<SuggestedPlace?> browseCard(String id) async {
+    markerLookups++;
+    return venues.where((place) => place.id == id).firstOrNull;
+  }
 }
 
 void main() {
@@ -213,12 +250,12 @@ void main() {
 
       for (final viewport in [_giza, _cairo, _alexandria, _giza]) {
         provider.setBounds(viewport, zoom: 12);
-        await tester.pump(const Duration(milliseconds: 150));
+        await tester.pump(const Duration(milliseconds: 410));
         expect(provider.markerPlaces, isNotEmpty);
       }
       expect(repo.calls.length, 4);
       provider.setBounds('30.99,29.92,31.26,30.18', zoom: 12);
-      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 410));
       expect(repo.calls.length, 4);
 
       provider.search('museum');
@@ -226,8 +263,8 @@ void main() {
       expect(repo.calls.last.bounds, isNull);
       expect(provider.places.single.name, 'Alexandria museum');
       provider.setBounds(_alexandria, zoom: 10);
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(repo.calls.length, 5);
+      await tester.pump(const Duration(milliseconds: 410));
+      expect(repo.calls.last.search, 'museum');
 
       await provider.update(
         provider.filters.copyWith(minRating: 4, budgets: {'low'}),
@@ -252,32 +289,132 @@ void main() {
   );
 
   testWidgets(
-    'cards keep paging beyond the viewport while markers stay bounded',
+    'pages past 1,000, restores old slots and keeps the map source stable',
     (tester) async {
-      final repo = _BeyondViewportCatalog();
+      final repo = _PagingCatalog();
       final provider = DiscoverMapProvider(repo, location: const MapLocation());
+      addTearDown(repo.changes.close);
       addTearDown(provider.dispose);
       provider.setBounds(_giza, zoom: 12);
-      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 410));
 
-      expect(provider.places.single.id, 'near');
-      expect(provider.markerPlaces.single.id, 'near');
-      expect(provider.hasMoreCards, isTrue);
-
-      await provider.load(more: true);
-      expect(provider.places.first.id, 'near');
-      expect(provider.places.length, 34);
-      expect(provider.markerPlaces.single.id, 'near');
+      expect(provider.cardCount, 20);
+      expect(provider.cardAt(0)?.id, 'venue-0000');
+      final pins = provider.markerPlaces;
+      expect(pins.single.id, 'venue-0850');
+      await provider.toggleMarker(pins.single);
+      expect(provider.cardAt(0)?.id, 'venue-0850');
+      expect(repo.markerLookups, 1);
+      provider.clearSelection();
 
       while (provider.hasMoreCards) {
-        await provider.load(more: true);
+        final index = provider.cardCount - 5;
+        provider.ensureCards(index);
+        provider.ensureCards(index);
+        await tester.pump();
       }
-      expect(provider.places.length, 71);
-      expect(provider.places.last.id, 'outside 69');
-      expect(provider.markerPlaces.single.id, 'near');
-      expect(repo.calls.any((filters) => filters.bounds == null), isTrue);
+      expect(provider.cardCount, 1050);
+      expect(provider.cardAt(1049)?.id, 'venue-1049');
+      expect(provider.isOutsideViewport(provider.cardAt(1049)!), isTrue);
+      expect(provider.cardAt(0), isNull);
+      expect(provider.cachedCardCount, lessThanOrEqualTo(100));
+      expect(identical(pins, provider.markerPlaces), isTrue);
+      expect(repo.markerCalls, 1);
+      expect(repo.remotePlaces, 0);
+      expect(repo.cardCalls.every((call) => call.$2 != null), isTrue);
+      expect(repo.cardCalls.toSet(), hasLength(repo.cardCalls.length));
+
+      provider.ensureCards(0);
+      await tester.pump();
+      expect(provider.cardAt(0)?.id, 'venue-0000');
+      expect(provider.cardAt(19)?.id, 'venue-0019');
+      expect(provider.cardCount, 1050);
+      provider.selectFromScroll(0);
+      expect(provider.selectedPlaceId, 'venue-0000');
+      expect(provider.mapController.camera.position, isNull);
     },
   );
+
+  testWidgets('backward scrolling restores its page when prefetch is busy', (
+    tester,
+  ) async {
+    final repo = _PagingCatalog();
+    final provider = DiscoverMapProvider(repo, location: const MapLocation());
+    addTearDown(repo.changes.close);
+    addTearDown(provider.dispose);
+    provider.setBounds(_giza, zoom: 12);
+    await tester.pump(const Duration(milliseconds: 410));
+
+    while (provider.cardCount < 120) {
+      provider.ensureCards(provider.cardCount - 5);
+      await tester.pump();
+    }
+    expect(provider.cardAt(0), isNull);
+    final pending = repo.cardGate = Completer<void>();
+    provider.ensureCards(115);
+    await tester.pump();
+    provider.ensureCards(0);
+    pending.complete();
+    await tester.pump();
+    expect(provider.cardCount, 140);
+    expect(provider.cardAt(0)?.id, 'venue-0000');
+  });
+
+  testWidgets('rapid moves, filter cancellation, retry and revision changes', (
+    tester,
+  ) async {
+    final repo = _PagingCatalog();
+    final provider = DiscoverMapProvider(repo, location: const MapLocation());
+    addTearDown(repo.changes.close);
+    addTearDown(provider.dispose);
+    provider.setBounds(_cairo, zoom: 8);
+    await tester.pump(const Duration(milliseconds: 200));
+    provider.setBounds(_alexandria, zoom: 15);
+    await tester.pump(const Duration(milliseconds: 200));
+    provider.setBounds(_giza, zoom: 13);
+    await tester.pump(const Duration(milliseconds: 410));
+    expect(repo.markerCalls, 1);
+    expect(provider.cardCount, 20);
+
+    final page = Completer<void>();
+    repo.cardGate = page;
+    provider.ensureCards(15);
+    await tester.pump();
+    final update = provider.update(
+      provider.filters.copyWith(search: 'venue-0008', categories: {'food'}),
+    );
+    final cancelled = repo.cardCancellation!;
+    await tester.pump();
+    expect(cancelled(), isTrue);
+    expect(provider.cardCount, 0);
+    page.complete();
+    await update;
+    expect(provider.cardCount, 1);
+    expect(provider.cardAt(0)?.id, 'venue-0008');
+
+    await provider.update(const PlaceFilters());
+    repo.failNext = true;
+    provider.ensureCards(15);
+    await tester.pump();
+    expect(provider.cardPageFailed, isTrue);
+    expect(provider.cardCount, 20);
+    provider.ensureCards(15, retry: true);
+    await tester.pump();
+    expect(provider.cardCount, 40);
+
+    final generation = provider.cardGeneration;
+    repo.revision = '43';
+    repo.changes.add(null);
+    await tester.pump();
+    expect(provider.cardGeneration, greaterThan(generation));
+    expect(provider.cardCount, 20);
+    await provider.update(const PlaceFilters(search: 'missing fixture venue'));
+    expect(provider.cardCount, 0);
+    expect(provider.markerPlaces, isEmpty);
+    expect(provider.hasMoreCards, isFalse);
+    expect(provider.error, isNull);
+    expect(repo.remotePlaces, 0);
+  });
 
   testWidgets(
     'obsolete searches are cancelled and cannot publish stale cards',
@@ -316,7 +453,7 @@ void main() {
       addTearDown(repo.changes.close);
       addTearDown(provider.dispose);
       provider.setBounds(_giza, zoom: 12);
-      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 410));
       await tester.pump();
       expect(provider.error, isNull);
       expect(provider.places.single.id, 'private:pin');
