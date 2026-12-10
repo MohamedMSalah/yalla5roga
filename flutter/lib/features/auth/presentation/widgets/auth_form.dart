@@ -19,7 +19,7 @@ import 'package:yalla_5roga/core/widgets/custom_textfield.dart';
 import 'package:yalla_5roga/core/widgets/otp_input.dart';
 import 'package:yalla_5roga/core/widgets/phone_text_field.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
-import 'package:yalla_5roga/features/shell/presentation/pages/main_shell.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/location_onboarding_gate.dart';
 
 class AuthForm extends StatefulWidget {
   const AuthForm({super.key});
@@ -123,7 +123,7 @@ class _AuthFormState extends State<AuthForm> {
       AppSnackBar.showError(_authError(auth));
       return;
     }
-    Get.offAll(() => const MainShell());
+    Get.offAll(() => const LocationOnboardingGate());
   }
 
   Future<void> _submitRegister() async {
@@ -163,7 +163,7 @@ class _AuthFormState extends State<AuthForm> {
       if (!mounted) return;
       if (!saved) AppSnackBar.showError(context.l10n.imageUploadFailed);
     }
-    Get.offAll(() => const MainShell());
+    Get.offAll(() => const LocationOnboardingGate(newAccount: true));
   }
 
   void _onOtpCompleted(String code) {

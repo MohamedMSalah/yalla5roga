@@ -17,6 +17,14 @@ enum MeetupCalculationStatus {
 
 enum MeetupReadinessStatus { ready, partial, insufficientData }
 
+enum MeetupOriginVisibility { exact, approximate, hidden }
+
+typedef MeetupVisibleOrigin = ({
+  double latitude,
+  double longitude,
+  int? accuracyMeters,
+});
+
 class MeetupParticipantReadiness {
   const MeetupParticipantReadiness({
     required this.name,
@@ -24,6 +32,8 @@ class MeetupParticipantReadiness {
     required this.ready,
     required this.district,
     this.requestTargetUserId,
+    this.visibility,
+    this.visibleOrigin,
   });
 
   final String name;
@@ -31,6 +41,8 @@ class MeetupParticipantReadiness {
   final bool ready;
   final String? district;
   final String? requestTargetUserId;
+  final MeetupOriginVisibility? visibility;
+  final MeetupVisibleOrigin? visibleOrigin;
 }
 
 class MeetupReadinessSummary {

@@ -4,7 +4,7 @@
     "details": [
       {
         "appID": "TEAMID.com.example.yalla5roga",
-        "paths": ["/invite/*"]
+        "paths": ["/invite/*", "/place/*"]
       }
     ]
   }

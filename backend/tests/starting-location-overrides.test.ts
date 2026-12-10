@@ -50,6 +50,8 @@ test("overrides enforce context, owner, consent, input versions and cleanup thro
   const guestOuting = randomUUID();
   const votingOuting = randomUUID();
   const otherGroup = randomUUID();
+  const quickGroup = randomUUID();
+  const nextGroup = randomUUID();
   const now = Date.now();
   const scheduled = new Date(now + 7_200_000);
   const point = { latitude: 30.01523, longitude: 31.01523 };
@@ -63,6 +65,8 @@ test("overrides enforce context, owner, consent, input versions and cleanup thro
     await createFixtureGroups([
       { id: group, name: "Fixture", owner: ids.owner, members: [ids.member] },
       { id: otherGroup, name: "Other fixture", owner: ids.owner },
+      { id: quickGroup, name: "Quick fixture", owner: ids.owner, members: [ids.member] },
+      { id: nextGroup, name: "Next fixture", owner: ids.owner, members: [ids.member] },
     ]);
     await createFixtureOutings([
       { id: votingOuting, title: "Voting fixture", group_id: group, created_by: ids.owner,
@@ -78,7 +82,9 @@ test("overrides enforce context, owner, consent, input versions and cleanup thro
       location_type: "home", preferred_transport_mode: "METRO" } });
     const otherPersonal = await prisma.saved_locations.create({ data: { ...tempPoint, user_id: ids.member,
       name: "Work fixture", location_type: "work" } });
-    const defaultBefore = await prisma.default_starting_locations.create({ data: { user_id: ids.member, saved_location_id: personal.id } });
+    const defaultBefore = await prisma.default_starting_locations.findUniqueOrThrow({
+      where: { user_id: ids.member },
+    });
 
     await withApi(app, async url => {
       const spec = await (await fetch(url + "/api-docs/openapi.json")).json() as OpenApi;
@@ -94,7 +100,7 @@ test("overrides enforce context, owner, consent, input versions and cleanup thro
         return payload.data;
       }
       const session = (await call("POST", opening, group, "owner")).id;
-      const quick = (await call("POST", "/api/smart-meetups/standalone", "", "member")).id;
+      const quick = (await call("POST", opening, quickGroup, "member")).id;
       const linked = (await call("POST", opening, group, "owner", 200, { outing_id: groupOuting })).id;
       const baseline = await call("GET", starting, session);
       const version = baseline.consent_policy_version;
@@ -108,7 +114,6 @@ test("overrides enforce context, owner, consent, input versions and cleanup thro
       await call("PUT", starting, session, "member", 400, { ...manual, latitude: 91 });
       await call("PUT", starting, session, "member", 400, { ...manual, personal_location_id: personal.id });
       await call("PUT", starting, session, "member", 409, { ...manual, consent_policy_version: "old-policy" });
-      await call("PUT", starting, quick, "owner", 404, manual);
       await call("PUT", starting, session, "owner", 400, { ...manual, user_id: ids.member });
       await call("PUT", starting, session, "owner", 404, savedLocation);
       await call("PUT", starting, session, "owner", 404, bookmark);
@@ -124,7 +129,13 @@ test("overrides enforce context, owner, consent, input versions and cleanup thro
       assert.ok(ready.input_version >= groupOverride.input_version);
       assert.equal(ready.calculation_status, "ROUTING_UNAVAILABLE");
       assert.equal(ready.readiness.usable, 1);
-      assert.doesNotMatch(JSON.stringify(ready), /latitude|longitude|Home fixture|29.95/);
+      const readyMember = ready.readiness.participants.find(
+        (participant: { display_name: string }) => participant.display_name === "member",
+      );
+      assert.equal(readyMember.visibility, "APPROXIMATE");
+      assert.equal(readyMember.starting_point.accuracy_meters, 4000);
+      assert.notEqual(readyMember.starting_point.latitude, tempPoint.latitude);
+      assert.doesNotMatch(JSON.stringify(ready), /Home fixture/);
       for (const [path, id] of [[starting, quick], [starting, linked], [outing, groupOuting]]) {
         assert.equal((await call("GET", path, id)).location, null);
       }
@@ -135,13 +146,18 @@ test("overrides enforce context, owner, consent, input versions and cleanup thro
       const quickOverride = await call("PUT", starting, quick, "member", 200, savedLocation);
       assert.equal(quickOverride.location.name, otherPersonal.name);
       assert.equal(quickOverride.override.latitude, null);
-      assert.equal((await call("GET", meetup, quick)).standalone_participants[0].latitude, tempPoint.latitude);
       const beforeOuting = await call("GET", outing, groupOuting);
       const outingOverride = await call("PUT", outing, groupOuting, "member", 200, bookmark);
       assert.deepEqual(outingOverride.transportation, { mode: "WALKING", source: "saved_location" });
       assert.equal(outingOverride.override.longitude, null);
       assert.equal(outingOverride.input_version, beforeOuting.input_version + 1);
-      assert.equal((await call("GET", starting, linked)).override, null);
+      const inheritedOuting = await call("GET", starting, linked);
+      assert.equal(inheritedOuting.override, null);
+      assert.equal(inheritedOuting.location.latitude, outingOverride.location.latitude);
+      assert.equal(inheritedOuting.transportation.mode, "WALKING");
+      const inheritedWithMode = await call("PUT", starting, linked, "member", 200, transportation);
+      assert.equal(inheritedWithMode.location.latitude, outingOverride.location.latitude);
+      assert.equal(inheritedWithMode.transportation.mode, "MOTORCYCLE");
       const confirmed = await prisma.outings.findUniqueOrThrow({ where: { id: groupOuting }, select: {
         location_name: true, location_latitude: true, location_longitude: true, winning_option_id: true,
       } });
@@ -188,6 +204,51 @@ test("overrides enforce context, owner, consent, input versions and cleanup thro
       assert.equal(reset.location.temporary, false);
       assert.equal(reset.override, null);
       assert.equal(reset.transportation.mode, "METRO");
+
+      // Unverified labels stay private. A private location hides the area,
+      // and authorized_exact only changes coordinate precision for
+      // groups with an explicit permission row (fail closed otherwise).
+      await prisma.saved_locations.update({
+        where: { id: personal.id },
+        data: { approximate_area: "Maadi", privacy_mode: "approximate" },
+      });
+      const approximateReadiness = await call("GET", meetup, session, "owner");
+      const approximateMember = approximateReadiness.readiness.participants.find(
+        (participant: { display_name: string }) => participant.display_name === "member",
+      );
+      assert.equal(approximateMember.district, null);
+      assert.equal(approximateMember.starting_point.accuracy_meters, 4000);
+      await prisma.saved_locations.update({ where: { id: personal.id }, data: { privacy_mode: "private" } });
+      const privateReadiness = await call("GET", meetup, session, "owner");
+      assert.equal(privateReadiness.readiness.participants.find(
+        (participant: { display_name: string }) => participant.display_name === "member",
+      ).district, null);
+      assert.doesNotMatch(JSON.stringify(privateReadiness), /Maadi|latitude|longitude|Home fixture/);
+      await prisma.user_location_privacy.update({
+        where: { user_id: ids.member }, data: { default_visibility: "exact" },
+      });
+      await prisma.saved_locations.update({ where: { id: personal.id }, data: { privacy_mode: "authorized_exact" } });
+      const exactWithoutPermission = await call("GET", meetup, session, "owner");
+      const notAuthorizedExact = exactWithoutPermission.readiness.participants.find(
+        (participant: { display_name: string }) => participant.display_name === "member",
+      );
+      assert.equal(notAuthorizedExact.district, null);
+      assert.equal(notAuthorizedExact.starting_point.accuracy_meters, 4000);
+      const beforePermissionVersion = exactWithoutPermission.input_version;
+      await prisma.saved_location_group_permissions.create({ data: {
+        user_id: ids.member, saved_location_id: personal.id, group_id: group, privacy_mode: "authorized_exact",
+      } });
+      const exactWithPermission = await call("GET", meetup, session, "owner");
+      assert.ok(exactWithPermission.input_version > beforePermissionVersion);
+      const exactMember = exactWithPermission.readiness.participants.find(
+        (participant: { display_name: string }) => participant.display_name === "member",
+      );
+      assert.equal(exactMember.visibility, "EXACT");
+      assert.deepEqual(exactMember.starting_point, {
+        latitude: personal.latitude, longitude: personal.longitude, accuracy_meters: null,
+      });
+      assert.doesNotMatch(JSON.stringify(exactWithPermission), /Home fixture/);
+
       const modeOnly = await call("PUT", starting, session, "member", 200, transportation);
       assert.equal(modeOnly.location.temporary, false);
       assert.deepEqual(modeOnly.transportation, { mode: "MOTORCYCLE", source: "temporary_override" });
@@ -271,7 +332,7 @@ test("overrides enforce context, owner, consent, input versions and cleanup thro
       await call("GET", starting, quick, "member", 409);
       assert.equal(await prisma.starting_location_overrides.count({ where: { user_id: ids.member } }), 0);
 
-      const nextQuick = (await call("POST", "/api/smart-meetups/standalone", "")).id;
+      const nextQuick = (await call("POST", opening, nextGroup, "member")).id;
       const initialVersion = (await call("GET", starting, nextQuick)).input_version;
       const changed = await Promise.all(["WALKING", "METRO"].map(transportation_mode =>
         call("PUT", starting, nextQuick, "member", 200, { ...manual, transportation_mode })));
@@ -290,7 +351,7 @@ test("overrides enforce context, owner, consent, input versions and cleanup thro
     });
   } finally {
     await prisma.outings.deleteMany({ where: { id: { in: [groupOuting, guestOuting, votingOuting] } } });
-    await prisma.groups.deleteMany({ where: { id: { in: [group, otherGroup] } } });
+    await prisma.groups.deleteMany({ where: { id: { in: [group, otherGroup, quickGroup, nextGroup] } } });
     await clearFixtureAccounts(Object.values(ids));
     await prisma.places.deleteMany({ where: { id: place } });
     await deleteApp(firebase);

@@ -1013,6 +1013,8 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
               "groupEvents",
               "outings",
               "voting",
+              "invitationNotifications",
+              "smartMeetup",
               "reminders",
               "attendance",
               "lockScreenPreview",

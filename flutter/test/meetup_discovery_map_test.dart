@@ -66,6 +66,20 @@ void main() {
     pins.dispose();
   });
 
+  test('Find More reveals already-ranked places without another search', () async {
+    backend.snapshot = _snapshot(25, MeetupSearchStatus.exhausted, 'first');
+    search.setActive(true);
+    await _flush();
+    expect(search.recommendations.value, hasLength(10));
+    expect(search.canContinue, isTrue);
+    search.more();
+    expect(search.recommendations.value, hasLength(20));
+    search.more();
+    expect(search.recommendations.value, hasLength(25));
+    expect(search.canContinue, isFalse);
+    expect(backend.commands, isEmpty);
+  });
+
   test(
     'a pending batch preserves existing pins, selection, and exact handoff',
     () async {
@@ -117,11 +131,17 @@ void main() {
     },
   );
 
-  test('50 committed venues prevents another batch', () async {
+  test('50 committed venues page locally and prevent another batch', () async {
     backend.snapshot = _snapshot(50, MeetupSearchStatus.limitReached, 'second');
     search.setActive(true);
     await _flush();
     expect(search.atLimit, isTrue);
+    expect(pins.visible, hasLength(10));
+    for (var page = 2; page <= 5; page++) {
+      expect(search.canContinue, isTrue);
+      search.more();
+      expect(pins.visible, hasLength(page * 10));
+    }
     expect(search.canContinue, isFalse);
     expect(pins.visible, hasLength(50));
     search.more();

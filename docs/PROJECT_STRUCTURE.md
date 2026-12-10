@@ -6,13 +6,9 @@
 
 ```
 yalla5roga/
-  AGENTS.md                 # AI entrypoint
   README.md
   skills-lock.json          # Agent skills lockfile
   docs/                     # Canonical docs + audit/ + development/ + system-design/
-  .agents/                  # Installed agent skills (Flutter + Impeccable)
-  .codex/                   # Codex MCP & hooks configuration
-  .cursor/rules/            # One reference to root AGENTS.md; tool skills/hooks retained
   .github/                  # Issue and pull request templates
   database/                 # V2 SQL, deployment and recovery tooling
   scripts/                  # Dev helpers (e.g. physical Android)
@@ -136,7 +132,7 @@ flutter/lib/
 | Durable chat sends | `features/chat/data/datasources/chat_send_queue.dart` |
 | Scoped change events | `backend/src/realtime/data-changes.ts` |
 
-Tests: `flutter/test/` (execution depends on task restrictions). Root `AGENTS.md` is the canonical project policy; `.cursor/rules/global.mdc` references it. Open the monorepo root. The former Flutter-local Cursor policy was merged and removed in Phase 8.
+Tests: `flutter/test/` (execution depends on task restrictions).
 
 ### Physical Android device (local backend)
 
@@ -420,8 +416,7 @@ Notifications/loading/arrival source verification (2026-11-15): existing Notific
 
 ## Phase 7/8 polish and organization — 2026-11-15
 
-- `AGENTS.md`: consolidated project rules. `.cursor/rules/global.mdc` only references the canonical file. `backend/.specify/memory/constitution.md` preserves the workflow lookup path with a reference; installed skills, templates, hooks, manifests and MCP settings remain tool-owned.
-- `docs/development/AI_UI_UX_SETUP.md`: moved tool setup guide; `docs/audit/UI_UX_AUDIT_AND_HOME_REDESIGN.md`: moved historical source audit. Canonical journey/Flutter links were updated.
+- [Historical UI/UX source audit](audit/UI_UX_AUDIT_AND_HOME_REDESIGN.md): location of the dated audit. The move included updates to the journey and Flutter links.
 - `flutter/lib/features/outings/presentation/widgets/outing_schedule_field.dart`: feature-local date/time renderer composed by CreateOutingBasicsStep; existing callbacks and schedule rules remain in the wizard/provider.
 - Shared SegmentedTabs, CustomTextField and MarqueeText hold accessibility/text-scaling fixes; existing auth/group/chat/settings/outings adapters use the existing semantic palette.
 - Unreferenced `splash_preview.dart` and group `cards/active_vote_tile.dart` were removed. Current onboarding and GroupOutingsList remain the live implementations. Referenced compatibility exports (`app_map.dart`, existing widget aliases) remain.

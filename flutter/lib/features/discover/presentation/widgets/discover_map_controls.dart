@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/map_controls.dart';
 
 enum DiscoverBasemap { automatic, day, night }
 
@@ -115,42 +114,6 @@ class DiscoverMapControls extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class DiscoverMyLocationButton extends StatelessWidget {
-  const DiscoverMyLocationButton({
-    super.key,
-    required this.onLocate,
-    required this.busy,
-  });
-
-  final VoidCallback onLocate;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return MapCurrentLocationButton(
-      onPressed: () {
-        unawaited(HapticFeedback.selectionClick());
-        onLocate();
-      },
-      busy: busy,
-      style: IconButton.styleFrom(
-        minimumSize: const Size.square(AppSizes.touchTarget),
-        enableFeedback: false,
-        overlayColor: palette.groupAction,
-        splashFactory: AppMotion.reduce(context)
-            ? NoSplash.splashFactory
-            : null,
-        animationDuration: AppMotion.of(context, AppMotion.press),
-        backgroundColor: palette.surface,
-        foregroundColor: palette.groupAction,
-        disabledBackgroundColor: palette.surfaceMuted,
-        side: BorderSide(color: palette.groupAction.withValues(alpha: .65)),
-      ),
     );
   }
 }

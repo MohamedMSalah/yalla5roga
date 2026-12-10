@@ -1,3 +1,4 @@
+import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,13 +9,17 @@ import 'package:yalla_5roga/core/constants/app_constants.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/localization/locale_provider.dart';
 import 'package:yalla_5roga/core/theme/theme_provider.dart';
+import 'package:yalla_5roga/core/widgets/app_switch.dart';
 import 'package:yalla_5roga/core/widgets/cairo_skyline_header.dart';
+import 'package:yalla_5roga/core/widgets/language_choice.dart';
 import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/groups/domain/repositories/groups_repository.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/invitations/domain/repositories/invitations_repository.dart';
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
+import 'package:yalla_5roga/core/error/failures.dart';
+import 'package:yalla_5roga/features/notifications/domain/entities/notification_item.dart';
 import 'package:yalla_5roga/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/repositories/outings_repository.dart';
@@ -22,6 +27,7 @@ import 'package:yalla_5roga/features/outings/domain/repositories/saved_outings_r
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/saved_outings_provider.dart';
 import 'package:yalla_5roga/features/setting/presentation/pages/settings_page.dart';
+import 'package:yalla_5roga/features/setting/presentation/widgets/settings_tile.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
 
 class _Auth extends Fake implements AuthRepository {}
@@ -30,7 +36,12 @@ class _Groups extends Fake implements GroupsRepository {}
 
 class _Invitations extends Fake implements InvitationsRepository {}
 
-class _Notifications extends Fake implements NotificationsRepository {}
+class _Notifications extends Fake implements NotificationsRepository {
+  @override
+  Future<Either<Failure, NotificationsFeed>> getNotifications({
+    bool forceRefresh = false,
+  }) async => const Right(NotificationsFeed(unreadCount: 0, items: []));
+}
 
 class _Outings extends Fake implements OutingsRepository {}
 
@@ -67,22 +78,33 @@ void main() {
     },
   );
 
-  test('new installs and a saved system theme follow the device', () async {
-    SharedPreferences.setMockInitialValues({});
+  test(
+    'new installs default to light and persist an explicit choice',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final theme = ThemeProvider(prefs);
+      addTearDown(theme.dispose);
+      expect(theme.themeMode, ThemeMode.light);
+
+      await theme.setThemeMode(ThemeMode.dark);
+      final restored = ThemeProvider(prefs);
+      addTearDown(restored.dispose);
+      expect(restored.themeMode, ThemeMode.dark);
+      await restored.setThemeMode(ThemeMode.light);
+
+      final light = ThemeProvider(prefs);
+      addTearDown(light.dispose);
+      expect(light.themeMode, ThemeMode.light);
+    },
+  );
+
+  test('a legacy saved system theme migrates to light', () async {
+    SharedPreferences.setMockInitialValues({AppConstants.themeKey: 'system'});
     final prefs = await SharedPreferences.getInstance();
     final theme = ThemeProvider(prefs);
     addTearDown(theme.dispose);
-    expect(theme.themeMode, ThemeMode.system);
-
-    await theme.setThemeMode(ThemeMode.dark);
-    final restored = ThemeProvider(prefs);
-    addTearDown(restored.dispose);
-    expect(restored.themeMode, ThemeMode.dark);
-    await restored.setThemeMode(ThemeMode.system);
-
-    final system = ThemeProvider(prefs);
-    addTearDown(system.dispose);
-    expect(system.themeMode, ThemeMode.system);
+    expect(theme.themeMode, ThemeMode.light);
   });
 
   testWidgets(
@@ -152,7 +174,6 @@ void main() {
 
       final settings = find.byType(SettingsPage);
       const english = L10n(Locale('en'));
-      const arabic = L10n(Locale('ar'));
       expect(find.byType(CairoSkylineHeader), findsOneWidget);
       expect(
         find.text('Manage your account and app preferences'),
@@ -160,34 +181,40 @@ void main() {
       );
       expect(Theme.of(tester.element(settings)).brightness, Brightness.light);
 
-      Future<void> choose(String setting, String option) async {
-        final tile = find.text(setting);
-        await tester.ensureVisible(tile);
-        await tester.tap(tile);
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.descendant(
-            of: find.byType(SimpleDialog),
-            matching: find.text(option),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await tester.pump(const Duration(seconds: 2));
-        await tester.pumpAndSettle();
-      }
-
       platform.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
-      expect(Theme.of(tester.element(settings)).brightness, Brightness.dark);
-      await choose(english.appTheme, english.lightTheme);
+      // The product defaults to light even when the device is dark.
       expect(Theme.of(tester.element(settings)).brightness, Brightness.light);
-      await choose(english.appTheme, english.deviceDefault);
-      expect(Theme.of(tester.element(settings)).brightness, Brightness.dark);
 
-      await choose(english.appLanguage, english.arabic);
+      final themeSwitch = find.descendant(
+        of: find.ancestor(
+          of: find.text(english.appTheme),
+          matching: find.byType(SettingsTile),
+        ),
+        matching: find.byType(AppSwitch),
+      );
+      await tester.ensureVisible(themeSwitch);
+      await tester.tap(themeSwitch);
+      await tester.pumpAndSettle();
+      expect(Theme.of(tester.element(settings)).brightness, Brightness.dark);
+      expect(prefs.getString(AppConstants.themeKey), 'dark');
+      await tester.tap(themeSwitch);
+      await tester.pumpAndSettle();
+      expect(Theme.of(tester.element(settings)).brightness, Brightness.light);
+      expect(prefs.getString(AppConstants.themeKey), 'light');
+
+      final languageToggle = find.byType(LanguageChoice);
+      await tester.ensureVisible(languageToggle);
+      await tester.tap(languageToggle);
+      await tester.pumpAndSettle();
       expect(Directionality.of(tester.element(settings)), TextDirection.rtl);
-      await choose(arabic.appLanguage, arabic.deviceDefault);
+      expect(prefs.getString(AppConstants.localeKey), 'ar');
+
+      await tester.ensureVisible(languageToggle);
+      await tester.tap(languageToggle);
+      await tester.pumpAndSettle();
       expect(Directionality.of(tester.element(settings)), TextDirection.ltr);
+      expect(prefs.getString(AppConstants.localeKey), 'en');
     },
   );
 }

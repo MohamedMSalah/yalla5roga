@@ -23,29 +23,31 @@ class SettingsList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 0, 4, 6),
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: context.palette.brandSoft,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  icon ?? Icons.settings_outlined,
-                  size: 18,
-                  color: context.palette.brandStrong,
+              Icon(
+                icon ?? Icons.settings_outlined,
+                size: 15,
+                color: context.palette.brandStrong,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  style: context.texts.labelLarge?.copyWith(
+                    color: context.palette.textSecondary,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .2,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(child: Text(title, style: context.texts.titleMedium)),
               ?action,
             ],
           ),
         ),
         AppCard(
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 3, 12, 3),
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 2, 12, 2),
           child: Column(
             children: [
               for (var i = 0; i < children.length; i++) ...[

@@ -9,6 +9,7 @@ import 'package:yalla_5roga/features/transportation/domain/repositories/transpor
 
 import '../../domain/entities/default_starting_location.dart';
 import '../../domain/entities/saved_location.dart';
+import '../../domain/repositories/saved_location_local_store.dart';
 import '../../domain/repositories/saved_locations_repository.dart';
 import '../datasources/saved_locations_remote_datasource.dart';
 
@@ -41,7 +42,8 @@ class SavedLocationsRepositoryImpl
   }
 
   @override
-  Future<Either<Failure, List<SavedLocation>>> list() => _request(_remote.list);
+  Future<Either<Failure, SavedLocationSnapshot>> load() =>
+      _request(_remote.load);
 
   @override
   Future<Either<Failure, SavedLocation>> get(String id) =>
@@ -58,14 +60,8 @@ class SavedLocationsRepositoryImpl
   ) => _request((owner) => _remote.update(owner, id, draft));
 
   @override
-  Future<Either<Failure, Unit>> delete(String id) => _request((owner) async {
-    await _remote.delete(owner, id);
-    return unit;
-  });
-
-  @override
-  Future<Either<Failure, DefaultStartingLocation?>> getDefault() =>
-      _request(_remote.getDefault);
+  Future<Either<Failure, DefaultStartingLocation?>> delete(String id) =>
+      _request((owner) => _remote.delete(owner, id));
 
   @override
   Future<Either<Failure, DefaultStartingLocation>> setDefault(
@@ -80,8 +76,13 @@ class SavedLocationsRepositoryImpl
 
   @override
   Future<Either<Failure, TransportationPreference>>
-  updateTransportationPreference(TransportationMode? mode) =>
-      _request((owner) => _remote.updateTransportationPreference(owner, mode));
+  updateTransportationPreference(
+    TransportationMode? mode, {
+    TransportationPreference? expected,
+  }) => _request(
+    (owner) =>
+        _remote.updateTransportationPreference(owner, mode, expected: expected),
+  );
 
   @override
   Future<Either<Failure, List<RoutingCapabilities>>> getRoutingCapabilities() =>

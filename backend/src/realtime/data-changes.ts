@@ -4,12 +4,13 @@ import { getChatIo } from "./chat-emitter.js";
 import { groupRealtimeRoom, userRealtimeRoom } from "./rooms.js";
 import { randomUUID } from "node:crypto";
 import { outingRoundId } from "../services/outings/outing-v2.js";
+import { SmartMeetupRealtimeService } from "../services/meetups/smart-meetup-realtime.service.js";
 
 export type DataChange =
   | { kind: "group" | "membership" | "outing" | "outings" | "group_activity"; id: string }
   | { kind: "attendance"; id: string; payload: { user_id: string; status: string; updated_at: string };
     }
-  | { kind: "profile" | "inbox" };
+  | { kind: "profile" | "inbox" | "personal_locations" };
 
 const epoch = randomUUID();
 let sequence = 0;
@@ -48,6 +49,31 @@ export function emitDataChange(change: DataChange, users: readonly string[],
   while (journal.length > 512 || journal[0]!.at < Date.now() - 600_000) journal.shift();
   const rooms = [...new Set(users)].filter(Boolean).map(userRealtimeRoom);
   if (rooms.length) getChatIo()?.to(rooms).emit("data:changed", { ...change, cursor: { epoch, sequence } });
+}
+
+const meetupRealtime = new SmartMeetupRealtimeService();
+
+/** Database triggers update versions in the mutation transaction. Send metadata after commit. */
+export function publishCurrentUserLocationChange(uid: string, groupId?: string): void {
+  emitDataChange({ kind: "personal_locations" }, [uid]);
+  publishMeetupLocationChange(uid, groupId);
+}
+
+export function publishMeetupLocationChange(uid: string, groupId?: string): void {
+  const io = getChatIo();
+  if (!io) return;
+  void prisma.meetup_sessions.findMany({
+    where: {
+      status: "active", expires_at: { gt: new Date() },
+      group_id: groupId ?? { not: null },
+      OR: [{ created_by_user_id: uid }, { meetup_participants_via_meetup_session_id: { some: { user_id: uid } } }],
+    },
+    select: { id: true, input_version: true },
+  }).then(rows => Promise.all(rows.map(row => meetupRealtime.deliver(io, {
+    sessionId: row.id, inputVersion: row.input_version, changeType: "READINESS_CHANGED",
+  })))).catch(error => {
+    logger.warn({ errorCode: errorCode(error) }, "Meetup location invalidation delivery failed");
+  });
 }
 
 export async function groupRealtimeUsers(id: string): Promise<string[]> {

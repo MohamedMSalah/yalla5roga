@@ -36,6 +36,12 @@ export function extendMeetupOpenApi(spec: {
   const participant = object({ display_name: { type: "string" }, is_self: flag,
     status: choices(["READY", "SETUP_REQUIRED"]), district: { type: "string", nullable: true },
     request_target_user_id: { type: "string", maxLength: 128 },
+    visibility: choices(["EXACT", "APPROXIMATE", "HIDDEN"]),
+    starting_point: { ...object({
+      latitude: { type: "number", minimum: -90, maximum: 90 },
+      longitude: { type: "number", minimum: -180, maximum: 180 },
+      accuracy_meters: { type: "integer", minimum: 1, nullable: true },
+    }), nullable: true, description: "An authorized coordinate or an approximate area center. Hidden participants return null." },
   }, ["display_name", "is_self", "status", "district"]);
   const readiness = object({ intended: count, usable: count, requiring_setup: count,
     status: choices(["READY", "PARTIAL", "INSUFFICIENT_DATA"]), participants: { type: "array", items: participant } });

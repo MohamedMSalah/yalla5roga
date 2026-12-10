@@ -3,6 +3,7 @@ import 'package:yalla_5roga/core/constants/api_constants.dart';
 import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/dio_interceptors.dart';
 
+import '../../domain/entities/group_location_privacy.dart';
 import '../../domain/entities/location_privacy_settings.dart';
 import '../models/location_privacy_settings_model.dart';
 
@@ -28,19 +29,21 @@ class LocationPrivacyRemoteDataSource {
 
   Future<LocationPrivacySettings> getSettings(String owner) async => _settings(
     await _api.get<Map<String, dynamic>>(
-      ApiConstants.locationPrivacy,
+      ApiConstants.locationPreferences,
       options: _bound(owner),
       useSnapshots: false,
+      coalesce: true,
     ),
   );
 
   Future<LocationPrivacySettings> updateVisibility(
     String owner,
-    LocationVisibility visibility,
-  ) async => _settings(
-    await _api.patch<Map<String, dynamic>>(
-      ApiConstants.locationPrivacy,
-      data: LocationPrivacySettingsModel.visibilityPatch(visibility),
+    LocationVisibility visibility, {
+    LocationVisibility? expected,
+  }) async => _settings(
+    await _api.put<Map<String, dynamic>>(
+      ApiConstants.locationGlobalPrivacy,
+      data: _visibilityPayload(visibility, expected),
       options: _bound(owner),
     ),
   );
@@ -50,19 +53,60 @@ class LocationPrivacyRemoteDataSource {
     String version,
   ) async => _settings(
     await _api.put<Map<String, dynamic>>(
-      ApiConstants.locationConsent,
-      data: {'consent_policy_version': version},
+      ApiConstants.locationPrivateRouting,
+      data: {'enabled': true, 'consentPolicyVersion': version},
       options: _bound(owner),
     ),
   );
 
   Future<LocationPrivacySettings> withdrawConsent(String owner) async =>
       _settings(
-        await _api.delete<Map<String, dynamic>>(
-          ApiConstants.locationConsent,
+        await _api.put<Map<String, dynamic>>(
+          ApiConstants.locationPrivateRouting,
+          data: {'enabled': false},
           options: _bound(owner),
         ),
       );
+
+  Map<String, dynamic> _visibilityPayload(
+    LocationVisibility visibility,
+    LocationVisibility? expected,
+  ) => {
+    'privacy': visibility.apiValue,
+    if (expected != null) 'expectedPrivacy': expected.apiValue,
+  };
+
+  Future<List<GroupLocationPrivacy>> getGroupPrivacy(String owner) async {
+    final response = await _api.get<Map<String, dynamic>>(
+      ApiConstants.groupLocationPrivacy,
+      options: _bound(owner),
+      useSnapshots: false,
+    );
+    return GroupLocationPrivacyModel.listFromJson(
+      _payload(response) as Map<String, dynamic>,
+    );
+  }
+
+  Future<LocationVisibility?> updateGroupPrivacy(
+    String owner,
+    String groupId,
+    LocationVisibility? visibility, {
+    LocationVisibility? expected,
+  }) async {
+    final path = ApiConstants.groupLocationPrivacyFor(groupId);
+    final response = visibility == null
+        ? await _api.delete<Map<String, dynamic>>(path, options: _bound(owner))
+        : await _api.put<Map<String, dynamic>>(
+            path,
+            data: _visibilityPayload(visibility, expected),
+            options: _bound(owner),
+          );
+    final data = _payload(response) as Map<String, dynamic>;
+    if (data['groupId'] != groupId) {
+      throw const FormatException('Invalid group location privacy response');
+    }
+    return GroupLocationPrivacyModel.overrideFromJson(data);
+  }
 
   Future<Set<String>> getExcludedGroups(String owner) async {
     final response = await _api.get<Map<String, dynamic>>(

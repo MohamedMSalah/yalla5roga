@@ -89,6 +89,8 @@ const requiredV2Migrations = [
   "20261205000000_group_activity_views",
   "20261205000000_place_review_images",
   "20261205010000_saved_location_parents_house",
+  "20261206000000_per_location_privacy_and_notifications",
+  "20261210000000_current_user_location_settings",
 ];
 
 export async function assertDatabaseV2(): Promise<void> {

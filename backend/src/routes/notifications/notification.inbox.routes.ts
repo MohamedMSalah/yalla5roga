@@ -142,6 +142,8 @@ export default router;
  *               groupEvents: { type: boolean }
  *               outings: { type: boolean }
  *               voting: { type: boolean }
+ *               invitationNotifications: { type: boolean }
+ *               smartMeetup: { type: boolean }
  *               reminders: { type: boolean }
  *               attendance: { type: boolean }
  *               lockScreenPreview: { type: boolean }

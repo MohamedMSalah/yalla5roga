@@ -24,7 +24,7 @@ class _GroupExclusionsPageState extends State<GroupExclusionsPage> {
     _session = provider.session;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && provider.matchesSession(_session)) {
-        provider.refreshGroups();
+        provider.refreshExclusions();
       }
     });
   }
@@ -45,23 +45,23 @@ class _GroupExclusionsPageState extends State<GroupExclusionsPage> {
 
   Widget _body(LocationPrivacyProvider provider) {
     final l10n = context.l10n;
-    if (provider.groupsReadFailure case final failure?) {
+    if (provider.exclusionsReadFailure case final failure?) {
       return AppErrorState(
         message: FailureMessageMapper.localize(failure, l10n),
-        onRetry: provider.refreshGroups,
+        onRetry: provider.refreshExclusions,
       );
     }
-    final groups = provider.groups;
+    final groups = provider.exclusionGroups;
     if (groups == null) return const Center(child: CircularProgressIndicator());
     if (groups.isEmpty) {
       return AppEmptyState(message: l10n.locationExcludedGroupsEmpty);
     }
-    final busy = provider.isLoadingGroups || provider.savingGroupId != null;
+    final busy = provider.isLoadingExclusions || provider.isSavingExclusion;
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
         child: RefreshIndicator(
-          onRefresh: provider.refreshGroups,
+          onRefresh: provider.refreshExclusions,
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: Responsive.pagePadding(),
@@ -72,7 +72,7 @@ class _GroupExclusionsPageState extends State<GroupExclusionsPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(l10n.locationExcludedGroupsHint),
-                    if (provider.groupsWriteFailure case final failure?)
+                    if (provider.exclusionsWriteFailure case final failure?)
                       Semantics(
                         liveRegion: true,
                         child: Text(

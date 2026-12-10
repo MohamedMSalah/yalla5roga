@@ -1,17 +1,39 @@
-# Documentation
+# Yalla 5roga documentation
 
-Start with the [project README](../README.md) and [contribution guide](../CONTRIBUTING.md). Use the source and applied migration contract to verify technical behavior. The [product scenarios](PRODUCT_SCENARIOS.md) define approved requirements. The [user scenarios](USER_SCENARIOS.md) describe journeys and their verification status.
+Use the [project overview](../README.md) for a tour and the [local development guide](development/RUN_LOCAL_AND_PRODUCTION.md) to set up an isolated workspace. The [product overview](PROJECT_OVERVIEW.md) explains the project scope. [Product scenarios](PRODUCT_SCENARIOS.md) define the requirements. [User scenarios](USER_SCENARIOS.md) describe the journeys and their verification status.
 
-| Topic | Owning reference |
+## Architecture
+
+| Reference | Covers |
 | --- | --- |
-| System boundaries and runtime dependencies | [System architecture](SYSTEM_ARCHITECTURE.md) |
-| Cross-layer transactions and sequences | [System design](SYSTEM_DESIGN.md) |
-| Source and command layout | [Project structure](PROJECT_STRUCTURE.md) |
-| Engineering and product decisions | [Architecture decisions](ARCHITECTURE_DECISIONS.md) and [business rules](BUSINESS_LOGIC.md) |
-| Platform and API internals | [Flutter](FLUTTER_ARCHITECTURE.md), [backend](BACKEND_ARCHITECTURE.md), and [API contracts](API_CONTRACTS.md) |
-| Identity and delivery | [Authentication and authorization](AUTHENTICATION_AND_AUTHORIZATION.md) and [notifications](NOTIFICATIONS.md) |
-| Data and catalogue operations | [Database architecture](DATABASE_ARCHITECTURE.md), [ERD](database-v2/ERD.md), [place catalog](development/PLACE_CATALOG.md), and [nationwide synchronization evidence](audit/NATIONWIDE_PLACE_SYNC_VERIFICATION.md) |
-| Smart Meetup and routing operations | [Smart Meetup search](development/SMART_MEETUP_SEARCH.md) and [Valhalla](development/VALHALLA_ROUTING.md) |
-| Development and production | [Local setup](development/RUN_LOCAL_AND_PRODUCTION.md), [environment variables](development/ENVIRONMENT_CONFIGURATION.md), [service setup](SERVICE_SETUP_GUIDE.md), [testing](development/TESTING.md), [observability](development/OBSERVABILITY.md), and [deployment](development/PRODUCTION_DEPLOYMENT.md) |
+| [System architecture](SYSTEM_ARCHITECTURE.md) | Runtime boundaries, service dependencies, deployment topology |
+| [System design](SYSTEM_DESIGN.md) | Cross-layer flows, transactions, and interaction diagrams |
+| [Flutter](FLUTTER_ARCHITECTURE.md) · [Backend](BACKEND_ARCHITECTURE.md) | Client layers, startup, caching, API request flow, and realtime delivery |
+| [Architectural decisions](ARCHITECTURE_DECISIONS.md) · [Repository structure](PROJECT_STRUCTURE.md) | Decision records and source navigation |
 
-The [V2 cutover report](database-v2/application-impact-report.md) records compatibility and release gates. The [evidence index](audit/README.md) points to historical verification. [System design history](system-design/README.md) and the [pre-V2 geography plan](geographical-restructuring/00_MASTER_INDEX.md) provide design history.
+## Product features
+
+| Reference | Covers |
+| --- | --- |
+| [Groups](USER_SCENARIOS.md#144-invitation-and-membership) · [Outings](USER_SCENARIOS.md#143-outing-creation) | Membership, invitations, drafts, and events |
+| [Voting](USER_SCENARIOS.md#145-place-voting) · [Attendance](USER_SCENARIOS.md#146-attendance) · [Business rules](BUSINESS_LOGIC.md) | Ballots, deadlines, confirmation, RSVP, and GPS arrival |
+| [Outing chat](USER_SCENARIOS.md#148-outing-chat) · [Notifications](NOTIFICATIONS.md) | Permissions, realtime updates, offline sends, inbox, and push |
+| [Smart Meetup](development/SMART_MEETUP_SEARCH.md) · [Valhalla](development/VALHALLA_ROUTING.md) | Reachability, ranking, mode coverage, and routing operations |
+| [Discover](USER_SCENARIOS.md#1410-discover-and-suggestions) · [Offline catalog](development/DISCOVER_LOCAL_CATALOG.md) · [Catalog operations](development/PLACE_CATALOG.md) | Branch discovery, local queries, downloads, sync, and source rights |
+| [Place details](development/PLACE_DETAILS_IMPLEMENTATION.md) | Views, branch details, media, and reviews |
+
+## Data, interfaces and security
+
+- [Database V2](DATABASE_ARCHITECTURE.md) links to the schema, migrations, indexing, ERD, data dictionary and application cutover.
+- [API conventions](API_CONTRACTS.md) cover REST and Socket.IO. [OpenAPI assembly](../backend/src/config/swagger.ts) points to the route and schema definitions used for the served contract.
+- [Authentication and authorization](AUTHENTICATION_AND_AUTHORIZATION.md) covers sessions, ownership, and location privacy. See the [security policy](../SECURITY.md) for private reporting.
+
+## Development, testing and deployment
+
+- [Local workflow](development/RUN_LOCAL_AND_PRODUCTION.md), [environment reference](development/ENVIRONMENT_CONFIGURATION.md), [service setup](SERVICE_SETUP_GUIDE.md), and [Android setup](development/FLUTTER_ANDROID_SETUP.md).
+- [Testing](development/TESTING.md), [observability and local performance checks](development/OBSERVABILITY.md), and the [contribution workflow](../CONTRIBUTING.md).
+- [Deployment and release gates](development/PRODUCTION_DEPLOYMENT.md) and [Database V2 cutover](database-v2/application-impact-report.md).
+
+## Verification and design history
+
+Read the [verification index](audit/README.md) for dated results, including catalog performance, device acceptance and release evidence. The [system design history](system-design/README.md) and the [earlier geography plan](geographical-restructuring/00_MASTER_INDEX.md) record decisions from their respective revisions.

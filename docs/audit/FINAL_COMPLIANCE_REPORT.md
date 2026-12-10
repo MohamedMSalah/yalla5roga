@@ -18,13 +18,13 @@ Critical business rules for voting, deadlines, candidate reset, confirmed place 
 - Guest wording / pending invites counted as eligible after invite create.
 - No FCM token API; dispatcher had no Push sender.
 - Flutter saved outings prefs-only; saved places constants-only.
-- Missing canonical `docs/PRODUCT_SCENARIOS.md` / `AGENTS.md`.
+- Missing canonical `docs/PRODUCT_SCENARIOS.md`.
 
 ## What was fixed
 
 | Area | Change |
 |------|--------|
-| Docs | `AGENTS.md`, `docs/PRODUCT_SCENARIOS.md`, canonical architecture wrappers, audit docs |
+| Docs | `docs/PRODUCT_SCENARIOS.md`, canonical architecture wrappers, audit docs |
 | Mocks | Deleted `flutter/lib/core/mock`; removed `useMockData` everywhere |
 | Deadline | Create requires `vote_ends_at` or `vote_deadline_hours` |
 | Vote reset | Create/delete/replace vote options clear votes + notify; `PUT …/vote-options` |
@@ -83,7 +83,7 @@ Critical business rules for voting, deadlines, candidate reset, confirmed place 
 
 ## Files changed (high level)
 
-- Docs: `AGENTS.md`, `docs/*`, `docs/audit/*`, Flutter project-context rule
+- Docs: `docs/*`, `docs/audit/*`
 - Backend: validators, create/update outing, voting use cases, guests, push channel, FCM routes, prisma migration, tests
 - Flutter: mock deletion, config/DI, saved outings remote, FCM token register, attendance fix, API constants
 

@@ -49,6 +49,22 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+            <!-- Custom scheme: yalla5roga://place/{placeId} -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="yalla5roga" android:host="place"/>
+            </intent-filter>
+            <!-- App Links: https://yalla5roga.com/place/{placeId} -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="yalla5roga.com" android:pathPrefix="/place/"/>
+                <data android:scheme="https" android:host="www.yalla5roga.com" android:pathPrefix="/place/"/>
+            </intent-filter>
             <!-- Custom scheme: yalla5roga://invite?invitationId=…&groupId=… -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

@@ -40,14 +40,19 @@ export class NotificationController {
         };
       };
 
-      const page = await this.listNotifications.executePage(req.user.uid, {
-        limit: limit ?? 20,
-        cursor,
-      });
+      // The page and the unread/preferences summary are independent reads.
+      // Run them concurrently so the inbox endpoint pays one Neon round trip.
+      const [page, summary] = await Promise.all([
+        this.listNotifications.executePage(req.user.uid, {
+          limit: limit ?? 20,
+          cursor,
+        }),
+        this.state.summary(req.user.uid),
+      ]);
       res.json({
         success: true,
         data: page.items.map(toResponse),
-        ...(await this.state.summary(req.user.uid)),
+        ...summary,
         next_cursor: page.nextCursor,
         pagination: { limit: limit ?? 20, nextCursor: page.nextCursor },
       });

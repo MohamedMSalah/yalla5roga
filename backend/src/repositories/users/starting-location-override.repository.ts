@@ -8,8 +8,8 @@ import { discoverableCatalogIds } from "./location-privacy.repository.js";
 
 const point = { latitude: true, longitude: true } as const;
 const catalog = { ...point, id: true, name: true, name_ar: true, areas_ref: { select: { name_en: true } }, updated_at: true } as const;
-const personal = { ...point, name: true, updated_at: true, preferred_transport_mode: true,
-  places_ref: { select: catalog } } as const;
+const personal = { ...point, id: true, name: true, approximate_area: true, updated_at: true,
+  preferred_transport_mode: true, privacy_mode: true, places_ref: { select: catalog } } as const;
 const bookmark = { preferred_transport_mode: true, places_ref: { select: catalog } } as const;
 
 type Personal = Prisma.saved_locationsGetPayload<{ select: typeof personal }>;
@@ -23,7 +23,11 @@ function catalogPoint(row: Bookmark["places_ref"], publicIds: ReadonlySet<string
 function personalPoint(row: Personal | null, ids: ReadonlySet<string>) {
   if (!row) return null;
   const { places_ref, preferred_transport_mode, ...point } = row;
-  return { ...point, preferred_transportation_mode: preferred_transport_mode, place: places_ref && catalogPoint(places_ref, ids) };
+  return {
+    ...point,
+    preferred_transportation_mode: preferred_transport_mode,
+    place: places_ref && catalogPoint(places_ref, ids),
+  };
 }
 
 function bookmarkPoint(row: Bookmark | null, ids: ReadonlySet<string>) {
@@ -90,6 +94,23 @@ export class StartingLocationOverrideRepository {
     return rows.map(({ saved_locations_ref, saved_places_ref, ...row }) => ({
       ...row, saved_location: personalPoint(saved_locations_ref, ids), saved_place: bookmarkPoint(saved_places_ref, ids),
     }));
+  }
+
+  async groupPermissions(
+    tx: Prisma.TransactionClient,
+    userIds: string[],
+    groupId: string,
+    savedLocationIds: string[] = [],
+  ) {
+    if (!userIds.length) return [];
+    return tx.saved_location_group_permissions.findMany({
+      where: {
+        user_id: { in: userIds },
+        group_id: groupId,
+        ...(savedLocationIds.length && { saved_location_id: { in: savedLocationIds } }),
+      },
+      select: { user_id: true, saved_location_id: true, privacy_mode: true },
+    });
   }
 
   async personal(tx: Prisma.TransactionClient, userId: string, id: string) {

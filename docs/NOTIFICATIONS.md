@@ -140,7 +140,7 @@ Android small icons trace the project's **Yalla 5roga City Adventure Logo** in w
 
 Foreground messages use the existing local renderer on both platforms; Firebase foreground presentation is disabled to prevent duplicate iOS alerts. Background/normal terminated visible messages use OS presentation and are never rendered locally a second time. Data-only controls and legacy data-only Android messages use the background handler when permitted. Foreground display revalidates content and groups local cards by conversation/resource. Arabic/English copy uses the recipient's existing account language; token registration synchronizes the effective app language. There is no device-language column or per-conversation mute setting. Existing drawables and resource-shrinking keep rules are preserved.
 
-Group invitation declines notify the inviter. Outing invitation decisions notify the creator. A resolved invitation dismisses the invitee's pending system notification. Ready group Smart Meetup results use the shared outbox and recheck the recipient's current membership, Meetup settings and result version before delivery. Routine Smart Meetup invalidations continue over Socket.IO.
+Group invitation declines notify the inviter. Outing invitation decisions notify the creator. A resolved invitation dismisses the invitee's pending system notification. Ready group Smart Meetup results use the shared outbox and recheck the recipient's current membership, Meetup settings, per-location privacy and result version before delivery. Routine Smart Meetup invalidations continue over Socket.IO.
 
 ## Discover catalog progress
 
@@ -174,11 +174,11 @@ Without a configured Meta sender, group associations remain pending and the grou
 
 ## Preferences
 
-`GET/PATCH /api/notifications/preferences` reads and updates independent push, chat, mention, group, outing, voting, reminder and lock-screen controls in `user_notification_preferences`. Device registration maps the wire field `notificationVersion` to `user_fcm_tokens.renderer_version`. Workers recheck current authorization and preferences before delivery.
+`GET/PATCH /api/notifications/preferences` reads and updates independent push, chat, mention, group, outing, voting, invitation, Smart Meetup, reminder, attendance and lock-screen controls in `user_notification_preferences`. `pushEnabled` is the master switch: turning it off suppresses optional pushes and departure reminders while keeping inbox rows, unread counts, stored category choices and device registrations; turning it on restores them. Device registration maps the wire field `notificationVersion` to `user_fcm_tokens.renderer_version`. Workers recheck current authorization and preferences before delivery.
 
 ## Personalized departure reminders
 
-The signed-in participant opts in through `/api/users/me/departure-reminder-preferences` and requests scheduling through `/api/outings/{outingId}/my-departure-reminder`. A confirmed, future outing, a Going RSVP, push permissions and context-specific routing consent are required. The backend calculates a private estimate, applies the preparation buffer, and stores a reminder bound to the current outing and location inputs. The due worker rechecks eligibility and input versions before it writes an inbox item and push. Changed inputs make the prior reminder stale. The API returns the location label, mode, journey duration and send time to the requester.
+The signed-in participant opts in through `/api/users/me/departure-reminder-preferences` and requests scheduling through `/api/outings/{outingId}/my-departure-reminder`. A confirmed, future outing, a Going RSVP, push permissions and context-specific routing consent are required. In the app the controls live under Settings → Notifications with the master switch. Scheduling and due delivery are refused while the master `push_enabled` preference is false; the stored reminder preference is retained for re-enabling. The backend calculates a private estimate, applies the preparation buffer, and stores a reminder bound to the current outing and location inputs. The due worker rechecks eligibility and input versions before it writes an inbox item and push. Changed inputs make the prior reminder stale. The API returns the location label, mode, journey duration and send time to the requester.
 
 ## Planned vs implemented
 

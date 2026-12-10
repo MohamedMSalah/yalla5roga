@@ -61,6 +61,8 @@ class MeetupSearchProvider extends ChangeNotifier {
   String? _loadedBatch;
   MeetupDiscoveryStage? _realtimeStage;
   int _realtimeRevision = 0;
+  static const _pageSize = 10;
+  int _visibleLimit = _pageSize;
 
   bool get running =>
       !staleSearch && search?.status == MeetupSearchStatus.running;
@@ -81,12 +83,16 @@ class MeetupSearchProvider extends ChangeNotifier {
       ? _results
       : null;
   bool get atLimit => !staleSearch && (search?.atLimit ?? false);
+  bool get hasRankedPage =>
+      (currentResults?.recommendations.length ?? 0) >
+      _recommendations.value.length;
   bool get canContinue =>
       inputsVerified &&
       !busy &&
       !offline &&
       !running &&
-      (staleSearch ||
+      (hasRankedPage ||
+          staleSearch ||
           (!atLimit && search?.status != MeetupSearchStatus.exhausted));
   bool get canCancel => authorized && !busy && !offline && running;
   bool get inputsVerified => authorized && _sessionVerified;
@@ -130,6 +136,8 @@ class MeetupSearchProvider extends ChangeNotifier {
     offline = value;
     if (offline) {
       _poll?.cancel();
+      // Revocation can happen while the socket is disconnected.
+      _sessionVerified = false;
     } else {
       _needsSession = _needsResults = true;
       _queueRead();
@@ -190,6 +198,7 @@ class MeetupSearchProvider extends ChangeNotifier {
     _results = null;
     _realtimeStage = null;
     search = null;
+    _visibleLimit = _pageSize;
     _recommendations.value = const [];
     notifyListeners();
     _queueRead();
@@ -312,6 +321,7 @@ class MeetupSearchProvider extends ChangeNotifier {
       return false;
     }
     if (search?.id != current.id || current.status.ended) {
+      _visibleLimit = _pageSize;
       _recommendations.value = const [];
       _results = null;
       _loadedBatch = null;
@@ -341,11 +351,18 @@ class MeetupSearchProvider extends ChangeNotifier {
         if (!_apply(result, realtimeRevision)) return;
         if (result.status.ended || staleSearch) return;
         _results = result;
-        _recommendations.value = result.recommendations;
+        _showRankedPage(result);
         _loadedBatch = running ? null : result.latestBatchId;
         _needsResults = false;
       },
     );
+  }
+
+  void _showRankedPage(MeetupDiscovery result) {
+    final rows = result.recommendations;
+    _recommendations.value = rows.length <= _visibleLimit
+        ? rows
+        : List.unmodifiable(rows.take(_visibleLimit));
   }
 
   Future<void> _submit(MeetupSearchCommand command, int generation) async {
@@ -429,11 +446,20 @@ class MeetupSearchProvider extends ChangeNotifier {
 
   void more() {
     if (!canContinue) return;
+    if (hasRankedPage) {
+      _visibleLimit += _pageSize;
+      _showRankedPage(currentResults!);
+      notifyListeners();
+      return;
+    }
     final current = search;
     _startOnOpen = false;
     if (staleSearch) {
       restart();
       return;
+    }
+    if (current != null && !current.status.ended) {
+      _visibleLimit = _recommendations.value.length + _pageSize;
     }
     _run(switch (current) {
       null => MeetupSearchCommand.start(_key()),

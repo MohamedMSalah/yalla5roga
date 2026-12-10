@@ -5,17 +5,17 @@ import 'package:yalla_5roga/features/transportation/domain/entities/transportati
 
 import '../entities/default_starting_location.dart';
 import '../entities/saved_location.dart';
+import 'saved_location_local_store.dart';
 
 abstract interface class SavedLocationsRepository {
-  Future<Either<Failure, List<SavedLocation>>> list();
+  Future<Either<Failure, SavedLocationSnapshot>> load();
   Future<Either<Failure, SavedLocation>> get(String id);
   Future<Either<Failure, SavedLocation>> create(SavedLocationDraft draft);
   Future<Either<Failure, SavedLocation>> update(
     String id,
     SavedLocationDraft draft,
   );
-  Future<Either<Failure, Unit>> delete(String id);
-  Future<Either<Failure, DefaultStartingLocation?>> getDefault();
+  Future<Either<Failure, DefaultStartingLocation?>> delete(String id);
   Future<Either<Failure, DefaultStartingLocation>> setDefault(
     StartingLocationSource source,
     String referenceId,

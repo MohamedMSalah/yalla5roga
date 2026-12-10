@@ -9,8 +9,8 @@ typedef SavedLocationSnapshot = ({
 typedef PendingLocationChange = ({String? id, SavedLocationDraft draft});
 
 abstract interface class SavedLocationLocalStore {
-  SavedLocationSnapshot? read(String owner);
+  Future<SavedLocationSnapshot?> read(String owner);
   Future<bool> write(String owner, SavedLocationSnapshot? view);
-  List<PendingLocationChange> pending(String owner);
+  Future<List<PendingLocationChange>> pending(String owner);
   Future<bool> writePending(String owner, List<PendingLocationChange> changes);
 }

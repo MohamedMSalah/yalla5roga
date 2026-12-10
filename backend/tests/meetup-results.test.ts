@@ -210,10 +210,9 @@ test("Smart Meetup results enforce scoped access, publication, privacy and stale
       assert.equal(event.location_address, null);
       assert.doesNotMatch(JSON.stringify(event), /smart_meetup_selection|input_fingerprint|30\.14682|31\.21846/);
 
-      const origin = await prisma.saved_locations.create({ data: {
+      await prisma.saved_locations.create({ data: {
         user_id: member, ...privateOrigin, name: "Private starting point", location_type: "home",
       } });
-      await prisma.default_starting_locations.create({ data: { user_id: member, saved_location_id: origin.id } });
       await prisma.user_location_privacy.update({ where: { user_id: member }, data: {
         automatic_routing_usage: true, consent_at: new Date(), consent_policy_version: locationUsagePolicyVersion,
       } });

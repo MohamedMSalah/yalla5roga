@@ -10,6 +10,7 @@ import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_session
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/providers/smart_meetup_provider.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/meetup_preferences_summary.dart';
+import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/meetup_primary_action.dart';
 
 void main() {
   testWidgets('preferences and reset stay local until Apply', (tester) async {
@@ -28,18 +29,20 @@ void main() {
         home: Scaffold(
           body: ListenableBuilder(
             listenable: provider,
-            builder: (context, _) => Column(
-              children: [
-                MeetupPreferencesSummary(
-                  provider: provider,
-                  session: provider.session!,
-                ),
-                MeetupSearchButton(
-                  provider: provider,
-                  session: provider.session!,
-                  onPressed: () {},
-                ),
-              ],
+            builder: (context, _) => SingleChildScrollView(
+              child: Column(
+                children: [
+                  MeetupPreferencesSummary(
+                    provider: provider,
+                    session: provider.session!,
+                  ),
+                  MeetupSearchButton(
+                    provider: provider,
+                    session: provider.session!,
+                    onPressed: () {},
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -54,7 +57,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    final open = find.widgetWithText(ListTile, 'Meetup preferences');
+    final open = find.widgetWithText(ListTile, 'Search governorates');
     final close = find.byTooltip('Close');
     final apply = find.widgetWithText(FilledButton, 'Apply Preferences');
     final reset = find.widgetWithText(TextButton, 'Reset');
@@ -63,11 +66,9 @@ void main() {
 
     final cairo = find.widgetWithText(FilterChip, 'Cairo Governorate');
     final giza = find.widgetWithText(FilterChip, 'Giza Governorate');
-    final search = find.ancestor(
-      of: find.text('View recommendations'),
-      matching: find.byWidgetPredicate((widget) => widget is FilledButton),
-    );
-    expect(tester.widget<FilledButton>(search).onPressed, isNotNull);
+    final search = find.widgetWithText(MeetupPrimaryAction, 'Find Meetups');
+    final summary = find.text('Cairo Governorate & Giza Governorate');
+    expect(tester.widget<MeetupPrimaryAction>(search).onPressed, isNotNull);
     await tap(open);
     expect(tester.widget<FilledButton>(apply).onPressed, isNotNull);
     await tap(giza);
@@ -76,12 +77,12 @@ void main() {
     await tap(affordable);
     await tap(close);
     expect(repository.writes, 0);
-    expect(find.widgetWithText(Chip, r'$  Affordable'), findsNothing);
+    expect(find.widgetWithText(ActionChip, 'Affordable'), findsNothing);
 
     await tap(open);
     await tap(cairo);
     await tap(giza);
-    await tap(find.text('Place category'));
+    await tap(find.widgetWithText(ExpansionTile, 'Place category'));
     await tap(find.widgetWithText(FilterChip, 'Museums'));
     await tap(affordable);
     await tap(moderate);
@@ -106,26 +107,26 @@ void main() {
       repository.current.optimization,
       MeetupOptimization.shortestDistance,
     );
-    expect(tester.widget<FilledButton>(search).onPressed, isNotNull);
+    expect(tester.widget<MeetupPrimaryAction>(search).onPressed, isNotNull);
     expect(
       repository.current.additionalPriorities,
       OptimizationPriority.values.toSet(),
     );
-    expect(find.widgetWithText(Chip, 'Museums'), findsOneWidget);
-    expect(find.widgetWithText(Chip, 'Giza Governorate'), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, 'Museums'), findsOneWidget);
+    expect(summary, findsOneWidget);
 
     await tap(open);
     await tap(reset);
     expect(repository.writes, 1);
     await tap(close);
-    expect(find.widgetWithText(Chip, 'Giza Governorate'), findsOneWidget);
+    expect(summary, findsOneWidget);
     await tap(open);
     await tap(reset);
     await tap(apply);
     expect(repository.writes, 2);
     expect(repository.current.governorateIds, {'cairo', 'giza'});
     expect(repository.current.optimization, MeetupOptimization.balanced);
-    expect(find.widgetWithText(Chip, 'Museums'), findsNothing);
+    expect(find.widgetWithText(ActionChip, 'Museums'), findsNothing);
   });
 
   for (final language in ['en', 'ar']) {
@@ -160,9 +161,11 @@ void main() {
             ),
             themeMode: mode,
             home: Scaffold(
-              body: MeetupPreferencesSummary(
-                provider: provider,
-                session: provider.session!,
+              body: SingleChildScrollView(
+                child: MeetupPreferencesSummary(
+                  provider: provider,
+                  session: provider.session!,
+                ),
               ),
             ),
           ),
@@ -171,7 +174,7 @@ void main() {
         await tester.tap(
           find.widgetWithText(
             ListTile,
-            arabic ? 'تفضيلات المقابلة' : 'Meetup preferences',
+            arabic ? 'محافظات البحث' : 'Search governorates',
           ),
         );
         await tester.pumpAndSettle();

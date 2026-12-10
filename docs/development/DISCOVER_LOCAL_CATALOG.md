@@ -35,7 +35,7 @@ An uncached area can show a lightweight map status or a local fallback style whi
 - The search pipeline normalizes Arabic diacritics, spelling and layout variants, Latin accents and Egyptian Arabizi. Original names remain available for display. Egyptian aliases, Arabic and Latin transliterations, exact names, prefixes, FTS5, token and trigram candidates feed bounded fuzzy scoring. Adjacent transpositions use the optimal string alignment form of Damerau–Levenshtein.
 - SQLite can serve a complete page of primary-name matches before fuzzy candidate retrieval. It verifies the actual direct-match tier and rating, distance and ID ordering before taking that path. A fixed name window and a deduplicated fallback keep pages in the same order when a shorter direct tier ends. Area-only queries use a partial area and recency index.
 - Catalog taxonomy, geography and published aliases supply the facets. Deterministic intent rules recognize location clauses, categories, vibes, budgets and numeric minimum ratings. Explicit selections are combined with those clauses. An exact name outranks a weaker textual match. Catalog-wide Bayesian inputs, first-party rating counts and distance are secondary ordering signals where available.
-- Search spans the installed catalog. The bottom carousel gets bounded pages, and matching map markers are capped by the viewport/search result limit. The provider keeps selection by place ID while it remains in the results. Camera movement comes from explicit card or map actions.
+- Search spans the installed catalog. The bottom carousel gets bounded pages, and matching map markers are capped by the viewport/search result limit. Ordinary browsing first shows viewport cards; once those are exhausted, the carousel continues through the wider installed catalog so places outside the camera view remain reachable. The provider keeps selection by place ID while it remains in the results. Camera movement comes from explicit card or map actions.
 - Category and vibe sheets support multiple choices, the Location sheet reflects the three administrative levels, and Rating and Budget stay behind grouped chips. Selection and filter changes preserve the search query. Clearing search resumes browsing. Search and applicable filters work with an installed catalog while offline, including after reopening the app.
 
 ## Verification
@@ -71,7 +71,7 @@ The full Flutter run passed 267 tests including the request-path baseline, with 
 
 | Scenario | Expected result |
 | --- | --- |
-| Warm browse: Giza → Cairo → Alexandria → Giza, including zoom and rapid pan | Installed catalog supplies places and the map keeps stable selection and sources. Ordinary movement produces zero Places API calls. |
+| Warm browse: Giza → Cairo → Alexandria → Giza, including zoom and rapid pan | Installed catalog supplies places and the map keeps stable selection and sources. Ordinary movement produces zero Places API calls. Continuing past the last viewport card appends nearby catalog places beyond the camera view while map markers stay viewport-bound. |
 | Prefix, alternate spelling, Arabic, Franco Arabic and typo | Relevant places appear only in bottom cards and on the map. Search can find a place outside the viewport. |
 | Combined search, category, vibes, rating, budget and geography | Each applied selection constrains the same results. Clearing one selection preserves the rest. |
 | Catalog edits, closure, unpublish and recovery | Incremental updates change only affected catalog rows. Failed download or import preserves the committed catalog and private pins. |
@@ -90,7 +90,7 @@ The compact catalog migration passed PostgreSQL/PostGIS rehearsal, backup restor
 
 | Directory | Modified | Added |
 | --- | --- | --- |
-| `.` | [AGENTS.md](../../AGENTS.md), [DESIGN.md](../../DESIGN.md), [README.md](../../README.md) |  |
+| `.` | [DESIGN.md](../../DESIGN.md), [README.md](../../README.md) |  |
 | `backend` | [package.json](../../backend/package.json) |  |
 | `backend/src/cli` | [places-sync.ts](../../backend/src/cli/places-sync.ts) | [places-environment.ts](../../backend/src/cli/places-environment.ts), [places-snapshot.ts](../../backend/src/cli/places-snapshot.ts) |
 | `backend/src/config` | [database.ts](../../backend/src/config/database.ts), [places-openapi.ts](../../backend/src/config/places-openapi.ts) |  |

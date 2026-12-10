@@ -302,7 +302,7 @@ The owner requested explicit group invitation acceptance in this implementation 
 
 ## Presentation foundation — owner-approved Phase 1 (2026-11-13)
 
-The Flutter foundation uses a Modern Social violet design with complete light/dark themes, Cairo for Arabic and Inter for English. The app follows the device language and theme by default, and Settings preserves explicit language and appearance choices. The existing Home, Groups, Outings, Discover and Settings destinations use a floating pill navigation bar with persistent visited-tab state. Existing functionality, business rules, routes and deep links retain their contracts. Feature screens are not redesigned in this phase beyond shared foundation composition. Verification is static; visual/device coverage is not asserted.
+The Flutter foundation uses a Modern Social violet design with complete light/dark themes, Cairo for Arabic and Inter for English. The app follows the device language and theme initially. The App Language button switches directly between English and Arabic and remembers the choice. Settings preserves explicit appearance choices. The existing Home, Groups, Outings, Discover and Settings destinations use a floating pill navigation bar with persistent visited-tab state. Existing functionality, business rules, routes and deep links retain their contracts. Feature screens are not redesigned in this phase beyond shared foundation composition. Verification is static; visual/device coverage is not asserted.
 
 
 ## Phase 3 outing presentation — 2026-11-14
@@ -389,15 +389,19 @@ For 2+ eligible locations, a unique positive leader confirms automatically. Tied
 
 ## My Locations and starting point — owner-approved 2026-11-26
 
-Users can save, edit, and delete private personal locations from Settings. My Locations offers Home, Work, Gym, University, Parents’ House, and Custom. The editor accepts address search, a fixed-pin map selection, or current GPS, and stores the confirmed coordinates with any resolved address. Custom asks for a name. Locations are account data and synchronize through authenticated REST. Adds and edits saved offline sync on reconnect. A user may explicitly set one default starting point from My Locations or an existing Saved Place. Removing the default clears the selection. A starting point is private and independent of an outing venue and attendance.
+Users manage personal locations in Settings → My Locations. Saved locations appear first, with the default highlighted, followed by Change Default Start Location, Location Privacy, inline Default Transportation and Add Location. The shared Add/Edit form offers Home, Work, Gym, University, Parents’ House and Custom. All names are editable. Users can search for an address or place, select a point on the map, or use foreground GPS. Valid coordinates remain saveable without a resolved address.
+
+The first personal location becomes the default. Deleting it selects the oldest remaining location, with the ID breaking a tie. The last location can be removed after initial setup. The onboarding completion flag persists, and new accounts finish setup after their first location reaches the server. Account-scoped SQLite restores saved locations on the device, and supported adds or edits replay when the connection returns.
 
 The My Locations map layer shows the owner's personal locations and the effective default in Discover and outing maps. A map user may select a point for the current session independently of the saved default.
 
-Users can choose Car, Motorcycle, Metro, Walking, or no preference for their account or a saved starting point. A temporary selection takes precedence for its meetup or outing. Route availability is separate, and unsupported calculation modes require an explicit alternative choice.
+Car is the account fallback. The inline selector enables modes the active engine can use for Smart Meetup matrices. An explicit session or linked outing choice takes precedence, followed by the saved point's transportation and the account default. An unsupported stored mode requires the user to choose a supported alternative.
 
 ## Smart Meetup location privacy
 
-The owner controls district visibility independently of automatic calculation consent. Accepted group members can see a verified district by default. The owner can hide the district and still opt in to internal calculation. Consent begins disabled, applies across meetups while valid and can be withdrawn at any time or limited through group exclusions. The private Valhalla engine requires separate explicit permission before receiving the selected starting point. The permission applies to the current planning context and can be cleared there. Group members can read only their own travel estimates.
+Location Privacy and Group Settings open the same group privacy picker. Members can choose Exact, Approximate or Hidden for themselves, or inherit their account preference. Approximate is the initial account preference. Existing saved-location restrictions can further limit sharing. Group administrators manage the group and each member controls their own location visibility.
+
+Internal routing requires a current saved-default opt-in or explicit consent for a temporary point. A Hidden member can participate in a calculation with that consent. Readiness returns an authorized exact marker, a stable generalized area or no origin. Other members receive no private labels, addresses, route geometry or individual travel estimates.
 
 ## Group Smart Meetup
 

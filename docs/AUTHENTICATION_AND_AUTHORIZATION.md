@@ -204,7 +204,7 @@ Transportation settings are account-private. Authenticated writes derive the own
 
 ## Smart Meetup location authorization
 
-The owner can retrieve the exact point through the existing account-scoped saved location API. The group area's audience requires a current membership row for both caller and subject. Exact internal use requires current membership, explicit consent to the current policy and no exclusion for each subject. A pending invitation or an exclusion row grants no planning privilege.
+The owner retrieves their saved details through the account-scoped current-user API. Session readers need current accepted access. The server resolves group visibility or its inherited global value and applies existing per-location restrictions before serializing readiness. Exact saved coordinates require an eligible session reader, effective Exact visibility, and an explicit exact permission for the saved point and group. Approximate uses a stable area cell. Hidden returns no origin. Internal use requires current authorization independent of marker visibility.
 
 The internal authorization service checks the originating membership and participant revisions at calculation start and again when publishing or consuming protected work. A result reader must also hold current membership. Withdrawal, re-grant and exclusion changes cannot restore a previously invalidated authorization.
 
@@ -214,7 +214,7 @@ The authenticated socket checks current accepted membership for each group Meetu
 
 Outing creation with Smart Meetup validates the current accepted membership of the selected group inside the create transaction. Group results can supply venues only for an outing in their own group. Quick Meetup results require session ownership and the same accepted membership if the planner associates the outing with a group.
 
-Session initialization, reads and refresh require current accepted group membership. Shared preference changes and cancellation require that same membership and the session's creator UID. The group and optional existing outing define the planning scope. Readiness collapses absent points, absent consent and group exclusion into a single setup status. A nullable verified district respects area visibility. A missing district gives no reason code.
+Session initialization, reads and refresh require current accepted group membership. Shared preference changes and cancellation require that same membership and the session's creator UID. Group location privacy is personal and its mutations derive the target member from their Firebase UID. The group and optional existing outing define the planning scope. Readiness collapses absent points, absent consent and group exclusion into a single setup status. Marker projection follows effective visibility.
 
 Quick Meetup requires the Firebase UID that created the standalone session on every operation. The owner's saved default is resolved only with current Smart Meetup consent. Its coordinates are returned through this owner-only projection. Guest identifiers are local to the session, and guest mutations cannot address owner records or registered profiles.
 
@@ -226,7 +226,7 @@ Incremental discovery also binds every search, batch and calculation lookup to i
 
 ## Temporary starting-location authorization
 
-All override operations derive the owner from the verified identity. Group Smart Meetup uses current membership, Quick Meetup uses the session creator, and outing overrides require the outing creator, current group membership or an accepted guest invitation. Owners and creators can write only their own inputs. The current policy version authorizes one explicitly selected point for one context. Group exclusions and account-wide consent withdrawal revoke relevant overrides. A default requires either current Smart Meetup automatic authorization or contextual authorization for the individual plan. An individual outing uses contextual authorization only. Exact points and private labels are returned only in the caller's own response or private Quick Meetup.
+All override operations derive the owner from the verified identity. Group Smart Meetup uses current membership, Quick Meetup uses the session creator, and outing overrides require the outing creator, current group membership or an accepted guest invitation. Owners and creators can write only their own inputs. A linked session follows its own override first, then the approved outing override and then the saved default. Group exclusions and account-wide consent withdrawal revoke relevant overrides. An individual outing uses contextual authorization only. Private labels remain owner-only.
 
 
 ## Place review authorization

@@ -132,8 +132,8 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
   }
 
   void _sessionChanged() {
-    // Keep the last authorized origins offline. Invalidation and account
-    // changes clear them independently of search progress.
+    // Invalidation or a disconnected session clears sensitive origin markers
+    // and route previews until the server verifies the input version again.
     final session = _search.inputsVerified ? _search.session : null;
     if (session?.inputVersion != _originSession?.inputVersion) {
       _originSession = session;

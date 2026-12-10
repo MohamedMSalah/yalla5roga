@@ -21,9 +21,8 @@ async function expansionGraph(engine: ExpansionEngine, signal: AbortSignal) {
     ? `${version}:${tileset_last_modified}` : null;
 }
 
-// The readiness consent exposes at most a district to other members. There is
-// no consent to show a road near another member's routing point, so group
-// sessions visualize only the caller's approved origin.
+// Marker visibility does not authorize geometry around another member's origin.
+// Group sessions expand route networks from the caller's approved origin.
 export function visualizationOrigins(participants: readonly RoutingParticipant[], requester: string) {
   const visible = participants.filter(person => person.id === requester);
   return visible.slice(0, roadExpansionBounds.origins).flatMap((person, slot): DisplayOrigin[] => {

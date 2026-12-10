@@ -1,15 +1,20 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:dio/dio.dart';
 import 'package:yalla_5roga/core/constants/api_constants.dart';
+import 'package:yalla_5roga/core/localization/l10n.dart';
+import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
+import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/api_payload.dart';
 import 'package:yalla_5roga/features/outings/domain/repositories/location_repository.dart';
 
 class GeocodingHttpRepository implements LocationRepository {
-  const GeocodingHttpRepository(this._client);
+  const GeocodingHttpRepository(this._client, {this.catalog});
 
   final ApiClient _client;
+  final DiscoverLocalCatalog? catalog;
 
   @override
   Future<LocationLookup> reverseGeocode({
@@ -29,11 +34,73 @@ class GeocodingHttpRepository implements LocationRepository {
     String query, {
     required String language,
     required Future<void> cancelled,
-  }) => _lookup({
-    'kind': 'search',
-    'query': query,
-    'language': language,
-  }, cancelled);
+  }) async {
+    final token = CancelToken();
+    unawaited(cancelled.then((_) => token.cancel()));
+    final local = await _searchCatalog(query, language, cancelled);
+    if (token.isCancelled ||
+        local.any((hit) => hit.name.toLowerCase() == query.toLowerCase())) {
+      return LocationLookup(hits: local);
+    }
+    try {
+      final remote = await _fetch({
+        'kind': 'search',
+        'query': query,
+        'language': language,
+      }, token);
+      final byPoint = <(String, double, double), LocationHit>{
+        for (final hit in [...remote.hits, ...local])
+          (hit.name.toLowerCase(), hit.latitude, hit.longitude): hit,
+      };
+      return LocationLookup(
+        available: remote.available || local.isNotEmpty,
+        hits: byPoint.values.take(10).toList(),
+        attribution: remote.attribution,
+        cacheSeconds: remote.cacheSeconds,
+      );
+    } on Exception {
+      if (local.isEmpty || token.isCancelled) rethrow;
+      return LocationLookup(hits: local);
+    }
+  }
+
+  Future<List<LocationHit>> _searchCatalog(
+    String query,
+    String language,
+    Future<void> cancelled,
+  ) async {
+    final search = catalog;
+    if (search == null) return const [];
+    final l10n = L10n(Locale(language));
+    try {
+      final local = await search.localPlaces(
+        PlaceFilters(search: query, pageSize: 5),
+        limit: 5,
+        cancelled: cancelled,
+      );
+      return [
+        for (final place in local.places)
+          if ((place.latitude, place.longitude) case (
+            final latitude?,
+            final longitude?,
+          ))
+            LocationHit(
+              id: place.id,
+              catalogPlaceId: place.id,
+              name: place.localizedName(l10n),
+              area: place.localizedArea(l10n),
+              address: place.address.trim().isEmpty
+                  ? null
+                  : place.address.trim(),
+              governorate: place.localizedGovernorate(l10n),
+              latitude: latitude,
+              longitude: longitude,
+            ),
+      ];
+    } on Exception {
+      return const [];
+    }
+  }
 
   Future<LocationLookup> _lookup(
     Map<String, Object> request,
@@ -41,6 +108,13 @@ class GeocodingHttpRepository implements LocationRepository {
   ) async {
     final token = CancelToken();
     unawaited(cancelled.then((_) => token.cancel()));
+    return _fetch(request, token);
+  }
+
+  Future<LocationLookup> _fetch(
+    Map<String, Object> request,
+    CancelToken token,
+  ) async {
     final response = await _client.post<Map<String, dynamic>>(
       ApiConstants.placeGeocoding,
       data: request,

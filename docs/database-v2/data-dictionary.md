@@ -1135,7 +1135,7 @@ Primary key `user_id, group_id`.
 | --- | --- | --- | --- |
 | `user_id` | `VARCHAR(128)` | Yes | — |
 | `group_id` | `UUID` | Yes | — |
-| `visibility_override` | `location_visibility` | Yes | — |
+| `visibility_override` | `location_visibility` | No | Inherits account visibility |
 | `routing_usage_override` | `BOOLEAN` | No | — |
 | `consent_at` | `TIMESTAMPTZ` | No | — |
 | `policy_version` | `VARCHAR(64)` | No | — |
@@ -1615,7 +1615,7 @@ Indexes `generation_id, revision, id`.
 | `outing_voting_rounds_close_reason` | `all_voted`, `deadline`, `unique_winner`, `tie`, `owner_confirmed`, `zero_votes`, `cancelled` |
 | `saved_locations_location_type` | `home`, `work`, `university`, `gym`, `parents_house`, `custom` |
 | `starting_location_overrides_source_type` | `default_location`, `personal_location`, `saved_place`, `manual_point` |
-| `location_visibility` | `approximate`, `hidden` |
+| `location_visibility` | `approximate`, `hidden`, `exact` |
 | `meetup_sessions_session_type` | `group`, `standalone` |
 | `meetup_sessions_status` | `active`, `completed`, `cancelled`, `expired` |
 | `meetup_participants_participant_type` | `registered_user`, `manual` |

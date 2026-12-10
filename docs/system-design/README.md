@@ -101,3 +101,11 @@ Keep the **monolith API + Flutter Clean Architecture**. Align on one contract:
 Details: [improvement-roadmap.md](./improvement-roadmap.md).
 
 Current route authority: registered `backend/src/routes/` modules and `docs/API_CONTRACTS.md`. `_phase_b_verify.mjs`, `_phase_b_results.json`, older contract matrices, smoke lists and integration results in this directory are historical evidence, not current executable verification or endpoint guidance.
+
+## Earlier implementation and verification
+
+- [Invite deep links (hosting)](deep-links/README.md)
+- [Phase B — Integration Test Results Matrix](integration-test-results.md)
+- [Phase B — Full End-to-End Integration Verification Report](integration-verification-report.md)
+- [Phase A — Vertical Slice Smoke Checklist (QA-A7)](phase-a-smoke-checklist.md)
+- [Product Scenario Implementation & Verification Report](product-scenario-implementation-report.md)

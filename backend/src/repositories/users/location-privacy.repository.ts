@@ -1,5 +1,6 @@
-import { Prisma, type user_location_privacy } from "@prisma/client";
+import { Prisma, type transportation_mode, type user_location_privacy } from "@prisma/client";
 import { prisma } from "../../config/database.js";
+import { entityImageSelect, entityImageUrl } from "../../services/media/entity-image.js";
 import type { LocationVisibility } from "../../types/users/location-privacy.types.js";
 
 const coordinates = { latitude: true, longitude: true } as const;
@@ -14,9 +15,29 @@ export type LocationPrivacy = Omit<user_location_privacy, "default_visibility" |
 export function projectPrivacy(row: user_location_privacy | null): LocationPrivacy | null {
   if (!row) return null;
   const { default_visibility, automatic_routing_usage, consent_at, ...rest } = row;
-  return { ...rest, location_visibility: default_visibility === "hidden" ? "HIDDEN" : "APPROXIMATE",
+  return { ...rest, location_visibility: visibilityFromStorage(default_visibility),
     automatic_meetup_location_usage_enabled: automatic_routing_usage, location_usage_consent_at: consent_at };
 }
+
+export function visibilityFromStorage(visibility: user_location_privacy["default_visibility"]): LocationVisibility {
+  switch (visibility) {
+    case "exact": return "EXACT";
+    case "hidden": return "HIDDEN";
+    case "approximate": return "APPROXIMATE";
+  }
+}
+
+type PreferenceOwner = {
+  id: string;
+  created_at: Date;
+  updated_at: Date;
+  default_transport_mode: transportation_mode | null;
+  location_onboarding_completed: boolean;
+};
+
+const visibilityToStorage = {
+  EXACT: "exact", HIDDEN: "hidden", APPROXIMATE: "approximate",
+} as const satisfies Record<LocationVisibility, user_location_privacy["default_visibility"]>;
 
 export async function discoverableCatalogIds(tx: Prisma.TransactionClient, ids: readonly string[]) {
   if (!ids.length) return new Set<string>();
@@ -35,8 +56,9 @@ export class LocationPrivacyRepository {
   }
 
   lockUsers(tx: Prisma.TransactionClient, ids: string[], edit = false) {
-    return tx.$queryRaw<Array<{ id: string; created_at: Date }>>`
-      SELECT id, created_at FROM users WHERE status='active' AND id IN (${Prisma.join(ids)})
+    return tx.$queryRaw<PreferenceOwner[]>`
+      SELECT id, created_at, updated_at, default_transport_mode, location_onboarding_completed
+      FROM users WHERE status='active' AND id IN (${Prisma.join(ids)})
       ORDER BY id ${edit ? Prisma.sql`FOR NO KEY UPDATE` : Prisma.sql`FOR SHARE`}
     `;
   }
@@ -65,8 +87,7 @@ export class LocationPrivacyRepository {
       "location_usage_consent_at" | "consent_policy_version" | "authorization_revision">>,
   ) {
     const data = {
-      default_visibility: patch.location_visibility === undefined ? undefined
-        : patch.location_visibility === "HIDDEN" ? "hidden" : "approximate",
+      default_visibility: patch.location_visibility && visibilityToStorage[patch.location_visibility],
       automatic_routing_usage: patch.automatic_meetup_location_usage_enabled,
       consent_at: patch.location_usage_consent_at,
       consent_policy_version: patch.consent_policy_version,
@@ -99,19 +120,63 @@ export class LocationPrivacyRepository {
     });
   }
 
+  async listGroupOverrides(tx: Prisma.TransactionClient, userId: string) {
+    const rows = await tx.group_members.findMany({
+      where: { user_id: userId },
+      orderBy: [{ joined_at: "asc" }, { group_id: "asc" }],
+      select: {
+        group_id: true,
+        groups_ref: { select: { name: true, media_assets_ref: { select: entityImageSelect } } },
+        group_location_privacy_overrides_via_group_id_user_id: { select: { visibility_override: true } },
+      },
+    });
+    return rows.map(row => ({
+      groupId: row.group_id,
+      groupName: row.groups_ref.name,
+      groupImageUrl: entityImageUrl(row.groups_ref.media_assets_ref),
+      visibility: row.group_location_privacy_overrides_via_group_id_user_id[0]?.visibility_override ?? null,
+    }));
+  }
+
+  async setGroupVisibility(
+    tx: Prisma.TransactionClient, userId: string, groupId: string, visibility: LocationVisibility | null,
+  ) {
+    const where = { user_id_group_id: { user_id: userId, group_id: groupId } };
+    if (visibility === null) {
+      await tx.group_location_privacy_overrides.deleteMany({
+        where: { user_id: userId, group_id: groupId, routing_usage_override: null },
+      });
+      await tx.group_location_privacy_overrides.updateMany({
+        where: { user_id: userId, group_id: groupId, routing_usage_override: { not: null } },
+        data: { visibility_override: null },
+      });
+      return;
+    }
+    const visibility_override = visibilityToStorage[visibility];
+    await tx.group_location_privacy_overrides.upsert({
+      where, create: { user_id: userId, group_id: groupId, visibility_override },
+      update: { visibility_override },
+    });
+  }
+
   async changeExclusion(tx: Prisma.TransactionClient, userId: string, groupId: string, excluded: boolean) {
     if (excluded) {
-      const row = await tx.user_location_privacy.findUnique({ where: { user_id: userId }, select: { default_visibility: true } });
       await tx.group_location_privacy_overrides.upsert({
         where: { user_id_group_id: { user_id: userId, group_id: groupId } },
-        create: { user_id: userId, group_id: groupId, visibility_override: row?.default_visibility ?? "approximate", routing_usage_override: false },
+        create: { user_id: userId, group_id: groupId, routing_usage_override: false },
         update: { routing_usage_override: false, consent_at: null, policy_version: null },
       });
       await tx.starting_location_overrides.deleteMany({
         where: { user_id: userId, OR: [{ meetup_sessions_ref: { group_id: groupId } }, { outings_ref: { group_id: groupId } }] },
       });
     } else {
-      await tx.group_location_privacy_overrides.deleteMany({ where: { user_id: userId, group_id: groupId, routing_usage_override: false } });
+      await tx.group_location_privacy_overrides.deleteMany({
+        where: { user_id: userId, group_id: groupId, routing_usage_override: false, visibility_override: null },
+      });
+      await tx.group_location_privacy_overrides.updateMany({
+        where: { user_id: userId, group_id: groupId, routing_usage_override: false, visibility_override: { not: null } },
+        data: { routing_usage_override: null, consent_at: null, policy_version: null },
+      });
     }
   }
 

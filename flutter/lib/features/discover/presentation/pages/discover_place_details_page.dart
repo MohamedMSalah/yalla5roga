@@ -29,6 +29,7 @@ import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
 import 'package:yalla_5roga/core/widgets/custom_button.dart';
 import 'package:yalla_5roga/core/widgets/gradient_action_button.dart';
 import 'package:yalla_5roga/core/widgets/app_shimmer.dart';
+import 'package:yalla_5roga/features/discover/data/place_share_link.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
@@ -126,7 +127,7 @@ class _PlacePhotoCredit extends StatelessWidget {
 }
 
 class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   SuggestedPlace? _place;
   int _photoIndex = 0;
   int _loadRevision = 0;
@@ -134,12 +135,10 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
   bool _unavailable = false;
   StreamSubscription<void>? _changes;
   late final PageController _photos = PageController();
-  late TabController _tabs;
+  late final TabController _tabs;
   late final PlaceCatalogProvider _taxonomy;
   int _activeTab = 0;
   bool _reviewsStarted = false;
-  bool get _hasBranches =>
-      _place?.brandId.isNotEmpty == true && (_place?.branchCount ?? 0) > 1;
 
   Future<void> _chooseDirections(SuggestedPlace place) async {
     final latitude = place.latitude;
@@ -207,20 +206,9 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
     if (_activeTab != _tabs.index && mounted) {
       setState(() {
         _activeTab = _tabs.index;
-        if (_activeTab == (_hasBranches ? 2 : 1)) _reviewsStarted = true;
+        if (_activeTab == 2) _reviewsStarted = true;
       });
     }
-  }
-
-  void _setTabLength() {
-    final length = _hasBranches ? 3 : 2;
-    if (_tabs.length == length) return;
-    final old = _tabs;
-    old.removeListener(_onTabChange);
-    _tabs = TabController(length: length, vsync: this);
-    _tabs.addListener(_onTabChange);
-    _activeTab = 0;
-    old.dispose();
   }
 
   @override
@@ -229,7 +217,7 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
     final provider = context.read<DiscoverProvider>();
     _taxonomy = PlaceCatalogProvider(provider.repository)..loadDefinitions();
     _place = widget.initialPlace ?? provider.findById(widget.placeId);
-    _tabs = TabController(length: _hasBranches ? 3 : 2, vsync: this);
+    _tabs = TabController(length: 3, vsync: this);
     _tabs.addListener(_onTabChange);
     _changes = provider.repository.catalogChanges.listen(
       (_) => _load(forceRefresh: false),
@@ -258,7 +246,6 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
           _place = place;
         },
       );
-      _setTabLength();
     });
   }
 
@@ -297,6 +284,7 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
     final photoCredit =
         gallery[_photoIndex.clamp(0, gallery.length - 1)].credit;
 
+    final shareLink = PlaceShareLink.forPlace(place.id);
     final surface = palette.surface;
     final tabs = TabBar(
       controller: _tabs,
@@ -309,11 +297,10 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
       indicatorWeight: 3,
       tabs: [
         Tab(icon: const Icon(Icons.home_outlined), text: l10n.placeOverview),
-        if (_hasBranches)
-          Tab(
-            icon: const Icon(Icons.location_on_outlined),
-            text: l10n.placeBranches,
-          ),
+        Tab(
+          icon: const Icon(Icons.location_on_outlined),
+          text: l10n.placeBranches,
+        ),
         Tab(
           icon: const Icon(Icons.star_outline_rounded),
           text: l10n.placeReviews,
@@ -350,49 +337,26 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
                   ),
                 ),
                 actions: [
-                  Builder(
-                    builder: (buttonContext) => IconButton.filledTonal(
-                      tooltip: l10n.share,
-                      icon: const Icon(Icons.ios_share_outlined),
-                      onPressed: () async {
-                        final location =
-                            place.latitude != null && place.longitude != null
-                            ? 'https://www.google.com/maps/search/?api=1&query=${place.latitude},${place.longitude}'
-                            : place.address;
-                        final box =
-                            buttonContext.findRenderObject() as RenderBox?;
-                        await SharePlus.instance.share(
-                          ShareParams(
-                            text: '${place.localizedName(l10n)}\n$location',
-                            sharePositionOrigin: box == null
-                                ? null
-                                : box.localToGlobal(Offset.zero) & box.size,
-                          ),
-                        );
-                      },
+                  if (shareLink != null)
+                    Builder(
+                      builder: (buttonContext) => IconButton.filledTonal(
+                        tooltip: l10n.share,
+                        icon: const Icon(Icons.ios_share_outlined),
+                        onPressed: () async {
+                          final box =
+                              buttonContext.findRenderObject() as RenderBox?;
+                          await SharePlus.instance.share(
+                            ShareParams(
+                              uri: shareLink,
+                              title: place.localizedName(l10n),
+                              sharePositionOrigin: box == null
+                                  ? null
+                                  : box.localToGlobal(Offset.zero) & box.size,
+                            ),
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                  Material(
-                    color: surface,
-                    shape: const CircleBorder(),
-                    child: PopupMenuButton<String>(
-                      tooltip: l10n.placeMoreOptions,
-                      icon: const Icon(Icons.more_horiz_rounded),
-                      onSelected: (value) => AppLauncher.open(value),
-                      itemBuilder: (context) => [
-                        if (place.website.isNotEmpty)
-                          PopupMenuItem(
-                            value: place.website,
-                            child: Text(l10n.placeWebsite),
-                          ),
-                        if (place.phone.isNotEmpty)
-                          PopupMenuItem(
-                            value: 'tel:${place.phone}',
-                            child: Text(l10n.phone),
-                          ),
-                      ],
-                    ),
-                  ),
                 ],
                 flexibleSpace: LayoutBuilder(
                   builder: (context, constraints) {
@@ -661,7 +625,7 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
                           '★ ${rating.toStringAsFixed(1)}  ·  ${l10n.placeRatingCount(place.ratingStatistics!.ratingCount)}',
                           style: context.texts.bodyMedium,
                         ),
-                      if (_hasBranches)
+                      if (place.branchCount > 1)
                         Text(
                           l10n.placeBranchCount(place.branchCount),
                           style: context.texts.bodyMedium,
@@ -723,23 +687,25 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
                     onDirections: () => _chooseDirections(place),
                   ),
                 ),
-                if (_hasBranches)
-                  _KeepAlivePlaceTab(
-                    child: PlaceBranchList(
-                      current: place.toOutingPlace(),
-                      latitude: widget.originLatitude,
-                      longitude: widget.originLongitude,
-                      onMap: () => _openInDiscover(place, allBranches: true),
-                      onSelected: (branch) => Get.to(
-                        () => DiscoverPlaceDetailsPage(
-                          placeId: branch.id,
-                          initialPlace: branch,
-                          originLatitude: widget.originLatitude,
-                          originLongitude: widget.originLongitude,
-                        ),
+                _KeepAlivePlaceTab(
+                  child: PlaceBranchList(
+                    key: ValueKey((place.id, place.brandId)),
+                    current: place,
+                    latitude: widget.originLatitude,
+                    longitude: widget.originLongitude,
+                    onMap: place.brandId.isEmpty
+                        ? null
+                        : () => _openInDiscover(place, allBranches: true),
+                    onSelected: (branch) => Get.to(
+                      () => DiscoverPlaceDetailsPage(
+                        placeId: branch.id,
+                        initialPlace: branch,
+                        originLatitude: widget.originLatitude,
+                        originLongitude: widget.originLongitude,
                       ),
                     ),
                   ),
+                ),
                 if (_reviewsStarted)
                   _KeepAlivePlaceTab(
                     child: ReviewsListPage(
@@ -1019,7 +985,11 @@ class _PlaceOverviewState extends State<_PlaceOverview> {
             ].join(' – '),
           ),
         if (place.phone.isNotEmpty)
-          _PlaceInfoRow(icon: Icons.call_outlined, text: place.phone),
+          TextButton.icon(
+            onPressed: () => AppLauncher.open('tel:${place.phone}'),
+            icon: const Icon(Icons.call_outlined),
+            label: Text(place.phone),
+          ),
         if (place.website.isNotEmpty)
           TextButton.icon(
             onPressed: () => AppLauncher.open(place.website),
@@ -1064,18 +1034,17 @@ class _PlaceOverviewState extends State<_PlaceOverview> {
             borderRadius: BorderRadius.circular(AppRadii.card),
             child: SizedBox(
               height: 190,
-              child: IgnorePointer(
-                child: YallaMapView(
-                  controller: _map,
-                  center: LatLng(place.latitude!, place.longitude!),
-                  zoom: 15,
-                  places: [place.toOutingPlace()],
-                  selection: YallaMapPlaceSelection(
-                    focusedId: place.id,
-                    selected: [place.toOutingPlace()],
-                  ),
-                  customControls: true,
+              child: YallaMapView(
+                controller: _map,
+                center: LatLng(place.latitude!, place.longitude!),
+                zoom: 15,
+                places: [place.toOutingPlace()],
+                selection: YallaMapPlaceSelection(
+                  focusedId: place.id,
+                  selected: [place.toOutingPlace()],
                 ),
+                customControls: true,
+                interactive: false,
               ),
             ),
           ),

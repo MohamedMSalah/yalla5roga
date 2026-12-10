@@ -5,28 +5,30 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yalla_5roga/features/discover/data/place_share_link.dart';
+import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_details_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/invites/data/invite_link_parser.dart';
 import 'package:yalla_5roga/features/invites/domain/entities/pending_group_invite.dart';
 import 'package:yalla_5roga/features/invites/presentation/navigation/invite_deep_link_navigator.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
 
-/// Listens for invite App Links / custom-scheme URIs and opens the group.
+/// Dispatches incoming group invite and public place links.
 ///
 /// Logged-out taps are stashed in prefs until [flushPendingNavigation] runs
 /// from [MainShell] after auth + sync claim.
 class InviteDeepLinkProvider extends ChangeNotifier {
   InviteDeepLinkProvider({
-    required SharedPreferences this._prefs,
-    required bool Function() this._isAuthenticated,
-    required GroupsProvider this._groups,
-    required ShellProvider this._shell,
-    InviteLinkParser parser = const InviteLinkParser(),
+    required this._prefs,
+    required this._isAuthenticated,
+    required this._groups,
+    required this._shell,
+    this._parser = const InviteLinkParser(),
     AppLinks? appLinks,
-  }) : _parser = parser,
-       _appLinks = appLinks ?? AppLinks();
+  }) : _appLinks = appLinks ?? AppLinks();
 
   static const prefsKey = 'pending_group_invite';
+  static const _placePrefsKey = 'pending_shared_place';
 
   final SharedPreferences _prefs;
   final bool Function() _isAuthenticated;
@@ -40,6 +42,8 @@ class InviteDeepLinkProvider extends ChangeNotifier {
   var _initialHandled = false;
   var _flushing = false;
   PendingGroupInvite? _pending;
+  String? _pendingPlaceId;
+  bool _canOpenPlace = false;
 
   bool get isReady => _ready;
   PendingGroupInvite? get pending => _pending;
@@ -48,6 +52,11 @@ class InviteDeepLinkProvider extends ChangeNotifier {
     if (_ready) return;
 
     _pending = _readStored();
+    final storedPlace = _prefs.getString(_placePrefsKey);
+    if (storedPlace != null && PlaceShareLink.isPublicId(storedPlace)) {
+      _pendingPlaceId = storedPlace;
+      _openPendingPlace();
+    }
     _sub = _appLinks.uriLinkStream.listen(
       _onUri,
       onError: (Object error, StackTrace stack) {
@@ -94,7 +103,38 @@ class InviteDeepLinkProvider extends ChangeNotifier {
     }
   }
 
+  void setPlaceNavigationReady(bool ready) {
+    _canOpenPlace = ready;
+    if (ready) _openPendingPlace();
+  }
+
+  void _openPendingPlace() {
+    final id = _pendingPlaceId;
+    if (id == null ||
+        !_canOpenPlace ||
+        !_isAuthenticated() ||
+        Get.key.currentState == null) {
+      return;
+    }
+
+    _pendingPlaceId = null;
+    unawaited(_prefs.remove(_placePrefsKey));
+    final routeName = '/place/$id';
+    if (Get.currentRoute != routeName) {
+      Get.to<void>(
+        () => DiscoverPlaceDetailsPage(placeId: id),
+        routeName: routeName,
+      );
+    }
+  }
+
   void _onUri(Uri uri) {
+    if (PlaceShareLink.parse(uri) case final id?) {
+      _pendingPlaceId = id;
+      unawaited(_prefs.setString(_placePrefsKey, id));
+      _openPendingPlace();
+      return;
+    }
     final invite = _parser.parse(uri);
     if (invite == null) {
       debugPrint('[InviteDeepLink] ignored uri: $uri');

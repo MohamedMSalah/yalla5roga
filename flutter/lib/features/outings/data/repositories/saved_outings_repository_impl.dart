@@ -66,6 +66,8 @@ class SavedOutingsRepositoryImpl implements SavedOutingsRepository {
   Future<List<OutingDraft>> _syncDrafts(String uid) async {
     var cached = await local.getDrafts();
     _checkAccount(uid);
+    // Drafts committed by this sync stay at the front of the saved list.
+    final committedIds = <String>[];
     if (OfflineSnapshots.cacheOnly || !await networkInfo.isConnected) {
       return cached.where((d) => (!d.deleted || d.conflict)).toList();
     }
@@ -150,6 +152,7 @@ class SavedOutingsRepositoryImpl implements SavedOutingsRepository {
           });
           await local.saveDraft(outgoing);
           rows[id] = outgoing;
+          committedIds.add(id);
         }
       } on DioException catch (error) {
         _checkAccount(uid);
@@ -166,27 +169,36 @@ class SavedOutingsRepositoryImpl implements SavedOutingsRepository {
     }
     _checkAccount(uid);
     cached = await local.getDrafts();
+    final cachedById = {for (final draft in cached) draft.id: draft};
+    final upsertsById = <String, OutingDraft>{};
     for (final incoming in rows.values) {
-      final previous = cached.where((d) => d.id == incoming.id).firstOrNull;
+      final previous = cachedById[incoming.id];
       if (previous?.pending == true || previous?.deviceLocalLocation == true) {
         continue;
       }
-      await local.saveDraft(
-        OutingDraft.fromJson({
-          ...incoming.toJson(),
-          if (previous != null) 'guestPhones': previous.guestPhones,
-          if (previous != null && incoming.image.isEmpty)
-            'image': previous.image,
-        }),
-      );
+      upsertsById[incoming.id] = OutingDraft.fromJson({
+        ...incoming.toJson(),
+        if (previous != null) 'guestPhones': previous.guestPhones,
+        if (previous != null && incoming.image.isEmpty) 'image': previous.image,
+      });
     }
-    for (final old in cached) {
-      if (!old.deviceLocalLocation &&
-          !old.pending &&
-          !rows.containsKey(old.id)) {
-        await local.removeDraft(old.id);
-      }
+    final orderedUpserts = <OutingDraft>[];
+    for (final id in committedIds.reversed) {
+      final draft = upsertsById.remove(id);
+      if (draft != null) orderedUpserts.add(draft);
     }
+    orderedUpserts.addAll(upsertsById.values);
+    final stale = [
+      for (final old in cached)
+        if (!old.deviceLocalLocation &&
+            !old.pending &&
+            !rows.containsKey(old.id))
+          old.id,
+    ];
+    // One in-memory merge and one SharedPreferences write per sync instead of
+    // one full-list rewrite for every draft.
+    if (orderedUpserts.isNotEmpty) await local.saveDrafts(orderedUpserts);
+    if (stale.isNotEmpty) await local.removeDrafts(stale);
     return (await local.getDrafts())
         .where((d) => (!d.deleted || d.conflict))
         .toList();

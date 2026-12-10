@@ -3,25 +3,6 @@
   "project_files_inventoried_excluding_tool_packages": 1062,
   "local_source_imports_checked": 2953,
   "unresolved_imports": [],
-  "instruction_files": [
-    ".cursor/rules/global.mdc",
-    "AGENTS.md"
-  ],
-  "canonical_rule_sections": [
-    "Project Overview",
-    "Technology Stack",
-    "Flutter Architecture & Rules",
-    "Backend Architecture & Rules",
-    "Database & Prisma Rules",
-    "API Contracts",
-    "Authentication & Authorization",
-    "Socket.IO & Real-Time Rules",
-    "Caching & Offline Rules",
-    "UI/UX & Reusable Widgets",
-    "Coding Standards",
-    "Testing & Verification Restrictions",
-    "Agent Workflow & Safety Rules"
-  ],
   "stale_moved_document_references": [],
   "byte_identical_document_groups": [],
   "screens": [
@@ -379,6 +360,5 @@
       "ratio": 6.72,
       "passes_4_5": true
     }
-  ],
-  "tool_configuration": "Retained Codex/Cursor MCP/hooks, installed skills/subagents, Spec Kit templates/manifests/settings; no Claude/Gemini setup present"
+  ]
 }

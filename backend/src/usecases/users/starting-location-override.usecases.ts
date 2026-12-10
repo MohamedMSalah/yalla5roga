@@ -7,6 +7,7 @@ import {
   privateRoutingConsentVersion, startingLocationContextConsentVersion, type StartingLocationContext, type StartingLocationOverrideInput,
 } from "../../types/users/starting-location-override.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors.js";
+import { publishMeetupLocationChange } from "../../realtime/data-changes.js";
 
 const sixHours = 6 * 60 * 60 * 1000;
 
@@ -37,11 +38,13 @@ class StartingLocationOverrideUseCase {
     // Serialize permission changes with writes, using the privacy repository's lock order.
     if (!(await this.privacy.lockUsers(tx, [userId])).length) throw new NotFoundError("User");
     let groupId: string | null;
+    let linkedOutingId: string | null = null;
     let expiresAt: Date;
     if (context.kind === "meetup") {
       const session = await this.sessions.get(tx, context.id);
       if (!session.group_id || session.session_type !== "group") throw new NotFoundError("Group Smart Meetup");
       groupId = session.group_id;
+      linkedOutingId = session.outing_id;
       await this.meetupPolicy.requireAccess(tx, session, userId);
       if (!(await this.privacy.lockMemberships(tx, groupId, [userId])).length) {
         throw new ForbiddenError("Current group membership required");
@@ -69,15 +72,17 @@ class StartingLocationOverrideUseCase {
       user_location_privacy_via_user_id: true, default_transport_mode: true,
     } });
     const excluded = groupId !== null && Boolean(await this.privacy.getExclusion(tx, userId, groupId));
-    return { now, expiresAt, owner: { userId, excluded, privacy: projectPrivacy(owner.user_location_privacy_via_user_id),
+    return { now, expiresAt, linkedOutingId, owner: { userId, groupId, excluded, privacy: projectPrivacy(owner.user_location_privacy_via_user_id),
       accountMode: owner.default_transport_mode } };
   }
 
   protected async effective(tx: Prisma.TransactionClient, context: StartingLocationContext,
     scope: Awaited<ReturnType<StartingLocationOverrideUseCase["scope"]>>) {
-    const { owner, now } = scope;
-    const effective = (await this.resolver.resolveMany(tx, context, [owner], now)).get(owner.userId)!;
-    const { location, temporary, transportation, override } = effective;
+    const { owner, now, linkedOutingId } = scope;
+    const effective = (await this.resolver.resolveMany(tx, context, [owner], now, linkedOutingId)).get(owner.userId)!;
+    const { location, temporary, transportation } = effective;
+    const override = effective.override && (context.kind === "outing" || effective.override.meetup_session_id === context.id)
+      ? effective.override : null;
     const version = context.kind === "meetup"
       ? (await tx.meetup_sessions.findUniqueOrThrow({ where: { id: context.id },
           select: { input_version: true } })).input_version
@@ -117,8 +122,8 @@ export class GetEffectiveStartingLocationUseCase extends StartingLocationOverrid
 }
 
 export class SetStartingLocationOverrideUseCase extends StartingLocationOverrideUseCase {
-  execute(userId: string, context: StartingLocationContext, input: StartingLocationOverrideInput) {
-    return this.repository.transaction(async tx => {
+  async execute(userId: string, context: StartingLocationContext, input: StartingLocationOverrideInput) {
+    const { view, changed, groupId } = await this.repository.transaction(async tx => {
       const scope = await this.scope(tx, userId, context);
       if (scope.owner.excluded) throw new ForbiddenError("Starting location use is excluded for this group");
       if ((input.location_source !== "DEFAULT" || input.consent_policy_version !== undefined) &&
@@ -145,20 +150,24 @@ export class SetStartingLocationOverrideUseCase extends StartingLocationOverride
       if (changed && context.kind === "outing") {
         await tx.outings.update({ where: { id: context.id }, data: { travel_input_version: { increment: 1 } } });
       }
-      return (await this.effective(tx, context, scope)).view;
+      return { view: (await this.effective(tx, context, scope)).view, changed, groupId: scope.owner.groupId };
     });
+    if (changed && groupId) publishMeetupLocationChange(userId, groupId);
+    return view;
   }
 }
 
 export class ClearStartingLocationOverrideUseCase extends StartingLocationOverrideUseCase {
-  execute(userId: string, context: StartingLocationContext) {
-    return this.repository.transaction(async tx => {
+  async execute(userId: string, context: StartingLocationContext) {
+    const { view, count, groupId } = await this.repository.transaction(async tx => {
       const scope = await this.scope(tx, userId, context);
       const result = await this.repository.clear(tx, userId, context);
       if (result.count && context.kind === "outing") {
         await tx.outings.update({ where: { id: context.id }, data: { travel_input_version: { increment: 1 } } });
       }
-      return (await this.effective(tx, context, scope)).view;
+      return { view: (await this.effective(tx, context, scope)).view, count: result.count, groupId: scope.owner.groupId };
     });
+    if (count && groupId) publishMeetupLocationChange(userId, groupId);
+    return view;
   }
 }

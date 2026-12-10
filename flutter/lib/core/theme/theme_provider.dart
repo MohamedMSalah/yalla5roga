@@ -4,10 +4,11 @@ import 'package:yalla_5roga/core/constants/app_constants.dart';
 
 class ThemeProvider extends ChangeNotifier {
   ThemeProvider(this._prefs) {
+    // The product defaults to light. Existing installs that still stored the
+    // old `system` value are migrated to light on their next launch.
     _themeMode = switch (_prefs.getString(AppConstants.themeKey)) {
-      'light' => ThemeMode.light,
       'dark' => ThemeMode.dark,
-      _ => ThemeMode.system,
+      _ => ThemeMode.light,
     };
   }
 

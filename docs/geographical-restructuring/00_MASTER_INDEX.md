@@ -8,7 +8,7 @@ Normalize geography and support future countries; preserve physical place IDs an
 Stack to verify: PostgreSQL/Neon, Prisma, Node.js/TypeScript/Express, REST/Swagger, Flutter/Provider, OSM, Valhalla, MapLibre, OpenFreeMap, SQLite, R2, Firebase, Socket.IO, Oracle VPS.
 
 ## Read order
-This index records the original scope and sequence. The linked [execution rules](00_EXECUTION_RULES.md) capture the original evidence and checkpoint requirements. Each phase retains its original requirement IDs. For work on main, use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) and [cutover report](../database-v2/application-impact-report.md).
+This index records the original scope and sequence. Each phase retains its original requirement IDs. For work on main, use the [Database V2 architecture](../DATABASE_ARCHITECTURE.md) and [cutover report](../database-v2/application-impact-report.md).
 
 ## Sequential phases
 - [01 — Audit And Baseline](01_PHASE_AUDIT_AND_BASELINE.md)

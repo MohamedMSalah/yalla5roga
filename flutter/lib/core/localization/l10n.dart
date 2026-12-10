@@ -415,6 +415,80 @@ class L10n {
   );
 
   String get locationPrivacyTitle => _t('Location Privacy', 'خصوصية الموقع');
+  String get locationPrivacyControlTitle => _t(
+    'Control Your Location Visibility',
+    'تحكّم في ظهور موقعك',
+  );
+  String get locationPrivacyControlHint => _t(
+    'Choose how your starting location is shared by default and customize it for each group.',
+    'حدّد طريقة مشاركة نقطة بدايتك افتراضيًا وخصّصها لكل مجموعة.',
+  );
+  String get locationPrivacyDefaultTitle =>
+      _t('Default Privacy', 'الخصوصية الافتراضية');
+  String get locationPrivacyDefaultHint => _t(
+    'Applies to groups without custom privacy settings.',
+    'بتتطبّق على المجموعات اللي ما فيهاش إعداد خصوصية مخصّص.',
+  );
+  String get locationPrivacyExact => _t('Exact Location', 'الموقع الدقيق');
+  String get locationPrivacyApproximate =>
+      _t('Approximate Area', 'المنطقة التقريبية');
+  String get locationPrivacyHidden => _t('Hidden', 'مخفي');
+  String get locationPrivacyExactHint => _t(
+    'Authorized participants can see your precise starting point during Smart Meetup.',
+    'المشاركون المصرّح لهم يقدروا يشوفوا نقطة بدايتك الدقيقة أثناء Smart Meetup.',
+  );
+  String get locationPrivacyApproximateHint => _t(
+    'Authorized participants can see your general area only.',
+    'المشاركون المصرّح لهم يقدروا يشوفوا منطقتك بشكل عام فقط.',
+  );
+  String get locationPrivacyHiddenHint => _t(
+    'Other participants can’t see your starting location.',
+    'المشاركون التانيون ما يقدروش يشوفوا نقطة بدايتك.',
+  );
+  String get locationPrivateRoutingTitle => _t(
+    'Use My Location Privately for Smart Meetup',
+    'استخدم موقعي بشكل خاص في Smart Meetup',
+  );
+  String get locationPrivateRoutingHint => _t(
+    'Use your saved starting point to calculate recommendations. Visibility is controlled separately.',
+    'استخدم نقطة بدايتك المحفوظة لحساب الاقتراحات. تقدر تتحكّم في ظهورها من إعداد الخصوصية.',
+  );
+  String get locationPrivacyGroupTitle => _t('Group Privacy', 'خصوصية المجموعة');
+  String get locationPrivacyGroupHint => _t(
+    'Customize your location visibility for each group.',
+    'خصّص ظهور موقعك لكل مجموعة.',
+  );
+  String locationPrivacyForGroup(String group) =>
+      _t('Location Privacy for $group', 'خصوصية الموقع في $group');
+  String get locationPrivacyUseDefault =>
+      _t('Use Default Privacy', 'استخدم الخصوصية الافتراضية');
+  String locationPrivacyInherits(String privacy) =>
+      _t('$privacy · Using Default', '$privacy · افتراضي');
+  String locationPrivacyCustom(String privacy) =>
+      _t('$privacy · Custom', '$privacy · مخصّص');
+  String locationPrivacyCurrentDefault(String privacy) =>
+      _t('Currently $privacy', 'حاليًا $privacy');
+  String get locationPrivacyApply => _t('Apply', 'تطبيق');
+  String get locationPrivacyMyGroupTitle =>
+      _t('My Location Privacy', 'خصوصية موقعي');
+  String get locationPrivacyGroupScope => _t(
+    'This setting only affects your location visibility in this group.',
+    'الإعداد ده بيأثر على ظهور موقعك أنت في المجموعة دي بس.',
+  );
+  String get locationPrivacyYourSettings => _t('Your Settings', 'إعداداتك');
+  String get groupManagementTitle => _t('Group Settings', 'إعدادات المجموعة');
+  String get locationPrivacyGroupNotifications =>
+      _t('Group Notifications', 'إشعارات المجموعات');
+  String get locationPrivacyGroupNotificationsScope => _t(
+    'Manage group notifications for your account.',
+    'تحكّم في إشعارات المجموعات لحسابك.',
+  );
+  String get locationPrivacyPending => _t(
+    'Privacy change pending. Other devices may still use the last synced setting.',
+    'تغيير الخصوصية في انتظار المزامنة. الأجهزة التانية ممكن تفضل تستخدم آخر إعداد متزامن.',
+  );
+  String get locationPrivacySavedCopy =>
+      _t('Showing last synced settings', 'عرض آخر إعدادات متزامنة');
   String get locationPrivacyHint => _t(
     'Manage what your groups see and how Smart Meetup uses your starting point.',
     'تحكّم في اللي مجموعاتك بتشوفه وإزاي Smart Meetup بيستخدم نقطة بدايتك.',
@@ -520,15 +594,70 @@ class L10n {
   String get savedLocationEdit => _t('Edit location', 'عدّل المكان');
   String get savedLocationDelete => _t('Delete location', 'احذف المكان');
   String get savedLocationDeletePrompt => _t(
-    'Delete this location from your account? If it is your default, your starting point will be cleared.',
-    'تحذف المكان ده من حسابك؟ لو هو المكان الافتراضي، نقطة البداية هتتمسح.',
+    'Delete this location from your account?',
+    'تحذف المكان ده من حسابك؟',
   );
   String get savedLocationSave => _t('Save Location', 'احفظ المكان');
+  String get savedLocationApply => _t('Apply', 'تطبيق');
+  String get savedLocationAutomaticallyUsed => _t(
+    'Automatically used in Smart Meetup.',
+    'بتُستخدم تلقائيًا في المقابلة الذكية.',
+  );
+  String get savedLocationDefaultChooseHint => _t(
+    'Choose the starting location Smart Meetup will use automatically.',
+    'اختار نقطة البداية اللي المقابلة الذكية هتستخدمها تلقائيًا.',
+  );
+  String get savedLocationDefaultUpdated =>
+      _t('Default starting location updated', 'تم تحديث نقطة البداية الافتراضية');
+  String get savedLocationEmptyHint => _t(
+    'Add a starting location to make Smart Meetup easier.',
+    'أضف نقطة بداية علشان تسهّل المقابلة الذكية.',
+  );
+  String get savedLocationSetUpFirst =>
+      _t('Set Up Your First Location', 'حدّد أول مكان ليك');
+  String get savedLocationFirstDefault => _t(
+    'Your first saved location automatically becomes your default.',
+    'أول مكان بتحفظه بيبقى نقطة البداية الافتراضية تلقائيًا.',
+  );
+  String get savedLocationNameHint =>
+      _t('e.g., Home, Office, University', 'مثال: البيت، المكتب، الجامعة');
+  String get savedLocationAdvanced =>
+      _t('Location preferences', 'تفضيلات المكان');
+  String get savedLocationNameRequired =>
+      _t('Enter a place name.', 'اكتب اسم المكان.');
+  String get savedLocationSelectionHint => _t(
+    'Tap the map or drag the pin to select a point.',
+    'اضغط على الخريطة أو حرّك الدبوس لاختيار نقطة.',
+  );
+  String get savedLocationNoSelection =>
+      _t('Choose a point on the map', 'اختار نقطة على الخريطة');
+  String get savedLocationUseGps =>
+      _t('Use My Current Location', 'استخدم موقعي الحالي');
+  String get savedLocationLocationSelected =>
+      _t('Location selected', 'تم تحديد الموقع');
+  String get savedLocationAddressUnavailable =>
+      _t('Address unavailable', 'العنوان مش متاح');
+  String get savedLocationPermissionSettings => _t(
+    'Allow location access in device settings to use GPS.',
+    'اسمح بالوصول للموقع من إعدادات الجهاز علشان تستخدم GPS.',
+  );
+  String get savedLocationDeleteWithReplacement => _t(
+    'Delete this location? The oldest remaining saved location will become your default.',
+    'تحذف المكان ده؟ أقدم مكان محفوظ من الأماكن الباقية هيبقى نقطة البداية الافتراضية.',
+  );
+  String get savedLocationDeleteLast => _t(
+    'Delete this location? Smart Meetup will ask you for a starting point.',
+    'تحذف المكان ده؟ المقابلة الذكية هتطلب منك تحدد نقطة البداية.',
+  );
+  String get savedLocationDiscardPrompt => _t(
+    'Leave without saving your changes to this location?',
+    'تخرج من غير ما تحفظ التغييرات على المكان ده؟',
+  );
   String get savedLocationQuickTypes => _t('Quick types', 'أنواع سريعة');
   String get savedLocationList => _t('Saved locations', 'الأماكن المحفوظة');
   String get savedLocationChoose => _t('Choose a location', 'اختار مكان');
   String get savedLocationSearch =>
-      _t('Search for a place or address', 'ابحث عن مكان أو عنوان');
+      _t('Search for a place, address, or area', 'ابحث عن مكان أو عنوان أو منطقة');
   String get savedLocationMapHint =>
       _t('Move the map to position the pin', 'حرّك الخريطة لتحديد مكان الدبوس');
   String get savedLocationMapAction => _t('Select on map', 'حدد على الخريطة');
@@ -555,14 +684,47 @@ class L10n {
       _t('Approximate area (optional)', 'المنطقة التقريبية (اختياري)');
   String get savedLocationAddress =>
       _t('Private address (optional)', 'العنوان الخاص (اختياري)');
+  String get savedLocationPrivacyTitle =>
+      _t('Location privacy', 'خصوصية المكان');
+  String get savedLocationPrivacyPrivate => _t('Private', 'خاص');
+  String get savedLocationPrivacyApproximate =>
+      _t('Approximate area', 'المنطقة التقريبية');
+  String get savedLocationPrivacyExact =>
+      _t('Authorized groups', 'مجموعات مصرّح لها');
+  String get savedLocationPrivacyPrivateHint => _t(
+    'Used only for calculations. Your area is never shared.',
+    'يُستخدم للحسابات فقط. منطقتك لا تظهر أبداً.',
+  );
+  String get savedLocationPrivacyApproximateHint => _t(
+    'Groups see the area only, never your address.',
+    'المجموعات ترى المنطقة فقط، وليس عنوانك.',
+  );
+  String get savedLocationPrivacyExactHint => _t(
+    'Selected groups can see this location as exact.',
+    'المجموعات المختارة ترى هذا المكان بدقة.',
+  );
+  String get savedLocationPrivacyGroups =>
+      _t('Groups allowed to see it exactly', 'المجموعات المسموح لها بالدقة');
+  String get savedLocationPrivacyNoGroups => _t(
+    'Join a group to grant exact location access.',
+    'انضم لمجموعة لمنح حق الوصول الدقيق.',
+  );
+  String get savedLocationTransportFallback => _t(
+    'Car is used when no transportation is selected.',
+    'يُستخدم Car تلقائياً عند عدم اختيار وسيلة.',
+  );
   String get savedLocationsEmpty =>
-      _t('You haven’t added any locations yet.', 'لسه ما أضفتش أي أماكن.');
+      _t('No saved locations yet.', 'لسه ما أضفتش أي أماكن.');
   String get defaultStartingLocation =>
       _t('Default starting location', 'نقطة البداية الافتراضية');
   String get startingLocationSetupRequired => _t(
     'Setup required. Choose a starting location.',
     'مطلوب الإعداد. اختار نقطة البداية.',
   );
+  String get startingLocationChange =>
+      _t('Change default starting location', 'غيّر نقطة البداية الافتراضية');
+  String get startingLocationChoose =>
+      _t('Choose default starting location', 'اختار نقطة البداية الافتراضية');
   String get startingLocationClear =>
       _t('Clear default', 'امسح الاختيار الافتراضي');
   String get startingEdit => _t('Edit starting point', 'تعديل نقطة البداية');
@@ -754,7 +916,6 @@ class L10n {
   String get placePhotoSource => _t('Original photo', 'الصورة الأصلية');
   String get placeBranches => _t('Branches', 'الفروع');
   String get placeReviews => _t('Reviews', 'التقييمات');
-  String get placeMoreOptions => _t('More options', 'المزيد من الخيارات');
   String get placeWebsite => _t('Website', 'الموقع الإلكتروني');
   String get placeShareCopied =>
       _t('Place details copied', 'تم نسخ تفاصيل المكان');
@@ -2625,7 +2786,6 @@ class L10n {
       _t('Please upload an outing photo', 'ارفع صورة للخروجة');
   String get nameRequired => _t('Please add an outing name', 'أضف اسم الخروجة');
   String get locationRequired => _t('Please choose a location', 'اختر مكاناً');
-  String get mapRetryTiles => _t('Reload map tiles', 'أعد تحميل الخريطة');
   String get mapManagePlaces =>
       _t('Manage places on map', 'إدارة الأماكن على الخريطة');
   String get discoverExpandPlaces => _t('Expand places', 'توسيع الأماكن');
@@ -2810,6 +2970,32 @@ class L10n {
 
   // --- Notifications ---
   String get notifications => _t('Notifications', 'الإشعارات');
+  String get notificationMaster => _t('Push notifications', 'إشعارات الدفع');
+  String get notificationMasterHint => _t(
+    'Turn off to mute optional push notifications. Your inbox stays available.',
+    'أوقفها لكتم الإشعارات الاختيارية. صندوق الوارد يظل متاحاً.',
+  );
+  String get notificationCategories =>
+      _t('Notification types', 'أنواع الإشعارات');
+  String get notificationMessages => _t('Messages', 'الرسائل');
+  String get notificationGroupUpdates =>
+      _t('Group updates', 'تحديثات المجموعات');
+  String get notificationOutings => _t('Outings', 'الخروجات');
+  String get notificationVoting => _t('Voting', 'التصويت');
+  String get notificationInvitations => _t('Invitations', 'الدعوات');
+  String get notificationSmartMeetup => _t('Smart Meetup', 'المقابلة الذكية');
+  String get notificationDepartureHint => _t(
+    'Timing for the reminder that tells you when to leave.',
+    'توقيت التذكير الذي يخبرك بوقت التحرك.',
+  );
+  String get notificationSystemDenied => _t(
+    'Notifications are blocked for this app in system settings.',
+    'الإشعارات محظورة لهذا التطبيق من إعدادات الجهاز.',
+  );
+  String get notificationMutedByMaster => _t(
+    'Muted while push notifications are off. Your choices are saved.',
+    'مكتومة أثناء إيقاف إشعارات الدفع. اختياراتك محفوظة.',
+  );
   String unreadUpdates(int count) {
     final c = n(count);
     return _t('$c unread updates', '$c إشعارات غير مقروءة');
@@ -2944,6 +3130,8 @@ class L10n {
   String get deviceDefault => _t('Device default', 'إعداد الجهاز');
   String get lightTheme => _t('Light', 'فاتح');
   String get darkTheme => _t('Dark', 'داكن');
+  String switchAppLanguage(String language) =>
+      _t('Switch to $language', 'التبديل إلى $language');
   String get appLanguage => _t('App language', 'لغة التطبيق');
   String get englishUS => _t('English (US)', 'الإنجليزية (US)');
   String get themeChanged => _t('Theme updated', 'تم تحديث المظهر');

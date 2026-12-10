@@ -39,6 +39,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     this.savedOutings,
     this.onNotificationRecovery,
     this.onSavedLocationRecovery,
+    this.onLocationSettingsChanged,
+    this.onLocationGroupMembershipChanged,
     this.onCatalogRecovery,
     this.onCatalogForeground,
   }) {
@@ -70,6 +72,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   final InvitationsProvider invitations;
   final Future<void> Function()? onNotificationRecovery;
   final Future<void> Function()? onSavedLocationRecovery;
+  final Future<void> Function()? onLocationSettingsChanged;
+  final void Function(String)? onLocationGroupMembershipChanged;
   final Future<void> Function({bool force})? onCatalogRecovery;
   final void Function(bool foreground)? onCatalogForeground;
 
@@ -147,6 +151,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _profileDirty = false;
   bool _inboxDirty = false;
   bool _chatDirty = false;
+  bool _locationSettingsDirty = false;
   final _groupIds = <String>{};
   final _activityIds = <String>{};
   final _outingIds = <String>{};
@@ -200,6 +205,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     _lastCatchUp = null;
     _catchUp = _groupsDirty = _outingsDirty = _profileDirty = _inboxDirty =
         _chatDirty = false;
+    _locationSettingsDirty = false;
     _groupIds.clear();
     _activityIds.clear();
     _outingIds.clear();
@@ -351,6 +357,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       // A server restart/expired cursor invalidates these account snapshots
       // even when their normal TTL has not elapsed. Catalogs/saved data stay put.
       _groupsDirty = _outingsDirty = _inboxDirty = true;
+      _locationSettingsDirty = true;
     }
     // Chat messages themselves are not journaled: only the active threads
     // need history recovery after a transport gap.
@@ -443,7 +450,9 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         invitations.invalidate();
         if (event.id case final id?) {
           _groupIds.add(id);
+          onLocationGroupMembershipChanged?.call(id);
         }
+        _locationSettingsDirty = true;
       case 'group':
         invitations.invalidate();
         if (event.id == null) _groupsDirty = true;
@@ -481,6 +490,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         _profileDirty = true;
       case 'inbox':
         _inboxDirty = true;
+      case 'personal_locations':
+        _locationSettingsDirty = true;
       default:
         return;
     }
@@ -523,6 +534,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         !_profileDirty &&
         !_inboxDirty &&
         !_chatDirty &&
+        !_locationSettingsDirty &&
         _activityIds.isEmpty &&
         groupActivity?.hasPendingActivity != true &&
         _groupIds.isEmpty &&
@@ -548,6 +560,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     final profile = _profileDirty;
     final inbox = full || _inboxDirty;
     final chatChanged = full || _chatDirty;
+    final locationSettings = full || _locationSettingsDirty;
+    _locationSettingsDirty = false;
     final activityIds = {..._activityIds};
     _activityIds.clear();
     final groupIds = {..._groupIds, if (full) ..._visibleGroupIds};
@@ -561,6 +575,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         !profile &&
         !inbox &&
         !chatChanged &&
+        !locationSettings &&
         activityIds.isEmpty &&
         groupActivity?.hasPendingActivity != true &&
         groupIds.isEmpty &&
@@ -580,6 +595,8 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         if (loadGroups) groups.loadGroups(forceRefresh: forceGroups),
         if (loadOutings) outings.load(forceRefresh: forceOutings),
         if (chatChanged) chat.recoverActiveChats(),
+        if (locationSettings && onLocationSettingsChanged != null)
+          onLocationSettingsChanged!.call(),
       ]);
       if (_disposed || (_uid != uid || generation != _generation)) return;
 
@@ -619,6 +636,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
         _groupIds.addAll(groupIds);
         _activityIds.addAll(activityIds);
         _outingIds.addAll(outingIds);
+        _locationSettingsDirty = _locationSettingsDirty || locationSettings;
         retrySynchronization();
       }
     } finally {
@@ -633,6 +651,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
             _profileDirty ||
             _inboxDirty ||
             _chatDirty ||
+            _locationSettingsDirty ||
             _activityIds.isNotEmpty ||
             groupActivity?.hasPendingActivity == true ||
             _groupIds.isNotEmpty ||

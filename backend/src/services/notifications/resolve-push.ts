@@ -67,13 +67,13 @@ export async function resolvePush(
   if (control && type !== "chat_updated") return localized();
   if (!control && inbox?.read_at) return null;
   if (type === "group_invite_cancelled" || type === "group_invite_expired") {
-    if (!prefs.groupEvents || typeof data.invitationId !== "string") return null;
+    if (!prefs.groupEvents || !prefs.invitationNotifications || typeof data.invitationId !== "string") return null;
     const invitation = await prisma.group_invitations.findUnique({ where: { id: data.invitationId } });
     return invitation?.invitee_user_id === uid && invitation.status === (type === "group_invite_cancelled" ? "revoked" : "expired")
       ? localized() : null;
   }
   if (type === "smart_meetup_cancelled") {
-    if ((data.groupId && !prefs.groupEvents) || user.user_notification_preferences_via_user_id?.meetup_notifications === false ||
+    if ((data.groupId && !prefs.groupEvents) || !prefs.smartMeetup ||
         typeof data.sessionId !== "string" || !inbox) return null;
     const policy = new MeetupSubscriptionAuthorizationPolicy();
     const state = await policy.current(data.sessionId);
@@ -83,7 +83,7 @@ export async function resolvePush(
   if (type === "smart_meetup_results") {
     const { sessionId, inputVersion, calculationAttempt } = data;
     const attempt = Number(calculationAttempt);
-    if ((data.groupId && !prefs.groupEvents) || user.user_notification_preferences_via_user_id?.meetup_notifications === false ||
+    if ((data.groupId && !prefs.groupEvents) || !prefs.smartMeetup ||
         !inbox || typeof sessionId !== "string" || !Number.isSafeInteger(attempt) || attempt < 1) return null;
     const policy = new MeetupSubscriptionAuthorizationPolicy();
     const state = await policy.current(sessionId, attempt);
@@ -221,7 +221,7 @@ export async function resolvePush(
       return null;
   }
   if (type === "group_invite") {
-    if (!prefs.groupEvents || !data.invitationId) return null;
+    if (!prefs.groupEvents || !prefs.invitationNotifications || !data.invitationId) return null;
     const invitation = await prisma.group_invitations.findUnique({
       where: { id: String(data.invitationId) },
     });
