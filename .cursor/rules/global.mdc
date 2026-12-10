@@ -1,8 +1,0 @@
----
-description: Load the canonical root project instructions
-alwaysApply: true
----
-
-Read @AGENTS.md at the repository root before working. It contains all project
-rules; this file is only a Cursor reference, not a second policy. Open the
-monorepo root so the reference resolves in the same workspace.
