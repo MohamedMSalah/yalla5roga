@@ -1,9 +1,11 @@
 import type { LocationPrivacy } from "../../repositories/users/location-privacy.repository.js";
 import {
   locationUsagePolicyVersion,
+  type LocationVisibility,
   type SharedStartingArea,
   type StartingPoint,
 } from "../../types/users/location-privacy.types.js";
+import type { SavedLocationPrivacy } from "../../types/users/saved-location.types.js";
 
 type Privacy = LocationPrivacy | null;
 type Coordinates = { latitude: number | null; longitude: number | null };
@@ -19,6 +21,26 @@ export class LocationPrivacyPolicy {
 
   isHidden(privacy: Privacy) {
     return privacy?.location_visibility === "HIDDEN";
+  }
+
+  effectiveVisibility(
+    global: LocationVisibility | undefined,
+    group: "exact" | "approximate" | "hidden" | null | undefined,
+    restriction: SavedLocationPrivacy,
+  ): LocationVisibility {
+    const requested = group === "exact" ? "EXACT" : group === "hidden" ? "HIDDEN" :
+      group === "approximate" ? "APPROXIMATE" : global ?? "APPROXIMATE";
+    if (requested === "HIDDEN" || restriction === "private") return "HIDDEN";
+    return requested === "EXACT" && restriction === "authorized_exact" ? "EXACT" : "APPROXIMATE";
+  }
+
+  visiblePoint(visibility: LocationVisibility, point: StartingPoint | null) {
+    if (visibility === "HIDDEN" || point === null) return null;
+    if (visibility === "EXACT") return { ...point, accuracy_meters: null };
+    // Stable 0.05-degree cells prevent repeated reads from narrowing the origin.
+    const center = (value: number, limit: number) =>
+      (Math.min(limit * 20 - 1, Math.floor(value * 20)) + 0.5) / 20;
+    return { latitude: center(point.latitude, 90), longitude: center(point.longitude, 180), accuracy_meters: 4000 };
   }
 
   startingPoint(selection: {

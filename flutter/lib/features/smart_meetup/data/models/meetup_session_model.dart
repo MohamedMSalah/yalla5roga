@@ -63,16 +63,52 @@ abstract final class MeetupSessionModel {
         participants: List.unmodifiable(
           (json['participants'] as List<dynamic>).map((item) {
             final member = item as Map<String, dynamic>;
+            final visibility = switch (member['visibility']) {
+              'EXACT' => MeetupOriginVisibility.exact,
+              'APPROXIMATE' => MeetupOriginVisibility.approximate,
+              'HIDDEN' => MeetupOriginVisibility.hidden,
+              _ => null,
+            };
             return MeetupParticipantReadiness(
               name: member['display_name'] as String,
               isSelf: member['is_self'] as bool,
               ready: member['status'] == 'READY',
               district: member['district'] as String?,
               requestTargetUserId: member['request_target_user_id'] as String?,
+              visibility: visibility,
+              visibleOrigin: _visibleOrigin(
+                visibility,
+                member['starting_point'],
+              ),
             );
           }),
         ),
       );
+
+  static MeetupVisibleOrigin? _visibleOrigin(
+    MeetupOriginVisibility? visibility,
+    Object? json,
+  ) {
+    if (visibility == null ||
+        visibility == MeetupOriginVisibility.hidden ||
+        json is! Map<String, dynamic>) {
+      return null;
+    }
+    final latitude = json['latitude'];
+    final longitude = json['longitude'];
+    final accuracy = json['accuracy_meters'];
+    if (latitude is! num ||
+        longitude is! num ||
+        visibility == MeetupOriginVisibility.approximate &&
+            (accuracy is! int || accuracy <= 0)) {
+      return null;
+    }
+    return (
+      latitude: latitude.toDouble(),
+      longitude: longitude.toDouble(),
+      accuracyMeters: accuracy is int ? accuracy : null,
+    );
+  }
 
   static T _parse<T extends Enum>(List<T> values, Object? raw) => values
       .firstWhere((value) => MeetupPreferencesModel.enumToApi(value) == raw);

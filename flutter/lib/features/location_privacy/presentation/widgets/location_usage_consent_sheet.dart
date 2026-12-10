@@ -23,7 +23,7 @@ class LocationUsageConsentSheet extends StatelessWidget {
           style: Theme.of(context).textTheme.titleLarge,
         ),
         Responsive.spaceMd.gapH,
-        Text(l10n.automaticMeetupLocationHint),
+        Text(l10n.locationPrivateRoutingHint),
         Responsive.spaceSm.gapH,
         Text(l10n.locationRoutingDisclosure),
         Responsive.spaceSm.gapH,

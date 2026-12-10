@@ -205,10 +205,18 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
           final index = places.indexWhere((place) => place.id == key.value);
           return index < 0 ? null : index;
         },
-        itemCount: places.length + (catalog.hasMore ? 1 : 0),
+        itemCount: places.length + (catalog.hasMoreCards ? 1 : 0),
         onPageChanged: (index) {
           if (_pageIndex != index) setState(() => _pageIndex = index);
-          if (index >= places.length - 4 &&
+          if (index == places.length) {
+            // Reaching the trailing page asks the catalog for places outside
+            // the current map viewport too.
+            if (catalog.hasMoreCards &&
+                !catalog.loading &&
+                catalog.error == null) {
+              catalog.load(more: true);
+            }
+          } else if (index >= places.length - 4 &&
               catalog.hasMore &&
               !catalog.loading &&
               catalog.error == null) {

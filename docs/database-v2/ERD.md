@@ -211,6 +211,8 @@ erDiagram
 
 ## Saved places and personal locations
 
+A user with personal locations has one personal default. First save creates it. Deletion selects a replacement in the same transaction or removes the selection when the last personal location is deleted.
+
 ```mermaid
 erDiagram
   users ||--o{ saved_places : "user_id"
@@ -220,6 +222,8 @@ erDiagram
   users ||--o| default_starting_locations : "user_id"
   saved_locations |o--o| default_starting_locations : "user_id, saved_location_id"
   saved_places |o--o| default_starting_locations : "user_id, saved_place_id"
+  saved_locations ||--o{ saved_location_group_permissions : "user_id, saved_location_id"
+  group_members ||--o{ saved_location_group_permissions : "group_id, user_id"
   users ||--o{ starting_location_overrides : "user_id"
   meetup_sessions |o--o{ starting_location_overrides : "meetup_session_id"
   outings |o--o{ starting_location_overrides : "outing_id"
@@ -228,6 +232,8 @@ erDiagram
 ```
 
 ## Location privacy and consent
+
+A group privacy record can carry visibility, a routing exclusion or both. Null visibility inherits the account default. Both group privacy and per-location group permissions depend on current membership.
 
 ```mermaid
 erDiagram

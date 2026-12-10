@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 import 'package:yalla_5roga/core/widgets/app_alert.dart';
 import 'package:yalla_5roga/core/widgets/app_page_background.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
@@ -28,7 +31,11 @@ class _SettingsPageState extends State<SettingsPage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<AuthProvider>().refreshProfile();
+      unawaited(context.read<AuthProvider>().refreshProfile());
+      final notifications = context.read<NotificationsProvider>();
+      if (!notifications.hasLoaded && !notifications.isLoading) {
+        unawaited(notifications.refresh());
+      }
     });
   }
 
@@ -52,6 +59,8 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
+    final bottomInset =
+        MediaQuery.paddingOf(context).bottom + 76.0;
 
     return AppPageBackground(
       child: SafeArea(
@@ -60,9 +69,7 @@ class _SettingsPageState extends State<SettingsPage> {
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
             child: ListView(
-              padding: Responsive.pagePadding().add(
-                EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-              ),
+              padding: Responsive.pagePadding().copyWith(bottom: bottomInset),
               children: [
                 ProfileHeader(
                   user: user,

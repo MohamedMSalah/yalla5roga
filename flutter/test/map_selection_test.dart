@@ -26,8 +26,7 @@ import 'package:yalla_5roga/core/widgets/app_bottom_nav_layout.dart';
 import 'package:yalla_5roga/core/widgets/app_map.dart';
 import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
-import 'package:yalla_5roga/features/saved_locations/domain/entities/default_starting_location.dart';
-import 'package:yalla_5roga/features/saved_locations/domain/entities/saved_location.dart';
+import 'package:yalla_5roga/features/saved_locations/domain/repositories/saved_location_local_store.dart';
 import 'package:yalla_5roga/features/saved_locations/domain/usecases/saved_location_usecases.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/providers/saved_locations_provider.dart';
 import 'package:yalla_5roga/core/widgets/map_controls.dart';
@@ -41,7 +40,9 @@ import 'package:yalla_5roga/features/discover/presentation/providers/discover_pr
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_filter_chips.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_controls.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_view.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_branch_picker.dart';
 import 'package:yalla_5roga/features/home/presentation/widgets/cards/explore_place_card.dart';
+import 'package:yalla_5roga/features/invites/presentation/providers/invite_deep_link_provider.dart';
 import 'package:yalla_5roga/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:yalla_5roga/features/notifications/domain/repositories/push_messaging_repository.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/fcm_provider.dart';
@@ -170,11 +171,8 @@ class _MapPlatform extends ml.MapLibrePlatform {
 
 class _SavedLocations extends Fake implements SavedLocationUseCases {
   @override
-  Future<Either<Failure, List<SavedLocation>>> list() async => const Right([]);
-
-  @override
-  Future<Either<Failure, DefaultStartingLocation?>> getDefault() async =>
-      const Right(null);
+  Future<Either<Failure, SavedLocationSnapshot>> load() async =>
+      const Right((locations: [], defaultLocation: null));
 }
 
 class _NotificationsRepository implements NotificationsRepository {
@@ -360,9 +358,47 @@ class _DiscoverRepository
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _BranchRepository extends _DiscoverRepository {
+  final offsets = <int>[];
+
+  @override
+  Future<Either<Failure, List<SuggestedPlace>>> queryPlaces(
+    PlaceFilters filters, {
+    int offset = 0,
+    bool forceRefresh = false,
+    Future<void>? cancelled,
+  }) async {
+    expect(filters.brandId, 'brand');
+    offsets.add(offset);
+    return Right([
+      for (
+        var index = offset;
+        index < math.min(offset + filters.pageSize, 51);
+        index++
+      )
+        SuggestedPlace(
+          id: 'branch-$index',
+          name: 'Branch $index',
+          area: '',
+          vibe: OutingVibe.food,
+          coverImageUrl: '',
+          brandId: 'brand',
+        ),
+    ]);
+  }
+}
+
 class _AuthRepository extends Fake implements AuthRepository {}
 
 class _PushMessaging extends Fake implements PushMessagingRepository {}
+
+class _DeepLinks extends ChangeNotifier implements InviteDeepLinkProvider {
+  @override
+  void setPlaceNavigationReady(bool ready) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _OutingsRepository extends Fake implements OutingsRepository {}
 
@@ -453,6 +489,9 @@ void main() {
           providers: [
             ChangeNotifierProvider.value(value: shell),
             ChangeNotifierProvider<AppSyncProvider>.value(value: sync),
+            ChangeNotifierProvider<InviteDeepLinkProvider>(
+              create: (_) => _DeepLinks(),
+            ),
             ChangeNotifierProvider(
               create: (_) => AuthProvider(repository: _AuthRepository()),
             ),
@@ -527,6 +566,44 @@ void main() {
       await tester.pump();
     },
   );
+  testWidgets('branch list reaches the next page and selects its physical ID', (
+    tester,
+  ) async {
+    final repository = _BranchRepository();
+    SuggestedPlace? selected;
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => DiscoverProvider(repository: repository),
+        child: _app(
+          Scaffold(
+            body: PlaceBranchList(
+              current: const SuggestedPlace(
+                id: 'current',
+                name: 'Current branch',
+                area: '',
+                vibe: OutingVibe.food,
+                coverImageUrl: '',
+                brandId: 'brand',
+              ),
+              onSelected: (branch) => selected = branch,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Current branch'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Branch 50'),
+      400,
+      maxScrolls: 30,
+    );
+    await tester.pumpAndSettle();
+    expect(repository.offsets, [0, 50]);
+    await tester.tap(find.text('Branch 50'));
+    expect(selected?.id, 'branch-50');
+  });
+
   testWidgets('basemap timeout falls back to a local map style', (
     tester,
   ) async {
@@ -550,6 +627,8 @@ void main() {
     expect(style['layers'], isNotEmpty);
     expect(views, 2);
     expect(find.text(_l10n.mapBasemapUnavailable), findsOneWidget);
+    expect(find.byType(MapCurrentLocationButton), findsOneWidget);
+    expect(find.byIcon(Icons.refresh), findsNothing);
     expect(tester.takeException(), isNull);
   });
   testWidgets('debounces input and cancels stale search and reverse requests', (

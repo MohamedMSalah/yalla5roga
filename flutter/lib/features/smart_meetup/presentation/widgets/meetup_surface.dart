@@ -25,6 +25,11 @@ class MeetupSurface extends StatelessWidget {
         ),
       ],
     ),
-    child: child,
+    child: Material(
+      type: MaterialType.transparency,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    ),
   );
 }

@@ -27,7 +27,7 @@ flowchart LR
 
 Feature folders under `flutter/lib/features/` normally contain `presentation/`, `domain/` and `data/`. Widgets depend on domain types and compose UI state with Provider. Repositories use `dartz Either` for failures. Infrastructure adapters own HTTP, Firebase, media, maps and Socket.IO integrations. `AppDependencies` and `RepositoryFactory` supply dependencies. App-wide state is registered in `app.dart`; screen-specific forms, searches and route previews use route-scoped state.
 
-The shell retains mounted Home, Groups, Outings, Discover and Settings tabs. Shared components live in `core/widgets/`, responsive helpers in `core/responsive/`, and theme and motion tokens in `core/theme/` and `core/animations/`. English and Arabic use manual `L10n` and directional layouts. Preserve system text scaling, contrast, accessibility semantics and reduced motion when changing screens. See the [design system](../DESIGN.md) and [agent instructions](../AGENTS.md).
+The shell retains mounted Home, Groups, Outings, Discover and Settings tabs. Shared components live in `core/widgets/`, responsive helpers in `core/responsive/`, and theme and motion tokens in `core/theme/` and `core/animations/`. English and Arabic use manual `L10n` and directional layouts. Preserve system text scaling, contrast, accessibility semantics and reduced motion when changing screens. See the [design system](../DESIGN.md).
 
 Home and Settings use the shared `AppPageBackground` gradient and `CairoSkylineHeader` artwork. `LocaleProvider` observes the device language list, resolves the best supported locale with English as a fallback, and reads a saved override when present. `ThemeProvider` restores a saved Light or Dark choice and otherwise lets Flutter follow system brightness. Settings can return either preference to Device default independently.
 
@@ -59,7 +59,9 @@ Business rules and user-visible authorization belong in the [product scenarios](
 
 A shared 1.4 size multiplier applies to place pins at every zoom, including their selected states, private places, custom points, personal location markers, clusters and the fixed location picker pin. Selection retains its existing relative growth and geographic anchor.
 
-My Locations and Add Location share location type tiles and theme surfaces. The form debounces address search through the existing geocoding repository and resolves GPS and confirmed map points once. The private location picker resolves the map center beneath a fixed overlay pin. Saved Locations stores an account- and origin-scoped snapshot and pending adds or edits through OfflineSnapshots. AppSyncProvider replays those saves on reconnect. Smart Meetup continues to use the owner's confirmed point and the existing contextual consent flow.
+My Locations uses a lazy sliver list, a shared default picker and an inline transportation selector. The Add/Edit form debounces address search through the geocoding repository and resolves selected MapLibre points and one-shot GPS requests independently. Group Settings and Location Privacy use the same group override sheet and provider.
+
+Personal locations, transportation and privacy have their own SQLite store, scoped by account and API origin. It migrates existing saved-location snapshots and queued edits from preferences on first use. The directory is excluded from Android backup and iOS backup. Logout clears the account rows. AppSyncProvider coalesces metadata-only socket invalidations and supported reconnect writes, with versioned edits and compare-and-set preference mutations. Reconnection refreshes loaded settings surfaces. Group Smart Meetup clears other members' markers and route previews after input invalidation and reads the current server projection before showing them again.
 
 The public catalog, map cache, image cache and private data have separate storage lifecycles.
 

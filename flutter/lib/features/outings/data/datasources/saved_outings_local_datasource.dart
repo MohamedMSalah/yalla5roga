@@ -10,7 +10,9 @@ abstract class SavedOutingsLocalDataSource {
   Future<List<SavedOuting>> saveOuting(SavedOuting outing);
   Future<List<SavedOuting>> removeSaved(String id);
   Future<List<OutingDraft>> saveDraft(OutingDraft draft);
+  Future<List<OutingDraft>> saveDrafts(Iterable<OutingDraft> drafts);
   Future<List<OutingDraft>> removeDraft(String id);
+  Future<List<OutingDraft>> removeDrafts(Iterable<String> ids);
   Future<bool> isSaved(String id);
 }
 
@@ -99,19 +101,30 @@ class SavedOutingsLocalDataSourceImpl implements SavedOutingsLocalDataSource {
   }
 
   @override
-  Future<List<OutingDraft>> saveDraft(OutingDraft draft) async {
+  Future<List<OutingDraft>> saveDraft(OutingDraft draft) => saveDrafts([draft]);
+
+  @override
+  Future<List<OutingDraft>> saveDrafts(Iterable<OutingDraft> drafts) async {
     _load();
-    _drafts = [draft, ..._drafts.where((item) => item.id != draft.id)];
+    final incoming = {for (final draft in drafts) draft.id: draft};
+    _drafts = [
+      ...incoming.values,
+      ..._drafts.where((item) => !incoming.containsKey(item.id)),
+    ];
     await _persistDrafts();
     return getDrafts();
   }
 
   @override
-  Future<List<OutingDraft>> removeDraft(String id) async {
+  Future<List<OutingDraft>> removeDraft(String id) => removeDrafts([id]);
+
+  @override
+  Future<List<OutingDraft>> removeDrafts(Iterable<String> ids) async {
     _load();
+    final removing = ids.toSet();
     _drafts = [
       for (final item in _drafts)
-        if (item.id != id) item,
+        if (!removing.contains(item.id)) item,
     ];
     await _persistDrafts();
     return getDrafts();

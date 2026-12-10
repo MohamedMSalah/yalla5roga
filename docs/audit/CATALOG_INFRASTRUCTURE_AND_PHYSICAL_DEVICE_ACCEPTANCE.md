@@ -40,7 +40,7 @@ Database-to-device update latency, physical replay of the live deltas, native in
 
 The Windows journal now retries an atomic rename when an open reader temporarily prevents replacement. The previous verified checkpoint remains available during that retry. The final focused run exercised abrupt interruption and verified the resumed offsets.
 
-The device ARM64 release built successfully. Its ZIP contains native libraries only for `arm64-v8a`. A scan of all 330 uncompressed entries found neither configured R2 write credential. The APK is 45,093,831 bytes with SHA-256 `5dd01fa4ba039d9c323155f33582c6c40f8f97dffa92942695cb1085e7ce3a56`. The package contains the catalog sync and SQLite fixes. The later Windows-only checkpoint retry was verified on the host. [ARM64 device APK](../../flutter/build/app/outputs/flutter-apk/app-device-arm64-v8a-release.apk)
+The device ARM64 release built successfully. Its ZIP contains native libraries only for `arm64-v8a`. A scan of all 330 uncompressed entries found neither configured R2 write credential. The APK is 45,093,831 bytes with SHA-256 `5dd01fa4ba039d9c323155f33582c6c40f8f97dffa92942695cb1085e7ce3a56`. The package contains the catalog sync and SQLite fixes. The later Windows-only checkpoint retry was verified on the host. [Device APK build instructions](../development/FLUTTER_ANDROID_SETUP.md)
 
 The repeat benchmark installed the exact published archive in 20.81 seconds on Windows. Warm P95 was 89.49 ms for ordinary search, 105.87 ms for fuzzy search, 7.56 ms for combined filtering and 56.65 ms for viewport queries. The fuzzy and viewport results still miss the targets. All six samples through 250,000 places completed with zero Places API requests. The test-only 250,000-place case took 449.88 seconds and occupied 1,147.03 MiB of SQLite storage. [Full benchmark and comparisons](DISCOVER_SQLITE_PERFORMANCE.md#published-archive-repeat-on-2026-12-05)
 
@@ -76,7 +76,7 @@ The repeat benchmark installed the exact published archive in 20.81 seconds on W
 
 ## Galaxy A56 and performance
 
-ADB reported the Galaxy A56 on Android 17 with `arm64-v8a`. The updated device release `1.0.0` build `2001` installed in place, and the prior install timestamp was preserved. The APK is 45,001,183 bytes with SHA-256 `9d9ff56740f58cd1542e4d10e96397d290440dfdc2b38a34693d26cd6eab8bcd`. [APK](../../flutter/build/app/outputs/flutter-apk/app-device-arm64-v8a-release.apk) · [Physical-device report](ANDROID_PHYSICAL_DEVICE_VERIFICATION.md)
+ADB reported the Galaxy A56 on Android 17 with `arm64-v8a`. The updated device release `1.0.0` build `2001` installed in place, and the prior install timestamp was preserved. The APK is 45,001,183 bytes with SHA-256 `9d9ff56740f58cd1542e4d10e96397d290440dfdc2b38a34693d26cd6eab8bcd`. [Device APK build instructions](../development/FLUTTER_ANDROID_SETUP.md) · [Physical-device report](ANDROID_PHYSICAL_DEVICE_VERIFICATION.md)
 
 | Acceptance item | Evidence in this pass |
 | --- | --- |

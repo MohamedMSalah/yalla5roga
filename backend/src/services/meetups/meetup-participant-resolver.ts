@@ -7,19 +7,40 @@ import type { RoutingParticipant } from "../../types/routing/routing-provider.js
 import { ContextStartingLocationResolver } from "../users/context-starting-location-resolver.js";
 import { projectPrivacy } from "../../repositories/users/location-privacy.repository.js";
 
-export async function syncRegisteredMeetupParticipant(tx: Prisma.TransactionClient, sessionId: string,
-  uid: string, hasLocation: boolean, mode: transportation_mode | null) {
-  const where = { meetup_session_id_user_id: { meetup_session_id: sessionId, user_id: uid } };
-  const row = await tx.meetup_participants.findUnique({ where });
-  const data = {
-    participation_status: "accepted", location_status: hasLocation ? "available" : "consent_required",
-    transport_mode: mode,
-  } satisfies Prisma.meetup_participantsUncheckedUpdateInput;
-  if (!row) await tx.meetup_participants.create({
-    data: { ...data, meetup_session_id: sessionId, participant_type: "registered_user", user_id: uid },
+async function syncRegisteredMeetupParticipants(tx: Prisma.TransactionClient, sessionId: string,
+  participants: readonly RoutingParticipant[]) {
+  if (!participants.length) return;
+  const rows = await tx.meetup_participants.findMany({
+    where: { meetup_session_id: sessionId, user_id: { in: participants.map(row => row.id) } },
+    select: { user_id: true, participation_status: true, location_status: true, transport_mode: true },
   });
-  else if (row.participation_status !== data.participation_status || row.location_status !== data.location_status ||
-    row.transport_mode !== mode) await tx.meetup_participants.update({ where, data });
+  const existing = new Map(rows.map(row => [row.user_id, row]));
+  type State = { participation_status: "accepted"; location_status: "available" | "consent_required";
+    transport_mode: transportation_mode | null };
+  const creates: Prisma.meetup_participantsCreateManyInput[] = [];
+  const updates = new Map<string, { data: State; ids: string[] }>();
+  for (const participant of participants) {
+    const data = {
+      participation_status: "accepted",
+      location_status: participant.origin ? "available" : "consent_required",
+      transport_mode: participant.profile?.mode ?? null,
+    } satisfies State;
+    const row = existing.get(participant.id);
+    if (!row) {
+      creates.push({ ...data, meetup_session_id: sessionId, participant_type: "registered_user", user_id: participant.id });
+      continue;
+    }
+    if (row.participation_status === data.participation_status && row.location_status === data.location_status &&
+        row.transport_mode === data.transport_mode) continue;
+    const key = JSON.stringify(data);
+    const update = updates.get(key) ?? { data, ids: [] };
+    update.ids.push(participant.id);
+    updates.set(key, update);
+  }
+  if (creates.length) await tx.meetup_participants.createMany({ data: creates, skipDuplicates: true });
+  for (const { data, ids } of updates.values()) {
+    await tx.meetup_participants.updateMany({ where: { meetup_session_id: sessionId, user_id: { in: ids } }, data });
+  }
 }
 
 export function summarizeMeetupReadiness(participants: ParticipantReadiness[]): MeetupReadinessSummary {
@@ -42,22 +63,22 @@ export class MeetupParticipantResolver {
     const groupId = session.group_id!;
     const members = await tx.group_members.findMany({
       where: { group_id: groupId, ...(requesterOnly && { user_id: requester }), users_ref: { status: "active" } }, orderBy: { user_id: "asc" },
-      select: { user_id: true, joined_at: true, users_ref: { select: {
+      select: { user_id: true, joined_at: true,
+        group_location_privacy_overrides_via_group_id_user_id: {
+          select: { visibility_override: true, routing_usage_override: true },
+        },
+        users_ref: { select: {
         name: true, default_transport_mode: true, user_location_privacy_via_user_id: true,
-        group_members_via_user_id: { where: { group_id: groupId }, select: {
-          group_location_privacy_overrides_via_group_id_user_id: { select: { visibility_override: true, routing_usage_override: true } },
-        } },
       } } },
     });
     const eligible = session.outing_id === null ? members : await this.outingMembers(tx, session.outing_id, members);
     const locations = await this.locations.resolveMany(tx, { kind: "meetup", id: session.id },
-      eligible.map(({ user_id, users_ref: user }) => {
+      eligible.map(({ user_id, users_ref: user, group_location_privacy_overrides_via_group_id_user_id: overrides }) => {
         const privacy = projectPrivacy(user.user_location_privacy_via_user_id);
-        const group = user.group_members_via_user_id[0]?.group_location_privacy_overrides_via_group_id_user_id[0];
-        const groupPrivacy = privacy && group?.visibility_override === "hidden" ? { ...privacy, location_visibility: "HIDDEN" } as const : privacy;
-        return { userId: user_id, privacy: groupPrivacy, excluded: group?.routing_usage_override === false,
-          accountMode: user.default_transport_mode };
-      }), new Date(),
+        const group = overrides[0];
+        return { userId: user_id, groupId, privacy, excluded: group?.routing_usage_override === false,
+          groupVisibility: group?.visibility_override, accountMode: user.default_transport_mode };
+      }), new Date(), session.outing_id,
     );
     const inputs = [];
     const routingParticipants: RoutingParticipant[] = [];
@@ -66,15 +87,18 @@ export class MeetupParticipantResolver {
       const location = locations.get(user_id)!;
       inputs.push([user_id, joined_at, location.dependency]);
       const mode = location.transportation.mode;
-      if (!requesterOnly) await syncRegisteredMeetupParticipant(tx, session.id, user_id, Boolean(location.location), mode);
       routingParticipants.push({ id: user_id, scope: user_id, origin: location.location?.point ?? null,
         profile: mode ? { mode } : null, routingAuthorized: location.routingAuthorized });
       participants.push({
         display_name: users.name.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, "").trim() || "Member",
         is_self: user_id === requester,
         status: location.location ? "READY" : "SETUP_REQUIRED", district: location.district,
+        visibility: location.visibility,
+        // The caller's own precise details use the current-user starting-point endpoint.
+        starting_point: user_id === requester ? null : location.visiblePoint,
       });
     }
+    if (!requesterOnly) await syncRegisteredMeetupParticipants(tx, session.id, routingParticipants);
     return { inputs, routingParticipants, readiness: summarizeMeetupReadiness(participants) };
   }
 

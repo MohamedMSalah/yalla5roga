@@ -46,7 +46,7 @@ import 'package:yalla_5roga/features/outings/presentation/providers/outings_prov
 import 'package:yalla_5roga/features/outings/presentation/providers/saved_outings_provider.dart';
 import 'package:yalla_5roga/features/setting/presentation/providers/settings_provider.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
-import 'package:yalla_5roga/features/shell/presentation/pages/main_shell.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/location_onboarding_gate.dart';
 import 'package:yalla_5roga/features/splash/presentation/pages/splash_page.dart';
 import 'package:yalla_5roga/features/splash/presentation/providers/onboarding_provider.dart';
 import 'package:yalla_5roga/features/auth/presentation/pages/auth_page.dart';
@@ -144,7 +144,7 @@ class App extends StatelessWidget {
               GlobalCupertinoLocalizations.delegate,
             ],
             home: deps.auth.isAuthenticated
-                ? const MainShell()
+                ? const LocationOnboardingGate()
                 : deps.prefs.getBool(OnboardingProvider.completionKey) == true
                 ? const AuthPage()
                 : const SplashPage(),

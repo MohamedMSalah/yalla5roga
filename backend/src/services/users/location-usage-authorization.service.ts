@@ -43,9 +43,9 @@ export class LocationUsageAuthorizationService {
       if (!members.has(subjectId)) throw new NotFoundError("Group member");
       const base = await this.repository.get(tx, subjectId);
       const scoped = await this.repository.getGroupOverride(tx, subjectId, groupId);
-      const privacy = base && scoped?.visibility_override === "hidden" ? { ...base, location_visibility: "HIDDEN" } as const : base;
-      const district = this.policy.isHidden(privacy) ? null : await this.repository.getDistrict(tx, subjectId);
-      return this.policy.sharedArea(privacy, district);
+      const visibility = this.policy.effectiveVisibility(base?.location_visibility, scoped?.visibility_override, "approximate");
+      if (visibility === "HIDDEN") return { status: "HIDDEN", district: null };
+      return this.policy.sharedArea(null, await this.repository.getDistrict(tx, subjectId));
     });
   }
 

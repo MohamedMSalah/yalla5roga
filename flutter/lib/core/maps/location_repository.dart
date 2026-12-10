@@ -5,6 +5,9 @@ class LocationHit {
     required this.area,
     required this.latitude,
     required this.longitude,
+    this.address,
+    this.governorate,
+    this.catalogPlaceId,
   });
 
   final String id;
@@ -12,6 +15,9 @@ class LocationHit {
   final String area;
   final double latitude;
   final double longitude;
+  final String? address;
+  final String? governorate;
+  final String? catalogPlaceId;
 }
 
 class LocationLookup {

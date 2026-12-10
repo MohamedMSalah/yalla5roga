@@ -44,3 +44,19 @@ Desktop.ini
 
 # Checkpoint backups
 /.cleanup-checkpoint/
+
+# Private AI instructions, integrations, workflows and metadata
+/.agents/
+/AGENTS.md
+/CLAUDE.md
+/.codex/
+/.cursor/
+/.specify/
+/backend/.cursor/
+/backend/.specify/
+/flutter/.cursor/
+/skills-lock.json
+/docs/AI_UI_UX_SETUP.md
+/docs/development/AI_UI_UX_SETUP.md
+/docs/geographical-restructuring/00_EXECUTION_RULES.md
+/docs/audit/PHASE_8_RULE_SOURCES.json

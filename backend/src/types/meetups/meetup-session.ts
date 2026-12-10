@@ -1,5 +1,6 @@
 import type { meetup_sessions, meetup_calculations_status, Prisma } from "@prisma/client";
 import type { MeetupPreferences } from "./meetup-preferences.js";
+import type { LocationVisibility, StartingPoint } from "../users/location-privacy.types.js";
 
 export type MeetupSession = meetup_sessions;
 export const meetupOptimizations = ["BALANCED", "SHORTEST_TOTAL_TIME", "SHORTEST_DISTANCE", "MAXIMUM_FAIRNESS"] as const;
@@ -18,6 +19,8 @@ export type ParticipantReadiness = {
   is_self: boolean;
   status: "READY" | "SETUP_REQUIRED";
   district: string | null;
+  visibility?: LocationVisibility;
+  starting_point?: (StartingPoint & { accuracy_meters: number | null }) | null;
 };
 
 export interface MeetupReadinessSummary {

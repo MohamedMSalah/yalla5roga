@@ -9,7 +9,6 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "docs/audit/PHASE_8_STRUCTURE_RESULTS.json"
-SKIP = (".agents/", ".cursor/skills/", ".cursor/agents/", "backend/.cursor/skills/")
 
 
 def contrast_checks() -> list[dict]:
@@ -57,12 +56,11 @@ def main() -> None:
         cwd=ROOT,
     )
     paths = sorted({Path(name.decode()) for name in output.split(b"\0") if name})
-    files = [p for p in paths if (ROOT / p).is_file() and not p.as_posix().startswith(SKIP)]
+    files = [p for p in paths if (ROOT / p).is_file()]
     unresolved = []
     pages = []
     imports_checked = 0
     doc_hashes: dict[str, list[str]] = {}
-    instruction_files = []
     for path in files:
         name = path.as_posix()
         if path.suffix not in {".dart", ".ts", ".mjs", ".md", ".mdc"}:
@@ -99,22 +97,6 @@ def main() -> None:
         if name.startswith("docs/") and path.suffix == ".md":
             digest = hashlib.sha256(content.encode()).hexdigest()
             doc_hashes.setdefault(digest, []).append(name)
-        if path.name in {"AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules", ".clinerules"} or path.suffix == ".mdc":
-            instruction_files.append(name)
-
-    root_rules = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-    headings = [
-        "Project Overview", "Technology Stack", "Flutter Architecture & Rules",
-        "Backend Architecture & Rules", "Database & Prisma Rules", "API Contracts",
-        "Authentication & Authorization", "Socket.IO & Real-Time Rules",
-        "Caching & Offline Rules", "UI/UX & Reusable Widgets", "Coding Standards",
-        "Testing & Verification Restrictions", "Agent Workflow & Safety Rules",
-    ]
-    assert all(f"## {title}" in root_rules for title in headings)
-    assert [p for p in instruction_files if p.endswith("AGENTS.md")] == ["AGENTS.md"]
-    assert [p for p in instruction_files if p.endswith(".mdc")] == [".cursor/rules/global.mdc"]
-    assert "@AGENTS.md" in (ROOT / ".cursor/rules/global.mdc").read_text()
-    assert (ROOT / "backend/.specify/memory/../../../AGENTS.md").resolve().is_file()
 
     moved = json.loads((ROOT / "docs/audit/PHASE_8_FILE_MOVES.json").read_text())
     stale_move_refs = []
@@ -138,13 +120,10 @@ def main() -> None:
         "project_files_inventoried_excluding_tool_packages": len(files),
         "local_source_imports_checked": imports_checked,
         "unresolved_imports": unresolved,
-        "instruction_files": instruction_files,
-        "canonical_rule_sections": headings,
         "stale_moved_document_references": sorted(set(stale_move_refs)),
         "byte_identical_document_groups": [group for group in doc_hashes.values() if len(group) > 1],
         "screens": pages,
         "static_semantic_text_color_pairs": contrast_checks(),
-        "tool_configuration": "Retained Codex/Cursor MCP/hooks, installed skills/subagents, Spec Kit templates/manifests/settings; no Claude/Gemini setup present",
     }
     REPORT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"pages": len(pages), "imports": imports_checked, "unresolved": len(unresolved), "stale_move_refs": len(stale_move_refs)}))

@@ -5,6 +5,7 @@ import 'package:yalla_5roga/features/transportation/domain/entities/transportati
 
 import '../entities/default_starting_location.dart';
 import '../entities/saved_location.dart';
+import '../repositories/saved_location_local_store.dart';
 import '../repositories/saved_locations_repository.dart';
 
 class SavedLocationUseCases {
@@ -12,7 +13,7 @@ class SavedLocationUseCases {
 
   final SavedLocationsRepository _repository;
 
-  Future<Either<Failure, List<SavedLocation>>> list() => _repository.list();
+  Future<Either<Failure, SavedLocationSnapshot>> load() => _repository.load();
 
   Future<Either<Failure, SavedLocation>> get(String id) => _repository.get(id);
 
@@ -26,10 +27,8 @@ class SavedLocationUseCases {
         : _repository.update(id, draft);
   }
 
-  Future<Either<Failure, Unit>> delete(String id) => _repository.delete(id);
-
-  Future<Either<Failure, DefaultStartingLocation?>> getDefault() =>
-      _repository.getDefault();
+  Future<Either<Failure, DefaultStartingLocation?>> delete(String id) =>
+      _repository.delete(id);
 
   Future<Either<Failure, DefaultStartingLocation>> setDefault(
     StartingLocationSource source,

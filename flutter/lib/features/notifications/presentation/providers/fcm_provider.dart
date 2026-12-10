@@ -30,6 +30,7 @@ class FcmProvider extends ChangeNotifier {
   StreamSubscription<String?>? _tokenSub;
   var _ready = false;
   Future<void>? _initializing;
+  Future<String?>? _refreshing;
   BuildContext? _shell;
   final _handledPushes = <String>{};
   var _opening = false;
@@ -87,11 +88,21 @@ class FcmProvider extends ChangeNotifier {
     }
   }
 
-  Future<String?> refreshToken() async {
+  /// Coalesces concurrent refresh requests (startup, auth restore, foreground)
+  /// into one platform token read and one registration attempt.
+  Future<String?> refreshToken() {
+    final existing = _refreshing;
+    if (existing != null) return existing;
+    return _refreshing = _refreshToken().whenComplete(() => _refreshing = null);
+  }
+
+  Future<String?> _refreshToken() async {
     await initialize();
     final token = await messaging.refreshToken();
-    _token = token;
-    notifyListeners();
+    if (token != _token) {
+      _token = token;
+      notifyListeners();
+    }
     return token;
   }
 

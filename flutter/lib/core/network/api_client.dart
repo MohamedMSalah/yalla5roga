@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:yalla_5roga/core/cache/cached_remote.dart';
 import 'package:yalla_5roga/core/cache/offline_snapshots.dart';
 import 'package:yalla_5roga/core/error/exceptions.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
@@ -28,8 +29,22 @@ class ApiClient {
     CancelToken? cancelToken,
     bool useSnapshots = true,
     bool publicRead = false,
+    bool coalesce = false,
   }) async {
     final store = snapshots;
+    final owner = options?.extra?[expectedUserIdKey];
+    if (coalesce &&
+        !OfflineSnapshots.cacheOnly &&
+        !publicRead &&
+        queryParameters == null &&
+        cancelToken == null &&
+        owner is String) {
+      return cachedRemoteDeduper.run<Response<T>>(
+        'GET ${identityHashCode(dio)}:${store?.generation}:$owner:$path',
+        () => get<T>(path, options: options, useSnapshots: useSnapshots),
+        endpoint: path,
+      );
+    }
     final key = useSnapshots && !publicRead
         ? store?.keyFor(path, queryParameters)
         : null;

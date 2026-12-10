@@ -62,14 +62,23 @@ class ApiConstants {
   static const String transportationPreferences =
       '/api/users/me/transportation-preferences';
   static const String routingCapabilities = '/api/routing/capabilities';
-  static const String savedLocations = '/api/users/me/saved-locations';
-  static String savedLocation(String id) => '$savedLocations/$id';
+  static const String savedLocations = '/api/users/cuser/locations';
+  static String savedLocation(String id) =>
+      '$savedLocations/${Uri.encodeComponent(id)}';
+  static const String currentUserDefaultLocation = '$savedLocations/default';
   static const String defaultStartingLocation =
       '/api/users/me/default-starting-location';
-  static const String locationPrivacy = '/api/users/me/location-privacy';
-  static const String locationConsent = '/api/users/me/location-consent';
+  static const String locationPreferences =
+      '/api/users/cuser/location-preferences';
+  static const String locationGlobalPrivacy = '$locationPreferences/privacy';
+  static const String locationPrivateRouting =
+      '$locationPreferences/private-routing';
+  static const String groupLocationPrivacy =
+      '/api/users/cuser/group-location-privacy';
+  static String groupLocationPrivacyFor(String groupId) =>
+      '/api/groups/${Uri.encodeComponent(groupId)}/cuser/location-privacy';
   static const String locationExcludedGroups =
-      '$locationConsent/excluded-groups';
+      '$locationPrivateRouting/excluded-groups';
   static String locationExcludedGroup(String groupId) =>
       '$locationExcludedGroups/${Uri.encodeComponent(groupId)}';
   static const String savedOutings = '/api/outings/saved';

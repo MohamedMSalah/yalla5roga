@@ -347,6 +347,8 @@ Both use the existing Firebase middleware, participant and own-sender authorizat
 
 New authenticated operations: GET `/api/notifications/preferences` (`getNotificationPreferences`), PATCH the same path (`updateNotificationPreferences`, strict partial boolean preferences), and GET `/api/notifications/{id}/system-payload` (`getNotificationSystemPayload`, UUID; 403 for a different recipient, 404 missing). The last operation returns `{success,data:{available,payload}}`, uses Cache-Control:no-store and never marks read. Unavailable resources, deleted/read messages, expired/decided invitations, obsolete reminders and preference-disabled displays return available=false/payload=null. Routing IDs never confer access.
 
+Preference keys are `pushEnabled`, `chatMessages`, `mentions`, `mentionPriority`, `groupEvents`, `outings`, `voting`, `invitationNotifications`, `smartMeetup`, `reminders`, `attendance` and `lockScreenPreview`. `pushEnabled` is the master switch: when false, optional pushes and departure reminders are suppressed while inbox rows, unread counts, stored category choices and FCM registrations remain, and turning it back on restores them. `invitationNotifications` maps to `invitation_notifications`; `smartMeetup` maps to `meetup_notifications`.
+
 GET `/api/notifications` retains its category `type`, pagination and response envelope, and adds `unreadCount` for all owned rows plus `preferences` and structured per-row data: notificationId, eventId, notificationType, actionType, createdAt and relevant groupId/outingId/invitationId/messageId. Legacy event keys remain readable. `eventId` is a notification event UUID, never an outing ID. Swagger defines the new responses and preference schema.
 
 Android actions reuse existing message POST/clientMessageId, chat read PATCH, invitation decision POST, and token registration/deletion APIs; no reply/accept/read duplicate endpoint was added. Chat read now atomically marks this user's chat inbox rows in the selected outing as read and publishes inbox invalidation plus a silent cross-device dismissal. Other outings remain unread. Edit/delete APIs and the 60-second authorization window remain; related inbox previews update/tombstone and queued pushes resolve current text. Candidate resets, winners and outing transitions enqueue notifications in their existing business transactions. Existing Socket.IO contracts are unchanged.
@@ -456,24 +458,45 @@ The server accepts `X-Request-ID`, `X-Correlation-ID`, `X-Client-Source` and `X-
 
 ## My Locations and default starting location
 
-All eight operations require Firebase Bearer authentication and identify the owner from the session. Their responses use the standard success envelope and `Cache-Control: private, no-store`.
+Current-user operations require Firebase Bearer authentication and identify the owner from the session. Their responses use the standard success envelope and `Cache-Control: private, no-store`.
 
 | Method | Path | Result |
 |---|---|---|
-| GET | `/api/users/me/saved-locations` | Personal locations in newest-first order |
+| GET | `/api/users/cuser/locations` | Saved locations with the default first, plus account location preferences |
+| POST | `/api/users/cuser/locations` | Creates an owned personal location and returns 201 |
+| GET, PATCH, DELETE | `/api/users/cuser/locations/:locationId` | Reads, edits or removes an owned location. DELETE returns the selected replacement or null |
+| PUT | `/api/users/cuser/locations/default` | Selects the owned point in `{ "locationId": "<UUID>" }` and returns `defaultLocationId` and `defaultLocation` |
+| GET, PATCH | `/api/users/cuser/location-preferences` | Reads or atomically updates the caller's account location preferences |
+| PUT | `/api/users/cuser/location-preferences/transportation` | Accepts `{ "transportation": "WALKING" }` and an optional `expectedTransportation` |
+| PUT | `/api/users/cuser/location-preferences/privacy` | Accepts `{ "privacy": "HIDDEN" }` and an optional `expectedPrivacy` |
+| PUT | `/api/users/cuser/location-preferences/private-routing` | Accepts `{ "enabled": true, "consentPolicyVersion": "smart-meetup-location-v1" }`. Disabling requires only `enabled` |
+| GET | `/api/users/cuser/location-preferences/private-routing/excluded-groups` | Lists your current private-routing exclusions |
+| PUT, DELETE | `/api/users/cuser/location-preferences/private-routing/excluded-groups/:groupId` | Adds or clears your own group private-routing exclusion |
+| GET | `/api/users/cuser/group-location-privacy` | Lists the caller's current groups with image, override and inherited visibility |
+| GET, PUT, DELETE | `/api/groups/:groupId/cuser/location-privacy` | Reads, sets or clears the caller's group override. PUT accepts `privacy` and optional `expectedPrivacy` |
+
+Canonical location writes accept the released snake-case fields or the aliases `type` (such as `HOME` or `PARENTS_HOUSE`) and `setAsDefault`. The settings response includes `defaultLocationId`, the owner-only `defaultLocation`, `defaultTransportation`, `globalPrivacy`, `privateRoutingEnabled`, `supportedTransportation`, `locationOnboardingCompleted` and the ISO timestamp `version`. The locations collection adds `locations` to that response. Transportation starts at `CAR` when no preference is stored. Canonical changes require matrix support. A changed expected value returns 409 without applying the change.
+
+Group responses include `groupId`, `globalPrivacy`, `overridePrivacy`, `effectivePrivacy` and `isInherited`. Group settings accept `EXACT`, `APPROXIMATE` or `HIDDEN`. Clearing an override restores inheritance and preserves any separately stored routing exclusion. Active membership is checked on every group-specific operation.
+
+Released compatibility routes below share the same owner checks and default invariant. New Flutter callers use the current-user routes above.
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/api/users/me/saved-locations` | Personal locations with the default first, then newest first |
 | POST | `/api/users/me/saved-locations` | Creates a personal location and returns 201 |
 | GET | `/api/users/me/saved-locations/:id` | Reads one owned location |
 | PATCH | `/api/users/me/saved-locations/:id` | Updates supplied fields on an owned location |
 | DELETE | `/api/users/me/saved-locations/:id` | Removes an owned location and returns `data: null` |
 | GET | `/api/users/me/default-starting-location` | Effective starting point or `data: null` when setup is required |
 | PUT | `/api/users/me/default-starting-location` | Replaces the default and returns the effective starting point |
-| DELETE | `/api/users/me/default-starting-location` | Clears the default idempotently and returns `data: null` |
+| DELETE | `/api/users/me/default-starting-location` | Clears a legacy bookmark default idempotently. Returns 409 while a personal location exists |
 
-Create requires `name`, `location_type` (`home`, `work`, `gym`, `university`, `parents_house`, `custom`), `latitude`, and `longitude`. The optional `approximate_area`, `address`, and `place_id` accept null. PATCH accepts one or more fields. Coordinates in a PATCH must be supplied together. Location responses add `id`, `is_default`, `created_at`, and `updated_at`. The boolean is true when the owner's preference directly references that personal location.
+Create requires `name`, `location_type` (`home`, `work`, `gym`, `university`, `parents_house`, `custom`), `latitude`, and `longitude`. The optional `approximate_area`, `address`, and `place_id` accept null. Create and PATCH also accept nullable `preferred_transportation_mode` and `privacy_mode` (`private`, `approximate` or `authorized_exact`; default `approximate`). `group_permissions` is an optional array of up to 100 `{group_id, privacy_mode}` entries; every group must be one the caller currently belongs to, and supplying the array replaces the stored permissions. Reads return transportation, privacy and group permissions. PATCH accepts one or more fields. Coordinates in a PATCH must be supplied together. Location responses add `id`, `is_default`, `created_at`, and `updated_at`. The boolean is true when the owner's preference directly references that personal location.
 
-POST and PATCH accept `set_as_default: true` to commit the default with the saved point. Omitting the field or sending false preserves the current preference. Mobile clients can retry a create with the same UUID in `client_id`. PATCH accepts a `client_edit_id` UUID and the original response's `updated_at` in `base_updated_at`. Sending the same accepted edit again returns its current representation. An edit based on a superseded version returns 409. Retry identifiers are input-only.
+POST and PATCH accept `set_as_default: true` to commit the default with the saved point. The first personal location becomes the default automatically. Otherwise, omitting the field or sending false preserves the current choice. Deleting the default chooses the oldest remaining location, with UUID as the tie-breaker. Deleting the last personal location clears the selection. Mobile clients can retry a create with the same UUID in `client_id`. PATCH accepts a `client_edit_id` UUID and the original response's `updated_at` in `base_updated_at`. Sending the same accepted edit again returns its current representation. An edit based on a superseded version returns 409. Retry identifiers are input-only.
 
-PUT takes `{ "source": "saved_place", "referenceId": "<catalog place UUID>" }` for an existing bookmark or `source: "saved_location"` with an owned personal location UUID. The effective response contains `source`, `reference_id`, `name`, `latitude`, `longitude`, nullable `approximate_area`, `location_type`, nullable catalog `place_id`, and `is_default: true`. A bookmark uses its existing catalog UUID as both `reference_id` and `place_id`, with `custom` as its personal marker type. Private addresses and owner IDs are omitted. Invalid payloads or a bookmark without usable coordinates return 400. Missing or other-account references return 404. A reference removed during a write can return 409. An unsave or a selected personal location deletion clears the preference in the same database statement. When catalog coordinates later become unavailable, the effective lookup returns `data: null` until the point is usable or the user chooses another source. Public places operations return catalog data only.
+The legacy PUT accepts `{ "source": "saved_place", "referenceId": "<catalog place UUID>" }` for an existing bookmark when the caller has zero personal locations. It also accepts `source: "saved_location"` with an owned personal location UUID. The owner-only response contains `source`, `reference_id`, `name`, `latitude`, `longitude`, nullable `address` and `approximate_area`, `location_type`, nullable catalog `place_id`, `privacy_mode`, the stored transportation preference and `is_default: true`. A bookmark uses its catalog UUID for `reference_id` and `place_id` and uses `custom` and `approximate`. Missing and other-account references return 404. An unavailable bookmark returns 400 on selection. Unsave clears a selected bookmark. Public places operations return catalog data only.
 
 ## Transportation preferences
 
@@ -496,7 +519,7 @@ All operations require Firebase authentication. Successful responses use the sta
 | Method | Path | Contract |
 | --- | --- | --- |
 | GET | `/api/users/me/location-privacy` | Read the caller's visibility, current consent, required policy version, update timestamp and setup status |
-| PATCH | `/api/users/me/location-privacy` | Set `location_visibility` to `APPROXIMATE` or `HIDDEN` |
+| PATCH | `/api/users/me/location-privacy` | Set `location_visibility` to `EXACT`, `APPROXIMATE` or `HIDDEN` |
 | PUT | `/api/users/me/location-consent` | Submit the explicitly accepted `consent_policy_version`. An obsolete version returns 409 |
 | DELETE | `/api/users/me/location-consent` | Withdraw consent and return updated settings |
 | GET | `/api/users/me/location-consent/excluded-groups` | List the caller's active exclusions as `group_id` and `created_at` |

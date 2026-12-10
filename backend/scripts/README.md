@@ -21,8 +21,7 @@ Use a migrated disposable loopback database named `yalla_test*` with the V2 refe
 
 `pnpm benchmark:database` compares the current V2 outing projection with a V2 refetch after access verification. `pnpm load:local` uses the same disposable database setup and requires k6 on PATH or at `K6_EXECUTABLE`. It seeds a group, a current outing with valid candidates and discoverable fixture venues. The load audit removes the fixtures after the k6 process exits.
 
-Run from `backend/` using the installed Node/tsx toolchain. Read
-[root AGENTS.md](../../AGENTS.md) first. Existing script paths are preserved so
+Run from `backend/` using the installed Node/tsx toolchain. Existing script paths are preserved so
 historical reports and development commands stay usable.
 
 | Purpose | Scripts / evidence |

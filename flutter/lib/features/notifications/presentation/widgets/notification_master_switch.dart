@@ -1,0 +1,77 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:yalla_5roga/core/utils/app_permissions.dart';
+import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
+import 'package:yalla_5roga/core/widgets/app_switch.dart';
+import 'package:yalla_5roga/features/notifications/presentation/providers/fcm_provider.dart';
+import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
+
+/// The master switch never shows enabled while the OS blocks notifications.
+class NotificationMasterSwitch extends StatefulWidget {
+  const NotificationMasterSwitch({super.key, this.onChanged});
+
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  State<NotificationMasterSwitch> createState() =>
+      _NotificationMasterSwitchState();
+}
+
+class _NotificationMasterSwitchState extends State<NotificationMasterSwitch> {
+  bool? _granted;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshPermission();
+  }
+
+  Future<void> _refreshPermission() async {
+    final granted = await AppPermissions.isNotificationGranted;
+    if (mounted) setState(() => _granted = granted);
+  }
+
+  Future<void> _toggle(bool value) async {
+    if (_busy) return;
+    final l10n = context.l10n;
+    setState(() => _busy = true);
+    try {
+      var granted = _granted ?? await AppPermissions.isNotificationGranted;
+      if (value && !granted) {
+        await AppPermissions.promptNotificationAccess(l10n);
+        if (!mounted) return;
+        granted = await AppPermissions.isNotificationGranted;
+        if (!granted) {
+          AppSnackBar.show(l10n.notificationSystemDenied);
+          if (mounted) setState(() => _granted = false);
+          return;
+        }
+        if (!mounted) return;
+        await context.read<FcmProvider>().afterPermissionPrompt();
+      }
+      if (!mounted) return;
+      await context.read<NotificationsProvider>().setPushEnabled(value);
+      if (mounted) {
+        setState(() => _granted = granted);
+        widget.onChanged?.call(value);
+      }
+    } catch (_) {
+      if (mounted) AppSnackBar.show(l10n.tryAgain);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<NotificationsProvider>();
+    // Never paint the switch as enabled before the OS permission is known.
+    final value = _granted == true && provider.pushEnabled;
+    return AppSwitch(
+      value: value,
+      onChanged: _busy || provider.isSavingPreferences ? null : _toggle,
+    );
+  }
+}

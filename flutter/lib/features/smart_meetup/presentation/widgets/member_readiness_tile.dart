@@ -19,6 +19,16 @@ class MemberReadinessTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final readiness = member.ready ? l10n.meetupReady : l10n.meetupNeedsSetup;
+    final area =
+        member.district ??
+        switch (member.visibility) {
+          MeetupOriginVisibility.exact when member.visibleOrigin != null =>
+            l10n.locationPrivacyExact,
+          MeetupOriginVisibility.approximate
+              when member.visibleOrigin != null =>
+            l10n.meetupApproximatePoint,
+          _ => l10n.meetupAreaHidden,
+        };
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -65,7 +75,7 @@ class MemberReadinessTile extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            [readiness, member.district ?? l10n.meetupAreaHidden].join(' · '),
+            [readiness, area].join(' · '),
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: context.texts.bodySmall?.copyWith(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -6,18 +7,37 @@ import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_alert.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
 import 'package:yalla_5roga/core/widgets/app_offline_indicator.dart';
+import 'package:yalla_5roga/core/widgets/app_shimmer.dart';
+import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
+import 'package:yalla_5roga/features/location_privacy/presentation/pages/location_privacy_page.dart';
+import 'package:yalla_5roga/features/location_privacy/presentation/providers/location_privacy_provider.dart';
+import 'package:yalla_5roga/features/location_privacy/presentation/widgets/location_privacy_option_card.dart';
+import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
+import 'package:yalla_5roga/features/transportation/presentation/providers/transportation_preferences_provider.dart';
 
 import '../../domain/entities/default_starting_location.dart';
 import '../../domain/entities/saved_location.dart';
+import '../../domain/repositories/saved_location_local_store.dart';
 import '../providers/saved_locations_provider.dart';
-import '../widgets/default_starting_location_tile.dart';
+import '../widgets/default_location_selection_sheet.dart';
 import '../widgets/saved_location_card.dart';
 import '../widgets/saved_locations_design.dart';
+import '../widgets/transportation_selector.dart';
 import 'add_edit_location_page.dart';
-import 'select_starting_location_page.dart';
+
+typedef _LocationsView = ({
+  bool active,
+  bool busy,
+  bool loaded,
+  bool loading,
+  List<SavedLocation> locations,
+  List<PendingLocationChange> pending,
+  DefaultStartingLocation? defaultLocation,
+  Failure? failure,
+  Failure? writeFailure,
+});
 
 class MyLocationsPage extends StatefulWidget {
   const MyLocationsPage({super.key});
@@ -37,162 +57,115 @@ class _MyLocationsPageState extends State<MyLocationsPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final provider = context.read<SavedLocationsProvider>();
-      if (provider.matchesSession(session)) unawaited(provider.refresh());
+      if (!provider.matchesSession(session)) return;
+      unawaited(provider.refresh());
+      final privacy = context.read<LocationPrivacyProvider>();
+      unawaited(privacy.ensureSettings());
+      final transportation = context.read<TransportationPreferencesProvider>();
+      if (transportation.preference == null)
+        unawaited(transportation.refresh());
     });
   }
 
-  Future<void> _remove(SavedLocation location) async {
-    final l = context.l10n;
-    final confirmed = await AppAlert.confirm(
-      title: l.savedLocationDelete,
-      message: l.savedLocationDeletePrompt,
-      confirmText: l.savedLocationDelete,
-      cancelText: l.cancel,
-      destructive: true,
-    );
-    if (!mounted || !confirmed) return;
-    final provider = context.read<SavedLocationsProvider>();
-    if (provider.matchesSession(_session)) await provider.delete(location.id);
-  }
-
-  Future<void> _openEditor({
-    SavedLocation? existing,
-    SavedLocationType? type,
-  }) async {
+  Future<void> _openEditor({SavedLocation? existing}) async {
     if (_openingEditor) return;
     setState(() => _openingEditor = true);
     try {
-      await Get.to(
-        () => AddEditLocationPage(
-          existing: existing,
-          initialType: type,
-          expectedSession: _session,
-        ),
+      await Get.to<bool>(
+        () =>
+            AddEditLocationPage(existing: existing, expectedSession: _session),
       );
     } finally {
       if (mounted) setState(() => _openingEditor = false);
     }
   }
 
-  bool _isDefault(SavedLocationsProvider provider, SavedLocation location) =>
-      provider.defaultLocation?.matches(
-        StartingLocationSource.savedLocation,
-        location.id,
-      ) ??
-      false;
-
-  void _openType(SavedLocationsProvider provider, SavedLocationType type) {
-    if (type == SavedLocationType.custom) {
-      unawaited(_openEditor(type: type));
-      return;
-    }
-    final candidates = provider.locations.where(
-      (location) => location.type == type,
+  Future<void> _pickDefault(
+    BuildContext sheetContext,
+    _LocationsView state,
+  ) async {
+    final updated = await DefaultLocationSelectionSheet.show(
+      sheetContext,
+      locations: state.locations,
+      selected: state.defaultLocation,
+      session: _session,
     );
-    final existing =
-        candidates
-            .where((location) => _isDefault(provider, location))
-            .firstOrNull ??
-        candidates.firstOrNull;
-    if (existing != null && provider.hasPendingEdit(existing.id)) return;
-    unawaited(_openEditor(existing: existing, type: type));
+    if (mounted && updated == true) {
+      AppSnackBar.show(context.l10n.savedLocationDefaultUpdated);
+    }
   }
-
-  Future<void> _toggleDefault(
-    SavedLocationsProvider provider,
-    SavedLocation location,
-  ) => _isDefault(provider, location)
-      ? provider.clearDefault()
-      : provider.setDefault(StartingLocationSource.savedLocation, location.id);
 
   @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final provider = context.watch<SavedLocationsProvider>();
-    return SavedLocationsScaffold(
-      title: l.myLocations,
-      body: Builder(
-        builder: (context) => provider.matchesSession(_session)
-            ? _body(context, provider)
-            : AppEmptyState(message: l.dataLoadFailed),
+  Widget build(BuildContext context) => SavedLocationsScaffold(
+    title: context.l10n.myLocations,
+    body: Selector<SavedLocationsProvider, _LocationsView>(
+      selector: (_, provider) => (
+        active: provider.matchesSession(_session),
+        busy: provider.isBusy,
+        loaded: provider.hasLoaded,
+        loading: provider.isLoading,
+        locations: provider.locations,
+        pending: provider.pending,
+        defaultLocation: provider.defaultLocation,
+        failure: provider.readFailure,
+        writeFailure: provider.writeFailure,
       ),
-    );
-  }
+      builder: (context, state, _) => state.active
+          ? _body(context, state)
+          : AppEmptyState(message: context.l10n.dataLoadFailed),
+    ),
+  );
 
-  Widget _body(BuildContext context, SavedLocationsProvider provider) {
+  Widget _body(BuildContext context, _LocationsView state) {
     final l = context.l10n;
-    final failure = provider.readFailure;
+    final provider = context.read<SavedLocationsProvider>();
+    final defaultId =
+        state.defaultLocation?.source == StartingLocationSource.savedLocation
+        ? state.defaultLocation?.referenceId
+        : null;
+    final drafts = {for (final change in state.pending) ?change.id: change};
+    final locations = [...state.locations]
+      ..sort((first, second) {
+        if (first.id == defaultId) return first.id == second.id ? 0 : -1;
+        if (second.id == defaultId) return 1;
+        final date = second.createdAt.compareTo(first.createdAt);
+        return date == 0 ? first.id.compareTo(second.id) : date;
+      });
+    final additions = state.pending
+        .where((change) => change.id == null)
+        .toList();
+    final keys = [
+      for (final location in locations) ValueKey(location.id),
+      for (final change in additions) ValueKey(change.draft.clientId),
+    ];
+    final indices = {for (final entry in keys.indexed) entry.$2: entry.$1};
     final offline =
-        failure is NetworkFailure || provider.writeFailure is NetworkFailure;
-    if (!provider.hasLoaded &&
-        provider.isLoading &&
-        failure == null &&
-        provider.pending.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    final busy = provider.isBusy || _openingEditor;
-    final manage = provider.hasLoaded && !busy && !offline;
-    final personalDefault = provider.locations
-        .where((location) => _isDefault(provider, location))
-        .firstOrNull;
-    final typeStyle = Theme.of(context).textTheme.titleLarge;
-    Future<void> revalidate() => provider.recover(revalidate: true);
-    return RefreshIndicator(
-      onRefresh: revalidate,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: Responsive.pagePadding(),
-        children: [
-          Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (provider.hasLoaded || !provider.isLoading)
-                    DefaultStartingLocationTile(
-                      location: provider.defaultLocation,
-                      personalLocation: personalDefault,
-                      onSelect: manage
-                          ? () =>
-                                Get.to(() => const SelectStartingLocationPage())
-                          : null,
-                      onClear: manage ? provider.clearDefault : null,
-                      onTransportationChanged: manage
-                          ? provider.updateDefaultBookmarkTransportation
-                          : null,
-                    ),
-                  if (offline) const AppOfflineIndicator(isOffline: true),
-                  if (failure != null && failure is! NetworkFailure)
-                    Text(FailureMessageMapper.localize(failure, l)),
-                  if (provider.writeFailure case final failure?)
-                    if (failure is! NetworkFailure)
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(FailureMessageMapper.localize(failure, l)),
-                      ),
-                  if (offline || failure != null || provider.pending.isNotEmpty)
-                    TextButton(
-                      onPressed: busy ? null : revalidate,
-                      child: Text(l.retry),
-                    ),
-                  if (provider.isSaving) const LinearProgressIndicator(),
-                  const SizedBox(height: 16),
-                  Text(l.savedLocationQuickTypes, style: typeStyle),
-                  const SizedBox(height: 8),
-                  SavedLocationTypeGrid(
-                    selected: personalDefault?.type,
-                    onSelect: busy ? null : (type) => _openType(provider, type),
-                  ),
-                  const SizedBox(height: 16),
-                  SavedLocationsAction(
-                    icon: Icons.add_rounded,
-                    label: l.savedLocationAdd,
-                    onPressed: busy ? null : () => _openEditor(),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
+        state.failure is NetworkFailure || state.writeFailure is NetworkFailure;
+    final usable = state.loaded || keys.isNotEmpty;
+    final busy = state.busy || _openingEditor;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final horizontal = math.max(
+          16.0,
+          (constraints.maxWidth - Responsive.contentMaxWidth) / 2,
+        );
+        final inset = EdgeInsets.symmetric(horizontal: horizontal);
+        return RefreshIndicator(
+          onRefresh: () async {
+            await Future.wait([
+              provider.recover(revalidate: true),
+              context.read<LocationPrivacyProvider>().refreshSettings(),
+              context.read<TransportationPreferencesProvider>().refresh(),
+            ]);
+          },
+          child: CustomScrollView(
+            key: const PageStorageKey('my-locations'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: inset.copyWith(top: 16, bottom: 12),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
                     children: [
                       Icon(
                         Icons.bookmark_border_rounded,
@@ -200,54 +173,152 @@ class _MyLocationsPageState extends State<MyLocationsPage> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(l.savedLocationList, style: typeStyle),
+                        child: Text(
+                          l.savedLocationList,
+                          style: context.texts.titleLarge,
+                        ),
+                      ),
+                      if (offline && usable)
+                        const AppOfflineIndicator(isOffline: true),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: inset,
+                sliver: SliverList.builder(
+                  itemCount: keys.length,
+                  findChildIndexCallback: (key) => indices[key],
+                  itemBuilder: (context, index) {
+                    final location = index < locations.length
+                        ? locations[index]
+                        : null;
+                    final change = location == null
+                        ? additions[index - locations.length]
+                        : drafts[location.id];
+                    return Padding(
+                      key: keys[index],
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child:
+                          Selector<
+                            TransportationPreferencesProvider,
+                            TransportationMode?
+                          >(
+                            selector: (_, provider) =>
+                                provider.preference?.defaultMode,
+                            builder: (context, mode, _) => SavedLocationCard(
+                              location: change?.draft ?? location!,
+                              isDefault:
+                                  location != null && location.id == defaultId,
+                              inheritedTransportation: mode,
+                              pending: change != null,
+                              onTap: busy || change != null || location == null
+                                  ? null
+                                  : () => _openEditor(existing: location),
+                              onRemove: busy || change == null
+                                  ? null
+                                  : () => provider.discard(change),
+                            ),
+                          ),
+                    );
+                  },
+                ),
+              ),
+              SliverPadding(
+                padding: inset.copyWith(bottom: 24),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!usable && state.failure == null)
+                        const AppShimmer(
+                          child: Column(
+                            children: [
+                              ShimmerBone(height: 84, width: double.infinity),
+                              SizedBox(height: 8),
+                              ShimmerBone(height: 84, width: double.infinity),
+                            ],
+                          ),
+                        ),
+                      if (state.loaded && keys.isEmpty)
+                        AppEmptyState(
+                          icon: Icons.place_outlined,
+                          message: l.savedLocationsEmpty,
+                          subtitle: l.savedLocationEmptyHint,
+                          compact: true,
+                        ),
+                      if (state.failure case final failure? when !usable)
+                        Column(
+                          children: [
+                            Text(FailureMessageMapper.localize(failure, l)),
+                            TextButton(
+                              onPressed: state.loading
+                                  ? null
+                                  : () => provider.recover(revalidate: true),
+                              child: Text(l.retry),
+                            ),
+                          ],
+                        ),
+                      if (state.writeFailure case final failure?)
+                        if (failure is! NetworkFailure)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              FailureMessageMapper.localize(failure, l),
+                            ),
+                          ),
+                      if (locations.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                          ),
+                          onPressed: busy || offline || locations.length < 2
+                              ? null
+                              : () => _pickDefault(context, state),
+                          icon: const Icon(Icons.swap_vert_rounded),
+                          label: Text(l.startingLocationChange),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      const _LocationPrivacyCard(),
+                      const SizedBox(height: 10),
+                      const TransportationSelector(),
+                      const SizedBox(height: 16),
+                      SavedLocationsAction(
+                        icon: Icons.add_rounded,
+                        label: l.savedLocationAdd,
+                        onPressed: busy ? null : () => _openEditor(),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  if (provider.hasLoaded &&
-                      provider.locations.isEmpty &&
-                      provider.pending.isEmpty)
-                    AppEmptyState(
-                      message: l.savedLocationsEmpty,
-                      compact: true,
-                    ),
-                  for (final location in provider.locations)
-                    if (!provider.hasPendingEdit(location.id))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: SavedLocationCard(
-                          location: location,
-                          isDefault: _isDefault(provider, location),
-                          onTap: busy
-                              ? null
-                              : () => _openEditor(existing: location),
-                          onDefaultChanged: manage
-                              ? () => _toggleDefault(provider, location)
-                              : null,
-                          onRemove: manage ? () => _remove(location) : null,
-                        ),
-                      ),
-                  for (final change in provider.pending)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: SavedLocationCard(
-                        location: change.draft,
-                        isDefault:
-                            provider.defaultLocation?.matches(
-                              StartingLocationSource.savedLocation,
-                              change.id ?? '',
-                            ) ??
-                            false,
-                        pending: true,
-                        onRemove: busy ? null : () => provider.discard(change),
-                      ),
-                    ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        );
+      },
+    );
+  }
+}
+
+class _LocationPrivacyCard extends StatelessWidget {
+  const _LocationPrivacyCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final visibility = context.select(
+      (LocationPrivacyProvider provider) => provider.displayVisibility,
+    );
+    return SavedLocationsSurface(
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        leading: const SavedLocationGlyph(Icons.shield_outlined),
+        title: Text(l.locationPrivacyTitle),
+        subtitle: visibility == null ? null : Text(visibility.label(l)),
+        trailing: Icon(context.chevronForward, size: 18),
+        onTap: () => Get.to(() => const LocationPrivacyPage()),
       ),
     );
   }

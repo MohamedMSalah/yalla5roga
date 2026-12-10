@@ -54,7 +54,11 @@ class SavedOutingsProvider extends ChangeNotifier {
 
   bool get hasLoaded => _hasLoaded;
 
-  Future<void> load() async {
+  /// Loads saved outings and, by default, drafts.
+  ///
+  /// Startup sync already reconciles drafts through [syncDrafts]; the shell can
+  /// pass `includeDrafts: false` to avoid fetching the same drafts twice.
+  Future<void> load({bool includeDrafts = true}) async {
     if (_loading) return;
     final epoch = _epoch;
     _loading = true;
@@ -62,7 +66,7 @@ class SavedOutingsProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final savedFuture = repository.getSaved();
-      final draftFuture = repository.getDrafts();
+      final draftFuture = includeDrafts ? repository.getDrafts() : null;
       final savedResult = await savedFuture;
       final draftResult = await draftFuture;
       if (epoch != _epoch) return;
@@ -70,10 +74,12 @@ class SavedOutingsProvider extends ChangeNotifier {
         (_) => _loadFailed = true,
         (items) => _saved = List.of(items),
       );
-      draftResult.fold(
-        (_) => _loadFailed = true,
-        (items) => _drafts = List.of(items),
-      );
+      if (draftResult != null) {
+        draftResult.fold(
+          (_) => _loadFailed = true,
+          (items) => _drafts = List.of(items),
+        );
+      }
     } catch (_) {
       if (epoch == _epoch) _loadFailed = true;
     } finally {

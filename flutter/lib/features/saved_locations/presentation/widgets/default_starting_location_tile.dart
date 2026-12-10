@@ -35,44 +35,52 @@ class DefaultStartingLocationTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            onTap: onSelect,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 8, 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 8, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l.defaultStartingLocation,
+                        style: TextStyle(color: palette.textSecondary),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        selected?.name ?? l.startingLocationSetupRequired,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      if (selected != null)
                         Text(
-                          l.defaultStartingLocation,
+                          personalLocation?.address ??
+                              selected.approximateArea ??
+                              l.startingPointSelected,
                           style: TextStyle(color: palette.textSecondary),
                         ),
-                        const SizedBox(height: 5),
-                        Text(
-                          selected?.name ?? l.startingLocationSetupRequired,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        if (selected != null)
-                          Text(
-                            personalLocation?.address ??
-                                selected.approximateArea ??
-                                l.startingPointSelected,
-                            style: TextStyle(color: palette.textSecondary),
-                          ),
-                      ],
-                    ),
+                    ],
                   ),
-                  if (MediaQuery.textScalerOf(context).scale(16) < 23)
-                    SavedLocationPreviewArt(
-                      icon:
-                          personalLocation?.type.icon ??
-                          Icons.location_on_rounded,
-                    ),
-                  if (onSelect != null)
-                    Icon(Icons.edit_outlined, color: palette.brandStrong),
-                ],
+                ),
+                if (MediaQuery.textScalerOf(context).scale(16) < 23)
+                  SavedLocationPreviewArt(
+                    icon:
+                        personalLocation?.type.icon ??
+                        Icons.location_on_rounded,
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: onSelect,
+              icon: const Icon(Icons.edit_location_alt_outlined),
+              label: Text(
+                selected == null
+                    ? l.startingLocationChoose
+                    : l.startingLocationChange,
               ),
             ),
           ),

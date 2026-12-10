@@ -14,6 +14,7 @@ import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
+import 'package:yalla_5roga/core/widgets/map_controls.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
@@ -289,8 +290,8 @@ class _DiscoverPageState extends State<_AccountDiscover>
                                 ),
                               ),
                             ),
-                          DiscoverMyLocationButton(
-                            onLocate: () => catalog.locate(),
+                          MapCurrentLocationButton(
+                            onPressed: () => catalog.locate(),
                             busy: catalog.locating,
                           ),
                         ],

@@ -72,6 +72,23 @@ class MeetupMapInteraction extends ChangeNotifier {
     final colors = MeetupReachabilityOverlay.colorsFor(session, account);
     final guests = <PersonalMapMarker>[
       if (session?.status == MeetupSessionStatus.active)
+        for (final (index, participant)
+            in (session?.readiness?.participants ??
+                    const <MeetupParticipantReadiness>[])
+                .indexed)
+          if (!participant.isSelf)
+            if (participant.visibleOrigin case final origin?)
+              if (validPoint(origin.latitude, origin.longitude))
+                (
+                  key: 'group-member-$index',
+                  point: LatLng(origin.latitude, origin.longitude),
+                  icon: origin.accuracyMeters == null
+                      ? Icons.person_outline
+                      : Icons.location_searching,
+                  isDefault: false,
+                  catalogPlaceId: null,
+                ),
+      if (session?.status == MeetupSessionStatus.active)
         for (final participant in participants)
           if (validPoint(participant.latitude, participant.longitude))
             (
@@ -102,7 +119,7 @@ class MeetupMapInteraction extends ChangeNotifier {
       _setOrigins([
         (
           key: account,
-          point: _coarse(point.latitude, point.longitude),
+          point: LatLng(point.latitude, point.longitude),
           icon: Icons.my_location,
           isDefault: true,
           catalogPlaceId: null,

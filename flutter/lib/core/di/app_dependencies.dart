@@ -4,6 +4,7 @@ import 'package:yalla_5roga/features/place_reviews/presentation/providers/place_
 import 'package:yalla_5roga/features/place_reviews/domain/repositories/place_reviews_repository.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:yalla_5roga/core/cache/offline_snapshots.dart';
+import 'package:yalla_5roga/core/cache/personal_location_cache.dart';
 import 'package:yalla_5roga/features/saved_locations/data/datasources/saved_location_snapshot_store.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/chat_send_queue.dart';
@@ -310,20 +311,28 @@ class AppDependencies {
     );
     String? activeLocationsAccount() =>
         auth.isAuthenticated ? auth.user?.id : null;
+    final personalLocationCache = PersonalLocationCache(
+      activeLocationsAccount,
+      appConfig.apiBaseUrl,
+    );
     final savedLocationsRepository = repos.savedLocations(
       activeLocationsAccount,
     );
     final transportationPreferences = TransportationPreferencesProvider(
       savedLocationsRepository,
       activeLocationsAccount(),
+      cache: personalLocationCache,
     );
     final savedLocations = SavedLocationsProvider(
       SavedLocationUseCases(savedLocationsRepository),
       activeLocationsAccount(),
-      localStore: SavedLocationSnapshotStore(snapshots),
+      localStore: SavedLocationSnapshotStore(snapshots, personalLocationCache),
     );
     final locationPrivacy = LocationPrivacyProvider(
-      repos.locationPrivacy(activeLocationsAccount),
+      repos.locationPrivacy(
+        activeLocationsAccount,
+        cache: personalLocationCache,
+      ),
       groupsRepository,
       activeLocationsAccount(),
     );
@@ -379,6 +388,7 @@ class AppDependencies {
       pushMessaging.resetRegistration();
       fcm.bindAccount(next);
       if (previous != null) {
+        unawaited(personalLocationCache.clear(previous));
         unawaited(notificationActions.clearAccount(previous));
         unawaited(localNotifications.clearAccount(previous));
       }
@@ -409,6 +419,14 @@ class AppDependencies {
       clearMediaCache: mediaUrls.clearForAccount,
       onNotificationRecovery: notificationActions.retryPending,
       onSavedLocationRecovery: savedLocations.recover,
+      onLocationSettingsChanged: () async {
+        await Future.wait([
+          savedLocations.invalidateLoaded(),
+          locationPrivacy.refreshLoaded(),
+          transportationPreferences.refreshLoaded(),
+        ]);
+      },
+      onLocationGroupMembershipChanged: locationPrivacy.invalidateGroup,
     );
     activeSync = sync;
     final meetup = repos.smartMeetup();
@@ -442,7 +460,7 @@ class AppDependencies {
       placeReviews: repos.placeReviews(() => auth.user?.id),
       placeRatingUpdates: placeRatingUpdates,
       settings: SettingsProvider(),
-      geocoding: repos.geocoding(),
+      geocoding: repos.geocoding(discoverRepository),
       smartMeetup: meetup,
       meetupDiscovery: meetup,
       locationTravelNotifications: repos.locationTravelNotifications(),

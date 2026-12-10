@@ -12,15 +12,19 @@ class LocationSearchProvider extends ChangeNotifier {
   Completer<void>? _request;
   bool busy = false, failed = false;
   String? attribution;
+  String _query = '';
   List<LocationHit> hits = const [];
 
   void search(String input) {
+    final query = input.trim();
+    if (query == _query && !failed) return;
+    _query = query;
     _timer?.cancel();
     _request?.complete();
     _request = null;
     hits = const [];
     failed = false;
-    final query = input.trim();
+    attribution = null;
     busy = query.length >= 2 && query.length <= 120;
     if (busy) {
       final request = _request = Completer<void>();

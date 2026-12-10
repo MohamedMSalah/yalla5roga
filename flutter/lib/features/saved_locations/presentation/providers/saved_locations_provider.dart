@@ -24,7 +24,7 @@ class SavedLocationsProvider extends ChangeNotifier {
   Future<void>? _read;
   Future<void>? _recovery;
   bool _refreshAfterWrite = false;
-  bool _restoredSnapshot = false;
+  Future<void>? _snapshotRestore;
   List<PendingLocationChange> _pending = const [];
 
   List<PendingLocationChange> get pending => List.unmodifiable(_pending);
@@ -71,7 +71,7 @@ class SavedLocationsProvider extends ChangeNotifier {
     _cancelRead();
     _refreshAfterWrite = false;
     _recovery = null;
-    _restoredSnapshot = false;
+    _snapshotRestore = null;
     _pending = const [];
     locations = const [];
     defaultLocation = null;
@@ -100,24 +100,34 @@ class SavedLocationsProvider extends ChangeNotifier {
 
   Future<void> refresh() {
     if (!hasAccount || isSaving) return Future.value();
-    _restoreSnapshot();
     final revision = _readRevision;
     return _read ??= _load(revision).whenComplete(() {
       if (_readRevision == revision) _read = null;
     });
   }
 
-  void _restoreSnapshot() {
+  Future<void> _restoreSnapshot() {
     final owner = _account;
-    if (owner == null || _restoredSnapshot) return;
-    _restoredSnapshot = true;
-    final cached = localStore?.read(owner);
+    final store = localStore;
+    if (owner == null || store == null) return Future.value();
+    return _snapshotRestore ??= _loadSnapshot(owner, _session, store);
+  }
+
+  Future<void> _loadSnapshot(
+    String owner,
+    int session,
+    SavedLocationLocalStore store,
+  ) async {
+    final view = store.read(owner);
+    final queued = await store.pending(owner);
+    final cached = await view;
+    if (!matchesSession(session)) return;
     if (cached != null) {
-      locations = cached.locations;
-      defaultLocation = cached.defaultLocation;
+      _applyView(cached.locations, cached.defaultLocation);
       hasLoaded = true;
     }
-    _pending = localStore?.pending(owner) ?? const [];
+    _pending = queued;
+    notifyListeners();
   }
 
   void _cacheView() {
@@ -135,25 +145,22 @@ class SavedLocationsProvider extends ChangeNotifier {
   Future<void> _load(int revision) async {
     isLoading = true;
     notifyListeners();
-    final locationsRequest = _locations.list();
-    final defaultRequest = _locations.getDefault();
-    final list = await locationsRequest;
-    final selection = await defaultRequest;
+    await _restoreSnapshot();
+    if (revision != _readRevision) return;
+    final result = await _locations.load();
     if (revision != _readRevision) return;
     isLoading = false;
-    final failure =
-        list.fold<Failure?>((failure) => failure, (_) => null) ??
-        selection.fold<Failure?>((failure) => failure, (_) => null);
+    final failure = result.fold<Failure?>((failure) => failure, (_) => null);
     readFailure = failure;
-    if (failure == null) {
-      locations = list.getOrElse(() => const []);
-      defaultLocation = selection.getOrElse(() => null);
+    if (result.fold<SavedLocationSnapshot?>((_) => null, (value) => value)
+        case final value?) {
+      _applyView(value.locations, value.defaultLocation);
       if (!locations.any((location) => location.id == _startingLocationId)) {
         _startingLocationId = null;
       }
       hasLoaded = true;
       _cacheView();
-    } else if (failure is AuthFailure || failure.statusCode == 403) {
+    } else if (failure is AuthFailure || failure?.statusCode == 403) {
       locations = const [];
       defaultLocation = null;
       _startingLocationId = null;
@@ -173,12 +180,13 @@ class SavedLocationsProvider extends ChangeNotifier {
     if (!hasAccount || isSaving || (_recovery != null && !replaying)) {
       return false;
     }
-    _restoreSnapshot();
     final session = _session;
     _cancelRead();
     isSaving = true;
     writeFailure = null;
     notifyListeners();
+    await _restoreSnapshot();
+    if (!matchesSession(session)) return false;
     final result = await request();
     if (!matchesSession(session)) return false;
     result.fold((failure) => writeFailure = failure, apply);
@@ -197,7 +205,11 @@ class SavedLocationsProvider extends ChangeNotifier {
 
   Future<Either<Failure, SavedLocation>> get(String id) => _locations.get(id);
 
-  Future<bool> save(SavedLocationDraft draft, {String? id}) async {
+  Future<bool> save(
+    SavedLocationDraft draft, {
+    String? id,
+    bool queueOffline = true,
+  }) async {
     final owner = _account;
     final session = _session;
     if (owner == null || _recovery != null) return false;
@@ -218,7 +230,33 @@ class SavedLocationsProvider extends ChangeNotifier {
           }
         }
         if (!matchesSession(session)) return const Left(AuthFailure());
-        if (localStore == null || (id == null && draft.clientId == null)) {
+        if (!queueOffline ||
+            localStore == null ||
+            (id == null && draft.clientId == null)) {
+          return const Left(NetworkFailure());
+        }
+        if (id != null) {
+          final existing = locations
+              .where((location) => location.id == id)
+              .firstOrNull;
+          if (existing == null ||
+              draft.clientEditId == null ||
+              draft.baseUpdatedAt == null ||
+              draft.privacyMode != existing.privacyMode ||
+              !mapEquals(
+                {
+                  for (final entry in draft.groupPermissions)
+                    entry.groupId: entry.privacyMode,
+                },
+                {
+                  for (final entry in existing.groupPermissions)
+                    entry.groupId: entry.privacyMode,
+                },
+              )) {
+            return const Left(NetworkFailure());
+          }
+        } else if (draft.privacyMode == SavedLocationPrivacy.authorizedExact ||
+            draft.groupPermissions.isNotEmpty) {
           return const Left(NetworkFailure());
         }
         if (_pending.length >= 25 || (id != null && hasPendingEdit(id))) {
@@ -248,13 +286,15 @@ class SavedLocationsProvider extends ChangeNotifier {
     return true;
   }
 
-  Future<void> recover({bool revalidate = false}) {
+  Future<void> recover({bool revalidate = false}) async {
     final owner = _account;
-    if (owner == null || isSaving) return Future.value();
-    _restoreSnapshot();
+    if (owner == null || isSaving) return;
     final session = _session;
+    final wasLoaded = hasLoaded;
+    await _restoreSnapshot();
+    if (!matchesSession(session) || isSaving) return;
     if (_pending.isEmpty) {
-      return revalidate || hasLoaded || readFailure is NetworkFailure
+      return revalidate || wasLoaded || readFailure is NetworkFailure
           ? refresh()
           : Future.value();
     }
@@ -264,6 +304,16 @@ class SavedLocationsProvider extends ChangeNotifier {
         notifyListeners();
       }
     });
+  }
+
+  Future<void> invalidateLoaded() {
+    if (!hasLoaded && !isLoading) return Future.value();
+    if (isSaving || _recovery != null) {
+      _refreshAfterWrite = true;
+      return Future.value();
+    }
+    _cancelRead();
+    return recover(revalidate: true);
   }
 
   Future<void> _replay(String owner, int session) async {
@@ -301,13 +351,11 @@ class SavedLocationsProvider extends ChangeNotifier {
 
   void _applySaved(SavedLocation saved) {
     final exists = locations.any((location) => location.id == saved.id);
-    locations = List.unmodifiable(
-      exists
-          ? locations.map(
-              (location) => location.id == saved.id ? saved : location,
-            )
-          : [saved, ...locations],
-    );
+    final updated = exists
+        ? locations.map(
+            (location) => location.id == saved.id ? saved : location,
+          )
+        : [saved, ...locations];
     if (saved.isDefault) {
       defaultLocation = DefaultStartingLocation.personal(saved);
     } else if (defaultLocation?.matches(
@@ -318,22 +366,36 @@ class SavedLocationsProvider extends ChangeNotifier {
       defaultLocation = null;
       _refreshAfterWrite = true;
     }
+    _applyView(updated, defaultLocation);
   }
 
-  Future<bool> delete(String id) => _write(() => _locations.delete(id), (_) {
+  void _applyView(
+    Iterable<SavedLocation> rows,
+    DefaultStartingLocation? selected,
+  ) {
+    defaultLocation = selected;
     locations = List.unmodifiable(
-      locations.where((location) => location.id != id),
+      rows.map(
+        (location) => location.withDefault(
+          selected?.matches(
+                StartingLocationSource.savedLocation,
+                location.id,
+              ) ??
+              false,
+        ),
+      ),
     );
-    if (_startingLocationId == id) _startingLocationId = null;
-    if (defaultLocation?.matches(StartingLocationSource.savedLocation, id) ??
-        false) {
-      defaultLocation = null;
-    }
-  });
+  }
+
+  Future<bool> delete(String id) =>
+      _write(() => _locations.delete(id), (selected) {
+        _applyView(locations.where((location) => location.id != id), selected);
+        if (_startingLocationId == id) _startingLocationId = null;
+      });
 
   Future<bool> setDefault(StartingLocationSource source, String id) => _write(
     () => _locations.setDefault(source, id),
-    (selected) => defaultLocation = selected,
+    (selected) => _applyView(locations, selected),
   );
 
   Future<bool> updateDefaultBookmarkTransportation(

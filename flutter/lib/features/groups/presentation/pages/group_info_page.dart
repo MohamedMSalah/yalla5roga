@@ -8,6 +8,7 @@ import 'package:yalla_5roga/core/widgets/app_error_state.dart';
 import 'package:yalla_5roga/core/widgets/app_shimmer.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/realtime_route.dart';
+import 'package:yalla_5roga/core/widgets/section_header.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
@@ -22,6 +23,8 @@ import 'package:yalla_5roga/features/groups/presentation/widgets/group_member_pr
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_members_section.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_name_editor.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_chrome.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_personal_settings.dart';
+import 'package:yalla_5roga/features/location_privacy/presentation/providers/location_privacy_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/features/shell/presentation/shell_route_navigation.dart';
 
@@ -136,6 +139,7 @@ class _GroupInfoPageState extends State<GroupInfoPage>
           accountId == null ? null : provider.findById(widget.groupId),
     );
     final sync = context.read<AppSyncProvider>();
+    final privacy = context.read<LocationPrivacyProvider>();
     final leaving = context.select(
       (GroupsProvider provider) => provider.isLeaving,
     );
@@ -206,8 +210,13 @@ class _GroupInfoPageState extends State<GroupInfoPage>
                     compact: true,
                     memberCount: group.acceptedMemberCount,
                     outingCount: outingCount,
+                    role: canParticipate
+                        ? (canManage ? l10n.owner : l10n.member)
+                        : null,
                   ),
                   const SizedBox(height: 14),
+                  SectionHeader(title: l10n.groupManagementTitle),
+                  const SizedBox(height: 8),
                   GroupBioCard(
                     bio: group.bio,
                     onSave: canManage
@@ -228,6 +237,8 @@ class _GroupInfoPageState extends State<GroupInfoPage>
                       canViewInvitations: canParticipate,
                     ),
                     const SizedBox(height: 14),
+                    GroupPersonalSettings(groupId: group.id),
+                    const SizedBox(height: 14),
                     GroupInfoActionsSection(
                       leaving: leaving,
                       deleting: soleMember,
@@ -235,7 +246,10 @@ class _GroupInfoPageState extends State<GroupInfoPage>
                       onAction: () => _groups.confirmLeaveGroup(
                         group.id,
                         delete: soleMember,
-                        onSuccess: sync.openLists,
+                        onSuccess: () {
+                          privacy.forgetGroup(group.id);
+                          sync.openLists();
+                        },
                       ),
                     ),
                   ] else if (_loading) ...[

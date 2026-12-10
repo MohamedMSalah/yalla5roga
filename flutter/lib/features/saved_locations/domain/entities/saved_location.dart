@@ -14,6 +14,35 @@ enum SavedLocationType {
       value == 'parents_house' ? parentsHouse : values.byName(value);
 }
 
+enum SavedLocationPrivacy {
+  private('private'),
+  approximate('approximate'),
+  authorizedExact('authorized_exact');
+
+  const SavedLocationPrivacy(this.apiValue);
+
+  final String apiValue;
+
+  static SavedLocationPrivacy fromApi(String? value) =>
+      values.where((mode) => mode.apiValue == value).firstOrNull ??
+      SavedLocationPrivacy.approximate;
+}
+
+class SavedLocationGroupPermission {
+  const SavedLocationGroupPermission({
+    required this.groupId,
+    required this.privacyMode,
+  });
+
+  final String groupId;
+  final SavedLocationPrivacy privacyMode;
+
+  Map<String, Object?> toJson() => {
+    'group_id': groupId,
+    'privacy_mode': privacyMode.apiValue,
+  };
+}
+
 class SavedLocationDraft {
   const SavedLocationDraft({
     required this.name,
@@ -25,6 +54,8 @@ class SavedLocationDraft {
     this.placeId,
     this.preferredTransportationMode,
     this.clearTransportationPreference = false,
+    this.privacyMode = SavedLocationPrivacy.approximate,
+    this.groupPermissions = const [],
     this.setAsDefault = false,
     this.clientId,
     this.clientEditId,
@@ -40,6 +71,8 @@ class SavedLocationDraft {
   final String? placeId;
   final TransportationMode? preferredTransportationMode;
   final bool clearTransportationPreference;
+  final SavedLocationPrivacy privacyMode;
+  final List<SavedLocationGroupPermission> groupPermissions;
   final bool setAsDefault;
   final String? clientId;
   final String? clientEditId;
@@ -67,6 +100,8 @@ class SavedLocation extends SavedLocationDraft {
     super.address,
     super.placeId,
     super.preferredTransportationMode,
+    super.privacyMode,
+    super.groupPermissions,
     this.isDefault = false,
     required this.createdAt,
     required this.updatedAt,
@@ -76,4 +111,23 @@ class SavedLocation extends SavedLocationDraft {
   final bool isDefault;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  SavedLocation withDefault(bool value) => value == isDefault
+      ? this
+      : SavedLocation(
+          id: id,
+          name: name,
+          type: type,
+          latitude: latitude,
+          longitude: longitude,
+          approximateArea: approximateArea,
+          address: address,
+          placeId: placeId,
+          preferredTransportationMode: preferredTransportationMode,
+          privacyMode: privacyMode,
+          groupPermissions: groupPermissions,
+          isDefault: value,
+          createdAt: createdAt,
+          updatedAt: updatedAt,
+        );
 }

@@ -45,23 +45,32 @@ class PlaceBranchList extends StatelessWidget {
     this.latitude,
     this.longitude,
   });
-  final Place current;
+  final SuggestedPlace current;
   final ValueChanged<SuggestedPlace> onSelected;
   final VoidCallback? onMap;
   final double? latitude, longitude;
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (_) =>
-        PlaceCatalogProvider(context.read<DiscoverProvider>().repository)
-          ..update(
+    create: (_) {
+      final catalog = PlaceCatalogProvider(
+        context.read<DiscoverProvider>().repository,
+      );
+      if (current.brandId.isNotEmpty) {
+        unawaited(
+          catalog.update(
             PlaceFilters(
               brandId: current.brandId,
               latitude: latitude,
               longitude: longitude,
             ),
           ),
+        );
+      }
+      return catalog;
+    },
     child: _BranchList(
-      current: current,
+      current: current.toOutingPlace(),
+      currentDetails: current,
       embedded: true,
       onSelected: onSelected,
       onMap: onMap,
@@ -73,10 +82,12 @@ class _BranchList extends StatelessWidget {
   const _BranchList({
     required this.current,
     this.embedded = false,
+    this.currentDetails,
     this.onSelected,
     this.onMap,
   });
   final bool embedded;
+  final SuggestedPlace? currentDetails;
   final ValueChanged<SuggestedPlace>? onSelected;
   final VoidCallback? onMap;
   final Place current;
@@ -84,6 +95,12 @@ class _BranchList extends StatelessWidget {
   Widget build(BuildContext context) {
     final catalog = context.watch<PlaceCatalogProvider>();
     final l10n = context.l10n;
+    final branches = [
+      if (catalog.filters.search.trim().isEmpty &&
+          !catalog.places.any((branch) => branch.id == current.id))
+        ?currentDetails,
+      ...catalog.places,
+    ];
     return SizedBox(
       height: embedded ? null : MediaQuery.sizeOf(context).height * .65,
       child: Column(
@@ -117,11 +134,9 @@ class _BranchList extends StatelessWidget {
                   ? const EdgeInsets.symmetric(horizontal: 8, vertical: 12)
                   : null,
               itemCount:
-                  catalog.places.length +
-                  1 +
-                  (embedded && onMap != null ? 1 : 0),
+                  branches.length + 1 + (embedded && onMap != null ? 1 : 0),
               itemBuilder: (context, index) {
-                if (index == catalog.places.length + 1) {
+                if (index == branches.length + 1) {
                   return Padding(
                     padding: const EdgeInsets.all(AppSpacing.md),
                     child: OutlinedButton.icon(
@@ -131,26 +146,36 @@ class _BranchList extends StatelessWidget {
                     ),
                   );
                 }
-                if (index == catalog.places.length) {
+                if (index == branches.length) {
                   if (catalog.loading) {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (catalog.error != null) {
                     return TextButton(
-                      onPressed: () => catalog.load(force: true),
+                      onPressed: () => catalog.load(
+                        force: true,
+                        more: catalog.hasMore && catalog.places.isNotEmpty,
+                      ),
                       child: Text(l10n.catalogRetry),
                     );
                   }
                   if (catalog.hasMore) {
+                    if (embedded) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (context.mounted && catalog.error == null) {
+                          unawaited(catalog.load(more: true));
+                        }
+                      });
+                    }
                     return TextButton(
                       onPressed: () => catalog.load(more: true),
                       child: Text(l10n.catalogMore),
                     );
                   }
-                  if (catalog.places.isEmpty) return Text(l10n.noPlaces);
+                  if (branches.isEmpty) return Text(l10n.noPlaces);
                   return const SizedBox.shrink();
                 }
-                final branch = catalog.places[index];
+                final branch = branches[index];
                 final selected = branch.id == current.id;
                 final location = [
                   branch.localizedArea(l10n),
@@ -211,9 +236,14 @@ class _BranchList extends StatelessWidget {
                   trailing: branch.id == current.id
                       ? const Icon(Icons.check)
                       : Icon(
-                          embedded ? Icons.chevron_right : Icons.place_outlined,
+                          embedded
+                              ? context.chevronForward
+                              : Icons.place_outlined,
                         ),
-                  onTap: branch.latitude == null || branch.longitude == null
+                  onTap:
+                      (embedded
+                          ? selected
+                          : branch.latitude == null || branch.longitude == null)
                       ? null
                       : () {
                           if (onSelected != null) {

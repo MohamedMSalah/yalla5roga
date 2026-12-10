@@ -285,6 +285,7 @@ class _PickerState extends State<_Picker> {
                   void Function(String, Place?)? onTap,
                 ]) => YallaMapView(
                   controller: _map,
+                  showLocationButton: false,
                   personalLocations: markers,
                   onPersonalLocationTap: onTap,
                   center: center,

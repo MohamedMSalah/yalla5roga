@@ -367,10 +367,10 @@ test at tests\auth.middleware.test.ts:2:3941
   TypeError: fetch failed
       at node:internal/deps/undici/undici:15845:13
       at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
-      at async httpJson (D:\Work space\My projects\yalla5roga\backend\tests\auth.middleware.test.ts:232:20)
-      at async <anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\auth.middleware.test.ts:255:30)
-      at async withServer (D:\Work space\My projects\yalla5roga\backend\tests\auth.middleware.test.ts:220:5)
-      at async TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\auth.middleware.test.ts:245:5)
+      at async httpJson (backend\tests\auth.middleware.test.ts:232:20)
+      at async <anonymous> (backend\tests\auth.middleware.test.ts:255:30)
+      at async withServer (backend\tests\auth.middleware.test.ts:220:5)
+      at async TestContext.<anonymous> (backend\tests\auth.middleware.test.ts:245:5)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async Promise.all (index 0)
       at async Suite.run (node:internal/test_runner/test:1516:7)
@@ -390,10 +390,10 @@ test at tests\auth.middleware.test.ts:2:4603
   TypeError: fetch failed
       at node:internal/deps/undici/undici:15845:13
       at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
-      at async httpJson (D:\Work space\My projects\yalla5roga\backend\tests\auth.middleware.test.ts:232:20)
-      at async <anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\auth.middleware.test.ts:281:24)
-      at async withServer (D:\Work space\My projects\yalla5roga\backend\tests\auth.middleware.test.ts:220:5)
-      at async TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\auth.middleware.test.ts:274:5)
+      at async httpJson (backend\tests\auth.middleware.test.ts:232:20)
+      at async <anonymous> (backend\tests\auth.middleware.test.ts:281:24)
+      at async withServer (backend\tests\auth.middleware.test.ts:220:5)
+      at async TestContext.<anonymous> (backend\tests\auth.middleware.test.ts:274:5)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async Suite.processPendingSubtests (node:internal/test_runner/test:788:7) {
     [cause]: Error: connect EACCES 127.0.0.1:62216
@@ -411,9 +411,9 @@ test at tests\auth.middleware.test.ts:2:5001
   TypeError: fetch failed
       at node:internal/deps/undici/undici:15845:13
       at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
-      at async <anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\auth.middleware.test.ts:309:26)
-      at async withServer (D:\Work space\My projects\yalla5roga\backend\tests\auth.middleware.test.ts:220:5)
-      at async TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\auth.middleware.test.ts:294:5)
+      at async <anonymous> (backend\tests\auth.middleware.test.ts:309:26)
+      at async withServer (backend\tests\auth.middleware.test.ts:220:5)
+      at async TestContext.<anonymous> (backend\tests\auth.middleware.test.ts:294:5)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async Suite.processPendingSubtests (node:internal/test_runner/test:788:7) {
     [cause]: Error: connect EACCES 127.0.0.1:62218
@@ -430,7 +430,7 @@ test at tests\map-outing-create.test.ts:1:319
 ✖ initial candidates publish atomically and a concurrent replay returns the same outing (389.0745ms)
   PrismaClientInitializationError:
   Invalid `prisma.users.create()` invocation in
-  D:\Work space\My projects\yalla5roga\backend\tests\map-outing-create.test.ts:12:22
+  backend\tests\map-outing-create.test.ts:12:22
 
      9 const prisma = new PrismaClient();
     10 const owner = `map-${randomUUID()}`;
@@ -439,11 +439,11 @@ test at tests\map-outing-create.test.ts:1:319
   Can't reach database server at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`
 
   Please make sure your database server is running at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`.
-      at ei.handleRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
-      at ei.handleAndLogRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
-      at ei.request (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
-      at async a (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
-      at async TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\map-outing-create.test.ts:12:3)
+      at ei.handleRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
+      at ei.handleAndLogRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
+      at ei.request (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
+      at async a (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
+      at async TestContext.<anonymous> (backend\tests\map-outing-create.test.ts:12:3)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
 
@@ -451,7 +451,7 @@ test at tests\outing-lifecycle.test.ts:1:1363
 ✖ outing lifecycle: create, vote upsert, unique winner, attendance independent (157.6047ms)
   PrismaClientInitializationError:
   Invalid `prisma.users.create()` invocation in
-  D:\Work space\My projects\yalla5roga\backend\tests\outing-lifecycle.test.ts:21:22
+  backend\tests\outing-lifecycle.test.ts:21:22
 
     18
     19 async function seedUser(suffix: string) {
@@ -460,12 +460,12 @@ test at tests\outing-lifecycle.test.ts:1:1363
   Can't reach database server at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`
 
   Please make sure your database server is running at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`.
-      at ei.handleRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
-      at ei.handleAndLogRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
-      at ei.request (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
-      at async a (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
-      at async seedUser (D:\Work space\My projects\yalla5roga\backend\tests\outing-lifecycle.test.ts:21:3)
-      at async TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\outing-lifecycle.test.ts:44:17)
+      at ei.handleRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
+      at ei.handleAndLogRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
+      at ei.request (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
+      at async a (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
+      at async seedUser (backend\tests\outing-lifecycle.test.ts:21:3)
+      at async TestContext.<anonymous> (backend\tests\outing-lifecycle.test.ts:44:17)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
 
@@ -473,7 +473,7 @@ test at tests\outing-lifecycle.test.ts:1:3471
 ✖ unique winner confirms; tie-break selects server winner; member rejected (14.6188ms)
   PrismaClientInitializationError:
   Invalid `prisma.users.create()` invocation in
-  D:\Work space\My projects\yalla5roga\backend\tests\outing-lifecycle.test.ts:21:22
+  backend\tests\outing-lifecycle.test.ts:21:22
 
     18
     19 async function seedUser(suffix: string) {
@@ -482,12 +482,12 @@ test at tests\outing-lifecycle.test.ts:1:3471
   Can't reach database server at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`
 
   Please make sure your database server is running at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`.
-      at ei.handleRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
-      at ei.handleAndLogRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
-      at ei.request (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
-      at async a (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
-      at async seedUser (D:\Work space\My projects\yalla5roga\backend\tests\outing-lifecycle.test.ts:21:3)
-      at async TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\outing-lifecycle.test.ts:148:17)
+      at ei.handleRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
+      at ei.handleAndLogRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
+      at ei.request (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
+      at async a (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
+      at async seedUser (backend\tests\outing-lifecycle.test.ts:21:3)
+      at async TestContext.<anonymous> (backend\tests\outing-lifecycle.test.ts:148:17)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
 
@@ -495,7 +495,7 @@ test at tests\outing-lifecycle.test.ts:1:6177
 ✖ special event create and chat statuses remain open in draft (27.3065ms)
   PrismaClientInitializationError:
   Invalid `prisma.users.create()` invocation in
-  D:\Work space\My projects\yalla5roga\backend\tests\outing-lifecycle.test.ts:21:22
+  backend\tests\outing-lifecycle.test.ts:21:22
 
     18
     19 async function seedUser(suffix: string) {
@@ -504,12 +504,12 @@ test at tests\outing-lifecycle.test.ts:1:6177
   Can't reach database server at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`
 
   Please make sure your database server is running at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`.
-      at ei.handleRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
-      at ei.handleAndLogRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
-      at ei.request (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
-      at async a (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
-      at async seedUser (D:\Work space\My projects\yalla5roga\backend\tests\outing-lifecycle.test.ts:21:3)
-      at async TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\outing-lifecycle.test.ts:261:17)
+      at ei.handleRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
+      at ei.handleAndLogRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
+      at ei.request (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
+      at async a (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
+      at async seedUser (backend\tests\outing-lifecycle.test.ts:21:3)
+      at async TestContext.<anonymous> (backend\tests\outing-lifecycle.test.ts:261:17)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
 
@@ -523,7 +523,7 @@ test at tests\phase1-contract.test.ts:1:5270
   + }
   - {}
 
-      at TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\phase1-contract.test.ts:193:12)
+      at TestContext.<anonymous> (backend\tests\phase1-contract.test.ts:193:12)
       at Test.runInAsyncScope (node:async_hooks:214:14)
       at Test.run (node:internal/test_runner/test:1106:25)
       at Test.start (node:internal/test_runner/test:1003:17)
@@ -544,7 +544,7 @@ test at tests\phase1-contract.test.ts:1:5270
 test at tests\phase1-contract.test.ts:1:5569
 ✖ rejects out-of-range limits and non-uuid cursors (1.325ms)
   AssertionError [ERR_ASSERTION]: Missing expected exception.
-      at TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\phase1-contract.test.ts:207:12)
+      at TestContext.<anonymous> (backend\tests\phase1-contract.test.ts:207:12)
       at Test.runInAsyncScope (node:async_hooks:214:14)
       at Test.run (node:internal/test_runner/test:1106:25)
       at Suite.processPendingSubtests (node:internal/test_runner/test:788:18)
@@ -565,7 +565,7 @@ test at tests\realtime-commit.test.ts:1:318
 
   2 !== 1
 
-      at TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\realtime-commit.test.ts:24:10)
+      at TestContext.<anonymous> (backend\tests\realtime-commit.test.ts:24:10)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
     generatedMessage: true,
@@ -589,10 +589,10 @@ test at tests\resource-authz.test.ts:1:8233
   PrismaClientInitializationError: Can't reach database server at `ep-misty-glitter-av3zwlzf.c-11.us-east-1.aws.neon.tech:5432`
 
   Please make sure your database server is running at `ep-misty-glitter-av3zwlzf.c-11.us-east-1.aws.neon.tech:5432`.
-      at r (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\core\engines\library\LibraryEngine.ts:440:17)
-      at async Qr.transaction (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\core\engines\library\LibraryEngine.ts:190:5)
-      at async Proxy._transactionWithCallback (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:715:20)
-      at async TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\resource-authz.test.ts:429:20)
+      at r (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\core\engines\library\LibraryEngine.ts:440:17)
+      at async Qr.transaction (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\core\engines\library\LibraryEngine.ts:190:5)
+      at async Proxy._transactionWithCallback (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:715:20)
+      at async TestContext.<anonymous> (backend\tests\resource-authz.test.ts:429:20)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async Suite.processPendingSubtests (node:internal/test_runner/test:788:7)
 
@@ -600,7 +600,7 @@ test at tests\voting-concurrency.test.ts:1:822
 ✖ concurrent votes upsert to one row per user (108.8141ms)
   PrismaClientInitializationError:
   Invalid `prisma.users.create()` invocation in
-  D:\Work space\My projects\yalla5roga\backend\tests\voting-concurrency.test.ts:18:22
+  backend\tests\voting-concurrency.test.ts:18:22
 
     15
     16 async function seedUser(suffix: string) {
@@ -609,12 +609,12 @@ test at tests\voting-concurrency.test.ts:1:822
   Can't reach database server at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`
 
   Please make sure your database server is running at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`.
-      at ei.handleRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
-      at ei.handleAndLogRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
-      at ei.request (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
-      at async a (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
-      at async seedUser (D:\Work space\My projects\yalla5roga\backend\tests\voting-concurrency.test.ts:18:3)
-      at async TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\voting-concurrency.test.ts:25:17)
+      at ei.handleRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
+      at ei.handleAndLogRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
+      at ei.request (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
+      at async a (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
+      at async seedUser (backend\tests\voting-concurrency.test.ts:18:3)
+      at async TestContext.<anonymous> (backend\tests\voting-concurrency.test.ts:25:17)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3)
 
@@ -622,7 +622,7 @@ test at tests\voting-concurrency.test.ts:1:1988
 ✖ parallel deadline close and dual tie-break are idempotent (9.9391ms)
   PrismaClientInitializationError:
   Invalid `prisma.users.create()` invocation in
-  D:\Work space\My projects\yalla5roga\backend\tests\voting-concurrency.test.ts:18:22
+  backend\tests\voting-concurrency.test.ts:18:22
 
     15
     16 async function seedUser(suffix: string) {
@@ -631,12 +631,12 @@ test at tests\voting-concurrency.test.ts:1:1988
   Can't reach database server at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`
 
   Please make sure your database server is running at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`.
-      at ei.handleRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
-      at ei.handleAndLogRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
-      at ei.request (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
-      at async a (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
-      at async seedUser (D:\Work space\My projects\yalla5roga\backend\tests\voting-concurrency.test.ts:18:3)
-      at async TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\voting-concurrency.test.ts:82:17)
+      at ei.handleRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
+      at ei.handleAndLogRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
+      at ei.request (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
+      at async a (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
+      at async seedUser (backend\tests\voting-concurrency.test.ts:18:3)
+      at async TestContext.<anonymous> (backend\tests\voting-concurrency.test.ts:82:17)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
 
@@ -644,7 +644,7 @@ test at tests\voting-concurrency.test.ts:1:3573
 ✖ replace vote options clears prior votes atomically (9.0991ms)
   PrismaClientInitializationError:
   Invalid `prisma.users.create()` invocation in
-  D:\Work space\My projects\yalla5roga\backend\tests\voting-concurrency.test.ts:18:22
+  backend\tests\voting-concurrency.test.ts:18:22
 
     15
     16 async function seedUser(suffix: string) {
@@ -653,11 +653,11 @@ test at tests\voting-concurrency.test.ts:1:3573
   Can't reach database server at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`
 
   Please make sure your database server is running at `ep-misty-glitter-av3zwlzf-pooler.c-11.us-east-1.aws.neon.tech:5432`.
-      at ei.handleRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
-      at ei.handleAndLogRequestError (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
-      at ei.request (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
-      at async a (D:\Work space\My projects\yalla5roga\backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
-      at async seedUser (D:\Work space\My projects\yalla5roga\backend\tests\voting-concurrency.test.ts:18:3)
-      at async TestContext.<anonymous> (D:\Work space\My projects\yalla5roga\backend\tests\voting-concurrency.test.ts:156:17)
+      at ei.handleRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:242:13)
+      at ei.handleAndLogRequestError (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:174:12)
+      at ei.request (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\RequestHandler.ts:143:12)
+      at async a (backend\node_modules\.pnpm\@prisma+client@6.19.3_prism_a764fcab39cdac0a4ab4b169ecd46d86\node_modules\@prisma\client\src\runtime\getPrismaClient.ts:833:24)
+      at async seedUser (backend\tests\voting-concurrency.test.ts:18:3)
+      at async TestContext.<anonymous> (backend\tests\voting-concurrency.test.ts:156:17)
       at async Test.run (node:internal/test_runner/test:1113:7)
       at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)

@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:yalla_5roga/core/theme/app_motion.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_network_image.dart';
 import 'package:yalla_5roga/core/widgets/app_search_field.dart';
@@ -44,24 +49,42 @@ class MapCurrentLocationButton extends StatelessWidget {
     super.key,
     required this.onPressed,
     this.busy = false,
-    this.style,
   });
   final VoidCallback onPressed;
   final bool busy;
-  final ButtonStyle? style;
+
   @override
-  Widget build(BuildContext context) => IconButton.filledTonal(
-    tooltip: context.l10n.yourLocation,
-    style: style,
-    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-    onPressed: busy ? null : onPressed,
-    icon: busy
-        ? const SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
-        : const Icon(Icons.my_location_outlined),
-  );
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return IconButton.filledTonal(
+      tooltip: context.l10n.yourLocation,
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(AppSizes.touchTarget),
+        enableFeedback: false,
+        overlayColor: palette.groupAction,
+        splashFactory: AppMotion.reduce(context)
+            ? NoSplash.splashFactory
+            : null,
+        animationDuration: AppMotion.of(context, AppMotion.press),
+        backgroundColor: palette.surface,
+        foregroundColor: palette.groupAction,
+        disabledBackgroundColor: palette.surfaceMuted,
+        side: BorderSide(color: palette.groupAction.withValues(alpha: .65)),
+      ),
+      onPressed: busy
+          ? null
+          : () {
+              unawaited(HapticFeedback.selectionClick());
+              onPressed();
+            },
+      icon: busy
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.my_location_outlined),
+    );
+  }
 }
 
 class MapPlaceMarker extends StatelessWidget {

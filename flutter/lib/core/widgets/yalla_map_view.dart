@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
     show ValueListenable, kDebugMode, listEquals, mapEquals;
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 import 'package:yalla_5roga/core/maps/personal_location_map_layer.dart';
@@ -19,6 +20,9 @@ import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_style.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/utils/map_location.dart';
+import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
+import 'package:yalla_5roga/core/widgets/map_controls.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 
@@ -56,10 +60,12 @@ class YallaMapView extends StatefulWidget {
     this.darkBasemap,
     this.customControls = false,
     this.showOfflineResourcesMessage = true,
-    this.controlsTop = 100,
+    this.interactive = true,
+    this.showLocationButton = true,
+    this.onLocationFound,
+    this.controlsTop = 8,
     this.attributionTop,
     this.controlsEndInset = 0,
-    this.controlsBottom,
   });
   final Duration idleDebounce;
   final YallaMapController controller;
@@ -90,7 +96,8 @@ class YallaMapView extends StatefulWidget {
   final double controlsTop;
   final double? attributionTop;
   final double controlsEndInset;
-  final double? controlsBottom;
+  final bool interactive, showLocationButton;
+  final ValueChanged<LatLng>? onLocationFound;
   @override
   State<YallaMapView> createState() => _YallaMapViewState();
 }
@@ -138,6 +145,8 @@ class _YallaMapViewState extends State<YallaMapView>
   bool _active = true;
   bool _usingFallback = false;
   bool _retryWhenActive = false;
+  bool _locating = false;
+  MapLocationFix? _locationFix;
   final _resources = YallaMapResources.instance;
   Widget? _nativeSurface;
   (String, int, double, double, math.Point<double>, TextDirection, bool)?
@@ -521,8 +530,10 @@ class _YallaMapViewState extends State<YallaMapView>
               );
             }
             final location = (
-              widget.userLocation,
-              widget.userAccuracy,
+              widget.userLocation ?? _locationFix?.point,
+              widget.userLocation == null
+                  ? _locationFix?.accuracy
+                  : widget.userAccuracy,
               widget.userLocationApproximate,
             );
             if (_shownLocation != location) {
@@ -861,6 +872,45 @@ class _YallaMapViewState extends State<YallaMapView>
     }
   }
 
+  Future<void> _locate() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    final fix = await const MapLocation().locateFix(requestPermission: true);
+    if (!mounted) return;
+    setState(() {
+      _locating = false;
+      _locationFix = fix.point == null ? null : fix;
+    });
+    _queueLayers();
+    if (fix.point case final point?) {
+      final onLocationFound = widget.onLocationFound;
+      if (onLocationFound != null) {
+        onLocationFound(point);
+      } else {
+        widget.controller.focusSelection(point);
+      }
+      return;
+    }
+
+    final l10n = context.l10n;
+    final message = switch (fix.issue) {
+      MapLocationIssue.disabled => l10n.locationDisabled,
+      MapLocationIssue.denied ||
+      MapLocationIssue.deniedForever => l10n.locationPermissionDenied,
+      _ => l10n.couldNotGetLocation,
+    };
+    final settings = switch (fix.issue) {
+      MapLocationIssue.disabled => Geolocator.openLocationSettings,
+      MapLocationIssue.deniedForever => Geolocator.openAppSettings,
+      _ => null,
+    };
+    AppSnackBar.showError(
+      message,
+      actionLabel: l10n.settings,
+      onAction: settings,
+    );
+  }
+
   void _retry() {
     widget.controller.reportFailure(false);
     setState(() => _restartSurface(fallback: false));
@@ -970,7 +1020,7 @@ class _YallaMapViewState extends State<YallaMapView>
     return Stack(
       fit: StackFit.expand,
       children: [
-        _nativeSurface!,
+        IgnorePointer(ignoring: !widget.interactive, child: _nativeSurface),
         AnimatedBuilder(
           animation: widget.controller,
           builder: (_, _) =>
@@ -986,39 +1036,32 @@ class _YallaMapViewState extends State<YallaMapView>
                   child: Material(
                     color: context.palette.surface,
                     borderRadius: BorderRadius.circular(12),
-                    child:
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Text(
                         widget.showOfflineResourcesMessage &&
-                            _resources.connection.value == false
-                        ? Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            child: Text(
-                              context.l10n.mapOfflineResources,
-                              textAlign: TextAlign.center,
-                            ),
-                          )
-                        : TextButton.icon(
-                            onPressed: _retry,
-                            icon: const Icon(Icons.refresh),
-                            label: Text(context.l10n.mapBasemapUnavailable),
-                          ),
+                                _resources.connection.value == false
+                            ? context.l10n.mapOfflineResources
+                            : context.l10n.mapBasemapUnavailable,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
                   ),
                 )
               : const SizedBox.shrink(),
         ),
-        if (!widget.customControls)
+        if (widget.showLocationButton)
           PositionedDirectional(
-            start: 12,
-            top: widget.controlsBottom == null
-                ? MediaQuery.paddingOf(context).top + widget.controlsTop + 56
-                : null,
-            bottom: widget.controlsBottom,
-            child: IconButton.filledTonal(
-              tooltip: context.l10n.mapRetryTiles,
-              onPressed: _retry,
-              icon: const Icon(Icons.refresh),
+            end: 12 + widget.controlsEndInset,
+            top:
+                MediaQuery.paddingOf(context).top +
+                math.max(8, widget.controlsTop),
+            child: MapCurrentLocationButton(
+              onPressed: _locate,
+              busy: _locating,
             ),
           ),
       ],

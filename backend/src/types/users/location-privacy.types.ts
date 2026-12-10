@@ -1,4 +1,4 @@
-export const locationVisibilityValues = ["APPROXIMATE", "HIDDEN"] as const;
+export const locationVisibilityValues = ["EXACT", "APPROXIMATE", "HIDDEN"] as const;
 export type LocationVisibility = typeof locationVisibilityValues[number];
 
 // A version applies only to internal Smart Meetup calculations with saved points.

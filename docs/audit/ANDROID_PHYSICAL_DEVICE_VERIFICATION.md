@@ -45,7 +45,7 @@ The backend logged two aborted Flutter requests around relaunch: places viewport
 
 ## Updated device release, 2026-12-05
 
-The connected Galaxy A56 received the updated ARM64 device release in place through `adb install -r`. Android reported success and retained the original install timestamp. The build remains `1.0.0` (`2001`). The APK is 45,001,183 bytes and its SHA-256 is `9d9ff56740f58cd1542e4d10e96397d290440dfdc2b38a34693d26cd6eab8bcd`. [Updated ARM64 APK](../../flutter/build/app/outputs/flutter-apk/app-device-arm64-v8a-release.apk)
+The connected Galaxy A56 received the updated ARM64 device release in place through `adb install -r`. Android reported success and retained the original install timestamp. The build remains `1.0.0` (`2001`). The APK is 45,001,183 bytes and its SHA-256 is `9d9ff56740f58cd1542e4d10e96397d290440dfdc2b38a34693d26cd6eab8bcd`. [Device APK build instructions](../development/FLUTTER_ANDROID_SETUP.md)
 
 The previous build cold-launched in 758 ms in this session. After dismissing the package-update activity, the updated build cold-launched to its own foreground activity in 1,547 ms with a 1,576 ms activity wait. The process sampled at 333,923 KiB PSS and 427,960 KiB RSS. The frame sample had one rendered frame and does not support a comparison. A 258-line sample from the app process had zero matching fatal, unhandled, skipped-frame or SQLite error entries. The device run preserved the existing app installation and data and did not use an emulator.
 

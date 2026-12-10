@@ -72,7 +72,6 @@ test("Swagger verifies Quick Meetup owner scope, temporary inputs and cleanup",
       ...point, user_id: ids.owner, name: "Private label", address: "Private address", location_type: "home",
       preferred_transport_mode: "METRO",
     } });
-    await prisma.default_starting_locations.create({ data: { user_id: ids.owner, saved_location_id: saved.id } });
 
     await withApi(app, async url => {
       const spec = await (await fetch(url + "/api-docs/openapi.json")).json() as OpenApi;
@@ -265,7 +264,6 @@ test("Swagger verifies roster, privacy, concurrent initialization, scope, expiry
     const saved = await prisma.saved_locations.create({ data: { ...point, user_id: ids.member,
       name: "Private home", address: "Private address", approximate_area: "Private area",
       location_type: "home", place_id: placeId, preferred_transport_mode: "METRO" } });
-    await prisma.default_starting_locations.create({ data: { user_id: ids.member, saved_location_id: saved.id } });
     await prisma.user_location_privacy.update({ where: { user_id: ids.member }, data: {
       automatic_routing_usage: true, consent_at: new Date(),
       consent_policy_version: locationUsagePolicyVersion } });

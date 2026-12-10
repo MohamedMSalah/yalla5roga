@@ -14,6 +14,7 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
+import 'package:yalla_5roga/core/widgets/map_controls.dart';
 import 'package:yalla_5roga/core/widgets/place_catalog_filters.dart';
 import 'package:yalla_5roga/core/widgets/planning_cover.dart';
 import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
@@ -420,6 +421,7 @@ class _CreateOutingLocationStepState extends State<CreateOutingLocationStep> {
                       selectionBottom: inset,
                       controlsTop: 4,
                       customControls: true,
+                      showLocationButton: false,
                       categories: _catalog.categories,
                       places: _places,
                       privatePlaces: _privatePlaces,
@@ -458,10 +460,9 @@ class _CreateOutingLocationStepState extends State<CreateOutingLocationStep> {
                 end: 7,
                 child: Column(
                   children: [
-                    CreationIconButton(
-                      icon: Icons.near_me_outlined,
-                      tooltip: l10n.currentLocation,
-                      onPressed: _locating ? null : _locate,
+                    MapCurrentLocationButton(
+                      busy: _locating,
+                      onPressed: _locate,
                     ),
                     const SizedBox(height: 3),
                     CreationIconButton(

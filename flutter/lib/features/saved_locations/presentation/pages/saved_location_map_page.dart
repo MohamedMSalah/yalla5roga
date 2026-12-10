@@ -32,6 +32,11 @@ class _SavedLocationMapPageState extends State<SavedLocationMapPage> {
     super.dispose();
   }
 
+  void _focusPoint(LatLng point) {
+    setState(() => _moving = true);
+    _controller.focus(point, zoom: _controller.camera.position?.zoom ?? 16);
+  }
+
   void _confirm() {
     if (_moving || !_controller.ready) return;
     final point = _settledPoint;
@@ -68,14 +73,10 @@ class _SavedLocationMapPageState extends State<SavedLocationMapPage> {
                               _moving = false;
                             });
                           },
-                          onTap: (point) {
-                            setState(() => _moving = true);
-                            _controller.focus(
-                              point,
-                              zoom: _controller.camera.position?.zoom ?? 16,
-                            );
-                          },
+                          onTap: _focusPoint,
+                          onLocationFound: _focusPoint,
                         ),
+
                         IgnorePointer(
                           child: Center(
                             child: FractionalTranslation(

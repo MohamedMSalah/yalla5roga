@@ -16,6 +16,10 @@ abstract final class SavedLocationModel {
     preferredTransportationMode: TransportationPreferenceModel.modeFromJson(
       json['preferred_transportation_mode'],
     ),
+    privacyMode: SavedLocationPrivacy.fromApi(
+      json['privacy_mode'] as String?,
+    ),
+    groupPermissions: _permissionsFromJson(json['group_permissions']),
     createdAt: DateTime.parse(json['created_at'] as String),
     updatedAt: DateTime.parse(json['updated_at'] as String),
   );
@@ -28,6 +32,10 @@ abstract final class SavedLocationModel {
     'approximate_area': draft.approximateArea?.trim(),
     'address': draft.address?.trim(),
     'place_id': draft.placeId,
+    'privacy_mode': draft.privacyMode.apiValue,
+    'group_permissions': [
+      for (final permission in draft.groupPermissions) permission.toJson(),
+    ],
     if (draft.setAsDefault) 'set_as_default': true,
     if (draft.clientId != null) 'client_id': draft.clientId,
     if (draft.clientEditId != null) 'client_edit_id': draft.clientEditId,
@@ -55,6 +63,10 @@ abstract final class SavedLocationModel {
         clearTransportationPreference:
             json.containsKey('preferred_transportation_mode') &&
             json['preferred_transportation_mode'] == null,
+        privacyMode: SavedLocationPrivacy.fromApi(
+          json['privacy_mode'] as String?,
+        ),
+        groupPermissions: _permissionsFromJson(json['group_permissions']),
         setAsDefault: json['set_as_default'] == true,
         clientId: json['client_id'] as String?,
         clientEditId: json['client_edit_id'] as String?,
@@ -66,7 +78,22 @@ abstract final class SavedLocationModel {
   static Map<String, Object?> snapshot(SavedLocation location) => {
     ...toJson(location),
     'id': location.id,
+    'is_default': location.isDefault,
     'created_at': location.createdAt.toIso8601String(),
     'updated_at': location.updatedAt.toIso8601String(),
   };
+
+  static List<SavedLocationGroupPermission> _permissionsFromJson(
+    Object? value,
+  ) => [
+    if (value is List)
+      for (final item in value)
+        if (item is Map)
+          SavedLocationGroupPermission(
+            groupId: item['group_id'] as String,
+            privacyMode: SavedLocationPrivacy.fromApi(
+              item['privacy_mode'] as String?,
+            ),
+          ),
+  ];
 }

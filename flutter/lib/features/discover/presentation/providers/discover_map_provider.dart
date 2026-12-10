@@ -92,6 +92,8 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   int _cardPageSize = 40;
   int _markerLimit = 192;
   List<SuggestedPlace>? _localPage;
+  int _cardOffset = 0;
+  bool _cardsExhausted = false;
   // Keep an explicit Home selection visible through filtered catalog refreshes.
   SuggestedPlace? _homePlace;
   List<SuggestedPlace> get cardPlaces => _withHomePlace(places);
@@ -497,11 +499,20 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   @override
   Future<void> load({bool more = false, bool force = false}) async {
     if (!_alive) return;
+    if (!more) {
+      _cardOffset = 0;
+      _cardsExhausted = false;
+    }
     final available = _localPage;
     if (more && available != null) {
-      if (!hasMore || loading) return;
-      _publishPage(available, count: places.length + _cardPageSize);
-      notifyListeners();
+      if (loading) return;
+      if (places.length < available.length) {
+        if (!hasMore) return;
+        _publishPage(available, count: places.length + _cardPageSize);
+        notifyListeners();
+        return;
+      }
+      if (_cardsMayContinue) await _loadCardsBeyondViewport();
       return;
     }
     final currentFilters = filters;
@@ -664,6 +675,83 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         : visible;
     if (!listEquals(places, cards)) places = cards;
     hasMore = places.length < items.length && places.length < 160;
+  }
+
+  int get _cardCap => (maxPlaces ?? 160).clamp(1, 160);
+
+  /// Viewport results feed the markers. Once their cards are exhausted, keep
+  /// paging the wider local catalog so the carousel can reach places outside
+  /// the current camera view.
+  bool get _cardsMayContinue =>
+      !privateOnly &&
+      filters.search.trim().isEmpty &&
+      !filters.hasGeography &&
+      _localPage != null &&
+      _local != null &&
+      !_cardsExhausted &&
+      places.length < _cardCap;
+
+  /// The carousel offers one more page while viewport cards remain or the
+  /// wider local catalog may still have places to append.
+  bool get hasMoreCards => hasMore || _cardsMayContinue;
+
+  Future<void> _loadCardsBeyondViewport() async {
+    final local = _local;
+    if (local == null || privateOnly) return;
+    if (_cardsExhausted || places.length >= _cardCap) return;
+    final viewport = _queriedViewport;
+    final query = filters.copyWith(
+      clearBounds: true,
+      pageSize: _cardPageSize,
+      rankingLatitude: viewport?.centerLatitude,
+      rankingLongitude: viewport?.centerLongitude,
+    );
+    cancelPending();
+    final epoch = _queryEpoch;
+    final cancelled = _localCancellation = Completer<void>();
+    bool current() => _alive && epoch == _queryEpoch;
+    loading = true;
+    error = null;
+    notifyListeners();
+    try {
+      final known = {for (final place in places) place.id};
+      final appended = <SuggestedPlace>[];
+      // The first request skips the whole rendered prefix so viewport rows do
+      // not consume several small pages before reaching unseen places.
+      for (var attempt = 0; attempt < 4 && !_cardsExhausted; attempt++) {
+        final first = _cardOffset == 0 && attempt == 0;
+        final page = await local.localPlaces(
+          query,
+          owner: privateOwner,
+          offset: _cardOffset,
+          limit: first ? places.length + _cardPageSize : _cardPageSize,
+          cancelled: cancelled.future,
+        );
+        if (!current()) return;
+        for (final place in page.places) {
+          if (known.add(place.id)) appended.add(place);
+        }
+        _cardOffset =
+            int.tryParse(page.nextCursor ?? '') ??
+            _cardOffset + page.places.length;
+        _cardsExhausted = page.nextCursor == null;
+        if (appended.isNotEmpty || _cardsExhausted) break;
+      }
+      final ordered = [
+        ...places,
+        ...appended,
+      ].take(_cardCap).toList(growable: false);
+      if (!listEquals(places, ordered)) places = ordered;
+    } catch (_) {
+      if (current()) error = 'catalog_load_failed';
+    } finally {
+      if (current()) {
+        _localCancellation = null;
+        if (!cancelled.isCompleted) cancelled.complete();
+        loading = false;
+        notifyListeners();
+      }
+    }
   }
 
   @override

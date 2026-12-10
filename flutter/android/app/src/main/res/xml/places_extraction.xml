@@ -1,4 +1,10 @@
 <data-extraction-rules>
-    <cloud-backup><exclude domain="database" path="device_places" /></cloud-backup>
-    <device-transfer><exclude domain="database" path="device_places" /></device-transfer>
+    <cloud-backup>
+        <exclude domain="database" path="device_places" />
+        <exclude domain="database" path="device_personal_locations" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="device_places" />
+        <exclude domain="database" path="device_personal_locations" />
+    </device-transfer>
 </data-extraction-rules>

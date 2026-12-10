@@ -22,7 +22,27 @@ extension SavedLocationTypePresentation on SavedLocationType {
     SavedLocationType.gym => Icons.fitness_center_rounded,
     SavedLocationType.university => Icons.school_rounded,
     SavedLocationType.parentsHouse => Icons.people_rounded,
-    SavedLocationType.custom => Icons.edit_outlined,
+    SavedLocationType.custom => Icons.place_rounded,
+  };
+}
+
+extension SavedLocationPrivacyPresentation on SavedLocationPrivacy {
+  String label(L10n l) => switch (this) {
+    SavedLocationPrivacy.private => l.savedLocationPrivacyPrivate,
+    SavedLocationPrivacy.approximate => l.savedLocationPrivacyApproximate,
+    SavedLocationPrivacy.authorizedExact => l.savedLocationPrivacyExact,
+  };
+
+  String description(L10n l) => switch (this) {
+    SavedLocationPrivacy.private => l.savedLocationPrivacyPrivateHint,
+    SavedLocationPrivacy.approximate => l.savedLocationPrivacyApproximateHint,
+    SavedLocationPrivacy.authorizedExact => l.savedLocationPrivacyExactHint,
+  };
+
+  IconData get icon => switch (this) {
+    SavedLocationPrivacy.private => Icons.lock_outline,
+    SavedLocationPrivacy.approximate => Icons.blur_on_outlined,
+    SavedLocationPrivacy.authorizedExact => Icons.verified_user_outlined,
   };
 }
 

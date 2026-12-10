@@ -27,8 +27,39 @@ class GroupHeroCard extends StatelessWidget {
       if (memberCount case final count?) l10n.groupMemberCount(count),
       if (outingCount case final count?) l10n.groupOutingCount(count),
     ];
-    final size = compact ? 90.0 : 94.0;
+    final size = compact ? 60.0 : 94.0;
     final radius = BorderRadius.circular(24);
+    final emblem = CustomPaint(
+      size: Size.square(size),
+      painter: const _GroupEmblem(),
+    );
+    final avatarFrame = DecoratedBox(
+      decoration: const BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: [BoxShadow(color: Color(0x457832E0), blurRadius: 12)],
+      ),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0xFF873ED5), width: 1.5),
+        ),
+        child: compact
+            ? ClipOval(child: emblem)
+            : AppHero(
+                tag: HeroTags.groupCover(group.id),
+                url: group.image,
+                radius: size / 2,
+                child: AppNetworkImage(
+                  url: group.image,
+                  width: size,
+                  height: size,
+                  fade: false,
+                  placeholder: emblem,
+                ),
+              ),
+      ),
+    );
 
     return ClipRRect(
       borderRadius: radius,
@@ -55,39 +86,35 @@ class GroupHeroCard extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  DecoratedBox(
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(color: Color(0x457832E0), blurRadius: 12),
-                      ],
-                    ),
-                    child: DecoratedBox(
-                      position: DecorationPosition.foreground,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFF873ED5),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: AppHero(
-                        tag: HeroTags.groupCover(group.id),
-                        url: group.image,
-                        radius: size / 2,
-                        child: AppNetworkImage(
-                          url: group.image,
-                          width: size,
-                          height: size,
-                          fade: false,
-                          placeholder: CustomPaint(
-                            size: Size.square(size),
-                            painter: const _GroupEmblem(),
+                  if (compact)
+                    Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 20),
+                          child: AppHero(
+                            tag: HeroTags.groupCover(group.id),
+                            url: group.image,
+                            radius: 16,
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: 118,
+                              child: AppNetworkImage(
+                                url: group.coverUrl,
+                                height: 118,
+                                fade: false,
+                                placeholder: const CustomPaint(
+                                  painter: _GroupArtwork(),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
+                        avatarFrame,
+                      ],
+                    )
+                  else
+                    avatarFrame,
                   SizedBox(height: compact ? 10 : 19),
                   Wrap(
                     alignment: WrapAlignment.center,

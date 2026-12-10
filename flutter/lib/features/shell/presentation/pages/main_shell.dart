@@ -61,15 +61,19 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
+  late final InviteDeepLinkProvider _deepLinks;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _shell = context.read<ShellProvider>()..addListener(_tabChanged);
     _lastIndex = _shell!.index;
+    _deepLinks = context.read<InviteDeepLinkProvider>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _fcm = context.read<FcmProvider>()..attachShell(context);
+      _deepLinks.setPlaceNavigationReady(true);
       _bootstrapShellData();
       unawaited(_requestLaunchPermissions());
     });
@@ -78,6 +82,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     _fcm?.detachShell(context);
+    _deepLinks.setPlaceNavigationReady(false);
     _shell?.removeListener(_tabChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -122,10 +127,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     await synchronization;
     if (!mounted) return;
     StartupTrace.mark('home_feed_ready');
-    unawaited(context.read<SavedOutingsProvider>().load());
+    // Drafts were just reconciled by AppSync; only the bookmark list is new.
+    unawaited(context.read<SavedOutingsProvider>().load(includeDrafts: false));
 
     // After sync claim, open a stashed invite deep link into the group.
-    await context.read<InviteDeepLinkProvider>().flushPendingNavigation();
+    await _deepLinks.flushPendingNavigation();
 
     if (kDebugMode) {
       debugPrint(RequestDiagnostics.instance.formatSummary());

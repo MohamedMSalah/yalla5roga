@@ -233,7 +233,6 @@ This list covers the integration changes. Several files also include pre-existin
 
 ### Documentation
 
-- `AGENTS.md`
 - `README.md`
 - `docs/API_CONTRACTS.md`
 - `docs/AUTHENTICATION_AND_AUTHORIZATION.md`

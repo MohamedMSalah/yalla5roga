@@ -8,6 +8,9 @@ abstract interface class TransportationPreferencesRepository {
   Future<Either<Failure, TransportationPreference>>
   getTransportationPreference();
   Future<Either<Failure, TransportationPreference>>
-  updateTransportationPreference(TransportationMode? mode);
+  updateTransportationPreference(
+    TransportationMode? mode, {
+    TransportationPreference? expected,
+  });
   Future<Either<Failure, List<RoutingCapabilities>>> getRoutingCapabilities();
 }

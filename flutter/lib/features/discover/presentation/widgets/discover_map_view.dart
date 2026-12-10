@@ -138,6 +138,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
           userLocationApproximate: catalog.locationApproximate,
           darkBasemap: widget.darkBasemap,
           customControls: true,
+          showLocationButton: false,
           showOfflineResourcesMessage: false,
           attributionTop: inputs.topInset + 8,
           controlsEndInset: DiscoverMapControls.extent + AppSpacing.sm,

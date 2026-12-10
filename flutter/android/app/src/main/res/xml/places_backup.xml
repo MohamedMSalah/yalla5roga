@@ -1,3 +1,4 @@
 <full-backup-content>
     <exclude domain="database" path="device_places" />
+    <exclude domain="database" path="device_personal_locations" />
 </full-backup-content>

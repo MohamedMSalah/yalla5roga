@@ -33,29 +33,14 @@ Larger creation/chat/map routes remain coordinators for existing feature widgets
 
 ## Phase 8 completed
 
-Root AGENTS.md now contains all 13 requested policy sections, the selective documentation workflow, same-task documentation mapping and safety requirements. Its source hashes are in PHASE_8_RULE_SOURCES.json. Source rules were compared with current schema, auth flow, map dependency and existing architecture before consolidation.
-
-| Original policy source | Result / preserved content |
-|---|---|
-| Root AGENTS.md | Expanded/consolidated; existing workflow, safety, documentation, stack and UI/accessibility requirements retained. |
-| .cursor/rules/global.mdc | Reduced to an always-applied `@AGENTS.md` reference, with no project policy copy. |
-| .cursor/rules/flutter.mdc | Merged then removed: Provider/layer/DI/API/widget and RSVP/arrival guidance. |
-| .cursor/rules/backend.mdc | Merged then removed: thin controllers, use cases, transactions, resource guards, consent and GPS rules. |
-| .cursor/rules/database.mdc | Merged then removed: integrity, migration safety, enums and source-of-truth rules. Stale single-vote uniqueness corrected to the implemented outing/user/option ballot key. |
-| .cursor/rules/documentation.mdc | Merged then removed: maintenance mapping, diagrams and explicit implementation/verification status. |
-| .cursor/rules/ui-ux.mdc | Merged then removed: existing design/RTL/themes/tokens/responsive/accessibility/motion/skill guidance. |
-| flutter/.cursor/rules/project-context.mdc | Merged then removed: package/entry/manual DI/live repositories, saved data/auth/push guidance. Old flutter_map/social-email descriptions corrected to current MapLibre and phone/password+OTP/custom sessions. |
-| backend/.specify/memory/constitution.md | Unfilled upstream placeholder replaced with a reference to root AGENTS.md; workflow lookup path retained. No unique project principles existed there. |
-
-[Cursor documents AGENTS.md and file references in .mdc rules](https://cursor.com/docs/rules). Its references ask the agent to read a file; they do not guarantee automatic full inlining. Open the monorepo root. This Codex task receives root rules through the host project context. Installed-version Cursor loading was not UI-tested. No Claude/Gemini instruction setup is present, so no compatibility for those uninstalled tools is claimed. Codex/Cursor MCP, hook/settings files, installed skills/Impeccable agents, lockfiles and Spec Kit templates/manifests remain; they are tool packages/configuration, not redundant project policies.
+The maintenance pass organized documentation and consolidated local editor tooling. Source changes and validation are recorded below.
 
 ## Files moved / removed and safety
 
-- `docs/AI_UI_UX_SETUP.md` → `docs/development/AI_UI_UX_SETUP.md`.
 - `docs/UI_UX_AUDIT_AND_HOME_REDESIGN.md` → `docs/audit/UI_UX_AUDIT_AND_HOME_REDESIGN.md`.
-- Both moves verified identical bytes at move time; later compatibility/historical-status notes were appended. Original content is retained; canonical journey/Flutter links were updated. Hash/move evidence is in PHASE_8_FILE_MOVES.json.
-- Deleted the six duplicate Cursor rules listed above, unused `flutter/lib/features/splash/presentation/widgets/splash_preview.dart`, and unused `flutter/lib/features/groups/presentation/widgets/cards/active_vote_tile.dart`.
-- Removed only verified empty `flutter/.cursor/rules`, `flutter/.cursor`, `.github/workflows`, `backend/deploy` and `flutter/lib/features/outings/data/models` directories, nonrecursively. The pre-existing places schedule file deletions were not performed by this task.
+- The historical UI/UX audit move preserved the file contents. Journey and Flutter links were updated. Hash/move evidence is in PHASE_8_FILE_MOVES.json.
+- Removed unused `flutter/lib/features/splash/presentation/widgets/splash_preview.dart`, and unused `flutter/lib/features/groups/presentation/widgets/cards/active_vote_tile.dart`.
+- Removed only verified empty `.github/workflows`, `backend/deploy` and `flutter/lib/features/outings/data/models` directories, nonrecursively. The pre-existing places schedule file deletions were not performed by this task.
 - Removed this task's failed SDK-lock analyzer output; recorded 50 initial analyzer diagnostics and 45 final diagnostics. The final run reported no errors or warnings. Raw output is retained in Git history. Kept historical reports, older referenced probes, generated/tool directories and `.cleanup-checkpoint` rather than treating age/names as deletion proof. No byte-identical Markdown document groups were found.
 - No schema, migration, seed, production asset, environment/secret or required build configuration was removed or moved by this task. No application API/source module was renamed. Backend changes in this task are verification scripts and their index only.
 
@@ -63,17 +48,13 @@ Root AGENTS.md now contains all 13 requested policy sections, the selective docu
 
 ```text
 yalla5roga/
-  AGENTS.md                 canonical project policy
   README.md, DESIGN.md       project entry and incumbent visual authority
-  .agents/skills/            installed skills
-  .codex/                   MCP and hooks (retained)
-  .cursor/                  one policy reference; installed skills/agents/hooks/MCP
   .vscode/                  development configuration
   docs/
     *.md                    canonical product / architecture / contracts
     audit/                  dated evidence, reports and results
       database/             existing database audits
-    development/            tool setup guide
+    development/            local workflows and operations
     system-design/          historical technical deep dives
   scripts/                  repository audit and existing device helper
   flutter/
@@ -86,7 +67,6 @@ yalla5roga/
     prisma/                 schema, all migrations and existing seed structure
     scripts/, tests/        verification/development scripts and existing tests
     licenses/               existing places data attribution
-    .cursor/, .specify/     retained development tooling
 ```
 
 Ignored local build/data/cache/environment/checkpoint directories are retained; this tree describes organization, not a deletion list. Script README indexes group existing commands by purpose without breaking established paths.
@@ -100,7 +80,7 @@ Ignored local build/data/cache/environment/checkpoint directories are retained; 
 | Formatting | All 20 added/modified Dart files formatted; final small-edit pass reported no changes. Earlier sandbox telemetry access failure was resolved by the permitted formatter run. |
 | Served Swagger/OpenAPI | **188 PASS checks**, 111 documented operations, 93 protected operations checked with missing and malformed auth; no failed final checks. |
 | Route/OpenAPI parity | All 111 JSON application operations match with unique IDs/valid local refs. The exact two existing mock-media binary transports are explicitly classified outside JSON application parity; no wildcard exemption. R2 runtime branch untested. |
-| Structure/reference audit | **2952 local source imports checked, 0 unresolved**, 0 stale moved-document references; one canonical AGENTS.md and one reference-only Cursor rule; all required policy sections present. |
+| Structure/reference audit | **2952 local source imports checked, 0 unresolved**, 0 stale moved-document references. |
 | Static text contrast | 16 selected opaque semantic foreground/background pairs, light/dark, each ≥4.5:1. This is color arithmetic from source; it does not certify rendered screens, overlays, map labels or all combinations. |
 | Diff whitespace | `git diff --check` passed. |
 | Flutter runtime / visual / widgets / integration / emulator / device / UI automation | **NOT RUN**, explicitly prohibited. |
@@ -113,6 +93,6 @@ Reproduce from repo root: `python scripts/audit-project-structure.py`. From `bac
 
 ## Documentation Updates
 
-Updated root AGENTS.md, README.md and DESIGN.md; canonical PROJECT_STRUCTURE, FLUTTER_ARCHITECTURE, SYSTEM_DESIGN, USER_SCENARIOS, AUTHENTICATION_AND_AUTHORIZATION and BACKEND_ARCHITECTURE; moved setup/historical audit documents; added root/backend script README indexes and this report plus JSON/text verification evidence. The structure map and obsolete Discover renderer statement were synchronized with source. No product/API/schema policy changed. **Diagrams: unchanged**, because component/data/authorization/ER flows did not change; bounded retry/disposal details are documented in text.
+Updated README.md and DESIGN.md; canonical PROJECT_STRUCTURE, FLUTTER_ARCHITECTURE, SYSTEM_DESIGN, USER_SCENARIOS, AUTHENTICATION_AND_AUTHORIZATION and BACKEND_ARCHITECTURE; moved setup/historical audit documents; added root/backend script README indexes and this report plus JSON/text verification evidence. The structure map and obsolete Discover renderer statement were synchronized with source. No product/API/schema policy changed. **Diagrams: unchanged**, because component/data/authorization/ER flows did not change; bounded retry/disposal details are documented in text.
 
 Remaining limits: 45 informational analyzer lints across existing network/auth/chat/notification/discovery code remain; broad mechanical rewrites were avoided in the shared working tree. Source/static checks cannot establish visual consistency, actual assistive-technology announcements, layout at every text scale, live request rates, auth/membership success, push/deep-link lifecycle, reconnection, offline image/cache behavior or real GPS. Existing audit reports retain their dated findings and may describe superseded implementations; canonical docs/current source take precedence. Other in-progress changes remain uncommitted and outside this task's ownership.

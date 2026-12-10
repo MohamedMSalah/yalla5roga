@@ -118,6 +118,75 @@ class _PrivateCatalog extends _Catalog implements ViewportCatalog {
   }
 }
 
+class _BeyondViewportCatalog extends Fake
+    implements DiscoverRepository, DiscoverLocalCatalog {
+  final calls = <PlaceFilters>[];
+
+  @override
+  Stream<CatalogInstallationProgress?> get catalogInstallation =>
+      const Stream.empty();
+
+  @override
+  Stream<void> get catalogChanges => const Stream.empty();
+
+  @override
+  Future<CatalogCoverage> catalogCoverage() async =>
+      (complete: true, hasCatalog: true, generation: 'v2', revision: '42');
+
+  @override
+  Future<void> checkCatalogVersion({bool force = false}) async {}
+
+  @override
+  Future<Either<Failure, List<CatalogDefinition>>> getDefinitions(
+    String kind, {
+    bool forceRefresh = false,
+  }) async => const Right([]);
+
+  @override
+  Future<RatingPlacePage> localPlaces(
+    PlaceFilters filters, {
+    String? owner,
+    int offset = 0,
+    int limit = 100,
+    Future<void>? cancelled,
+  }) async {
+    calls.add(filters);
+    if (filters.bounds != null) {
+      return (
+        places: [_place('near')],
+        nextCursor: null,
+        rankingAvailable: true,
+      );
+    }
+    final all = [
+      for (var index = 0; index < 70; index++) _place('outside $index'),
+    ];
+    final page = all.skip(offset).take(limit).toList(growable: false);
+    final next = offset + page.length;
+    return (
+      places: page,
+      nextCursor: next < all.length ? '$next' : null,
+      rankingAvailable: true,
+    );
+  }
+
+  @override
+  Future<Either<Failure, List<SuggestedPlace>>> queryPlaces(
+    PlaceFilters filters, {
+    int offset = 0,
+    bool forceRefresh = false,
+    Future<void>? cancelled,
+  }) async => const Right([]);
+
+  @override
+  Future<Either<Failure, RatingPlacePage>> queryRatingPage(
+    PlaceFilters filters, {
+    String? cursor,
+    Future<void>? cancelled,
+  }) async =>
+      const Right((places: [], nextCursor: null, rankingAvailable: true));
+}
+
 void main() {
   test('buffering handles wrapped and full-world bounds', () {
     final region = DiscoverViewport.parse('179,10,-179,12')!;
@@ -179,6 +248,34 @@ void main() {
         ),
         isNotEmpty,
       );
+    },
+  );
+
+  testWidgets(
+    'cards keep paging beyond the viewport while markers stay bounded',
+    (tester) async {
+      final repo = _BeyondViewportCatalog();
+      final provider = DiscoverMapProvider(repo, location: const MapLocation());
+      addTearDown(provider.dispose);
+      provider.setBounds(_giza, zoom: 12);
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(provider.places.single.id, 'near');
+      expect(provider.markerPlaces.single.id, 'near');
+      expect(provider.hasMoreCards, isTrue);
+
+      await provider.load(more: true);
+      expect(provider.places.first.id, 'near');
+      expect(provider.places.length, 34);
+      expect(provider.markerPlaces.single.id, 'near');
+
+      while (provider.hasMoreCards) {
+        await provider.load(more: true);
+      }
+      expect(provider.places.length, 71);
+      expect(provider.places.last.id, 'outside 69');
+      expect(provider.markerPlaces.single.id, 'near');
+      expect(repo.calls.any((filters) => filters.bounds == null), isTrue);
     },
   );
 

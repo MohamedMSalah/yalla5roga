@@ -10,6 +10,23 @@
 
 The optional [Valhalla sidecar](VALHALLA_ROUTING.md) is needed to exercise actual road-network calculations. Check the graph and provider status before testing recommendations.
 
+## Development commands
+
+Run these from the root unless a command specifies a package directory.
+
+| Task | Command |
+| --- | --- |
+| Check API liveness and readiness | `curl -f http://127.0.0.1:3000/health/live` and `curl -f http://127.0.0.1:3000/health/ready` |
+| Read the development OpenAPI document | `curl -f http://127.0.0.1:3000/api-docs/openapi.json` |
+| Audit routes against OpenAPI and client consumers | `pnpm --dir backend audit:routes` |
+| Check the isolated migration ledger | `node scripts/database-status.mjs device` |
+| Validate the Valhalla Compose model | `docker compose -f backend/routing/compose.yml config --quiet` |
+| Run Flutter quality checks | From `flutter/`, use `flutter analyze` and `flutter test` |
+| Build the device-profile APK | `pnpm build:apk:device` |
+| Inspect proposed Windows Gradle memory actions | `./scripts/optimize-dev-memory.ps1 -DryRun` |
+
+Test prerequisites and fixture boundaries belong to the [testing guide](TESTING.md). Use the [script index](../../scripts/README.md) for environment and database tools, [backend scripts](../../backend/scripts/README.md) for diagnostics, and [catalog operations](PLACE_CATALOG.md#command-reference) for imports. Use the linked release and routing runbooks before commands that change a database, service, or published artifact.
+
 ## Troubleshooting
 
 | Symptom | Check |

@@ -1,8 +1,16 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
-import type { SavedLocationInput } from "../../types/users/saved-location.types.js";
+import type {
+  SavedLocationGroupPermission,
+  SavedLocationInput,
+} from "../../types/users/saved-location.types.js";
 import { discoverableCatalogIds } from "../../repositories/users/location-privacy.repository.js";
-import { ConflictError } from "../../utils/errors.js";
+import { ConflictError, NotFoundError, ValidationError } from "../../utils/errors.js";
+
+const groupPermissionFields = {
+  group_id: true,
+  privacy_mode: true,
+} as const;
 
 const locationFields = {
   id: true,
@@ -14,8 +22,13 @@ const locationFields = {
   address: true,
   place_id: true,
   preferred_transport_mode: true,
+  privacy_mode: true,
   created_at: true,
   updated_at: true,
+  saved_location_group_permissions_via_saved_location_id: {
+    select: groupPermissionFields,
+    orderBy: { group_id: "asc" },
+  },
   _count: { select: { default_starting_locations_via_user_id_saved_location_id: true } },
 } satisfies Prisma.saved_locationsSelect;
 
@@ -29,9 +42,11 @@ const personalPointFields = {
   id: true,
   ...pointFields,
   approximate_area: true,
+  address: true,
   location_type: true,
   place_id: true,
   preferred_transport_mode: true,
+  privacy_mode: true,
 } as const;
 
 const bookmarkPointFields = {
@@ -51,15 +66,18 @@ export class SavedLocationDataSource {
 
   async create(
     userId: string,
-    { preferred_transportation_mode, ...input }: SavedLocationInput,
+    { preferred_transportation_mode, privacy_mode, group_permissions, ...input }: SavedLocationInput,
     clientId?: string,
     setAsDefault = false,
   ) {
-    const data = { ...input, preferred_transport_mode: preferred_transportation_mode, user_id: userId };
-    if (!clientId && !setAsDefault) {
-      return this.db.saved_locations.create({ data, select: locationFields });
-    }
+    const data = {
+      ...input,
+      privacy_mode,
+      preferred_transport_mode: preferred_transportation_mode,
+      user_id: userId,
+    };
     return this.transaction(async (tx) => {
+      await this.lockOwner(tx, userId);
       let id: string;
       let inserted = true;
       if (clientId) {
@@ -71,6 +89,9 @@ export class SavedLocationDataSource {
       } else {
         ({ id } = await tx.saved_locations.create({ data, select: { id: true } }));
       }
+      if (inserted && group_permissions !== undefined) {
+        await this.replaceGroupPermissions(tx, userId, id, group_permissions);
+      }
       if (inserted && setAsDefault) {
         await this.upsertDefault(tx, userId, { saved_location_id: id, saved_place_id: null });
       }
@@ -81,8 +102,8 @@ export class SavedLocationDataSource {
     });
   }
 
-  list(userId: string) {
-    return this.db.saved_locations.findMany({
+  list(userId: string, db: Prisma.TransactionClient = this.db) {
+    return db.saved_locations.findMany({
       where: { user_id: userId },
       orderBy: [{ created_at: "desc" }, { id: "asc" }],
       select: locationFields,
@@ -99,18 +120,22 @@ export class SavedLocationDataSource {
   update(
     userId: string,
     id: string,
-    { preferred_transportation_mode, ...input }: Partial<SavedLocationInput>,
+    { preferred_transportation_mode, privacy_mode, group_permissions, ...input }: Partial<SavedLocationInput>,
     setAsDefault = false,
     edit?: { id: string; base: Date },
   ) {
     const where = { user_id_id: { user_id: userId, id } };
     const data = {
       ...input,
+      privacy_mode,
       preferred_transport_mode: preferred_transportation_mode,
       last_client_edit_id: edit?.id ?? null,
     };
-    if (!setAsDefault && !edit) return this.db.saved_locations.update({ where, data, select: locationFields });
+    if (!setAsDefault && !edit && group_permissions === undefined) {
+      return this.db.saved_locations.update({ where, data, select: locationFields });
+    }
     return this.transaction(async (tx) => {
+      await this.lockOwner(tx, userId);
       if (edit) {
         const result = await tx.saved_locations.updateMany({
           where: {
@@ -131,6 +156,9 @@ export class SavedLocationDataSource {
       } else {
         await tx.saved_locations.update({ where, data, select: { id: true } });
       }
+      if (group_permissions !== undefined) {
+        await this.replaceGroupPermissions(tx, userId, id, group_permissions);
+      }
       if (setAsDefault) {
         await this.upsertDefault(tx, userId, { saved_location_id: id, saved_place_id: null });
       }
@@ -139,22 +167,83 @@ export class SavedLocationDataSource {
   }
 
   delete(userId: string, id: string) {
-    return this.db.saved_locations.deleteMany({ where: { id, user_id: userId } });
+    return this.transaction(async (tx) => {
+      await this.lockOwner(tx, userId);
+      const selection = await tx.default_starting_locations.findUnique({
+        where: { user_id: userId }, select: { saved_location_id: true },
+      });
+      if (selection?.saved_location_id === id) {
+        const replacement = await tx.saved_locations.findFirst({
+          where: { user_id: userId, id: { not: id } },
+          orderBy: [{ created_at: "asc" }, { id: "asc" }],
+          select: { id: true },
+        });
+        if (replacement) {
+          await this.upsertDefault(tx, userId, { saved_location_id: replacement.id, saved_place_id: null });
+        }
+      }
+      return tx.saved_locations.deleteMany({ where: { id, user_id: userId } });
+    });
   }
 
-  async getDefault(userId: string) {
-    const row = await this.db.default_starting_locations.findUnique({
+  async getDefault(userId: string, db: Prisma.TransactionClient = this.db) {
+    const row = await db.default_starting_locations.findUnique({
       where: { user_id: userId },
       select: {
+        updated_at: true,
         saved_locations_ref: { select: personalPointFields },
         saved_places_ref: { select: bookmarkPointFields },
       },
     });
-    return row && { saved_location: row.saved_locations_ref, saved_place: row.saved_places_ref };
+    const bookmark = row?.saved_places_ref;
+    const publicBookmark = bookmark && (await discoverableCatalogIds(db, [bookmark.place_id])).has(bookmark.place_id)
+      ? bookmark : null;
+    return row && { saved_location: row.saved_locations_ref, saved_place: publicBookmark, updated_at: row.updated_at };
+  }
+
+  private async replaceGroupPermissions(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    savedLocationId: string,
+    permissions: SavedLocationGroupPermission[],
+  ) {
+    const unique = new Map(permissions.map((permission) => [permission.group_id, permission]));
+    const rows = [...unique.values()];
+    if (rows.length) {
+      const memberships = await tx.group_members.findMany({
+        where: { user_id: userId, group_id: { in: rows.map((row) => row.group_id) } },
+        select: { group_id: true },
+      });
+      if (memberships.length !== rows.length) {
+        throw new ValidationError("Saved location group permission requires current group membership");
+      }
+    }
+    await tx.saved_location_group_permissions.deleteMany({ where: { user_id: userId, saved_location_id: savedLocationId } });
+    if (rows.length) {
+      await tx.saved_location_group_permissions.createMany({
+        data: rows.map((row) => ({
+          user_id: userId,
+          saved_location_id: savedLocationId,
+          group_id: row.group_id,
+          privacy_mode: row.privacy_mode,
+        })),
+      });
+    }
   }
 
   transaction<T>(execute: (tx: Prisma.TransactionClient) => Promise<T>) {
     return this.db.$transaction(execute);
+  }
+
+  async lockOwner(tx: Prisma.TransactionClient, userId: string) {
+    const [owner] = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM users WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE
+    `;
+    if (!owner) throw new NotFoundError("User");
+  }
+
+  async hasPersonalLocation(tx: Prisma.TransactionClient, userId: string) {
+    return (await tx.saved_locations.findFirst({ where: { user_id: userId }, select: { id: true } })) !== null;
   }
 
   getPersonalPoint(tx: Prisma.TransactionClient, userId: string, id: string) {
@@ -187,6 +276,12 @@ export class SavedLocationDataSource {
   }
 
   clearDefault(userId: string) {
-    return this.db.default_starting_locations.deleteMany({ where: { user_id: userId } });
+    return this.transaction(async tx => {
+      await this.lockOwner(tx, userId);
+      if (await this.hasPersonalLocation(tx, userId)) {
+        throw new ConflictError("Choose another saved location as the default");
+      }
+      return tx.default_starting_locations.deleteMany({ where: { user_id: userId } });
+    });
   }
 }

@@ -164,6 +164,21 @@ test("authenticated V2 departure reminders require consent and enqueue a private
       assert.equal(event.recipient_user_id, owner);
       assert.equal(event.channel, "push");
       assert.equal(event.event_type, "departure_reminder");
+
+      // Turning the master switch off stops departure reminders without clearing
+      // the category preference or the scheduled reminder history.
+      await prisma.departure_reminders.deleteMany({ where: { outing_id: outing } });
+      await prisma.user_notification_preferences.update({
+        where: { user_id: owner }, data: { push_enabled: false },
+      });
+      const muted = await request("PUT", reminder, 200);
+      assert.equal(muted.status, "NOTIFICATIONS_DISABLED");
+      assert.equal(await prisma.departure_reminders.count({ where: { outing_id: outing } }), 0);
+      assert.equal((await request("GET", prefs, 200)).enabled, true);
+      await prisma.user_notification_preferences.update({
+        where: { user_id: owner }, data: { push_enabled: true },
+      });
+      assert.equal((await request("PUT", reminder, 200)).status, "SCHEDULED");
     });
   } finally {
     if (originalEnabled === undefined) delete process.env.VALHALLA_ENABLED;

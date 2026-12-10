@@ -1,6 +1,11 @@
-import { savedLocationTypes, startingLocationSources } from "../types/users/saved-location.types.js";
+import {
+  savedLocationPrivacyModes,
+  savedLocationTypes,
+  startingLocationSources,
+} from "../types/users/saved-location.types.js";
 
 import { routingCapabilities, routingUnavailableReason, transportationModes } from "../types/users/transportation.types.js";
+import { savedLocationTypeAliases } from "../validators/users/saved-location.validator.js";
 
 type Schema = Record<string, unknown>;
 type Operation = Record<string, unknown>;
@@ -21,6 +26,13 @@ export function extendSavedLocationsOpenApi(spec: {
   const area = nullable(text(100));
   const mode = { type: "string", enum: transportationModes };
   const storedMode = { ...mode, nullable: true, enum: [...transportationModes, null] };
+  const privacy = { type: "string", enum: savedLocationPrivacyModes };
+  const groupPermission = {
+    type: "object",
+    required: ["group_id", "privacy_mode"],
+    additionalProperties: false,
+    properties: { group_id: uuid, privacy_mode: privacy },
+  };
   const input = {
     name: text(100),
     location_type: { type: "string", enum: savedLocationTypes },
@@ -29,6 +41,8 @@ export function extendSavedLocationsOpenApi(spec: {
     address: nullable(text(1000)),
     place_id: nullable(uuid),
     preferred_transportation_mode: storedMode,
+    privacy_mode: privacy,
+    group_permissions: { type: "array", maxItems: 100, items: groupPermission },
   };
   const object = (properties: Record<string, Schema>, required = Object.keys(properties)) => ({
     type: "object", required, properties, additionalProperties: false,
@@ -46,14 +60,18 @@ export function extendSavedLocationsOpenApi(spec: {
   const source = { type: "string", enum: startingLocationSources };
   const exampleId = "37dd17a6-9a69-4c4e-9201-57aad85da9fb";
   const point = { name: "Home", latitude: 30.0444, longitude: 31.2357, approximate_area: "Cairo" };
-  const createExample = { ...point, location_type: "home", address: null, place_id: null, preferred_transportation_mode: null };
+  const createExample = {
+    ...point, location_type: "home", address: null, place_id: null,
+    preferred_transportation_mode: null, privacy_mode: "approximate", group_permissions: [],
+  };
   const location = {
     ...createExample, id: exampleId, is_default: false,
     created_at: "2026-11-26T10:00:00Z", updated_at: "2026-11-26T10:00:00Z",
   };
   const effective = {
     ...point, source: "saved_location", reference_id: exampleId,
-    location_type: "home", place_id: null, preferred_transportation_mode: null, is_default: true,
+    location_type: "home", place_id: null, address: null, preferred_transportation_mode: null,
+    privacy_mode: "approximate", is_default: true,
   };
   const ref = (schema: string) => ({ $ref: `#/components/schemas/${schema}` });
   const error = (name: string) => ({ $ref: `#/components/responses/${name}` });
@@ -79,8 +97,8 @@ export function extendSavedLocationsOpenApi(spec: {
   };
   const effectiveSchema = object({
     source, reference_id: uuid, name: text(100), ...coordinates, approximate_area: area,
-    location_type: input.location_type, place_id: input.place_id, preferred_transportation_mode: storedMode,
-    is_default: { type: "boolean", enum: [true] },
+    location_type: input.location_type, place_id: input.place_id, address: input.address, preferred_transportation_mode: storedMode,
+    privacy_mode: privacy, is_default: { type: "boolean", enum: [true] },
   });
   const account = object({ default_transportation_mode: storedMode });
   const bookmark = object({ preferred_transportation_mode: storedMode });
@@ -103,7 +121,10 @@ export function extendSavedLocationsOpenApi(spec: {
         description: "Stable reason code for clients to localize. Null when no unavailability reason applies.",
       },
     }),
-    SavedLocation: object({ ...input, id: uuid, is_default: { type: "boolean" }, created_at: date, updated_at: date }),
+    SavedLocation: object({
+      ...input, id: uuid, is_default: { type: "boolean" },
+      created_at: date, updated_at: date,
+    }),
     CreateSavedLocation: object({
       ...saveFields,
       client_id: { ...uuid, description: "Stable UUID used to retry a create without inserting another location." },
@@ -144,6 +165,55 @@ export function extendSavedLocationsOpenApi(spec: {
 
   const saved = response(ref("SavedLocation"), location);
   const cleared = response(empty, null);
+  const canonical = "/api/users/cuser/locations";
+  const canonicalExample = "/api/users/cuser/location-preferences";
+  const canonicalParams = [{ name: "locationId", in: "path", required: true, schema: uuid }];
+  const aliases = {
+    type: { type: "string", enum: Object.keys(savedLocationTypeAliases) },
+    setAsDefault: { type: "boolean" },
+  };
+  const canonicalCreate = {
+    ...object({ ...saveFields, client_id: uuid, ...aliases }, ["name", "latitude", "longitude"]),
+    anyOf: [{ required: ["type"] }, { required: ["location_type"] }],
+  };
+  const canonicalUpdate = { ...patch, properties: { ...patch.properties, ...aliases } };
+  const selection = object({ defaultLocationId: nullable(uuid), defaultLocation: nullable(effectiveSchema) });
+  spec.paths[canonical] = {
+    get: operation("List your saved locations and location settings", "listCuserLocations", {
+      200: response(ref("CurrentUserLocations"), {
+        locations: [{ ...location, is_default: true }], defaultLocation: effective,
+        defaultLocationId: exampleId, defaultTransportation: "CAR", globalPrivacy: "APPROXIMATE",
+        privateRoutingEnabled: false, version: location.updated_at, supportedTransportation: ["CAR"],
+        locationOnboardingCompleted: true,
+        location_visibility: "APPROXIMATE", automatic_meetup_location_usage_enabled: false,
+        location_usage_consent_at: null, consent_policy_version: null,
+        required_consent_policy_version: "smart-meetup-location-v1", updated_at: location.updated_at,
+        setup_status: "CONSENT_REQUIRED",
+      }),
+      ...missing,
+    }, { description: `Includes the preferences found at ${canonicalExample}.` }),
+    post: operation("Save a personal location", "createCuserLocation", {
+      201: response(ref("SavedLocation"), { ...location, is_default: true }, "Created"),
+      ...invalid, ...missing, ...conflict,
+    }, { requestBody: body(canonicalCreate, { name: "Home", type: "HOME", latitude: 30, longitude: 31, setAsDefault: true }) }),
+  };
+  spec.paths[`${canonical}/default`] = {
+    put: operation("Select your default starting location", "setCuserDefaultLocation", {
+      200: response(selection, { defaultLocationId: exampleId, defaultLocation: effective }),
+      ...invalid, ...missing, ...conflict,
+    }, { requestBody: body(object({ locationId: uuid }), { locationId: exampleId }) }),
+  };
+  spec.paths[`${canonical}/{locationId}`] = {
+    get: operation("Read your saved location", "getCuserLocation", {
+      200: saved, ...invalid, ...missing,
+    }, { parameters: canonicalParams }),
+    patch: operation("Edit your saved location", "updateCuserLocation", {
+      200: saved, ...invalid, ...missing, ...conflict,
+    }, { parameters: canonicalParams, requestBody: body(canonicalUpdate, { name: "New name" }) }),
+    delete: operation("Delete your saved location", "deleteCuserLocation", {
+      200: response(selection, { defaultLocationId: null, defaultLocation: null }), ...invalid, ...missing,
+    }, { parameters: canonicalParams, description: "Deleting the default selects the oldest remaining location, then the lowest UUID if creation times match." }),
+  };
   spec.paths[`${root}/saved-locations`] = {
     get: operation("List your saved locations", "listSavedLocations", {
       200: response({ type: "array", items: ref("SavedLocation") }, [location]),
@@ -175,7 +245,7 @@ export function extendSavedLocationsOpenApi(spec: {
       requestBody: body(ref("StartingLocationSelection"), { source: "saved_place", referenceId: exampleId }),
     }),
     delete: operation("Clear your default starting location", "clearDefaultStartingLocation", {
-      200: cleared,
+      200: cleared, ...conflict,
     }),
   };
 }

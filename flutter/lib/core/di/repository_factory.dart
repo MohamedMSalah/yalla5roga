@@ -16,6 +16,7 @@ import 'package:yalla_5roga/features/starting_location/data/repositories/startin
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/chat_send_queue.dart';
 import 'package:yalla_5roga/core/config/app_config.dart';
+import 'package:yalla_5roga/core/cache/personal_location_cache.dart';
 import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
 import 'package:yalla_5roga/features/auth/data/datasources/auth_local_datasource.dart';
@@ -26,6 +27,7 @@ import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.da
 import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_local_datasource.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_remote_datasource.dart';
 import 'package:yalla_5roga/features/chat/data/repositories/outing_chat_repository_impl.dart';
+import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/discover_remote_datasource.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/places_local_store.dart';
 import 'package:yalla_5roga/features/discover/data/repositories/discover_repository_impl.dart';
@@ -159,7 +161,10 @@ class RepositoryFactory {
     },
   );
 
-  LocationPrivacyRepository locationPrivacy(String? Function() activeAccount) =>
+  LocationPrivacyRepository locationPrivacy(
+    String? Function() activeAccount, {
+    PersonalLocationCache? cache,
+  }) =>
       LocationPrivacyRepositoryImpl(
         LocationPrivacyRemoteDataSource(apiClient),
         networkInfo,
@@ -167,10 +172,11 @@ class RepositoryFactory {
           final owner = activeAccount();
           return owner == firebaseAuth.currentUser?.uid ? owner : null;
         },
+        cache: cache,
       );
 
-  LocationRepository geocoding() {
-    return GeocodingHttpRepository(apiClient);
+  LocationRepository geocoding(DiscoverLocalCatalog catalog) {
+    return GeocodingHttpRepository(apiClient, catalog: catalog);
   }
 
   RoutePreviewRepository routePreview() => RoutePreviewRepositoryImpl(

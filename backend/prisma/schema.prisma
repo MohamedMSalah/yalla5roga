@@ -1254,7 +1254,7 @@ model user_location_privacy {
 model group_location_privacy_overrides {
   user_id                String              @db.VarChar(128)
   group_id               String              @db.Uuid
-  visibility_override    location_visibility
+  visibility_override    location_visibility?
   routing_usage_override Boolean?
   consent_at             DateTime?           @db.Timestamptz(6)
   policy_version         String?             @db.VarChar(64)
@@ -2015,6 +2015,7 @@ enum starting_location_overrides_source_type {
 enum location_visibility {
   approximate
   hidden
+  exact
 }
 
 enum meetup_sessions_session_type {
