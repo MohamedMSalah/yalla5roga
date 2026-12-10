@@ -13,6 +13,8 @@
     "build:apk:production": "node scripts/flutter-android.mjs production apk",
     "run:android:device": "node scripts/flutter-android.mjs device run",
     "monitoring:device": "node scripts/monitoring-local.mjs",
-    "project": "node scripts/project-command.mjs"
+    "project": "node scripts/project-command.mjs",
+    "ai:sync": "node scripts/ai-config.mjs --sync",
+    "ai:check": "node scripts/ai-config.mjs --check"
   }
 }

@@ -30,6 +30,8 @@ Use the [project overview](../README.md) for a tour and the [local development g
 
 ## Development, testing and deployment
 
+- [Project instructions](../AGENTS.md) and [AI agent setup](ai/README.md) cover the engineering workflow and configuration validation.
+
 - [Local workflow](development/RUN_LOCAL_AND_PRODUCTION.md), [environment reference](development/ENVIRONMENT_CONFIGURATION.md), [service setup](SERVICE_SETUP_GUIDE.md), and [Android setup](development/FLUTTER_ANDROID_SETUP.md).
 - [Testing](development/TESTING.md), [observability and local performance checks](development/OBSERVABILITY.md), and the [contribution workflow](../CONTRIBUTING.md).
 - [Deployment and release gates](development/PRODUCTION_DEPLOYMENT.md) and [Database V2 cutover](database-v2/application-impact-report.md).

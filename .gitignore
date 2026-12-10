@@ -11,6 +11,7 @@
 /flutter/android/.kotlin/
 
 *.pem
+*.p8
 *.p12
 *.pfx
 *.jks
@@ -45,13 +46,29 @@ Desktop.ini
 # Checkpoint backups
 /.cleanup-checkpoint/
 
-# Private AI instructions, integrations, workflows and metadata
-/.agents/
-/AGENTS.md
-/CLAUDE.md
-/.codex/
-/.cursor/
+# Shared agent configuration is allowlisted. Personal tools, MCP and artifacts stay local.
+/.agents/*
+!/.agents/.gitignore
+!/.agents/skills/
+/.cursor/*
+!/.cursor/rules/
+/.cursor/rules/*
+!/.cursor/rules/global.mdc
+/.claude/*
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/yalla-*/
+/.claude/skills/yalla-*/*
+!/.claude/skills/yalla-*/SKILL.md
+/.codex/*
+/.agent/
+/.antigravity/
+/.gemini/
 /.specify/
+**/.mcp.json
+**/mcp.json
+**/CLAUDE.local.md
+**/AGENTS.override.md
 /backend/.cursor/
 /backend/.specify/
 /flutter/.cursor/
