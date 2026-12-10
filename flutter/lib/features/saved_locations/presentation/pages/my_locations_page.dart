@@ -165,21 +165,31 @@ class _MyLocationsPageState extends State<MyLocationsPage> {
               SliverPadding(
                 padding: inset.copyWith(top: 16, bottom: 12),
                 sliver: SliverToBoxAdapter(
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(
-                        Icons.bookmark_border_rounded,
-                        color: context.palette.brandStrong,
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.bookmark_border_rounded,
+                            color: context.palette.brandStrong,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                l.savedLocationList,
+                                style: context.texts.titleLarge,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l.savedLocationList,
-                          style: context.texts.titleLarge,
-                        ),
-                      ),
-                      if (offline && usable)
+                      if (offline && usable) ...[
+                        const SizedBox(height: 8),
                         const AppOfflineIndicator(isOffline: true),
+                      ],
                     ],
                   ),
                 ),
