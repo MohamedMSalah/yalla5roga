@@ -28,6 +28,7 @@ class StartingLocationRemoteDataSource {
     String account,
     StartingLocationScope scope,
   ) => _decode(
+    scope,
     _api.get<Map<String, dynamic>>(_path(scope), options: _bound(account)),
   );
 
@@ -35,6 +36,7 @@ class StartingLocationRemoteDataSource {
     String account,
     StartingLocationScope scope,
   ) => _decode(
+    scope,
     _api.delete<Map<String, dynamic>>(_path(scope), options: _bound(account)),
   );
 
@@ -44,13 +46,14 @@ class StartingLocationRemoteDataSource {
     StartingLocationOverride override,
     String? consentPolicyVersion,
   ) => _decode(
+    scope,
     _api.put<Map<String, dynamic>>(
       _path(scope),
       options: _bound(account),
       data: <String, Object?>{
         'location_source': override.source.code,
-        if (override.transportation case final mode?)
-          'transportation_mode': mode.code,
+        if (scope.context == StartingLocationContext.outing)
+          'transportation_mode': ?override.transportation?.code,
         'consent_policy_version': ?consentPolicyVersion,
         'routing_consent_policy_version': ?override.routingConsentPolicyVersion,
         if (override.source == OverrideLocationSource.personal)
@@ -77,6 +80,7 @@ class StartingLocationRemoteDataSource {
       TransportationMode.values.where((mode) => mode.code == code).firstOrNull;
 
   Future<EffectiveStartingLocation> _decode(
+    StartingLocationScope scope,
     Future<Response<Map<String, dynamic>>> request,
   ) async {
     final body = (await request).data;
@@ -86,7 +90,10 @@ class StartingLocationRemoteDataSource {
     final data = body!['data'] as Map<String, dynamic>;
     final location = data['location'] as Map<String, dynamic>?;
     final override = data['override'] as Map<String, dynamic>?;
-    final transportation = data['transportation'] as Map<String, dynamic>;
+    final showTransportation = scope.context == StartingLocationContext.outing;
+    final transportation = showTransportation
+        ? data['transportation'] as Map<String, dynamic>?
+        : null;
     return EffectiveStartingLocation(
       status: EffectiveLocationStatus.values.firstWhere(
         (status) => status.code == data['status'],
@@ -100,8 +107,9 @@ class StartingLocationRemoteDataSource {
       name: location?['name'] as String?,
       arabicName: location?['name_ar'] as String?,
       temporaryLocation: location?['temporary'] == true,
-      transportation: _mode(transportation['mode']),
-      temporaryTransportation: transportation['source'] == 'temporary_override',
+      transportation: _mode(transportation?['mode']),
+      temporaryTransportation:
+          transportation?['source'] == 'temporary_override',
       expiresAt: override == null
           ? null
           : DateTime.parse(override['expires_at'] as String),
@@ -116,7 +124,9 @@ class StartingLocationRemoteDataSource {
                           override['saved_place_id'])
                       as String?,
               point: _point(override),
-              transportation: _mode(override['transportation_mode']),
+              transportation: showTransportation
+                  ? _mode(override['transportation_mode'])
+                  : null,
             ),
     );
   }

@@ -1,19 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
-import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
-import 'package:yalla_5roga/core/widgets/app_error_state.dart';
-import 'package:yalla_5roga/core/widgets/app_offline_indicator.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 
 import '../../domain/entities/default_starting_location.dart';
 import '../providers/saved_locations_provider.dart';
 import '../widgets/location_source_selector.dart';
-import '../widgets/saved_location_card.dart';
 import 'add_edit_location_page.dart';
+
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/starting_location_source_content.dart';
 
 class SelectStartingLocationPage extends StatefulWidget {
   const SelectStartingLocationPage({super.key});
@@ -85,120 +82,18 @@ class _SelectStartingLocationPageState
       appBar: AppBar(title: Text(l.defaultStartingLocation)),
       body: SafeArea(
         child: provider.matchesSession(_session)
-            ? ListView(
-                padding: Responsive.pagePadding(),
-                children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: Responsive.contentMaxWidth,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (_selection == null)
-                            LocationSourceSelector(
-                              enabled: !provider.isSaving && !_openingForm,
-                              onSelect: _choose,
-                            )
-                          else ...[
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: TextButton(
-                                onPressed: provider.isSaving
-                                    ? null
-                                    : () => setState(() => _selection = null),
-                                child: Text(l.startingChangeSource),
-                              ),
-                            ),
-                            if (_selection == LocationSelectionMethod.personal)
-                              ..._personal(provider)
-                            else
-                              ..._bookmarks(provider),
-                          ],
-                          if (provider.isSaving)
-                            const Center(child: CircularProgressIndicator()),
-                          if (provider.writeFailure case final failure?)
-                            Semantics(
-                              liveRegion: true,
-                              child: failure is NetworkFailure
-                                  ? const AppOfflineIndicator(isOffline: true)
-                                  : Text(
-                                      FailureMessageMapper.localize(failure, l),
-                                    ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+            ? StartingLocationSourceContent(
+                provider: provider,
+                selection: _selection,
+                openingForm: _openingForm,
+                loadingBookmarks: _loadingBookmarks,
+                onChoose: _choose,
+                onChangeSource: () => setState(() => _selection = null),
+                onSetDefault: _setDefault,
+                onRetryBookmarks: _loadBookmarks,
               )
             : AppEmptyState(message: l.dataLoadFailed),
       ),
     );
-  }
-
-  List<Widget> _personal(SavedLocationsProvider provider) {
-    final l = context.l10n;
-    return [
-      if (provider.locations.isEmpty)
-        AppEmptyState(message: l.savedLocationsEmpty, compact: true),
-      for (final location in provider.locations)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: SavedLocationCard(
-            location: location,
-            isDefault:
-                provider.defaultLocation?.matches(
-                  StartingLocationSource.savedLocation,
-                  location.id,
-                ) ??
-                false,
-            onTap: provider.isSaving
-                ? null
-                : () => _setDefault(
-                    StartingLocationSource.savedLocation,
-                    location.id,
-                  ),
-          ),
-        ),
-    ];
-  }
-
-  List<Widget> _bookmarks(SavedLocationsProvider provider) {
-    final l = context.l10n;
-    final bookmarks = context.watch<DiscoverProvider>();
-    if (_loadingBookmarks || bookmarks.savedLoading) {
-      return [const Center(child: CircularProgressIndicator())];
-    }
-    if (bookmarks.savedFailed) {
-      return [
-        AppErrorState(message: l.savedLoadFailed, onRetry: _loadBookmarks),
-      ];
-    }
-    return [
-      if (bookmarks.savedPlaces.isEmpty)
-        AppEmptyState(message: l.startingBookmarksEmpty, compact: true),
-      for (final place in bookmarks.savedPlaces)
-        ListTile(
-          leading: const Icon(Icons.bookmark_outline),
-          title: Text(place.localizedName(l)),
-          subtitle: Text(
-            [
-              if (place.area.isNotEmpty) place.area,
-              if (!place.toOutingPlace().hasCoordinates)
-                l.startingCoordinatesUnavailable,
-              if (provider.defaultLocation?.matches(
-                    StartingLocationSource.savedPlace,
-                    place.id,
-                  ) ??
-                  false)
-                l.startingDefaultIndicator,
-            ].join(' · '),
-          ),
-          enabled: !provider.isSaving && place.toOutingPlace().hasCoordinates,
-          onTap: () => _setDefault(StartingLocationSource.savedPlace, place.id),
-        ),
-    ];
   }
 }

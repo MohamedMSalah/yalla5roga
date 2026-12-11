@@ -24,13 +24,14 @@ abstract final class YallaMapClusters {
   static Future<void> install(
     ml.MapLibreMapController map, {
     required bool dark,
+    bool cluster = true,
   }) async {
     const filter = ['has', 'point_count'];
     await map.addSource(
       source,
       ml.GeojsonSourceProperties(
         data: const {'type': 'FeatureCollection', 'features': []},
-        cluster: true,
+        cluster: cluster,
         clusterRadius: 48,
         clusterMaxZoom: 13,
       ),

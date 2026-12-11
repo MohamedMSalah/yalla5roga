@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/features/place_reviews/presentation/widgets/ratings_summary_widget.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
+import 'package:yalla_5roga/core/widgets/place_cover_image.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing_enums.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/place_card.dart';

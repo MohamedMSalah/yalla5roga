@@ -8,28 +8,22 @@ import 'package:yalla_5roga/core/cache/offline_snapshots.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/app_launcher.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/features/route_preview/presentation/route_preview_page.dart';
+import 'package:yalla_5roga/features/route_preview/presentation/pages/route_preview_page.dart';
 import 'package:yalla_5roga/features/starting_location/domain/entities/effective_starting_location.dart';
 import 'package:yalla_5roga/features/starting_location/presentation/widgets/starting_location_editor.dart';
 import 'package:yalla_5roga/features/notifications/presentation/widgets/departure_reminder_card.dart';
 import 'package:yalla_5roga/core/widgets/app_alert.dart';
-import 'package:yalla_5roga/core/widgets/app_card.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
 import 'package:yalla_5roga/core/widgets/app_hero.dart';
-import 'package:yalla_5roga/core/widgets/app_icon_button.dart';
-import 'package:yalla_5roga/core/widgets/app_shimmer.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/planning_cover.dart';
 import 'package:yalla_5roga/core/widgets/realtime_route.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/chat/presentation/pages/outing_chat_page.dart';
-import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_details_page.dart';
-import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing_enums.dart';
-import 'package:yalla_5roga/features/outings/presentation/outing_info_l10n.dart';
 import 'package:yalla_5roga/features/outings/presentation/outing_l10n.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/edit_outing_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
@@ -41,11 +35,16 @@ import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_st
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_location_section.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_management_actions.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_overview.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_place_gallery.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_vote_widget.dart';
 
 import 'package:yalla_5roga/core/utils/viewport_visibility.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_gallery.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/about_outing_card.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_skeleton.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_app_bar.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_participant_actions.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_manual_invites.dart';
 
 enum OutingDetailsSection { placeVoting, attendance }
 
@@ -395,135 +394,24 @@ class _EventPageState extends State<EventPage>
       backgroundColor: style.dark
           ? const Color(0xFF16121C)
           : context.palette.brandSoft,
-      appBar: AppBar(
+      appBar: OutingInfoAppBar(
+        title: title,
         toolbarHeight: (MediaQuery.textScalerOf(context).scale(20) + 12).clamp(
-          54,
-          76,
+          54.0,
+          76.0,
         ),
-        automaticallyImplyLeading: false,
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        titleSpacing: 0,
-        title: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(start: 12, end: 12),
-              child: Row(
-                children: [
-                  AppIconButton(
-                    icon: Icons.arrow_back,
-                    tooltip: MaterialLocalizations.of(context)
-                        .backButtonTooltip,
-                    background: style.control,
-                    visualSize: 38,
-                    borderColor: style.border,
-                    foreground: style.icon,
-                    onTap: () => Navigator.maybePop(context),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: style.type(20, weight: FontWeight.w700),
-                    ),
-                  ),
-                  if (participant) ...[
-                    const SizedBox(width: 6),
-                    ScaleTransition(
-                      scale: TweenSequence<double>([
-                        TweenSequenceItem(
-                          tween: Tween(begin: 1.0, end: 1.22),
-                          weight: 45,
-                        ),
-                        TweenSequenceItem(
-                          tween: Tween(begin: 1.22, end: 1.0),
-                          weight: 55,
-                        ),
-                      ]).animate(_bookmarkBounce),
-                      child: KeyedSubtree(
-                        key: _bookmarkKey,
-                        child: AppIconButton(
-                          icon: bookmarked
-                              ? Icons.bookmark
-                              : Icons.bookmark_border,
-                          tooltip: bookmarked
-                              ? l10n.unsaveOutingAction
-                              : l10n.saveOutingAction,
-                          foreground: bookmarked ? style.accent : style.icon,
-                          background: style.control,
-                          visualSize: 38,
-                          borderColor: style.border,
-                          isLoading: _saving,
-                          onTap: () {
-                            if (!_deleting) _toggleSaved(context, live);
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (owner) ...[
-                    const SizedBox(width: 5),
-                    Material(
-                      color: style.control,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: style.border),
-                      ),
-                      child: PopupMenuButton<_OutingAction>(
-                        tooltip: l10n.outingActionsLabel,
-                        enabled: !actionsDisabled,
-                        icon: Icon(
-                          Icons.more_horiz,
-                          color: style.icon,
-                          size: 22,
-                        ),
-                        onSelected: (action) {
-                          if (!_ownsOuting(id)) return;
-                          final current = context
-                              .read<OutingsProvider>()
-                              .findById(id)!;
-                          if (action != _OutingAction.delete &&
-                              !_editable(current)) {
-                            return;
-                          }
-                          switch (action) {
-                            case _OutingAction.edit:
-                              Get.to(() => EditOutingPage(outing: current));
-                            case _OutingAction.cancel:
-                              _cancel(current);
-                            case _OutingAction.delete:
-                              _delete(current);
-                          }
-                        },
-                        itemBuilder: (_) => [
-                          if (canEdit) ...[
-                            PopupMenuItem(
-                              value: _OutingAction.edit,
-                              child: Text(l10n.editOuting),
-                            ),
-                            PopupMenuItem(
-                              value: _OutingAction.cancel,
-                              child: Text(l10n.cancelOuting),
-                            ),
-                          ],
-                          PopupMenuItem(
-                            value: _OutingAction.delete,
-                            child: Text(l10n.deleteOuting),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
+        participant: participant,
+        owner: owner,
+        bookmarked: bookmarked,
+        bookmarkBounce: _bookmarkBounce,
+        bookmarkKey: _bookmarkKey,
+        saving: _saving,
+        onBookmark: () {
+          if (!_deleting) _toggleSaved(context, live!);
+        },
+        actionsDisabled: actionsDisabled,
+        canEdit: canEdit,
+        onAction: (action) => _handleAction(id, action),
       ),
       body: DecoratedBox(
         decoration: BoxDecoration(gradient: style.background),
@@ -537,7 +425,7 @@ class _EventPageState extends State<EventPage>
                 padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 22),
                 child: live == null
                     ? loading
-                          ? _OutingInfoSkeleton(
+                          ? OutingInfoSkeleton(
                               cover: showCoverDuringPush
                                   ? _heroCover(
                                       widget.event,
@@ -565,7 +453,7 @@ class _EventPageState extends State<EventPage>
                           OutingOverview(
                             key: _detailsActivityKey,
                             outing: live,
-                            cover: _OutingInfoGallery(
+                            cover: OutingInfoGallery(
                               key: ValueKey((
                                 id,
                                 placeId,
@@ -575,11 +463,15 @@ class _EventPageState extends State<EventPage>
                               )),
                               placeId: placeId,
                               outing: live,
-                              coverUrl: _coverImage(live),
+                              coverUrl: context
+                                  .read<OutingsProvider>()
+                                  .coverImageFor(live),
                               optionImages:
                                   location == null &&
                                       live.status == OutingStatus.voting
-                                  ? _optionImages(live, tied)
+                                  ? context
+                                        .read<OutingsProvider>()
+                                        .optionImagesFor(live, tied)
                                   : const [],
                               heroCover: _heroCover,
                               canView: canViewDetails,
@@ -670,76 +562,44 @@ class _EventPageState extends State<EventPage>
                           ],
                           if (participant) ...[
                             const SizedBox(height: 10),
-                            _QuickActions(
-                              actions: [
-                                _DetailAction(
-                                  icon: Icons.chat_bubble_outline,
-                                  label: l10n.outingChat,
-                                  primary: true,
-                                  onTap: _deleting
-                                      ? null
-                                      : () => _openChat(context, live),
-                                ),
-                                if (live.status == OutingStatus.confirmed &&
-                                    _editable(live) &&
-                                    live.scheduledAt != null &&
-                                    location?.hasCoordinates == true)
-                                  _DetailAction(
-                                    icon: Icons.route_outlined,
-                                    label: l10n.routePreviewTitle,
-                                    onTap: () => Navigator.of(context)
-                                        .push<void>(
-                                          MaterialPageRoute(
-                                            builder: (_) => RoutePreviewPage(
-                                              target: (
-                                                scope: (
-                                                  context:
-                                                      StartingLocationContext
-                                                          .outing,
-                                                  id: live.id,
-                                                ),
-                                                recommendation: null,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                  ),
-                                if (location?.hasCoordinates == true)
-                                  _DetailAction(
-                                    icon: Icons.map_outlined,
-                                    label: l10n.placeDirections,
-                                    onTap: () =>
-                                        openOutingVenue(context, location!),
-                                  ),
-                                if (eligible)
-                                  _DetailAction(
-                                    icon: Icons.groups_outlined,
-                                    label: l10n.outingParticipants,
-                                    detail: details.participantCount == null
-                                        ? null
-                                        : '(${l10n.n(details.participantCount!)})',
-                                    onTap: () => OutingGoingSheet.show(
+                            OutingParticipantActions(
+                              onChat: _deleting
+                                  ? null
+                                  : () => _openChat(context, live),
+                              onRoutePreview:
+                                  live.status == OutingStatus.confirmed &&
+                                      _editable(live) &&
+                                      live.scheduledAt != null &&
+                                      location?.hasCoordinates == true
+                                  ? () => _openRoutePreview(live)
+                                  : null,
+                              onDirections: location?.hasCoordinates == true
+                                  ? () => openOutingVenue(context, location!)
+                                  : null,
+                              onParticipants: eligible
+                                  ? () => OutingGoingSheet.show(
                                       live,
                                       viewerId: userId,
-                                    ),
-                                  ),
-                                if (placeId != null && placeId.isNotEmpty)
-                                  _DetailAction(
-                                    icon: Icons.image_outlined,
-                                    label: l10n.discoverPlaceDetails,
-                                    onTap: () => Get.to(
+                                    )
+                                  : null,
+                              participantCount: details.participantCount,
+                              onPlaceDetails:
+                                  placeId != null && placeId.isNotEmpty
+                                  ? () => Get.to(
                                       () => DiscoverPlaceDetailsPage(
                                         placeId: placeId,
                                       ),
-                                    ),
-                                  ),
-                              ],
+                                    )
+                                  : null,
                             ),
                           ],
                           if (widget.manualWhatsAppUrls.isNotEmpty &&
                               owner) ...[
                             const SizedBox(height: 12),
-                            _manualInvites(),
+                            OutingManualInvites(
+                              urls: widget.manualWhatsAppUrls,
+                              onOpen: _openManualInvite,
+                            ),
                           ],
                           if (owner || invited)
                             OutingManagementActions(
@@ -747,7 +607,7 @@ class _EventPageState extends State<EventPage>
                               userId: userId,
                             ),
                           const SizedBox(height: 13),
-                          const _AboutOutingCard(),
+                          const AboutOutingCard(),
                         ],
                       ),
               ),
@@ -757,54 +617,6 @@ class _EventPageState extends State<EventPage>
       ),
     );
     return PopScope(canPop: !_deleting, child: page);
-  }
-
-  Widget _manualInvites() {
-    final l10n = context.l10n;
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.whatsappInvites, style: context.texts.titleMedium),
-          Text(l10n.sendEventInvitesManually),
-          for (final url in widget.manualWhatsAppUrls)
-            TextButton.icon(
-              icon: const Icon(Icons.send_outlined),
-              label: Text(l10n.digits('+${Uri.parse(url).pathSegments.first}')),
-              onPressed: () async {
-                if (!await AppLauncher.openWhatsAppUrl(url) &&
-                    mounted &&
-                    _sameAccount) {
-                  AppSnackBar.show(l10n.couldNotOpenLink);
-                }
-              },
-            ),
-        ],
-      ),
-    );
-  }
-
-  String _coverImage(Outing outing) {
-    final store = context.read<OutingsProvider>();
-    if (outing.status == OutingStatus.voting) {
-      return _optionImages(outing, store.isTied(outing.id)).firstOrNull ??
-          outing.image;
-    }
-    final winner = store.winningOptionFor(outing.id);
-    return (winner != null && winner.imageUrl.trim().isNotEmpty)
-        ? winner.imageUrl
-        : outing.image;
-  }
-
-  List<String> _optionImages(Outing outing, bool tied) {
-    final store = context.read<OutingsProvider>();
-    final options = tied
-        ? store.tiedOptionsFor(outing.id)
-        : store.optionsFor(outing.id);
-    return [
-      for (final option in options)
-        if (option.imageUrl.trim().isNotEmpty) option.imageUrl,
-    ];
   }
 
   Widget _heroCover(Outing outing, String url, double height) => KeyedSubtree(
@@ -822,6 +634,42 @@ class _EventPageState extends State<EventPage>
       ),
     ),
   );
+
+  void _handleAction(String id, OutingInfoAction action) {
+    if (!_ownsOuting(id)) return;
+    final current = context.read<OutingsProvider>().findById(id)!;
+    if (action != OutingInfoAction.delete && !_editable(current)) {
+      return;
+    }
+    switch (action) {
+      case OutingInfoAction.edit:
+        Get.to(() => EditOutingPage(outing: current));
+      case OutingInfoAction.cancel:
+        _cancel(current);
+      case OutingInfoAction.delete:
+        _delete(current);
+    }
+  }
+
+  void _openRoutePreview(Outing outing) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => RoutePreviewPage(
+          target: (
+            scope: (context: StartingLocationContext.outing, id: outing.id),
+            recommendation: null,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openManualInvite(String url) async {
+    final l10n = context.l10n;
+    if (!await AppLauncher.openWhatsAppUrl(url) && mounted && _sameAccount) {
+      AppSnackBar.show(l10n.couldNotOpenLink);
+    }
+  }
 
   void _openChat(BuildContext context, Outing live) {
     if (!_sameAccount) return;
@@ -845,7 +693,7 @@ class _EventPageState extends State<EventPage>
     }
 
     if (added) {
-      final coverUrl = _coverImage(live);
+      final coverUrl = context.read<OutingsProvider>().coverImageFor(live);
       if (coverUrl.trim().isNotEmpty) {
         unawaited(
           FlyingItemAnimator.fly(
@@ -876,229 +724,4 @@ class _EventPageState extends State<EventPage>
       ..stop()
       ..forward(from: 0);
   }
-}
-
-enum _OutingAction { edit, cancel, delete }
-
-class _OutingInfoGallery extends StatefulWidget {
-  const _OutingInfoGallery({
-    super.key,
-    required this.placeId,
-    required this.outing,
-    required this.coverUrl,
-    required this.optionImages,
-    required this.heroCover,
-    required this.canView,
-  });
-
-  final String? placeId;
-  final Outing outing;
-  final String coverUrl;
-  final List<String> optionImages;
-  final bool Function(BuildContext) canView;
-  final Widget Function(Outing outing, String url, double height) heroCover;
-
-  @override
-  State<_OutingInfoGallery> createState() => _OutingInfoGalleryState();
-}
-
-class _OutingInfoGalleryState extends State<_OutingInfoGallery> {
-  late final SuggestedPlace? _cached;
-  Future<SuggestedPlace?>? _details;
-
-  @override
-  void initState() {
-    super.initState();
-    final discover = context.read<DiscoverProvider>();
-    final id = widget.placeId;
-    _cached = id == null ? null : discover.findById(id);
-    if (id != null && id.isNotEmpty && (_cached?.images.length ?? 0) < 2) {
-      _details = discover.repository
-          .getPlace(id)
-          .then((result) => result.fold((_) => null, (place) => place));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, limits) {
-      final height = (limits.maxWidth / 3).clamp(100.0, 185.0);
-      return FutureBuilder<SuggestedPlace?>(
-        future: _details,
-        builder: (context, snapshot) {
-          final place = snapshot.data ?? _cached;
-          final images = <String>{
-            widget.coverUrl.trim(),
-            if (place != null) place.coverImageUrl.trim(),
-            if (place != null)
-              for (final image in place.images) image.imageUrl.trim(),
-            ...widget.optionImages,
-          }..removeWhere((url) => url.isEmpty);
-          return OutingPlaceGallery(
-            art: widget.outing.occasion.coverArt,
-            images: images.toList(growable: false),
-            height: height,
-            canViewFullscreen: widget.canView,
-            border: OutingInfoStyle(context).border,
-            firstPhoto: widget.heroCover(
-              widget.outing,
-              images.firstOrNull ?? '',
-              height,
-            ),
-          );
-        },
-      );
-    },
-  );
-}
-
-class _QuickActions extends StatelessWidget {
-  const _QuickActions({required this.actions});
-  final List<_DetailAction> actions;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, limits) {
-      final scale = MediaQuery.textScalerOf(context).scale(12);
-      final columns = limits.maxWidth >= 325 && scale <= 15
-          ? actions.length
-          : limits.maxWidth >= 215 && scale <= 24
-          ? 2
-          : 1;
-      return Column(
-        children: [
-          for (var start = 0; start < actions.length; start += columns) ...[
-            if (start > 0) const SizedBox(height: 8),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var column = 0; column < columns; column++) ...[
-                    if (column > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: start + column < actions.length
-                          ? actions[start + column]
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ],
-      );
-    },
-  );
-}
-
-class _DetailAction extends StatelessWidget {
-  const _DetailAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.detail,
-    this.primary = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final String? detail;
-  final VoidCallback? onTap;
-  final bool primary;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = OutingInfoStyle(context);
-    return OutingInfoPanel(
-      radius: 14,
-      gradient: primary ? OutingInfoStyle.purple : null,
-      outline: primary ? const Color(0xFF6C3A99) : null,
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 58),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: primary ? Colors.white : style.icon, size: 24),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: style.type(11, color: primary ? Colors.white : style.text),
-            ),
-            if (detail != null)
-              Text(detail!, textAlign: TextAlign.center, style: style.type(11)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AboutOutingCard extends StatelessWidget {
-  const _AboutOutingCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final style = OutingInfoStyle(context);
-    final l10n = context.l10n;
-    return OutingInfoPanel(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.article_outlined, color: style.icon, size: 22),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    l10n.outingAboutTitle,
-                    style: style.type(17, weight: FontWeight.w700),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  l10n.noGroupBio,
-                  style: style.type(13, color: style.secondary),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _OutingInfoSkeleton extends StatelessWidget {
-  const _OutingInfoSkeleton({this.cover});
-  final Widget? cover;
-
-  @override
-  Widget build(BuildContext context) => AppShimmer(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AspectRatio(
-          aspectRatio: 3,
-          child: cover ?? const ShimmerBone(radius: 18),
-        ),
-        const SizedBox(height: 12),
-        const Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: ShimmerLine(width: 172, height: 28),
-        ),
-        const SizedBox(height: 8),
-        const ShimmerBone(height: 51, radius: 14),
-        for (final height in const [168.0, 100.0, 94.0, 76.0, 68.0]) ...[
-          const SizedBox(height: 12),
-          ShimmerBone(height: height, radius: 16),
-        ],
-      ],
-    ),
-  );
 }

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
+import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_hero.dart';
 import 'package:yalla_5roga/core/widgets/app_network_image.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
@@ -12,191 +15,220 @@ class GroupHeroCard extends StatelessWidget {
     this.memberCount,
     this.outingCount,
     this.role,
+    this.roleIcon = Icons.person_outline_rounded,
     this.compact = false,
   });
 
   final Group group;
   final int? memberCount, outingCount;
   final String? role;
+  final IconData roleIcon;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final stats = [
-      if (memberCount case final count?) l10n.groupMemberCount(count),
-      if (outingCount case final count?) l10n.groupOutingCount(count),
-    ];
-    final size = compact ? 60.0 : 94.0;
-    final radius = BorderRadius.circular(24);
+    final avatar = GroupAvatar(group: group, compact: compact);
+    return GroupCoverBackground(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.md.w,
+          compact ? AppSpacing.compact : AppSpacing.lg.w,
+          AppSpacing.md.w,
+          compact ? AppSpacing.compact : AppSpacing.md.w,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (compact)
+              Stack(
+                alignment: Alignment.bottomCenter,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 20),
+                    child: AppHero(
+                      tag: HeroTags.groupCover(group.id),
+                      url: group.image,
+                      radius: AppRadii.control,
+                      child: AppNetworkImage(
+                        url: group.coverUrl,
+                        width: double.infinity,
+                        height: 118,
+                        fade: false,
+                        radius: AppRadii.control,
+                        placeholder: const SizedBox(
+                          width: double.infinity,
+                          height: 118,
+                          child: CustomPaint(painter: _GroupArtwork()),
+                        ),
+                      ),
+                    ),
+                  ),
+                  avatar,
+                ],
+              )
+            else
+              avatar,
+            SizedBox(height: compact ? AppSpacing.sm : AppSpacing.xl.w),
+            GroupNameAndRole(name: group.name, role: role, roleIcon: roleIcon),
+            SizedBox(height: AppSpacing.sm.w),
+            GroupStatistics(memberCount: memberCount, outingCount: outingCount),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class GroupCoverBackground extends StatelessWidget {
+  const GroupCoverBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(AppRadii.sheet.r),
+    child: CustomPaint(
+      painter: const _GroupArtwork(),
+      child: SizedBox(width: double.infinity, child: child),
+    ),
+  );
+}
+
+class GroupAvatar extends StatelessWidget {
+  const GroupAvatar({super.key, required this.group, this.compact = false});
+
+  final Group group;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 60.0 : 90.w;
     final emblem = CustomPaint(
       size: Size.square(size),
       painter: const _GroupEmblem(),
     );
-    final avatarFrame = DecoratedBox(
-      decoration: const BoxDecoration(
+    final avatar = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: Color(0x457832E0), blurRadius: 12)],
-      ),
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF873ED5), width: 1.5),
+        border: Border.all(
+          color: AppPalette.selectionHighlight.withValues(alpha: .5),
         ),
+      ),
+      child: ClipOval(
         child: compact
-            ? ClipOval(child: emblem)
-            : AppHero(
-                tag: HeroTags.groupCover(group.id),
-                url: group.image,
-                radius: size / 2,
-                child: AppNetworkImage(
-                  url: group.image,
-                  width: size,
-                  height: size,
-                  fade: false,
-                  placeholder: emblem,
-                ),
+            ? emblem
+            : AppNetworkImage(
+                url: group.image.trim(),
+                width: size,
+                height: size,
+                fade: false,
+                placeholder: emblem,
               ),
       ),
     );
+    return compact
+        ? avatar
+        : AppHero(
+            tag: HeroTags.groupCover(group.id),
+            url: group.image,
+            radius: size / 2,
+            child: avatar,
+          );
+  }
+}
 
-    return ClipRRect(
-      borderRadius: radius,
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          border: Border.all(color: const Color(0x447C48BC)),
+class GroupNameAndRole extends StatelessWidget {
+  const GroupNameAndRole({
+    super.key,
+    required this.name,
+    required this.role,
+    required this.roleIcon,
+  });
+
+  final String name;
+  final String? role;
+  final IconData roleIcon;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.center,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: AppSpacing.compact.w,
+    runSpacing: AppSpacing.xs,
+    children: [
+      Text(
+        name,
+        textAlign: TextAlign.center,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        semanticsLabel: name,
+        style: context.texts.headlineSmall?.copyWith(
+          color: AppPalette.gradientText,
+          fontWeight: FontWeight.w800,
         ),
-        child: CustomPaint(
-          painter: const _GroupArtwork(),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: compact ? 177 : 206,
-              minWidth: double.infinity,
+      ),
+      if (role case final label?)
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: AppPalette.selectedGradient,
+            borderRadius: BorderRadius.all(Radius.circular(AppRadii.pill)),
+          ),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm.w,
+              vertical: AppSpacing.xs,
             ),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                16,
-                compact ? 12 : 20,
-                16,
-                compact ? 12 : 16,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (compact)
-                    Stack(
-                      alignment: Alignment.bottomCenter,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 20),
-                          child: AppHero(
-                            tag: HeroTags.groupCover(group.id),
-                            url: group.image,
-                            radius: 16,
-                            child: SizedBox(
-                              width: double.infinity,
-                              height: 118,
-                              child: AppNetworkImage(
-                                url: group.coverUrl,
-                                height: 118,
-                                fade: false,
-                                placeholder: const CustomPaint(
-                                  painter: _GroupArtwork(),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        avatarFrame,
-                      ],
-                    )
-                  else
-                    avatarFrame,
-                  SizedBox(height: compact ? 10 : 19),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 5,
-                    children: [
-                      Text(
-                        group.name,
-                        style: context.texts.headlineSmall?.copyWith(
-                          color: const Color(0xFFFAF7FF),
-                          fontWeight: FontWeight.w800,
-                          fontSize: compact ? 24 : 26,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                      ),
-                      if (role case final label?)
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF512080),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.person_outline,
-                                  size: 15,
-                                  color: Color(0xFFDBC2F7),
-                                ),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    label,
-                                    style: context.texts.labelMedium?.copyWith(
-                                      color: const Color(0xFFF3E4FF),
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  if (stats.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 7,
-                      children: [
-                        const Icon(
-                          Icons.groups_outlined,
-                          size: 19,
-                          color: Color(0xFFCCABF8),
-                        ),
-                        Text(
-                          stats.join(' · '),
-                          textAlign: TextAlign.center,
-                          style: context.texts.bodyMedium?.copyWith(
-                            color: const Color(0xFFD1BAEE),
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: AppSpacing.xs,
+              children: [
+                Icon(roleIcon, size: 15, color: AppColors.brand200),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: context.texts.labelSmall?.copyWith(
+                      color: AppPalette.gradientText,
                     ),
-                  ],
-                ],
-              ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-      ),
+    ],
+  );
+}
+
+class GroupStatistics extends StatelessWidget {
+  const GroupStatistics({super.key, this.memberCount, this.outingCount});
+
+  final int? memberCount;
+  final int? outingCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final labels = [
+      if (memberCount case final count?) l10n.groupMemberCount(count),
+      if (outingCount case final count?) l10n.groupOutingCount(count),
+    ];
+    if (labels.isEmpty) return const SizedBox.shrink();
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: AppSpacing.sm.w,
+      children: [
+        const Icon(Icons.groups_outlined, color: AppColors.brand200),
+        Flexible(
+          child: Text(
+            labels.join(' · '),
+            textAlign: TextAlign.center,
+            style: context.texts.bodyMedium?.copyWith(
+              color: AppColors.brand200,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -261,20 +293,35 @@ class _GroupArtwork extends CustomPainter {
         r,
         paint
           ..shader = null
-          ..color = color,
+          ..color = color.withValues(alpha: .82),
       );
-      final shoulders = Rect.fromCenter(
-        center: center.translate(0, r * 2.75),
-        width: r * 5.3,
-        height: r * 3.5,
+      final top = center.dy + r * 1.2;
+      final bottom = h * .86;
+      final span = r * 2.65;
+      final shoulders = Rect.fromLTRB(
+        center.dx - span,
+        top,
+        center.dx + span,
+        bottom,
       );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(shoulders, Radius.circular(r * 1.7)),
+      canvas.drawPath(
+        Path()
+          ..moveTo(shoulders.left, bottom)
+          ..cubicTo(shoulders.left, top + r, center.dx - r, top, center.dx, top)
+          ..cubicTo(
+            center.dx + r,
+            top,
+            shoulders.right,
+            top + r,
+            shoulders.right,
+            bottom,
+          )
+          ..close(),
         paint
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [color, const Color(0xFF271646)],
+            colors: [color.withValues(alpha: .8), color.withValues(alpha: 0)],
           ).createShader(shoulders),
       );
     }

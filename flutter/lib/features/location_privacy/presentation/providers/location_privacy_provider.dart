@@ -40,8 +40,12 @@ class LocationPrivacyProvider extends ChangeNotifier {
   bool _refreshRequested = false;
   int _groupRevision = 0;
   final _revalidatingGroupIds = <String>{};
+  Future<void>? _settingsRestore;
+  Future<void>? _groupsRestore;
   Future<void>? _pendingLoad;
   Map<String?, PendingLocationPrivacyChange> _pending = {};
+  LocationVisibility? _savingVisibility;
+  ({String groupId, LocationVisibility? visibility})? _savingOverride;
 
   List<Group>? exclusionGroups;
   Set<String> _excludedGroupIds = const {};
@@ -52,10 +56,19 @@ class LocationPrivacyProvider extends ChangeNotifier {
 
   bool get mutating => isSavingSettings || savingGroupId != null || _replaying;
   bool get hasPendingPrivacy => _pending.isNotEmpty;
+  bool get isSavingVisibility => _savingVisibility != null;
   bool groupPending(String groupId) => _pending.containsKey(groupId);
+  bool groupPrivacyPending(GroupLocationPrivacy group) =>
+      savingGroupId == group.groupId ||
+      groupPending(group.groupId) ||
+      (displayGroupOverride(group) == null &&
+          (_savingVisibility != null || _pending.containsKey(null)));
 
-  LocationVisibility? get displayVisibility =>
-      _restrict(settings?.visibility, _pending[null]?.visibility);
+  LocationVisibility? get displayVisibility {
+    final current = settings?.visibility;
+    if (current == null) return null;
+    return _savingVisibility ?? _restrict(current, _pending[null]?.visibility);
+  }
 
   GroupLocationPrivacy? groupById(String id) {
     for (final group in groups ?? const <GroupLocationPrivacy>[]) {
@@ -65,6 +78,10 @@ class LocationPrivacyProvider extends ChangeNotifier {
   }
 
   LocationVisibility? displayGroupOverride(GroupLocationPrivacy group) {
+    final saving = _savingOverride;
+    if (saving != null && saving.groupId == group.groupId) {
+      return saving.visibility;
+    }
     final pending = _pending[group.groupId]?.visibility;
     if (pending == null) return group.override;
     final effective = _restrict(group.override ?? displayVisibility, pending);
@@ -109,8 +126,12 @@ class LocationPrivacyProvider extends ChangeNotifier {
     _replaying = false;
     _refreshRequested = false;
     _revalidatingGroupIds.clear();
+    _settingsRestore = null;
+    _groupsRestore = null;
     _pendingLoad = null;
     _pending = {};
+    _savingVisibility = null;
+    _savingOverride = null;
     notifyListeners();
   }
 
@@ -132,6 +153,46 @@ class LocationPrivacyProvider extends ChangeNotifier {
   Future<void> ensureGroups() =>
       groups == null ? refreshGroups() : Future.value();
 
+  /// Opens Group Info with local state only. The sync provider refreshes the
+  /// observed settings on reconnect and invalidation.
+  Future<void> observeGroupPrivacy() {
+    if (_account == null) return Future.value();
+    _settingsRequested = _groupsRequested = true;
+    return restoreCachedPrivacy();
+  }
+
+  Future<void> restoreCachedPrivacy() async {
+    final session = _session;
+    if (!matchesSession(session)) return;
+    await Future.wait([_restoreSettings(session), _restoreGroups(session)]);
+  }
+
+  Future<void> _restoreSettings(int session) =>
+      _settingsRestore ??= _loadCachedSettings(session);
+
+  Future<void> _loadCachedSettings(int session) async {
+    final cached = await _repository.readCachedSettings();
+    if (!matchesSession(session)) return;
+    await _hydratePending(session);
+    if (!matchesSession(session) || settings != null || cached == null) return;
+    settings = cached;
+    notifyListeners();
+  }
+
+  Future<void> _restoreGroups(int session) =>
+      _groupsRestore ??= _loadCachedGroups(session);
+
+  Future<void> _loadCachedGroups(int session) async {
+    final cached = await _repository.readCachedGroups();
+    if (!matchesSession(session)) return;
+    await _hydratePending(session);
+    if (!matchesSession(session) || groups != null || cached == null) return;
+    groups = List.unmodifiable(
+      cached.where((group) => !_revalidatingGroupIds.contains(group.groupId)),
+    );
+    notifyListeners();
+  }
+
   Future<void> _hydratePending(int session) =>
       _pendingLoad ??= _repository.readPendingPrivacy().then((changes) {
         if (!matchesSession(session)) return;
@@ -150,20 +211,14 @@ class LocationPrivacyProvider extends ChangeNotifier {
     isLoadingSettings = true;
     settingsReadFailure = null;
     notifyListeners();
-    await _hydratePending(session);
+    await _restoreSettings(session);
     if (!matchesSession(session)) return;
-    if (settings == null) {
-      final cached = await _repository.readCachedSettings();
-      if (!matchesSession(session)) return;
-      settings = cached;
-      if (cached != null) notifyListeners();
-    }
     final response = await _repository.getSettings();
     if (!matchesSession(session)) return;
     response.fold((failure) {
       settingsReadFailure = failure;
-      if (_denied(failure)) _applySettings(null);
-    }, _applySettings);
+      if (_denied(failure)) unawaited(_applySettings(null));
+    }, (value) => unawaited(_applySettings(value)));
     isLoadingSettings = false;
     notifyListeners();
     _retryAfterLoad();
@@ -177,20 +232,8 @@ class LocationPrivacyProvider extends ChangeNotifier {
     isLoadingGroups = true;
     groupsReadFailure = null;
     notifyListeners();
-    await _hydratePending(session);
+    await _restoreGroups(session);
     if (!matchesSession(session)) return;
-    if (groups == null) {
-      final cached = await _repository.readCachedGroups();
-      if (!matchesSession(session)) return;
-      if (revision == _groupRevision && cached != null) {
-        groups = List.unmodifiable(
-          cached.where(
-            (group) => !_revalidatingGroupIds.contains(group.groupId),
-          ),
-        );
-        notifyListeners();
-      }
-    }
     final response = await _repository.getGroupPrivacy();
     if (!matchesSession(session)) return;
     if (revision == _groupRevision) {
@@ -219,17 +262,23 @@ class LocationPrivacyProvider extends ChangeNotifier {
 
   Future<void> refreshLoaded() async {
     final session = _session;
-    if (!matchesSession(session) ||
-        (!_settingsRequested && !_groupsRequested)) {
-      return;
-    }
+    if (!matchesSession(session)) return;
+    await restoreCachedPrivacy();
+    if (!matchesSession(session)) return;
+    final refreshSettingsNeeded =
+        _settingsRequested || settings != null || hasPendingPrivacy;
+    final refreshGroupsNeeded =
+        _groupsRequested ||
+        groups != null ||
+        _pending.keys.any((id) => id != null);
+    if (!refreshSettingsNeeded && !refreshGroupsNeeded) return;
     if (mutating || isLoadingSettings || isLoadingGroups) {
       _refreshRequested = true;
       return;
     }
     await Future.wait([
-      if (_settingsRequested) refreshSettings(),
-      if (_groupsRequested) refreshGroups(),
+      if (refreshSettingsNeeded) refreshSettings(),
+      if (refreshGroupsNeeded) refreshGroups(),
     ]);
   }
 
@@ -257,9 +306,20 @@ class LocationPrivacyProvider extends ChangeNotifier {
         loaded.where((group) => group.groupId != groupId),
       );
       unawaited(_repository.cacheGroups(groups!));
+    } else {
+      unawaited(_purgeCachedGroup(groupId, _session));
     }
     if (isLoadingGroups) _refreshRequested = true;
     notifyListeners();
+  }
+
+  Future<void> _purgeCachedGroup(String groupId, int session) async {
+    if (!matchesSession(session)) return;
+    await _restoreGroups(session);
+    if (!matchesSession(session) || !_revalidatingGroupIds.contains(groupId)) {
+      return;
+    }
+    if (groups case final loaded?) await _repository.cacheGroups(loaded);
   }
 
   void forgetGroup(String groupId) {
@@ -307,10 +367,12 @@ class LocationPrivacyProvider extends ChangeNotifier {
       return false;
     }
     isSavingSettings = true;
+    _savingVisibility = change?.visibility;
     settingsWriteFailure = null;
     notifyListeners();
     final response = await save();
     if (!matchesSession(session)) return false;
+    _savingVisibility = null;
     var accepted = false;
     await response.fold<Future<void>>(
       (failure) async {
@@ -326,7 +388,7 @@ class LocationPrivacyProvider extends ChangeNotifier {
         }
       },
       (value) async {
-        _applySettings(value);
+        await _applySettings(value);
         accepted = true;
         if (change != null) await _removePending(session, null);
       },
@@ -360,6 +422,7 @@ class LocationPrivacyProvider extends ChangeNotifier {
     final revision = _groupRevision;
     final expected = group.effective(global);
     savingGroupId = groupId;
+    _savingOverride = (groupId: groupId, visibility: visibility);
     groupsWriteFailure = null;
     notifyListeners();
     final response = await _repository.updateGroupPrivacy(
@@ -368,6 +431,7 @@ class LocationPrivacyProvider extends ChangeNotifier {
       expected: expected,
     );
     if (!matchesSession(session)) return false;
+    _savingOverride = null;
     var accepted = false;
     if (revision == _groupRevision) {
       await response.fold<Future<void>>(
@@ -402,7 +466,7 @@ class LocationPrivacyProvider extends ChangeNotifier {
     savingGroupId = null;
     notifyListeners();
     if (groupsWriteFailure?.statusCode == 409) {
-      unawaited(refreshGroups());
+      unawaited(refreshLoaded());
     }
     _runDeferredRefresh();
     return accepted;
@@ -421,9 +485,9 @@ class LocationPrivacyProvider extends ChangeNotifier {
     await _repository.cacheGroups(groups!);
   }
 
-  void _applySettings(LocationPrivacySettings? value) {
+  Future<void> _applySettings(LocationPrivacySettings? value) {
     settings = value;
-    unawaited(_repository.cacheSettings(value));
+    return _repository.cacheSettings(value);
   }
 
   Future<bool> _storeChange(int session, PendingLocationPrivacyChange change) =>
@@ -470,7 +534,10 @@ class LocationPrivacyProvider extends ChangeNotifier {
             expected: actual,
           );
           if (!matchesSession(session)) return;
-          result.fold((error) => failure = error, _applySettings);
+          result.fold(
+            (error) => failure = error,
+            (value) => unawaited(_applySettings(value)),
+          );
         }
         if (failure == null) {
           settingsWriteFailure = null;

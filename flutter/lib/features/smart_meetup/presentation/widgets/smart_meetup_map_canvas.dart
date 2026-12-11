@@ -10,16 +10,24 @@ import '../providers/meetup_reachability_overlay.dart';
 import '../providers/meetup_search_provider.dart';
 
 class SmartMeetupMapCanvas extends StatelessWidget {
-  const SmartMeetupMapCanvas({super.key, this.compact = false});
+  const SmartMeetupMapCanvas({
+    super.key,
+    this.compact = false,
+    this.groupMap = false,
+  });
 
   final bool compact;
+  final bool groupMap;
 
   @override
   Widget build(BuildContext context) {
-    final visible = context.select(
-      (MeetupSearchProvider? search) => search?.session != null,
-    );
-    if (!compact && !visible) return ColoredBox(color: context.palette.surface);
+    if (!compact &&
+        !groupMap &&
+        !context.select(
+          (MeetupSearchProvider? search) => search?.session != null,
+        )) {
+      return ColoredBox(color: context.palette.surface);
+    }
     final pins = context.watch<MeetupPinEntrance>();
     final selection = context.watch<MeetupMapSelection>().value;
     final interaction = context.read<MeetupMapInteraction>();
@@ -32,16 +40,20 @@ class SmartMeetupMapCanvas extends StatelessWidget {
     final picked = pins.visible
         .where((place) => place.id == selection?.placeId)
         .firstOrNull;
-    return YallaMapView(
+    final map = YallaMapView(
       controller: interaction.controller,
       zoom: 8,
       controlsTop: compact ? 80 : 0,
-      showLocationButton: !compact,
-      showOfflineResourcesMessage: !compact,
+      showLocationButton: !compact && !groupMap,
+      showOfflineResourcesMessage: !compact && !groupMap,
+      customControls: groupMap,
+      attributionTop: groupMap ? 130 : null,
       places: pins.visible,
       recentPlaces: pins.highlighted,
       personalLocations: origins,
       personalLocationColors: colors,
+      participantPins: groupMap,
+      pinEntrance: groupMap ? pins.entranceFrames : null,
       reachability: context.read<MeetupReachabilityOverlay>(),
       selection: YallaMapPlaceSelection(
         mode: YallaMapSelectionMode.single,
@@ -49,12 +61,20 @@ class SmartMeetupMapCanvas extends StatelessWidget {
         focusedId: picked?.id,
       ),
       onUserMove: interaction.gestureStarted,
+      onMapTouchChanged: groupMap ? interaction.mapTouchChanged : null,
       onPlaceTap: (place) => _select(context, place.id),
-      onTap: compact
+      onTap: compact || groupMap
           ? (_) => context.read<MeetupMapSelection>().value = null
           : null,
       onPersonalLocationTap: (_, place) {
         if (place != null) _select(context, place.id);
+      },
+    );
+    if (!groupMap) return map;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        interaction.viewport = constraints.biggest;
+        return map;
       },
     );
   }

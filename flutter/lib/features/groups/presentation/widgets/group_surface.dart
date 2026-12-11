@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'group_page_colors.dart';
+import 'package:yalla_5roga/core/theme/group_page_colors.dart';
 
 class GroupSurface extends StatelessWidget {
   const GroupSurface({

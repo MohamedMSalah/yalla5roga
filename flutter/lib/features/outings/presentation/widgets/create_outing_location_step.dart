@@ -15,7 +15,7 @@ import 'package:yalla_5roga/core/utils/map_location.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/map_controls.dart';
-import 'package:yalla_5roga/core/widgets/place_catalog_filters.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_catalog_filters.dart';
 import 'package:yalla_5roga/core/widgets/planning_cover.dart';
 import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/personal_locations_map.dart';
@@ -29,6 +29,7 @@ import 'package:yalla_5roga/features/outings/domain/repositories/location_reposi
 import 'package:yalla_5roga/features/outings/presentation/providers/create_outing_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/pick_location_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/create_outing_step_header.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/catalog_load_more.dart';
 
 class CreateOutingLocationStep extends StatefulWidget {
   const CreateOutingLocationStep({

@@ -23,6 +23,7 @@ import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture
 
 type State = {
   searchId: string; status: string; latestBatchId: string; resultCount: number; inputVersion: number;
+  canManage: boolean; preferences: ReturnType<typeof defaultMeetupPreferences> | null;
   batch: { batchId: string; status: string; placeIds: string[]; inputVersion: number; failureCode: string | null };
   recommendations: PublicMeetupRecommendation[];
 };
@@ -30,10 +31,10 @@ const session = "/api/smart-meetups/{sessionId}";
 const searches = session + "/searches";
 const search = searches + "/{searchId}";
 
-test("incremental Smart Meetup searches recover through served Swagger and send private stage events", {
+test("served Swagger shares canonical incremental results and keeps private search controls scoped", {
   skip: !isolatedDatabase, timeout: 120_000,
 }, async t => {
-  const ids = { owner: randomUUID(), observer: randomUUID() };
+  const ids = { owner: randomUUID(), observer: randomUUID(), outsider: randomUUID() };
   const groupId = randomUUID();
   const categories = [randomUUID(), randomUUID(), randomUUID()];
   const [dense, sparse, tiny] = categories;
@@ -170,7 +171,7 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
           assert.equal((await socket.timeout(2000).emitWithAck("meetup:join", { sessionId })).ok, true);
         }
 
-        const startKey = { idempotency_key: "start" };
+        const startKey = { idempotency_key: "start", search_preferences: { categoryIds: [dense] } };
         const firstGate = holdScan();
         const [started, duplicate] = await Promise.all([
           call("POST", searches, startKey, 202), call("POST", searches, startKey, 202),
@@ -180,16 +181,25 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         assert.equal(duplicate.batch.batchId, started.batch.batchId);
         await firstGate.waitForScan();
         await next(started, "too-early", 409);
-        await call("GET", search, undefined, 404, "observer");
+        assert.equal((await call("GET", search, undefined, 200, "observer")).canManage, false);
+        await call("GET", search, undefined, 403, "outsider");
         firstGate.release();
         let state = await terminal("COMPLETED");
         assert.equal(state.resultCount, 10);
         const firstIds = state.batch.placeIds;
         calculationId = state.batch.batchId;
-        await call("GET", session + "/calculations/{calculationId}", undefined, 404, "observer");
         const firstBatch = await call("GET", search + "/results", undefined, 200, "owner", "?batch_id=" + state.batch.batchId);
         assert.deepEqual(firstBatch.recommendations.map(row => row.placeId), firstIds);
         assert.ok(firstBatch.recommendations.every(row => row.geographicMetrics === undefined));
+        assert.equal(firstBatch.canManage, true);
+        const observerResult = await call("GET", search + "/results", undefined, 200, "observer");
+        assert.equal(observerResult.canManage, false);
+        assert.equal(observerResult.preferences, null);
+        assert.deepEqual(observerResult.recommendations, firstBatch.recommendations);
+        const observerCalculation = await call("GET", session + "/calculations/{calculationId}", undefined, 200, "observer");
+        assert.deepEqual(observerCalculation.recommendations, firstBatch.recommendations);
+        assert.equal((await call("GET", searches + "/current", undefined, 200, "observer")).searchId, searchId);
+        await call("GET", search + "/results", undefined, 403, "outsider");
         assert.equal((await call("POST", searches, startKey, 202)).batch.batchId, state.batch.batchId);
 
         owner.disconnect();
@@ -206,6 +216,7 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         const pending = await next(state, "cancel");
         await secondGate.waitForScan();
         const cancelBody = { batch_id: pending.batch.batchId };
+        await call("POST", search + "/cancel", cancelBody, 403, "observer");
         const cancelled = await call("POST", search + "/cancel", cancelBody);
         assert.equal(cancelled.status, "CANCELLED");
         assert.equal(cancelled.batch.batchId, pending.batch.batchId);
@@ -243,7 +254,17 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         const outing = await call<{ id: string; location_place_id: string }>("POST", "/api/outings", outingBody, 201);
         assert.equal(outing.location_place_id, selected);
         assert.equal((await call<{ id: string }>("POST", "/api/outings", outingBody, 201)).id, outing.id);
-        for (let expected = 20; expected <= 40; expected += 10) {
+        const sharedMore = { idempotency_key: "shared-more", after_batch_id: state.latestBatchId };
+        const appended = await call("POST", search + "/more", sharedMore, 202, "observer");
+        assert.equal(appended.canManage, false);
+        assert.equal((await call("POST", search + "/more", sharedMore, 202, "observer")).batch.batchId,
+          appended.batch.batchId);
+        await call("POST", search + "/more", sharedMore, 409);
+        state = await terminal("COMPLETED");
+        assert.equal(state.resultCount, 20);
+        assert.deepEqual((await call("GET", search + "/results", undefined, 200, "observer")).recommendations,
+          (await all()).recommendations);
+        for (let expected = 30; expected <= 40; expected += 10) {
           await next(state);
           state = await terminal("COMPLETED");
           assert.equal(state.resultCount, expected);
@@ -351,7 +372,8 @@ test("incremental Smart Meetup searches recover through served Swagger and send 
         assert.equal((await terminal("EXHAUSTED")).resultCount, 4);
 
         await delay(30);
-        assert.deepEqual(observerEvents, []);
+        assert.ok(observerEvents.some(event => event.stage === "batch_results_ready" && event.batchId === started.batch.batchId));
+        assert.ok(observerEvents.every(event => event.stage === "batch_results_ready" || event.batchId === appended.batch.batchId));
         for (const stage of discoveryStages.filter(stage => stage !== "search_deadline_reached")) {
           assert.ok(ownerEvents.some(event => event.stage === stage), stage);
         }

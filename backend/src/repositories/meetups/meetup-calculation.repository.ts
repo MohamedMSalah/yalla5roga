@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { meetupOptimizationPolicyVersion } from "../../types/meetups/meetup-result.js";
 import type { MeetupReadinessSummary } from "../../types/meetups/meetup-session.js";
-import type { ReachableGeometry } from "./meetup-spatial.repository.js";
+import type { SharedAreaGeometry } from "./meetup-spatial.repository.js";
 
 export class MeetupCalculationRepository {
   async isAvailable(tx: Prisma.TransactionClient, id: string) {
@@ -12,7 +12,7 @@ export class MeetupCalculationRepository {
   }
 
   async sharedGeometry(tx: Prisma.TransactionClient, id: string) {
-    const [row] = await tx.$queryRaw<Array<{ geometry: ReachableGeometry | null }>>`
+    const [row] = await tx.$queryRaw<Array<{ geometry: SharedAreaGeometry | null }>>`
       SELECT ST_AsGeoJSON(shared_area,17,0)::jsonb AS geometry
       FROM meetup_calculations WHERE id=${id}::uuid AND status NOT IN ('stale','failed')
         AND expires_at>statement_timestamp()
@@ -20,7 +20,7 @@ export class MeetupCalculationRepository {
     return row?.geometry ?? null;
   }
 
-  async saveSharedGeometry(tx: Prisma.TransactionClient, id: string, geometry: ReachableGeometry) {
+  async saveSharedGeometry(tx: Prisma.TransactionClient, id: string, geometry: SharedAreaGeometry) {
     await tx.$executeRaw`
       UPDATE meetup_calculations SET shared_area=ST_Multi(ST_GeomFromGeoJSON(${JSON.stringify(geometry)}))
       WHERE id=${id}::uuid AND status='calculating'

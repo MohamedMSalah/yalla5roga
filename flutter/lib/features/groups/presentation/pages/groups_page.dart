@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_offline_indicator.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/create_group_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/group_details_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/groups_controls.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/groups_style.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/invite_friends_banner.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/lists/groups_list.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/groups_feed_header.dart';
 
 class GroupsPage extends StatefulWidget {
   const GroupsPage({super.key});
@@ -79,7 +77,6 @@ class _GroupsPageState extends State<GroupsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.read<GroupsProvider>();
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return GroupsPageBackground(
       child: SafeArea(
@@ -91,31 +88,7 @@ class _GroupsPageState extends State<GroupsPage> {
             SliverPadding(
               padding: const EdgeInsetsDirectional.fromSTEB(15, 13, 15, 12),
               sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _GroupsSummaryHeader(),
-                    const SizedBox(height: 13),
-                    CreateGroupButton(onTap: _openCreate),
-                    const SizedBox(height: 9),
-                    Selector<GroupsProvider, String>(
-                      selector: (_, groups) => groups.query,
-                      builder: (_, query, _) => GroupSearchBar(
-                        query: query,
-                        onChanged: provider.setQuery,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Selector<GroupsProvider, GroupsFilter>(
-                      selector: (_, groups) => groups.filter,
-                      builder: (_, selected, _) => GroupsFilterBar(
-                        selected: selected,
-                        onSelected: provider.setFilter,
-                      ),
-                    ),
-                    const _GroupsOfflineStatus(),
-                  ],
-                ),
+                child: GroupsFeedHeader(onCreate: _openCreate),
               ),
             ),
             SliverPadding(
@@ -142,46 +115,5 @@ class _GroupsPageState extends State<GroupsPage> {
         ),
       ),
     );
-  }
-}
-
-class _GroupsSummaryHeader extends StatelessWidget {
-  const _GroupsSummaryHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    final userId = context.select((AuthProvider auth) => auth.user?.id);
-    final (count, friends) = context.select((GroupsProvider groups) {
-      final hasCount = groups.hasGroupsSnapshot;
-      return (
-        hasCount ? groups.groups.length : null,
-        hasCount ? groups.uniqueFriendsCount(userId) : null,
-      );
-    });
-    final l10n = context.l10n;
-    return GroupsHeader(
-      summary: count == null
-          ? null
-          : friends == null
-          ? l10n.groupListSummary(count)
-          : l10n.activeGroupsFriends(count, friends),
-    );
-  }
-}
-
-class _GroupsOfflineStatus extends StatelessWidget {
-  const _GroupsOfflineStatus();
-
-  @override
-  Widget build(BuildContext context) {
-    final offline = context.select(
-      (AppSyncProvider sync) => sync.status == SyncStatus.offline,
-    );
-    return offline
-        ? const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: AppOfflineIndicator(isOffline: true),
-          )
-        : const SizedBox.shrink();
   }
 }

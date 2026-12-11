@@ -354,6 +354,7 @@ class AppDependencies {
       groupsRepository,
       activeLocationsAccount(),
     );
+    unawaited(locationPrivacy.restoreCachedPrivacy());
     final placeRatingUpdates = PlaceRatingUpdates(
       discoverRepository.invalidatePlaceRatings,
     );
@@ -424,7 +425,10 @@ class AppDependencies {
         unawaited(notificationActions.clearAccount(previous));
         unawaited(localNotifications.clearAccount(previous));
       }
-      if (next != null) unawaited(fcm.refreshToken());
+      if (next != null) {
+        unawaited(locationPrivacy.restoreCachedPrivacy());
+        unawaited(fcm.refreshToken());
+      }
     });
     sync = AppSyncProvider(
       groupActivity: groups,
@@ -452,6 +456,7 @@ class AppDependencies {
       clearMediaCache: mediaUrls.clearForAccount,
       onNotificationRecovery: notificationActions.retryPending,
       onSavedLocationRecovery: savedLocations.recover,
+      hasPendingLocationPrivacy: () => locationPrivacy.hasPendingPrivacy,
       onLocationSettingsChanged: () async {
         await Future.wait([
           savedLocations.invalidateLoaded(),

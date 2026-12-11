@@ -8,8 +8,25 @@ import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_pa
 import 'package:yalla_5roga/features/outings/presentation/pages/special_event_page.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/meetup_entry_selector.dart';
 
-class QuickActions extends StatelessWidget {
+class QuickActions extends StatefulWidget {
   const QuickActions({super.key});
+
+  @override
+  State<QuickActions> createState() => _QuickActionsState();
+}
+
+class _QuickActionsState extends State<QuickActions> {
+  bool _openingMeetup = false;
+
+  Future<void> _openMeetup() async {
+    if (_openingMeetup) return;
+    _openingMeetup = true;
+    try {
+      await MeetupEntrySelector.show(context);
+    } finally {
+      _openingMeetup = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +54,7 @@ class QuickActions extends StatelessWidget {
         icon: Icons.route_outlined,
         label: l10n.smartMeetup,
         colors: QuickActionColors.meetup,
-        onPressed: () => MeetupEntrySelector.show(context),
+        onPressed: _openMeetup,
       ),
     ];
 

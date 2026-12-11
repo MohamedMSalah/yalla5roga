@@ -10,7 +10,7 @@ import 'package:yalla_5roga/features/outings/presentation/providers/outings_prov
 import 'package:yalla_5roga/features/saved_locations/presentation/providers/saved_locations_provider.dart';
 import 'package:yalla_5roga/features/starting_location/domain/entities/effective_starting_location.dart';
 import 'package:yalla_5roga/features/starting_location/presentation/widgets/starting_location_editor.dart';
-import 'package:yalla_5roga/features/transportation/presentation/widgets/transportation_mode_chip.dart';
+import 'package:yalla_5roga/core/widgets/transportation_mode_chip.dart';
 
 import '../../domain/repositories/location_travel_notification_repository.dart';
 import '../pages/departure_reminder_settings_page.dart';

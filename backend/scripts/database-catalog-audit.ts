@@ -62,11 +62,11 @@ try {
     (SELECT count(*)::int FROM users WHERE phone IS NOT NULL AND phone !~ '^\\+[1-9][0-9]{7,14}$') AS non_e164_users,
     ${hasColumn("users", "email") ? "(SELECT count(*)::int FROM users WHERE email IS NOT NULL)" : "0"} AS users_with_legacy_email,
     (SELECT count(*)::int FROM users WHERE password_hash IS NOT NULL) AS users_with_password,
-    (SELECT count(*)::int FROM groups g WHERE NOT EXISTS(SELECT 1 FROM group_members m WHERE m.group_id=g.id AND m.role='owner')) AS groups_without_owner,
-    (SELECT count(*)::int FROM outings o WHERE (type='group' AND group_id IS NULL) OR (type='special_event' AND group_id IS NOT NULL)) AS invalid_outing_type,
+    (SELECT count(*)::int FROM groups g WHERE NOT EXISTS(SELECT 1 FROM group_members m WHERE m.group_id=g.id AND ${hasColumn("groups", "owner_id") ? "m.user_id=g.owner_id" : "m.role='owner'"})) AS groups_without_owner,
+    (SELECT count(*)::int FROM outings o WHERE (${hasColumn("outings", "outing_type") ? "outing_type" : "type"}='group' AND group_id IS NULL) OR (${hasColumn("outings", "outing_type") ? "outing_type" : "type"}='special_event' AND group_id IS NOT NULL)) AS invalid_outing_type,
     ${hasColumn("outings", "suggested_by_user_id") ? "(SELECT count(*)::int FROM outings WHERE suggested_by_user_id IS NOT NULL)" : "0"} AS suggested_by_populated,
     (SELECT count(*)::int FROM group_invitations WHERE invited_phone !~ '^\\+[1-9][0-9]{7,14}$') AS non_e164_invites,
-    (SELECT count(*)::int FROM notification_events WHERE channel::text IN ('email','sms')) AS unused_delivery_channels`);
+    ${hasColumn("notification_events", "channel") ? "(SELECT count(*)::int FROM notification_events WHERE channel::text IN ('email','sms'))" : "0"} AS unused_delivery_channels`);
   const migrations = await query(`SELECT migration_name,checksum,finished_at,rolled_back_at,applied_steps_count FROM _prisma_migrations ORDER BY started_at`);
   await db.query("COMMIT");
   await mkdir(path.dirname(output),{recursive:true});

@@ -13,9 +13,9 @@ import { MeetupResultPrivacySerializer } from "../../services/meetups/meetup-res
 import { SmartMeetupRealtimeService } from "../../services/meetups/smart-meetup-realtime.service.js";
 import { discoveryStages, type DiscoveryStage } from "../../types/meetups/meetup-discovery.js";
 import { defaultMeetupPreferences, type MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
-import { meetupCatalogExplanations } from "../../types/meetups/meetup-result.js";
+import { meetupCatalogExplanations, meetupOptimizationPolicyVersion } from "../../types/meetups/meetup-result.js";
 import type { MeetupLocationParticipant, MeetupSession } from "../../types/meetups/meetup-session.js";
-import { AppError, ConflictError, NotFoundError } from "../../utils/errors.js";
+import { AppError, ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors.js";
 import { UpdateMeetupPreferencesUseCase } from "./meetup-preferences.usecases.js";
 import type { GetMeetupResultsUseCase } from "./meetup-result.usecases.js";
 
@@ -37,13 +37,15 @@ function batchView(batch: Batch, inputVersion: number) {
   };
 }
 
-function view({ search, latest, inputVersion, resultCount }: DiscoverySnapshot, batch = latest) {
-  const { preferences, areaIds } = discoveryConfiguration(search);
+function view(uid: string, { search, latest, inputVersion, resultCount }: DiscoverySnapshot, batch = latest) {
+  const { preferences, areaIds, requesterPreferences } = discoveryConfiguration(search);
   const redacted = search.status === "superseded" || search.status === "expired";
+  const canManage = search.requester_id === uid;
   return {
     searchId: search.id, sessionId: search.meetup_session_id, status: search.status.toUpperCase(), resultCount,
-    inputVersion,
-    preferences, areaIds,
+    inputVersion, canManage,
+    preferences: canManage || !requesterPreferences ? preferences : null,
+    areaIds: canManage ? areaIds : [],
     createdAt: search.created_at, expiresAt: search.expires_at,
     batchSize: meetupRecommendationLimit, maxResults: meetupDiscoveryLimit,
     batch: batchView(redacted ? { ...batch, place_ids: [] } : batch, search.input_version), latestBatchId: latest.id,
@@ -90,7 +92,7 @@ export class MeetupDiscoveryUseCases {
         const first = (await this.repo.batches(tx, { search_id: old.id, sequence: 1 }))[0];
         if (!first) throw new NotFoundError("Meetup discovery batch");
         const batch = first.batch;
-        return { response: view(current, batch) };
+        return { response: view(scope.uid, current, batch) };
       }
 
       const active = preferences ? await this.repo.current(tx, session.id, scope.uid) : previous;
@@ -112,7 +114,7 @@ export class MeetupDiscoveryUseCases {
         status: "running", expires_at: session.expires_at,
       } });
       const batch = await this.reserve(tx, search, key);
-      return { response: view({ search, latest: batch, inputVersion: search.input_version, resultCount: 0 }),
+      return { response: view(scope.uid, { search, latest: batch, inputVersion: search.input_version, resultCount: 0 }),
         job: { search, batch }, interruptedBatchId: interrupted?.id };
     });
     if (action.interruptedBatchId) {
@@ -126,17 +128,21 @@ export class MeetupDiscoveryUseCases {
     const action = await this.locked(scope, async (tx, session) => {
       const current = await this.load(tx, session, scope.uid, id);
       const { search, latest } = current;
-      const replay = (await this.repo.batches(tx, { search_id: id, request_key: key }))[0]?.batch;
+      // Batch keys are search-scoped in storage. Keep independent callers from
+      // consuming each other's keys and recognize pre-sharing owner retries.
+      const batchKey = "$more$" + createHash("sha256").update(JSON.stringify([scope.uid, key])).digest("hex");
+      const replay = (await this.repo.batches(tx, { search_id: id, request_key: { in: search.requester_id === scope.uid
+        ? [batchKey, key] : [batchKey] } }))[0]?.batch;
       if (replay) {
         if (replay.previous_batch_id !== after) throw this.keyConflict();
-        return { response: view(current, replay) };
+        return { response: view(scope.uid, current, replay) };
       }
-      if (search.status === "superseded" || search.status === "expired") return { response: view(current) };
+      if (search.status === "superseded" || search.status === "expired") return { response: view(scope.uid, current) };
       if (latest.id !== after || latest.status === "running") throw stale();
-      if (search.status === "exhausted" || search.status === "limit_reached") return { response: view(current) };
-      const batch = await this.reserve(tx, search, key, latest);
+      if (search.status === "exhausted" || search.status === "limit_reached") return { response: view(scope.uid, current) };
+      const batch = await this.reserve(tx, search, batchKey, latest);
       const updated = await tx.meetup_discovery_searches.update({ where: { id }, data: { status: "running" } });
-      return { response: view({ ...current, search: updated, latest: batch }),
+      return { response: view(scope.uid, { ...current, search: updated, latest: batch }),
         job: { search: updated, batch } };
     });
     if (action.job) this.launch(scope, action.job.search, action.job.batch);
@@ -144,20 +150,21 @@ export class MeetupDiscoveryUseCases {
   }
 
   status(scope: Scope, id?: string) {
-    return this.locked(scope, async (tx, session) => view(await this.load(tx, session, scope.uid, id)));
+    return this.locked(scope, async (tx, session) => view(scope.uid, await this.load(tx, session, scope.uid, id)));
   }
 
   async cancel(scope: Scope, id: string, batchId: string) {
     const outcome = await this.locked(scope, async (tx, session) => {
       const current = await this.load(tx, session, scope.uid, id);
+      if (current.search.requester_id !== scope.uid) throw new ForbiddenError("Only the search initiator can cancel it");
       if (current.latest.id !== batchId) {
         const previous = (await this.repo.batches(tx, { id: batchId, search_id: id }))[0]?.batch;
         if (!previous) throw new NotFoundError("Meetup discovery batch");
-        return { response: view(current, previous) };
+        return { response: view(scope.uid, current, previous) };
       }
-      if (current.latest.status !== "running") return { response: view(current) };
+      if (current.latest.status !== "running") return { response: view(scope.uid, current) };
       const cancelled = await this.finish(tx, current, "cancelled", "search_cancelled");
-      return { response: view(cancelled), cancelled };
+      return { response: view(scope.uid, cancelled), cancelled };
     });
     if (outcome.cancelled) {
       this.workers.get(batchId)?.abort();
@@ -170,7 +177,7 @@ export class MeetupDiscoveryUseCases {
     return this.locked(scope, async (tx, session) => {
       const snapshot = await this.resolve(tx, session, scope.uid);
       const current = await this.load(tx, session, scope.uid, id, snapshot);
-      const base = view(current);
+      const base = view(scope.uid, current);
       if (["superseded", "expired"].includes(current.search.status)) {
         return { ...base, locationParticipantCount: 0, excludedParticipantCount: 0, sharedGeometry: null, recommendations: [] };
       }
@@ -182,10 +189,13 @@ export class MeetupDiscoveryUseCases {
       const selected = batchId ? batches[0]!.batch : current.latest;
       const participants = eligibleLocationParticipants(snapshot.participants);
       const sharedVisible = canViewSharedArea(scope.uid, snapshot.participants);
+      const now = new Date();
       const calculations = new Map<string, number>();
       for (const { batch, calculation } of batches) {
-        if (!calculation || !batch.place_ids.length ||
-            (!["ready", "partial"].includes(calculation.status) && !(calculation.status === "stale" && calculation.expires_at <= new Date()))) continue;
+        if (!calculation || !batch.place_ids.length || !calculation.completed_at ||
+            calculation.optimization_policy_version !== meetupOptimizationPolicyVersion ||
+            calculation.input_fingerprint !== snapshot.session.input_fingerprint ||
+            (!["ready", "partial"].includes(calculation.status) && !(calculation.status === "stale" && calculation.expires_at <= now))) continue;
         calculations.set(calculation.id, batch.sequence);
       }
       const rows = await this.results.recommendations.listBatches(tx, [...calculations.keys()]);
@@ -202,7 +212,7 @@ export class MeetupDiscoveryUseCases {
         return [this.serializer.recommendation(row, place)];
       });
       const recent = selected.calculation_id ?? (batchId ? null : [...calculations.keys()].at(-1));
-      return { ...view(current, selected), recommendations,
+      return { ...view(scope.uid, current, selected), recommendations,
         locationParticipantCount: participants.length,
         excludedParticipantCount: Math.max(0, (snapshot.readiness?.intended ?? 0) - participants.length),
         sharedGeometry: sharedVisible && recent ? await this.results.calculations.sharedGeometry(tx, recent) : null,
@@ -336,10 +346,10 @@ export class MeetupDiscoveryUseCases {
     const io = getChatIo();
     if (!io) return;
     try {
-      await this.realtime.deliverDiscovery(io, scope.uid, {
+      await this.realtime.deliverDiscovery(io, search.requester_id, {
         sessionId: scope.sessionId, searchId: search.id, batchId: batch.id, stage,
         inputVersion: search.input_version, candidateCount: batch.candidate_count, rankedCount: batch.routed_count,
-      });
+      }, scope.uid);
     } catch {
       logger.warn({ searchId: search.id, batchId: batch.id }, "Meetup discovery realtime event was unavailable");
     }
@@ -360,11 +370,15 @@ export class MeetupDiscoveryUseCases {
   }
 
   private async load(tx: Prisma.TransactionClient, session: MeetupSession, uid: string, id?: string, snapshot?: Snapshot) {
-    const search = id ? await tx.meetup_discovery_searches.findFirst({
-      where: { id, meetup_session_id: session.id, requester_id: uid },
-    }) : await this.repo.current(tx, session.id, uid);
+    if (id) {
+      const search = await tx.meetup_discovery_searches.findFirst({ where: { id, meetup_session_id: session.id } });
+      if (!search) throw new NotFoundError("Meetup discovery search");
+      return this.reconcile(tx, search, snapshot ?? await this.resolve(tx, session, uid));
+    }
+    snapshot ??= await this.resolve(tx, session, uid);
+    const search = await this.repo.currentForMember(tx, session.id, uid, snapshot.session.input_version);
     if (!search) throw new NotFoundError("Meetup discovery search");
-    return this.reconcile(tx, search, snapshot ?? await this.resolve(tx, session, uid));
+    return this.reconcile(tx, search, snapshot);
   }
 
   private async reconcile(tx: Prisma.TransactionClient, search: Search, snapshot: Snapshot): Promise<DiscoverySnapshot> {

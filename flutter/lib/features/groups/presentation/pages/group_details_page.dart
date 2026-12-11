@@ -1,24 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/network/diagnostics/request_scope.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
+import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_error_state.dart';
 import 'package:yalla_5roga/core/widgets/app_shimmer.dart';
 import 'package:yalla_5roga/core/widgets/realtime_route.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_role.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/group_history_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/group_info_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_skeleton.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_hero.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_actions.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_app_bar.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_menu_action.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_list.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_widgets.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_background.dart';
+import 'package:yalla_5roga/core/widgets/group_page_list.dart';
+import 'package:yalla_5roga/core/widgets/group_page_menu_action.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/lists/group_outings_list.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
+import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/features/shell/presentation/shell_route_navigation.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/pages/group_smart_meetup_page.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/smart_meetup_network_gate.dart';
@@ -57,22 +59,37 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
   }
 
   Future<void> _loadGroup({bool retry = false}) async {
+    final auth = context.read<AuthProvider>();
+    final account = auth.user?.id;
     setState(() => _loading = true);
-    await RequestScope.run(
-      () => _groups.ensureGroupLoaded(widget.groupId, forceRefresh: retry),
-      origin: 'GroupDetailsPage',
-      trigger: retry ? 'manual_refresh' : 'navigation',
-    );
-    if (mounted) setState(() => _loading = false);
+    try {
+      await RequestScope.run(
+        () => _groups.ensureGroupLoaded(widget.groupId, forceRefresh: retry),
+        origin: 'GroupDetailsPage',
+        trigger: retry ? 'manual_refresh' : 'navigation',
+      );
+      if (retry &&
+          mounted &&
+          account == auth.user?.id &&
+          _participatingGroup() != null) {
+        await context.read<OutingsProvider>().load(forceRefresh: true);
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Group? _participatingGroup() {
+    final group = _groups.findById(widget.groupId);
+    final account = context.read<AuthProvider>().user?.id;
+    return group != null && _groups.canParticipate(group, account)
+        ? group
+        : null;
   }
 
   Future<void> _createOuting() async {
-    final group = _groups.findById(widget.groupId);
-    if (_openingCreate ||
-        group == null ||
-        !_groups.canParticipate(group, context.read<AuthProvider>().user?.id)) {
-      return;
-    }
+    final group = _participatingGroup();
+    if (_openingCreate || group == null) return;
     _openingCreate = true;
     try {
       await Get.to(() => CreateOutingPage(group: group));
@@ -82,22 +99,22 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
   }
 
   void _showOutings(GroupOutingsSection section) {
+    if (_participatingGroup() == null) return;
     Get.to(() => GroupHistoryPage(groupId: widget.groupId, section: section));
   }
 
   Future<void> _openMeetup() async {
-    if (_openingMeetup) return;
+    if (_openingMeetup || _participatingGroup() == null) return;
     _openingMeetup = true;
     final auth = context.read<AuthProvider>();
     final account = auth.user?.id;
     try {
       if (!await requireSmartMeetupNetwork(context) ||
           !mounted ||
-          account != auth.user?.id) {
+          account != auth.user?.id ||
+          _participatingGroup() == null) {
         return;
       }
-      final group = _groups.findById(widget.groupId);
-      if (group == null || !_groups.canParticipate(group, account)) return;
       await Get.to(() => GroupSmartMeetupPage(groupId: widget.groupId));
     } finally {
       _openingMeetup = false;
@@ -117,64 +134,95 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
     final canParticipate =
         group != null && _groups.canParticipate(group, accountId);
 
-    return ColoredBox(
-      color: context.palette.background,
+    return GroupPageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        bottomNavigationBar: group == null
-            ? null
-            : ShellRouteNavigation(section: 1, l10n: l10n),
-        appBar: GroupPageAppBar(
+        bottomNavigationBar: ShellRouteNavigation(section: 1, l10n: l10n),
+        appBar: GroupDetailsAppBar(
           title: l10n.groupDetails,
+          toolbarHeight:
+              (MediaQuery.textScalerOf(context).scale(AppTypography.heading) *
+                          2 +
+                      AppSpacing.lg)
+                  .clamp(64.0, double.infinity),
           directAction: group == null
               ? null
               : GroupPageMenuAction(
                   l10n.groupInfo,
-                  Icons.more_vert_rounded,
+                  Icons.settings_outlined,
                   () => Get.to(() => GroupInfoPage(groupId: group.id)),
                 ),
         ),
-        body: group == null
-            ? _loading
-                  ? const GroupDetailsSkeleton()
-                  : AppErrorState(
-                      message: l10n.dataLoadFailed,
-                      onRetry: () => _loadGroup(retry: true),
-                    )
-            : GroupPageList(
-                children: [
-                  GroupDetailsHero(group: group),
-                  if (canParticipate) ...[
-                    const SizedBox(height: 14),
-                    GroupDetailsActions(
-                      onCreate: _createOuting,
-                      onMeetup: _openMeetup,
-                    ),
-                    GroupOutingsList(
-                      group: group,
-                      section: GroupOutingsSection.activeVotes,
-                      preview: true,
-                      onSeeAll: () =>
-                          _showOutings(GroupOutingsSection.activeVotes),
-                    ),
-                    GroupOutingsList(
-                      group: group,
-                      preview: true,
-                      onSeeAll: () =>
-                          _showOutings(GroupOutingsSection.upcoming),
-                    ),
-                  ] else if (_loading) ...[
-                    const SizedBox(height: 14),
-                    const AppShimmer(
-                      child: ShimmerBone(
-                        width: double.infinity,
-                        height: 48,
-                        radius: 24,
+        body: Column(
+          children: [
+            const GroupDetailsOfflineStatus(),
+            Expanded(
+              child: group == null
+                  ? _loading
+                        ? const GroupDetailsSkeleton()
+                        : AppErrorState(
+                            message: l10n.dataLoadFailed,
+                            onRetry: () => _loadGroup(retry: true),
+                          )
+                  : RefreshIndicator(
+                      onRefresh: () => _loadGroup(retry: true),
+                      child: GroupPageList(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: [
+                          Selector<OutingsProvider, int?>(
+                            selector: (_, provider) {
+                              if (!canParticipate) return null;
+                              final counts = provider.groupOutingCounts;
+                              if (counts != null) return counts[group.id] ?? 0;
+                              return group.outingCount > 0
+                                  ? group.outingCount
+                                  : null;
+                            },
+                            builder: (context, count, _) => GroupHeroCard(
+                              group: group,
+                              memberCount: group.acceptedMemberCount,
+                              outingCount: count,
+                              role: canParticipate
+                                  ? _groups.roleLabel(group.cuserRole, l10n)
+                                  : null,
+                              roleIcon: group.cuserRole == GroupRole.owner
+                                  ? Icons.shield_outlined
+                                  : Icons.person_outline_rounded,
+                            ),
+                          ),
+                          if (canParticipate) ...[
+                            AppSpacing.compact.w.gapH,
+                            GroupActionsRow(
+                              onCreate: _createOuting,
+                              onMeetup: _openMeetup,
+                            ),
+                            ActiveVotesSection(
+                              group: group,
+                              onCreate: _createOuting,
+                              onSeeAll: () =>
+                                  _showOutings(GroupOutingsSection.activeVotes),
+                            ),
+                            UpcomingOutingsSection(
+                              group: group,
+                              onSeeAll: () =>
+                                  _showOutings(GroupOutingsSection.upcoming),
+                            ),
+                          ] else if (_loading) ...[
+                            AppSpacing.compact.w.gapH,
+                            const AppShimmer(
+                              child: ShimmerBone(
+                                width: double.infinity,
+                                height: AppSizes.touchTarget,
+                                radius: AppRadii.sheet,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                  ],
-                ],
-              ),
+            ),
+          ],
+        ),
       ),
     );
   }

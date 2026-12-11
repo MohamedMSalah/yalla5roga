@@ -234,6 +234,9 @@ class _Outings extends ChangeNotifier implements OutingsProvider {
 
 class _Sync extends ChangeNotifier implements AppSyncProvider {
   @override
+  SyncStatus get status => SyncStatus.idle;
+
+  @override
   void retainRealtime(
     Object owner, {
     String? groupId,

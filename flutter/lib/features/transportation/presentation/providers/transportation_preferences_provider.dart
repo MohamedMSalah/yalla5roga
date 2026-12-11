@@ -23,6 +23,9 @@ class TransportationPreferencesProvider extends ChangeNotifier {
 
   TransportationPreference? preference;
   List<RoutingCapabilities> capabilities = const [];
+  bool get allRoutesUnavailable =>
+      capabilities.isNotEmpty &&
+      capabilities.every((entry) => !entry.supportsRoutes);
   Failure? readFailure;
   Failure? writeFailure;
   bool isLoading = false;

@@ -28,6 +28,8 @@ class YallaMapController extends ChangeNotifier {
     camera.native = null;
   }
 
+  void clearPendingCamera() => _pending = null;
+
   void _whenReady(VoidCallback action) {
     if (disposed) return;
     if (ready) {

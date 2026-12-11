@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
@@ -7,7 +9,7 @@ import 'package:yalla_5roga/features/groups/presentation/widgets/group_info_sect
 import 'package:yalla_5roga/features/location_privacy/presentation/providers/location_privacy_provider.dart';
 import 'package:yalla_5roga/features/location_privacy/presentation/widgets/group_location_privacy_sheet.dart';
 import 'package:yalla_5roga/features/location_privacy/presentation/widgets/group_privacy_card.dart';
-import 'package:yalla_5roga/features/location_privacy/presentation/widgets/location_privacy_status.dart';
+import 'package:yalla_5roga/core/widgets/app_status_card.dart';
 import 'package:yalla_5roga/features/notifications/presentation/pages/notification_settings_page.dart';
 
 class GroupPersonalSettings extends StatefulWidget {
@@ -21,6 +23,7 @@ class GroupPersonalSettings extends StatefulWidget {
 
 class _GroupPersonalSettingsState extends State<GroupPersonalSettings> {
   late final int _session;
+  bool _openingPrivacy = false;
 
   @override
   void initState() {
@@ -29,9 +32,32 @@ class _GroupPersonalSettingsState extends State<GroupPersonalSettings> {
     _session = privacy.session;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !privacy.matchesSession(_session)) return;
-      privacy.ensureSettings();
-      privacy.ensureGroups();
+      unawaited(privacy.observeGroupPrivacy());
     });
+  }
+
+  Future<void> _openPrivacy(LocationPrivacyProvider privacy) async {
+    if (_openingPrivacy) return;
+    _openingPrivacy = true;
+    final groupId = widget.groupId;
+    try {
+      await privacy.observeGroupPrivacy();
+      if (!mounted || !privacy.matchesSession(_session)) return;
+      await Future.wait([
+        if (privacy.settings == null) privacy.refreshSettings(),
+        if (privacy.groupById(groupId) == null) privacy.refreshGroups(),
+      ]);
+      if (!mounted ||
+          widget.groupId != groupId ||
+          !privacy.matchesSession(_session) ||
+          privacy.displayVisibility == null ||
+          privacy.groupById(groupId) == null) {
+        return;
+      }
+      await GroupLocationPrivacySheet.show(context, groupId);
+    } finally {
+      _openingPrivacy = false;
+    }
   }
 
   @override
@@ -42,7 +68,8 @@ class _GroupPersonalSettingsState extends State<GroupPersonalSettings> {
     if (!privacy.matchesSession(_session)) return const SizedBox.shrink();
 
     final failure = privacy.groupsReadFailure ?? privacy.settingsReadFailure;
-    final canEdit = group != null && privacy.displayVisibility != null;
+    final hasVisibility =
+        group != null && privacy.groupVisibility(group) != null;
     final loading = privacy.isLoadingGroups || privacy.isLoadingSettings;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -67,38 +94,26 @@ class _GroupPersonalSettingsState extends State<GroupPersonalSettings> {
           title: l10n.locationPrivacyMyGroupTitle,
           icon: Icons.shield_outlined,
           inlineBody: true,
-          body: loading && !canEdit
+          body: loading && !hasVisibility
               ? const LinearProgressIndicator()
               : Text(
-                  group == null
-                      ? l10n.locationSetupUnavailable
-                      : groupPrivacyStatus(context, privacy, group),
+                  hasVisibility
+                      ? groupPrivacyStatus(context, privacy, group)
+                      : failure == null
+                      ? l10n.locationPrivacyLoad
+                      : FailureMessageMapper.localize(failure, l10n),
                 ),
-          onTap: canEdit
-              ? () => GroupLocationPrivacySheet.show(context, widget.groupId)
-              : null,
+          onTap: loading && !hasVisibility ? null : () => _openPrivacy(privacy),
         ),
         const SizedBox(height: 8),
-        LocationPrivacyStatus(message: l10n.locationPrivacyGroupScope),
-        if (privacy.groupPending(widget.groupId)) ...[
+        AppStatusCard(message: l10n.locationPrivacyGroupScope),
+        if (group != null && privacy.groupPrivacyPending(group)) ...[
           const SizedBox(height: 8),
-          LocationPrivacyStatus(
+          AppStatusCard(
             message: l10n.locationPrivacyPending,
             icon: Icons.cloud_upload_outlined,
           ),
         ],
-        if (!canEdit && failure != null)
-          TextButton(
-            onPressed: loading
-                ? null
-                : () async {
-                    await Future.wait([
-                      privacy.refreshSettings(),
-                      privacy.refreshGroups(),
-                    ]);
-                  },
-            child: Text(FailureMessageMapper.localize(failure, l10n)),
-          ),
       ],
     );
   }

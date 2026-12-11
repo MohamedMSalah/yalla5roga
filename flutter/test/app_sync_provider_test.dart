@@ -182,7 +182,10 @@ void main() {
   late AppSyncProvider sync;
   var disposed = false;
 
-  Future<void> initialize() async {
+  Future<void> initialize({
+    bool Function()? hasPendingLocationPrivacy,
+    Future<void> Function()? onLocationSettingsChanged,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     auth = _Auth();
@@ -203,6 +206,8 @@ void main() {
       outings: outings,
       notifications: _Inbox(),
       invitations: _Invitations(),
+      hasPendingLocationPrivacy: hasPendingLocationPrivacy,
+      onLocationSettingsChanged: onLocationSettingsChanged,
     );
   }
 
@@ -273,6 +278,41 @@ void main() {
     expect(groups.requests, 1);
     expect(outings.requests, 1);
   });
+
+  testWidgets(
+    'reconnect reconciles pending privacy after a valid socket replay',
+    (tester) async {
+      var pending = false;
+      var locationRefreshes = 0;
+      await initialize(
+        hasPendingLocationPrivacy: () => pending,
+        onLocationSettingsChanged: () async {
+          locationRefreshes++;
+          pending = false;
+        },
+      );
+      network.online = true;
+      socket.reconcileGate = Completer<bool>()..complete(true);
+      await sync.start();
+      await tester.pump(const Duration(milliseconds: 300));
+      final initialRefreshes = locationRefreshes;
+
+      Future<void> reconnect() async {
+        network.setOnline(false);
+        await tester.pump();
+        network.setOnline(true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      pending = true;
+      await reconnect();
+      expect(locationRefreshes, initialRefreshes + 1);
+      expect(pending, isFalse);
+      await reconnect();
+      expect(locationRefreshes, initialRefreshes + 1);
+    },
+  );
 
   testWidgets('retries a failed recovery with backoff', (tester) async {
     await initialize();

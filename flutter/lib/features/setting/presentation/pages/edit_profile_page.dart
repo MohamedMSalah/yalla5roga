@@ -3,22 +3,20 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/media/media_reference.dart';
 import 'package:yalla_5roga/core/media/media_upload_service.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_alert.dart';
 import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
-import 'package:yalla_5roga/core/widgets/custom_button.dart';
 import 'package:yalla_5roga/core/widgets/image_source_sheet.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/setting/presentation/pages/change_password_page.dart';
 import 'package:yalla_5roga/features/setting/presentation/pages/contact_us_page.dart';
-import 'package:yalla_5roga/features/setting/presentation/widgets/edit_profile_avatar_section.dart';
 import 'package:yalla_5roga/features/setting/presentation/widgets/profile_edit_sheet.dart';
 import 'package:yalla_5roga/features/setting/presentation/widgets/profile_phone_sheet.dart';
 import 'package:yalla_5roga/features/setting/presentation/widgets/profile_text_sheet.dart';
 import 'package:yalla_5roga/features/setting/presentation/widgets/delete_account_action.dart';
+import 'package:yalla_5roga/features/setting/presentation/widgets/edit_profile_form.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key, this.pickPhotoOnOpen = false});
@@ -77,45 +75,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
 
     if (!mounted) return;
-    final previousImage = auth.user?.imageUrl;
-    final wantsNewImage =
-        _imagePath != null && _imagePath != auth.user?.imageUrl;
-    String? imageRef;
-    if (wantsNewImage) {
-      try {
-        if (isLocalFilePath(_imagePath)) {
-          final uploaded = await context
-              .read<MediaUploadService>()
-              .uploadLocalImage(
-                path: _imagePath!,
-                purpose: MediaPurpose.profile,
-              );
-          imageRef = uploaded.reference;
-        } else {
-          imageRef = _imagePath;
-        }
-      } catch (_) {
-        if (mounted) {
-          setState(() => _saving = false);
-          AppSnackBar.show(l10n.imageUploadFailed);
-        }
-        return;
-      }
-    }
-
-    if (!mounted) return;
-    final success = await auth.syncProfileToBackend(
-      name: _name == auth.user?.name ? null : _name,
-      imageUrl: imageRef,
+    final result = await auth.saveProfileEdits(
+      name: _name,
+      imagePath: _imagePath,
+      mediaUploads: () => context.read<MediaUploadService>(),
+      isActive: () => mounted,
     );
     if (!mounted) return;
-    if (success) {
-      final uploads = context.read<MediaUploadService>();
-      if (wantsNewImage &&
-          isMediaReference(previousImage) &&
-          previousImage != imageRef) {
-        unawaited(uploads.deleteMediaReference(previousImage));
-      }
+    if (result == ProfileUpdateResult.imageUploadFailed) {
+      AppSnackBar.show(l10n.imageUploadFailed);
+    }
+    if (result == ProfileUpdateResult.saved) {
       setState(() {
         _name = null;
         _imagePath = null;
@@ -144,110 +114,36 @@ class _EditProfilePageState extends State<EditProfilePage> {
         appBar: AppPageBar(title: l10n.editProfile),
         body: SafeArea(
           top: false,
-          child: ListView(
-            padding: Responsive.pagePadding(),
-            children: [
-              EditProfileAvatarSection(
-                imagePath: image,
-                onPickImage: _pickImage,
-                pickEnabled: !busy,
-              ),
-              Responsive.spaceLg.gapH,
-              _ProfileValueButton(
-                label: l10n.name,
-                value: name,
-                icon: Icons.edit_outlined,
-                onPressed: busy ? null : () => _editName(name),
-              ),
-              _ProfileValueButton(
-                label: l10n.phone,
-                value: l10n.digits(phone),
-                icon: Icons.edit_outlined,
-                onPressed: busy
-                    ? null
-                    : () => ProfilePhoneSheet.open(
-                        context,
-                        phone: phone,
-                        canEdit: true,
-                      ),
-              ),
-              if (auth.hasPassword)
-                _ProfileValueButton(
-                  label: l10n.editPassword,
-                  icon: context.chevronForward,
-                  onPressed: busy
-                      ? null
-                      : () => Get.to(() => const ChangePasswordPage()),
-                ),
-              Responsive.spaceXl.gapH,
-              CustomButton(
-                label: l10n.saveChanges,
-                icon: Icons.check,
-                isLoading: _saving,
-                onPressed: dirty && !busy ? _save : null,
-              ),
-              Responsive.spaceXl.gapH,
-              CustomButton(
-                label: l10n.deleteAccount,
-                icon: Icons.delete_outline,
-                variant: AppButtonVariant.danger,
-                onPressed: busy ? null : () => confirmDeleteAccount(context),
-              ),
-              TextButton.icon(
-                onPressed: busy
-                    ? null
-                    : () => Get.to(
-                        () => const ContactUsPage(
-                          initialTopic: SupportTopic.deletion,
-                        ),
-                      ),
-                icon: const Icon(Icons.mail_outline),
-                label: Text(l10n.contactSupport),
-              ),
-            ],
+          child: EditProfileForm(
+            image: image,
+            name: name,
+            phone: phone,
+            onImage: _pickImage,
+            onEditName: busy ? null : () => _editName(name),
+            onEditPhone: busy
+                ? null
+                : () => ProfilePhoneSheet.open(
+                    context,
+                    phone: phone,
+                    canEdit: true,
+                  ),
+            hasPassword: auth.hasPassword,
+            onChangePassword: busy
+                ? null
+                : () => Get.to(() => const ChangePasswordPage()),
+            onSave: dirty && !busy ? _save : null,
+            onDelete: busy ? null : () => confirmDeleteAccount(context),
+            onSupport: busy
+                ? null
+                : () => Get.to(
+                    () => const ContactUsPage(
+                      initialTopic: SupportTopic.deletion,
+                    ),
+                  ),
+            busy: busy,
+            saving: _saving,
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ProfileValueButton extends StatelessWidget {
-  const _ProfileValueButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-    this.value = '',
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextButton(
-      style: TextButton.styleFrom(
-        minimumSize: const Size(0, 56),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      ),
-      onPressed: onPressed,
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: context.texts.labelLarge),
-                if (value.isNotEmpty)
-                  Text(value, style: context.texts.bodyLarge),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Icon(icon, size: 20),
-        ],
       ),
     );
   }

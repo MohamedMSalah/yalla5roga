@@ -16,6 +16,7 @@ import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.da
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_card_pager.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
+import 'package:yalla_5roga/features/discover/presentation/providers/discover_results_state.dart';
 
 /// Maintains Discover state while the shell keeps the map mounted.
 class DiscoverMapProvider extends PlaceCatalogProvider {
@@ -248,6 +249,52 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
       _synchronization = null;
       if (_alive) notifyListeners();
     }
+  }
+
+  DiscoverResultsStatus? resultsStatus({required bool offline}) {
+    final empty = cardCount == 0;
+    final progress = catalogInstallation;
+    if (offline) {
+      if (!hasLocalCatalog && !privateOnly && empty) {
+        return DiscoverResultsStatus.offlineUnavailable;
+      }
+      if (!catalogComplete && !privateOnly) {
+        return DiscoverResultsStatus.offlinePartial;
+      }
+      if (error != null && empty) return DiscoverResultsStatus.failed;
+      if (!loading && ratingRankingAvailable == false) {
+        return DiscoverResultsStatus.offlineRatingUnavailable;
+      }
+      if (empty && hasQueried && !loading) {
+        return DiscoverResultsStatus.offlineEmpty;
+      }
+      return DiscoverResultsStatus.offline;
+    }
+    if (!privateOnly &&
+        !catalogComplete &&
+        progress?.initial == true &&
+        progress?.phase != CatalogInstallationPhase.ready) {
+      return DiscoverResultsStatus.updating;
+    }
+    if (catalogSynchronizing && !privateOnly) {
+      return DiscoverResultsStatus.updating;
+    }
+    if (error != null && empty) return DiscoverResultsStatus.failed;
+    if (empty && (loading || !hasQueried)) {
+      return DiscoverResultsStatus.loading;
+    }
+    if (!catalogComplete && !privateOnly) {
+      return DiscoverResultsStatus.partial;
+    }
+    if (!loading && ratingRankingAvailable == false) {
+      return DiscoverResultsStatus.ratingUnavailable;
+    }
+    if (empty) {
+      return filters.minRating == null
+          ? DiscoverResultsStatus.empty
+          : DiscoverResultsStatus.ratingEmpty;
+    }
+    return null;
   }
 
   @override

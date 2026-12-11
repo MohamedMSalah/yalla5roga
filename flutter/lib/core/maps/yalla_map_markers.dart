@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart' show FlutterError, setEquals;
+import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/services.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 import 'package:yalla_5roga/core/maps/yalla_map_clusters.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_style.dart';
 import 'package:yalla_5roga/core/maps/yalla_pin_categories.dart';
-import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
+import 'package:yalla_5roga/core/places/place.dart';
 
 class YallaMapMarkers {
   static const pins = 'yalla-pins',
@@ -172,13 +173,18 @@ class YallaMapMarkers {
   ml.SymbolLayerProperties _catalogPinProperties({
     required bool selected,
     required Object size,
+    bool allowOverlap = false,
+    Object? offset,
+    Object? opacity,
   }) => ml.SymbolLayerProperties(
     iconImage: ['get', 'icon'],
     iconSize: size,
     iconAnchor: 'bottom',
     iconPadding: 3,
-    iconAllowOverlap: selected,
+    iconAllowOverlap: selected || allowOverlap,
     iconIgnorePlacement: selected,
+    iconOffset: offset,
+    iconOpacity: opacity,
     textField: ['get', 'name'],
     textFont: [YallaMapStyle.font],
     textSize: 12,
@@ -212,13 +218,18 @@ class YallaMapMarkers {
     ml.MapLibreMapController map, {
     required bool dark,
     bool showChecks = false,
+    bool allowOverlap = false,
   }) async {
     _ink = dark ? '#F5F3FF' : '#34264A';
     _halo = dark ? '#0D1020' : '#FFFFFF';
     await map.addSymbolLayer(
       YallaMapClusters.source,
       pins,
-      _catalogPinProperties(selected: false, size: _zoomSize((size) => size)),
+      _catalogPinProperties(
+        selected: false,
+        size: _zoomSize((size) => size),
+        allowOverlap: allowOverlap,
+      ),
       filter: _unclustered,
     );
     await map.addGeoJsonSource(privateSource, _empty);
@@ -460,6 +471,50 @@ class YallaMapMarkers {
       _departing.clear();
       if (hadDeparting) await _showSelection(map);
     }
+  }
+
+  /// Paint and layout changes only. The geographic source and ranking stay fixed.
+  Future<void> entranceFrame(
+    ml.MapLibreMapController map,
+    Map<String, double> progress,
+  ) {
+    Object match(Object fallback, Object Function(double) transform) =>
+        progress.isEmpty
+        ? fallback
+        : [
+            'match',
+            ['get', 'place_id'],
+            for (final entry in progress.entries) ...[
+              entry.key,
+              transform(entry.value),
+            ],
+            fallback,
+          ];
+    final scale = match(
+      1.0,
+      (value) => .65 + .35 * Curves.easeOutBack.transform(value),
+    );
+    final offset = match(
+      const [
+        'literal',
+        [0, 0],
+      ],
+      (value) => [
+        'literal',
+        [0, -34 * (1 - Curves.easeOutBack.transform(value))],
+      ],
+    );
+    final opacity = match(1.0, (value) => (value * 2.8).clamp(0.0, 1.0));
+    return map.setLayerProperties(
+      pins,
+      _catalogPinProperties(
+        selected: false,
+        size: _zoomSize((size) => ['*', size, scale]),
+        offset: offset,
+        opacity: opacity,
+        allowOverlap: true,
+      ),
+    );
   }
 
   static List<Place> highlighted(

@@ -6,10 +6,10 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/localization/locale_provider.dart';
-import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/features/discover/data/services/catalog_download_notifications.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/discover/presentation/catalog_installation_copy.dart';
+import 'package:yalla_5roga/features/discover/presentation/pages/catalog_status_page.dart';
 
 /// Mirrors the repository's catalog state to native notifications.
 class CatalogNotificationsBootstrap extends StatefulWidget {
@@ -137,7 +137,7 @@ class _CatalogNotificationsBootstrapState
       case CatalogNotificationAction.open:
         if (_statusOpen) return;
         _statusOpen = true;
-        final route = Get.to<void>(() => _CatalogStatusPage(catalog: _catalog));
+        final route = Get.to<void>(() => CatalogStatusPage(catalog: _catalog));
         if (route == null) {
           _statusOpen = false;
         } else {
@@ -156,64 +156,4 @@ class _CatalogNotificationsBootstrapState
 
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-class _CatalogStatusPage extends StatelessWidget {
-  const _CatalogStatusPage({required this.catalog});
-
-  final CatalogInstallationControl catalog;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.catalogStatusTitle)),
-      body: SafeArea(
-        child: StreamBuilder<CatalogInstallationProgress?>(
-          stream: catalog.catalogInstallation,
-          initialData: catalog.currentCatalogInstallation,
-          builder: (context, snapshot) {
-            final progress = snapshot.data;
-            final phase = progress?.phase ?? CatalogInstallationPhase.manifest;
-            final detail = progress == null
-                ? null
-                : catalogTransferDetail(l10n, progress);
-            final label = catalogInstallationLabel(l10n, phase);
-            return ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                Semantics(
-                  liveRegion: true,
-                  child: Text(label, style: context.texts.titleMedium),
-                ),
-                if (phase.active) ...[
-                  const SizedBox(height: 16),
-                  LinearProgressIndicator(
-                    value: progress?.fraction,
-                    semanticsLabel: label,
-                  ),
-                ],
-                if (detail != null) ...[
-                  const SizedBox(height: 12),
-                  Text(detail),
-                ],
-                if (phase.transferring)
-                  TextButton(
-                    onPressed: catalog.pauseCatalog,
-                    child: Text(l10n.catalogPause),
-                  ),
-                if (phase.canRetry || phase == CatalogInstallationPhase.paused)
-                  TextButton(
-                    onPressed: catalog.retryCatalog,
-                    child: Text(
-                      phase.canRetry ? l10n.retry : l10n.catalogResume,
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
-    );
-  }
 }

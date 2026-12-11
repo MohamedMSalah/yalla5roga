@@ -1,5 +1,3 @@
-import 'package:yalla_5roga/features/transportation/data/models/transportation_preference_model.dart';
-
 import '../../domain/entities/meetup_preferences.dart';
 import '../../domain/entities/meetup_session.dart';
 import '../../domain/entities/standalone_participant.dart';
@@ -36,9 +34,6 @@ abstract final class MeetupSessionModel {
             approximateArea: participant['approximate_area'] as String?,
             latitude: (participant['latitude'] as num?)?.toDouble(),
             longitude: (participant['longitude'] as num?)?.toDouble(),
-            transportation: TransportationPreferenceModel.modeFromJson(
-              participant['transportation_mode'],
-            ),
           );
         }),
       ),

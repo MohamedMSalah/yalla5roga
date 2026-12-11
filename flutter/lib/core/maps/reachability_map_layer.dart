@@ -14,15 +14,29 @@ typedef ReachableMapRoad = ({
   double opacity,
 });
 
+// A screen-sized marker accent, never a geographical contour.
+typedef ReachabilityPulse = ({
+  double latitude,
+  double longitude,
+  String color,
+  double radius,
+  double opacity,
+});
+
 typedef ReachabilityMapFrame = ({
   List<ReachableMapRegion> regions,
   List<ReachableMapRoad> roads,
+  List<List<List<double>>> sharedOutline,
+  double sharedFill,
+  List<ReachabilityPulse> pulses,
 });
 
 class ReachabilityMapLayer {
   static const _regions = 'yalla-reachability-regions';
   static const _roads = 'yalla-reachability-roads';
   static const _highlights = 'yalla-reachability-highlights';
+  static const _outline = 'yalla-reachability-outline';
+  static const _pulses = 'yalla-reachability-pulses';
 
   bool _installed = false;
   ReachabilityMapFrame? _shown;
@@ -41,7 +55,7 @@ class ReachabilityMapLayer {
   }) async {
     if (identical(latest(), _shown)) return;
     if (!_installed) {
-      for (final source in [_regions, _roads, _highlights]) {
+      for (final source in [_regions, _roads, _highlights, _outline, _pulses]) {
         await map.addGeoJsonSource(source, _collection(const []));
         if (!current()) return;
       }
@@ -59,7 +73,7 @@ class ReachabilityMapLayer {
           '$id-fill',
           ml.FillLayerProperties(
             fillColor: contourColor,
-            fillOpacity: shared ? .22 : .12,
+            fillOpacity: shared ? 0 : .12,
             fillAntialias: true,
           ),
           filter: filter,
@@ -67,21 +81,56 @@ class ReachabilityMapLayer {
           enableInteraction: false,
         );
         if (!current()) return;
-        await map.addLineLayer(
-          _regions,
-          '$id-outline',
-          ml.LineLayerProperties(
-            lineColor: contourColor,
-            lineOpacity: shared ? .92 : .75,
-            lineWidth: shared ? 2.3 : 1.6,
-            lineJoin: 'round',
-          ),
-          filter: filter,
-          belowLayerId: below,
-          enableInteraction: false,
-        );
-        if (!current()) return;
+        if (!shared) {
+          await map.addLineLayer(
+            _regions,
+            '$id-outline',
+            const ml.LineLayerProperties(
+              lineColor: color,
+              lineOpacity: .75,
+              lineWidth: 1.6,
+              lineJoin: 'round',
+            ),
+            filter: filter,
+            belowLayerId: below,
+            enableInteraction: false,
+          );
+          if (!current()) return;
+        }
       }
+      await map.addLineLayer(
+        _outline,
+        '$_outline-line',
+        ml.LineLayerProperties(
+          lineColor: dark ? '#C4A2FF' : '#603F9B',
+          lineOpacity: .92,
+          lineWidth: 2.3,
+          lineJoin: 'round',
+          lineCap: 'round',
+        ),
+        belowLayerId: below,
+        enableInteraction: false,
+      );
+      if (!current()) return;
+      await map.addCircleLayer(
+        _pulses,
+        '$_pulses-ring',
+        const ml.CircleLayerProperties(
+          circleRadius: ['get', 'radius'],
+          circleColor: color,
+          circleStrokeColor: color,
+          circleOpacity: [
+            '*',
+            .24,
+            ['get', 'opacity'],
+          ],
+          circleStrokeOpacity: ['get', 'opacity'],
+          circleStrokeWidth: 1.3,
+        ),
+        belowLayerId: below,
+        enableInteraction: false,
+      );
+      if (!current()) return;
       for (final (source, name, width, opacity, shared) in [
         (_roads, 'connected', 2.4, .67, false),
         (_roads, 'overlap', 3.2, .86, true),
@@ -125,6 +174,55 @@ class ReachabilityMapLayer {
               region.color,
               region.shared,
             ),
+        ]),
+      );
+      if (!current()) return;
+    }
+    if (frame?.sharedFill != _shown?.sharedFill) {
+      await map.setLayerProperties(
+        '$_regions-shared-fill',
+        ml.FillLayerProperties(
+          fillColor: dark ? '#C4A2FF' : '#603F9B',
+          fillOpacity: .22 * (frame?.sharedFill ?? 0),
+          fillAntialias: true,
+        ),
+      );
+      if (!current()) return;
+    }
+    if (!identical(frame?.sharedOutline, _shown?.sharedOutline)) {
+      final coordinates = frame?.sharedOutline ?? const [];
+      await map.setGeoJsonSource(
+        _outline,
+        _collection([
+          if (coordinates.isNotEmpty)
+            {
+              'type': 'Feature',
+              'geometry': {
+                'type': 'MultiLineString',
+                'coordinates': coordinates,
+              },
+            },
+        ]),
+      );
+      if (!current()) return;
+    }
+    if (!identical(frame?.pulses, _shown?.pulses)) {
+      await map.setGeoJsonSource(
+        _pulses,
+        _collection([
+          for (final pulse in frame?.pulses ?? const <ReachabilityPulse>[])
+            {
+              'type': 'Feature',
+              'geometry': {
+                'type': 'Point',
+                'coordinates': [pulse.longitude, pulse.latitude],
+              },
+              'properties': {
+                'color': pulse.color,
+                'radius': pulse.radius,
+                'opacity': pulse.opacity,
+              },
+            },
         ]),
       );
       if (!current()) return;

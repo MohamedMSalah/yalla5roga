@@ -55,6 +55,14 @@ class Group {
 
   int get outingCount => outings;
 
+  List<GroupMember> get acceptedRoster => {
+    for (final member in members)
+      if (!member.isPending &&
+          member.id.isNotEmpty &&
+          !member.id.startsWith('preview_'))
+        member.id: member,
+  }.values.toList(growable: false);
+
   int? get acceptedMemberCount {
     if (listedMemberCount case final count?) return count;
     final accepted = members

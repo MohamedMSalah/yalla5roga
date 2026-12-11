@@ -1,4 +1,4 @@
-import 'package:dartz/dartz.dart' show Either, Right;
+import 'package:dartz/dartz.dart' show Either, Left, Right;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/responsive/responsive.dart';
+import 'package:yalla_5roga/core/widgets/app_offline_indicator.dart';
 import 'package:yalla_5roga/features/groups/domain/repositories/groups_repository.dart';
 import 'package:yalla_5roga/features/location_privacy/domain/entities/group_location_privacy.dart';
 import 'package:yalla_5roga/features/location_privacy/domain/entities/location_privacy_settings.dart';
@@ -122,6 +123,43 @@ void main() {
     expect(repository.mode, TransportationMode.walking);
     expect(find.byType(MyLocationsPage), findsOneWidget);
   });
+
+  for (final (locale, width, scale) in [
+    (const Locale('ar'), 320.0, 2.0),
+    (const Locale('en'), 1000.0, 1.0),
+  ]) {
+    testWidgets(
+      'shows the offline notice below the heading in ${locale.languageCode}',
+      (tester) async {
+        await tester.binding.setSurfaceSize(Size(width, 850));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final locations = _Locations();
+        final l = L10n(locale);
+        await _show(tester, locations, locale: locale, scale: scale);
+        expect(find.byType(AppOfflineIndicator), findsNothing);
+
+        locations.offline = true;
+        final page = tester.element(find.byType(RefreshIndicator));
+        await page.read<SavedLocationsProvider>().refresh();
+        await tester.pumpAndSettle();
+
+        final notice = find.byType(AppOfflineIndicator);
+        final heading = find.text(l.savedLocationList);
+        final firstCard = find.byType(SavedLocationCard).first;
+        expect(find.text(l.offlineStatus), findsOneWidget);
+        expect(
+          tester.getTopLeft(notice).dy,
+          greaterThan(tester.getBottomLeft(heading).dy),
+        );
+        expect(
+          tester.getTopLeft(firstCard).dy,
+          greaterThan(tester.getBottomLeft(notice).dy),
+        );
+        expect(tester.getSize(notice).width, tester.getSize(firstCard).width);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }
 
 Future<void> _show(
@@ -177,6 +215,7 @@ Future<void> _show(
 }
 
 class _Locations extends Fake implements SavedLocationUseCases {
+  bool offline = false;
   final rows = [
     _location('home', 'Home point', SavedLocationType.home),
     _location('work', 'Work point', SavedLocationType.work),
@@ -186,8 +225,9 @@ class _Locations extends Fake implements SavedLocationUseCases {
   );
 
   @override
-  Future<Either<Failure, SavedLocationSnapshot>> load() async =>
-      Right((locations: rows, defaultLocation: current));
+  Future<Either<Failure, SavedLocationSnapshot>> load() async => offline
+      ? const Left(NetworkFailure())
+      : Right((locations: rows, defaultLocation: current));
 
   @override
   Future<Either<Failure, DefaultStartingLocation>> setDefault(

@@ -4,13 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
-import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_alert.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
-import 'package:yalla_5roga/core/widgets/planning_cover.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
@@ -29,6 +27,10 @@ import 'package:yalla_5roga/features/outings/presentation/widgets/create_outing_
 import 'package:yalla_5roga/features/outings/presentation/widgets/smart_meetup_location_source.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_result_handoff_model.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/stale_meetup_result_dialog.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/creation_info_sheet.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/creation_schedule_sheet.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/creation_group_picker_sheet.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/create_outing_details_step.dart';
 
 class CreateOutingPage extends StatefulWidget {
   const CreateOutingPage({
@@ -157,57 +159,20 @@ class _CreateOutingViewState extends State<_CreateOutingView> {
   }
 
   Future<void> _showInfo(CreateOutingProvider form) {
-    final l10n = context.l10n;
     return AppBottomSheet.show<void>(
       context: context,
-      builder: (sheetContext) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
-        children: [
-          Text(l10n.creationInfo, style: sheetContext.texts.titleLarge),
-          Text(
-            form.specialEvent
-                ? l10n.creationEventOnePlace
-                : l10n.creationFixedHint,
-          ),
-          if (!form.specialEvent) ...[
-            Text(l10n.creationVoteDeadlineHint),
-            Text(l10n.creationVoteWinner),
-            Text(l10n.creationVoteTie),
-          ],
-        ],
-      ),
+      builder: (_) => CreationInfoSheet(specialEvent: form.specialEvent),
     );
   }
 
   Future<void> _pickSchedule(CreateOutingProvider form) =>
       AppBottomSheet.show<void>(
         context: context,
-        builder: (sheetContext) => ListenableBuilder(
-          listenable: form,
-          builder: (context, _) => !_isCurrent
-              ? const SizedBox.shrink()
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.calendar_today_outlined),
-                      title: Text(context.l10n.date),
-                      subtitle: Text(
-                        context.l10n.formatCreationDate(form.date),
-                      ),
-                      trailing: Icon(context.chevronForward),
-                      onTap: () => _pickDate(sheetContext, form),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.schedule_rounded),
-                      title: Text(context.l10n.time),
-                      subtitle: Text(form.formattedTime),
-                      trailing: Icon(context.chevronForward),
-                      onTap: () => _pickTime(sheetContext, form),
-                    ),
-                  ],
-                ),
+        builder: (sheetContext) => CreationScheduleSheet(
+          form: form,
+          isCurrent: () => _isCurrent,
+          onDate: () => _pickDate(sheetContext, form),
+          onTime: () => _pickTime(sheetContext, form),
         ),
       );
 
@@ -258,84 +223,12 @@ class _CreateOutingViewState extends State<_CreateOutingView> {
   ) async {
     if (form.groupLocked) return;
     final selected = await Get.bottomSheet<Group>(
-      SafeArea(
-        child: Builder(
-          builder: (context) {
-            final palette = context.palette;
-            final l10n = context.l10n;
-            final maxHeight = MediaQuery.sizeOf(context).height * 0.7;
-            return Material(
-              color: palette.surface,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-              clipBehavior: Clip.antiAlias,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: maxHeight),
-                child: Padding(
-                  padding: Responsive.padding(all: 20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.chooseGroup,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: Responsive.fontMd,
-                        ),
-                      ),
-                      Responsive.spaceMd.gapH,
-                      if (form.specialEvent && !form.groupLocked)
-                        ListTile(
-                          leading: const Icon(Icons.person_outline),
-                          title: Text(l10n.independentEvent),
-                          onTap: () {
-                            if (_isCurrent) form.setGroup(null);
-                            Get.back();
-                          },
-                        ),
-                      Flexible(
-                        child: ListView.builder(
-                          shrinkWrap: true,
-                          itemCount: form.groups.length,
-                          itemBuilder: (context, index) {
-                            final group = form.groups[index];
-                            return ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: PlanningCover(
-                                url: group.image,
-                                art: PlanningCoverArt.group,
-                                width: 40.w,
-                                height: 40.w,
-                                radius: 12.r,
-                              ),
-                              title: Text(
-                                group.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              subtitle: Text(
-                                l10n.membersWillBeInvited(group.memberCount),
-                              ),
-                              trailing: form.group?.id == group.id
-                                  ? Icon(
-                                      Icons.check_circle,
-                                      color: AppColors.brand600,
-                                      size: 22.w,
-                                    )
-                                  : null,
-                              onTap: () => Get.back(result: group),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
+      CreationGroupPickerSheet(
+        form: form,
+        onIndependent: () {
+          if (_isCurrent) form.setGroup(null);
+          Get.back();
+        },
       ),
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
@@ -490,104 +383,6 @@ class _CreateOutingViewState extends State<_CreateOutingView> {
     }
   }
 
-  Widget _details(
-    CreateOutingProvider form, {
-    required bool creating,
-    required bool offline,
-  }) {
-    final l10n = context.l10n;
-    final style = OutingCreationStyle(context);
-    final sending = _submitting || creating;
-    final locked = sending || _savingDraft || _pickingMeetup;
-    return ListenableBuilder(
-      listenable: form,
-      builder: (context, _) {
-        final validLocation = form.validateLocation(l10n) == null;
-        final canSubmit =
-            validLocation && form.validateDetails(l10n) == null && !offline;
-        return CustomScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              sliver: SliverToBoxAdapter(
-                child: ExcludeFocus(
-                  excluding: locked,
-                  child: AbsorbPointer(
-                    absorbing: locked,
-                    child: CreateOutingBasicsStep(
-                      form: form,
-                      onEditLocation: () => _goBack(form),
-                      onInviteGuests: () => _inviteGuests(context, form),
-                      onPickGroup: () => _pickGroup(context, form),
-                      onPickSchedule: () => _pickSchedule(form),
-                      onPickDeadline: () => AppBottomSheet.show<void>(
-                        context: context,
-                        builder: (_) => CreationDeadlineSheet(
-                          form: form,
-                          isActive: () => _isCurrent,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 22, 18, 6),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (offline)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            l10n.noInternet,
-                            style: TextStyle(color: style.muted),
-                          ),
-                        ),
-                      CreationPrimaryButton(
-                        label: form.specialEvent
-                            ? l10n.createSpecialEvent
-                            : l10n.creationSubmit,
-                        icon: Icons.send_outlined,
-                        loading: sending,
-                        onPressed: canSubmit && !locked
-                            ? () => _create(form)
-                            : null,
-                      ),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: style.muted,
-                        ),
-                        onPressed: locked ? null : () => _goBack(form),
-                        child: Text(l10n.back),
-                      ),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: style.muted,
-                        ),
-                        onPressed: locked || form.draftError(l10n) != null
-                            ? null
-                            : () => _saveDraft(form),
-                        child: Text(l10n.saveDraft),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -642,10 +437,24 @@ class _CreateOutingViewState extends State<_CreateOutingView> {
                         ),
                       Expanded(
                         child: details
-                            ? _details(
-                                form,
-                                creating: creating,
+                            ? CreateOutingDetailsStep(
+                                form: form,
+                                sending: _submitting || creating,
+                                locked: locked,
                                 offline: offline,
+                                onBack: () => _goBack(form),
+                                onGuests: () => _inviteGuests(context, form),
+                                onGroup: () => _pickGroup(context, form),
+                                onSchedule: () => _pickSchedule(form),
+                                onDeadline: () => AppBottomSheet.show<void>(
+                                  context: context,
+                                  builder: (_) => CreationDeadlineSheet(
+                                    form: form,
+                                    isActive: () => _isCurrent,
+                                  ),
+                                ),
+                                onCreate: () => _create(form),
+                                onSaveDraft: () => _saveDraft(form),
                               )
                             : CreateOutingLocationStep(
                                 key: ValueKey(l10n.locale.languageCode),

@@ -69,12 +69,13 @@ test("served OpenAPI verifies geographic expansion and caller-only lazy transpor
   let readiness = "QUEUED" as MeetupResult["status"];
   let recommendations: MeetupResult["recommendations"] = [];
   let consent = true;
+  let authorizationRevision = randomUUID();
   let transitTiles = true;
   let graphVersion = 1;
   const radii: number[] = [];
   const visited = new Set<string>();
   const tx = {
-    $queryRaw: async () => [{ allowed: consent }],
+    $queryRaw: async () => consent ? [{ allowed: true, revision: authorizationRevision }] : [],
     meetup_calculations: { update: async ({ data }: { data: { status: string } }) => {
       readiness = data.status.toUpperCase() as MeetupResult["status"];
     } },
@@ -141,16 +142,20 @@ test("served OpenAPI verifies geographic expansion and caller-only lazy transpor
     ...(verbose && { has_transit_tiles: transitTiles }),
   }));
   let failMotorcycle = true;
+  let onMatrix: (() => void) | undefined;
   const matrix = t.mock.method(ValhallaClient.prototype, "matrixBatch", async (costing, from, to) => {
+    onMatrix?.();
     if (costing === "motorcycle" && failMotorcycle) throw new ValhallaError("unavailable");
     return from.map(origin => to.map(destination => {
       const delta = Math.round(Math.abs(origin.longitude - destination.longitude) * 10000);
-      return { duration_seconds: delta * (costing === "pedestrian" ? 4 : 1) + 10, distance_meters: delta * 10 };
+      const duration = costing === "pedestrian" ? delta * 4 :
+        costing === "bicycle" && origin.longitude === otherOrigin.longitude ? Math.round(delta / 2) : delta;
+      return { duration_seconds: duration + 10, distance_meters: delta * 10 };
     }));
   });
   const transit = t.mock.method(ValhallaClient.prototype, "transitJourney", async mode => {
     if (mode === "METRO") throw new ValhallaError("no_transit");
-    return { duration_seconds: 80, distance_meters: 1600 };
+    return { duration_seconds: 800, distance_meters: 1600 };
   });
 
   await withApi(fixtureApp(), async url => {
@@ -179,6 +184,8 @@ test("served OpenAPI verifies geographic expansion and caller-only lazy transpor
     const search = await call(sessionPath + "/calculate", { method: "POST", body: {} });
     assert.deepEqual(search.recommendations.map(row => row.placeId), [shared.candidate.placeId, nearOne.candidate.placeId]);
     assert.deepEqual(radii, [5900, 8400, 12400, 20400, 36400, 68400]);
+    const memberResult = await call(sessionPath + "/results", { uid: "member-b" });
+    assert.deepEqual(memberResult.recommendations, search.recommendations);
     assert.equal(statusCalls.mock.callCount(), 0);
     assert.ok(!JSON.stringify(search).includes("transportation"));
 
@@ -189,8 +196,13 @@ test("served OpenAPI verifies geographic expansion and caller-only lazy transpor
     await call(transportationPath, { version: 1, expected: 409 });
     assert.equal(matrix.mock.callCount(), 0);
 
-    const first = await call(transportationPath);
-    const available = first.options.filter(row => row.availability === "AVAILABLE");
+    const [first, duplicate] = await Promise.all([call(transportationPath), call(transportationPath)]);
+    assert.deepEqual(duplicate, first);
+    assert.equal(matrix.mock.callCount(), 4);
+    assert.ok(first.options.every(row => Object.keys(row).sort().join(",") ===
+      "availability,distanceMeters,durationSeconds,isAvailable,isBest,mode"));
+    assert.ok(first.options.every(row => row.isAvailable === (row.availability === "AVAILABLE")));
+    const available = first.options.filter(row => row.isAvailable);
     assert.equal(first.options.length, 6);
     assert.equal(available.filter(row => row.isBest).length, 1);
     assert.ok(available[0].isBest);
@@ -207,6 +219,7 @@ test("served OpenAPI verifies geographic expansion and caller-only lazy transpor
     const cached = await call(transportationPath);
     assert.equal(successes(), cachedCount);
     assert.equal(transit.mock.calls.filter(call => call.arguments[0] === "PUBLIC_TRANSPORTATION").length, 1);
+    assert.equal(transit.mock.calls.filter(call => call.arguments[0] === "METRO").length, 1);
     assert.ok(cached.options.some(row => row.mode === "MOTORCYCLE" && row.availability === "AVAILABLE"));
 
     const [otherMember, otherDestination] = await Promise.all([
@@ -214,7 +227,13 @@ test("served OpenAPI verifies geographic expansion and caller-only lazy transpor
       call(transportationPath, { placeId: nearOne.candidate.placeId }),
     ]);
     assert.notDeepEqual(otherMember.options, cached.options);
+    assert.equal(cached.options.find(row => row.isBest)?.mode, "CAR");
+    assert.equal(otherMember.options.find(row => row.isBest)?.mode, "BICYCLE");
     assert.notDeepEqual(otherDestination.options, cached.options);
+    authorizationRevision = randomUUID();
+    const beforeNewAuthorization = matrix.mock.callCount();
+    await call(transportationPath);
+    assert.equal(matrix.mock.callCount(), beforeNewAuthorization + 4);
     points.set("member-a", { ...origin, longitude: 31.26 });
     session.input_version++;
     await call(transportationPath, { version: 2, expected: 409 });
@@ -224,7 +243,10 @@ test("served OpenAPI verifies geographic expansion and caller-only lazy transpor
     const roadOnly = await call(transportationPath);
     assert.ok(roadOnly.options.filter(row => ["METRO", "PUBLIC_TRANSPORTATION"].includes(row.mode)).every(row =>
       row.availability === "UNSUPPORTED" && row.durationSeconds === null && row.distanceMeters === null));
-    consent = false;
+    onMatrix = () => { consent = false; };
+    graphVersion++;
+    await call(transportationPath, { expected: 409 });
+    onMatrix = undefined;
     const calls = matrix.mock.callCount();
     const noConsent = await call(transportationPath);
     assert.ok(noConsent.options.every(row => row.availability === "CONSENT_REQUIRED" && !row.isBest));

@@ -1,4 +1,4 @@
-import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
+import 'package:yalla_5roga/core/places/place.dart';
 
 enum YallaMapSelectionMode { browse, single, multiple }
 

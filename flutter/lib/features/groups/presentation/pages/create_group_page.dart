@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/create_group_fields.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_invitee_picker.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/validators.dart';
 import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
-import 'package:yalla_5roga/core/widgets/custom_button.dart';
 import 'package:yalla_5roga/core/widgets/image_source_sheet.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/group_details_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/pick_device_contacts_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/create_group_form.dart';
 
 class CreateGroupPage extends StatefulWidget {
   const CreateGroupPage({super.key});
@@ -123,72 +121,30 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
 
     return Scaffold(
       appBar: AppPageBar(title: l10n.createGroup, backIcon: Icons.close),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              children: [
-                Expanded(
-                  child: AbsorbPointer(
-                    absorbing: groups.isCreating,
-                    child: Form(
-                      key: _formKey,
-                      child: ListView(
-                        padding: Responsive.pagePadding(),
-                        children: [
-                          CreateGroupFields(
-                            nameController: _nameController,
-                            bioController: _bioController,
-                            image: image,
-                            isCreating: groups.isCreating,
-                            onPickImage: _pickImage,
-                          ),
-                          Responsive.spaceLg.gapH,
-                          GroupInviteePicker(
-                            phoneController: _phoneController,
-                            callingCode: _callingCode,
-                            onCallingCodeChanged: (code) => setState(() {
-                              _callingCode = code;
-                              _whatsappOptIn = false;
-                            }),
-                            whatsappOptIn: _whatsappOptIn,
-                            onWhatsAppOptInChanged: (value) =>
-                                setState(() => _whatsappOptIn = value),
-                            onPhoneChanged: (_) =>
-                                setState(() => _whatsappOptIn = false),
-                            phones: phones,
-                            isCreating: groups.isCreating,
-                            onPickContacts: _pickContacts,
-                            onAddPhone: _addPhone,
-                            onRemovePhone: (phone) {
-                              groups.removeCreatePhone(phone);
-                              setState(() => _whatsappOptIn = false);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: Responsive.padding(
-                    horizontal: 20,
-                    top: 8,
-                    bottom: 12,
-                  ),
-                  child: CustomButton(
-                    label: l10n.createGroup,
-                    icon: Icons.check,
-                    isLoading: groups.isCreating,
-                    onPressed: _whatsappOptIn ? _create : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+      body: CreateGroupForm(
+        formKey: _formKey,
+        nameController: _nameController,
+        bioController: _bioController,
+        phoneController: _phoneController,
+        image: image,
+        phones: phones,
+        creating: groups.isCreating,
+        callingCode: _callingCode,
+        whatsappOptIn: _whatsappOptIn,
+        onPickImage: _pickImage,
+        onPickContacts: _pickContacts,
+        onCallingCode: (code) => setState(() {
+          _callingCode = code;
+          _whatsappOptIn = false;
+        }),
+        onConsent: (value) => setState(() => _whatsappOptIn = value),
+        onPhoneChanged: (_) => setState(() => _whatsappOptIn = false),
+        onAddPhone: _addPhone,
+        onRemovePhone: (phone) {
+          groups.removeCreatePhone(phone);
+          setState(() => _whatsappOptIn = false);
+        },
+        onCreate: _create,
       ),
     );
   }

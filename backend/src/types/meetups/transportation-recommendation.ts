@@ -9,8 +9,16 @@ export type MeetupTransportationMode = typeof meetupTransportationModes[number];
 export type TransportationAvailability = typeof transportationAvailability[number];
 export type TransportationOption = {
   mode: MeetupTransportationMode;
-  availability: TransportationAvailability;
-  durationSeconds: number | null;
-  distanceMeters: number | null;
+} & ({
+  availability: "AVAILABLE";
+  isAvailable: true;
+  durationSeconds: number;
+  distanceMeters: number;
   isBest: boolean;
-};
+} | {
+  availability: Exclude<TransportationAvailability, "AVAILABLE">;
+  isAvailable: false;
+  durationSeconds: null;
+  distanceMeters: null;
+  isBest: false;
+});

@@ -21,6 +21,7 @@ class MeetupTransportationProvider extends ChangeNotifier {
     if (loading) return;
     final requestToken = _pending = Completer<void>();
     failure = null;
+    options = null;
     notifyListeners();
     final result = await _get(account, request, cancelled: requestToken.future);
     if (!identical(_pending, requestToken)) return;

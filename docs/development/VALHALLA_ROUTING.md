@@ -1,6 +1,6 @@
 # Self-hosted Valhalla routing
 
-Smart Meetup searches and ranks places with PostGIS. After opening a place, a member can request personal road and transit estimates from the private Valhalla sidecar.
+Smart Meetup searches and ranks places with PostGIS using geographical distance and fairness. Its shared area has no travel-time units. Valhalla isochrones represent time-based reachability for an explicit costing model. The Smart Meetup place details endpoint calls the private sidecar for the signed-in member’s personal road and transit estimates.
 
 Yalla 5roga uses Valhalla **3.9.3**, pinned to the official multi-platform image digest. The build consumes the full Geofabrik Egypt OpenStreetMap extract and generates a road graph, administrative data and time zones. The graph includes Cairo, Giza and other Egyptian governorates. Routes can cross city and governorate boundaries wherever the OSM graph connects. Coverage at international extract edges depends on the source. [Pinned release](https://github.com/valhalla/valhalla/releases/tag/3.9.3) · [Official image](https://github.com/valhalla/valhalla/pkgs/container/valhalla/versions?filters%5Bversion_type%5D=tagged) · [Egypt extract](https://download.geofabrik.de/africa/egypt.html)
 
@@ -133,16 +133,16 @@ Production networking, authenticated application requests and phone rendering re
 
 ### Swagger checks
 
-In a disposable backend environment, open `/api-docs` and authorize with a test account. Use a group with two consenting members using the same mode and a third using a different mode. In each account’s **my-starting-location** operation, read the current policy versions, then submit an authorized point and the separate routing consent after reviewing the disclosure. Choose a governorate, calculate recommendations, and copy the returned calculation ID and input version into **getMyMeetupTravelEstimates**. Repeat with another authorized member and compare the cache timestamp. Only the requester’s rows should appear. Run **getMyMeetupRoute** for one listed venue to inspect its GeoJSON LineString. Check Metro with **getRoutingCapabilities** and the same estimates operation.
+In a disposable backend environment, open `/api-docs` and authorize with a test account. Give two members different authorized points and grant private routing consent using each account’s **my-starting-location** operation. Run a search, then read the same search ID as both members to compare the branch order. Call **getMeetupTransportation** with the place ID, its calculation ID and the current input version. Each account receives its own options. Check the ascending duration order, which option is Best, and the null measurements when a mode is unavailable. **getMyMeetupRoute** remains the separate account-scoped GeoJSON preview. **getRoutingCapabilities** reports graph support, including verified transit availability.
 
-The repeatable contract test reads served OpenAPI and sends the corresponding HTTP requests. Set `YALLA_TEST_DATABASE_URL` to a migrated disposable loopback `yalla_test*` database. Optionally set `YALLA_TEST_VALHALLA_URL=http://127.0.0.1:8002` to forward the healthy route and matrix requests to a live sidecar from the HTTP fixture. The Swagger fixture keeps reproducible contours for its API and fault tests. The live composition test uses the real sidecar and PostGIS throughout. Without the sidecar setting, the routing adapter tests still run with controlled responses.
+The repeatable contract tests read served OpenAPI and send the corresponding HTTP requests. Set `YALLA_TEST_DATABASE_URL` to a migrated and reference-seeded disposable loopback `yalla_test*` database. Optionally set `YALLA_TEST_VALHALLA_URL=http://127.0.0.1:8002` to forward healthy route and matrix requests from the Swagger fixture to a live sidecar. The fixture controls routing faults for reproducibility.
 
 ```sh
 cd backend
-pnpm exec tsx --test --import ./tests/support/isolated-database.ts tests/routing-swagger.test.ts tests/valhalla.test.ts tests/meetup-network-live.test.ts
+pnpm exec tsx --test --test-concurrency=1 --import ./tests/support/isolated-database.ts tests/meetup-geographic-openapi.test.ts tests/meetup-incremental-swagger.test.ts tests/routing-swagger.test.ts
 ```
 
-The adapter suite verifies request shaping, concurrency, cancellation, retries, transportation mapping and partial results. With `YALLA_TEST_VALHALLA_URL` set to a private reachable 3.9.3 origin, the live test checks real Cairo and Giza polygons and matrix measurements for all six road profiles. Without the variables, the live and database checks are reported as skipped.
+The contracts cover shared ordering, caller-only estimates, stale results, cache reuse, unsupported transit, and routing and consent failures. A controlled upstream response verifies application behavior. A live-sidecar run verifies the configured graph’s own coverage.
 
 [Recorded Phase 5.3 verification](../audit/ROUTING_TRAVEL_ESTIMATES_VERIFICATION.md)
 

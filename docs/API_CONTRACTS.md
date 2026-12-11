@@ -531,7 +531,7 @@ Owner setup responses use `CONSENT_REQUIRED`, `STARTING_LOCATION_REQUIRED`, or `
 
 ## Smart Meetup
 
-Group Smart Meetup requires current accepted membership. Its creator manages shared preferences while still a member. Search IDs, batches and results are also scoped to the requester. The current backend serves group sessions. All successful requests return the standard envelope with `Cache-Control: private, no-store`.
+Group Smart Meetup requires current accepted membership. Its creator manages shared preferences while still a member. Current members can read the same published search and batches. The search initiator manages cancellation. The current backend serves group sessions. All successful requests return the standard envelope with `Cache-Control: private, no-store`.
 
 The shared `/socket.io` transport accepts `meetup:join` and `meetup:leave` with `{ sessionId }`. A successful join returns `{ ok: true, inputVersion }`. An authenticated caller without current session access receives `FORBIDDEN`. Authorized callers receive `CLOSED` for an ended session. A forced leave sends `smart_meetup:subscription_revoked` with the session ID.
 
@@ -545,7 +545,7 @@ The private, non-cacheable result endpoints use the normal success envelope. Cur
 | --- | --- |
 | `GET /api/smart-meetups/:sessionId/results` | Reads the latest attempt and recomputes current readiness and input version. An active session without an attempt returns deferred or insufficient-data status. |
 | `POST /api/smart-meetups/:sessionId/calculate` | Compatibility endpoint. With an empty body, starts discovery or reads the latest current batch. Send `{"after_batch_id":"<current calculation ID>"}` for the next batch. Replaying a cursor returns its current successor. A closed session, stale cursor, exhausted pool or reached limit returns 409. Exceeding the request deadline returns 504 with `DEADLINE_EXCEEDED`. Use the async search endpoints for area selection, progress and explicit cancellation. |
-| `GET /api/smart-meetups/:sessionId/calculations/:calculationId` | Revalidates an exact batch before handoff. A committed incremental batch remains usable while its search is current and the chosen venues remain eligible. Legacy batches still follow calculation validity. Another requester's incremental calculation or a calculation in another session returns 404. |
+| `GET /api/smart-meetups/:sessionId/calculations/:calculationId` | Revalidates an exact batch for a current member before handoff. A calculation in another session returns 404. |
 
 Result reads include `sessionStatus`. A calculation includes its positive `attempt` within the input version. A candidate change can invalidate that attempt without changing the session input version.
 
@@ -557,25 +557,25 @@ Each ready or partial batch contains up to 10 ranked physical venue branches. Th
 
 ### Incremental discovery sessions
 
-These requester-scoped operations use `/api/smart-meetups/{sessionId}/searches` as their base. The backend defaults to 10 new places per batch and caps each search at 50 unique places. Accepted commands return 202 with the search and batch IDs. Retrieve the status for the terminal outcome.
+These operations use `/api/smart-meetups/{sessionId}/searches` as their base. The backend defaults to 10 new places per batch and caps each search at 50 unique places. Accepted commands return 202 with the search and batch IDs. Retrieve the status for the terminal outcome.
 
 | Method | Relative path | Contract |
 | --- | --- | --- |
 | POST | `/` | Reserve the first batch using the meetup's current preferences, an `idempotency_key` and optional `area_ids`. Include `search_preferences` to use requester-only filters. A new key returns 409 if a compatible search already exists. |
-| GET | `/current` | Recover the caller's current search and latest batch after reconnecting. |
+| GET | `/current` | Recover the caller's current search or the most recent compatible group search after reconnecting. |
 | GET | `/{searchId}` | Read durable search status, result count, limits and latest batch state. |
 | GET | `/{searchId}/results` | Read committed recommendations in discovery order. Optional `batch_id` restricts the response to one batch. |
-| POST | `/{searchId}/more` | Supply `after_batch_id` from the latest terminal batch and a new `idempotency_key`. Retries replay the original batch state. A competing or outdated cursor returns 409. |
-| POST | `/{searchId}/cancel` | Supply `batch_id` to cancel that batch and preserve completed results. Repeating a cancellation leaves newer batches running. |
+| POST | `/{searchId}/more` | Any current member can append to the search using `after_batch_id` and a fresh `idempotency_key`. Each member can replay their own key. A competing or outdated cursor returns 409. |
+| POST | `/{searchId}/cancel` | The search initiator can cancel the identified `batch_id` and preserve completed results. Other members receive 403. Repeating a cancellation leaves newer batches running. |
 | POST | `/restart` | Supersede the caller's previous search and reserve a new first batch with an `idempotency_key` and optional `area_ids`. Accepts requester-only `search_preferences` or the existing manager-only shared `preferences` update. |
 
-`search_preferences` accepts optional `categoryIds`, `budgetLevels`, `minimumRating` and `optimization`. An empty object requests All places, Any budget, Any rating and Balanced in the default country. The server validates and stores the effective configuration with the requester-owned search. Continuation and outing selection validate against that same configuration.
+`search_preferences` accepts optional `categoryIds`, `budgetLevels`, `minimumRating` and `optimization`. An empty object requests All places, Any budget, Any rating and Balanced in the default country. The server stores the effective configuration and uses it to validate continuation and outing selection. `canManage` identifies the search initiator. Other members receive `null` for requester-only preferences and an empty `areaIds` array.
 
 `COMPLETED` means the batch filled. `PARTIAL` indicates a short batch that can continue. `EXHAUSTED` means expansion reached its bounds and there are no more matching places. `LIMIT_REACHED` means the result cap was reached. Failed or cancelled batches can be retried with a fresh key. A safe failure code can describe an authorization input, catalog availability, a participant cap or the deadline. Start, restart, more and compatibility calculate share a limit of 36 commands per account per minute.
 
 Catalog branches must meet the selected hierarchy and filters and be within the shared geographic area. A location or consent change supersedes the search and hides its old results. Eligible pins can outlive a calculation if the venue remains discoverable at the evaluated point.
 
-After `meetup:join`, the requester receives progress over Socket.IO. Payloads carry `sessionId`, `searchId`, `batchId`, `inputVersion`, `stage`, `candidateCount` and `rankedCount`. Clients match the current search and batch IDs and reconcile missed events through REST. Results provide `locationParticipantCount`, `excludedParticipantCount` and a nullable `sharedGeometry`. The group area is withheld when another participant contributed.
+After `meetup:join`, the member running a batch receives its progress over Socket.IO. Current members receive `smart_meetup:batch_results_ready` when places commit. Payloads carry `sessionId`, `searchId`, `batchId`, `inputVersion`, `stage`, `candidateCount` and `rankedCount`. Clients reconcile through REST. Results provide `locationParticipantCount`, `excludedParticipantCount` and a nullable geographic `sharedGeometry`. The group area is withheld when another participant contributed.
 
 ### Session and preferences
 
@@ -596,7 +596,7 @@ Session responses embed `preferences`. Use the UUIDs from filter options for `co
 
 A session has its own lifecycle status, calculation status, input version and expiry. Active sessions return counts and display-safe participant readiness, with an optional verified district. Closed sessions return null readiness. Roster or coordinate input is rejected with 400. Pending invitees and removed members receive 403.
 
-Read `GET /api/routing/capabilities` before offering modes for recommendation search. The search requires both reachable-region and matrix support. Metro can only be enabled for an operation with verified transit data and engine support for that operation.
+Smart Meetup search accepts geographic and catalog preferences and runs without routing. The transportation endpoint separately reports which modes can reach a selected branch.
 
 ## Quick Meetup
 
@@ -664,7 +664,7 @@ Top Rated sets `pagination.rating_ranking_available` to `false` when the global 
 
 `GET /api/smart-meetups/{sessionId}/recommendations/{placeId}/transportation?calculation_id={id}&input_version={version}` requires Firebase authentication and current group membership. The calculation and branch must be current and accessible. Request parameters identify the recommendation. The server resolves points and the member identity.
 
-The private response returns `placeId`, `inputVersion` and `options`. Options include `mode`, `durationSeconds`, `distanceMeters`, `availability` and `isBest`. Available estimates are sorted by ascending duration. The first receives Best when any are available. Unavailable options follow with null measurements. Authentication and access failures return 401 or 403. An unknown recommendation returns 404. A closed session or stale calculation returns 409. Routing failures appear in individual option statuses.
+The private response returns `placeId`, `inputVersion` and `options`. Each option contains `mode`, `durationSeconds`, `distanceMeters`, `isAvailable`, `isBest` and the detailed `availability` status. Available estimates are sorted by ascending duration and the first receives Best. Unavailable options follow with null measurements. Authentication and access failures return 401 or 403. Unknown branches return 404. A closed session or stale input version returns 409. Unsupported services, missing private-routing consent and provider failures appear in the option statuses. A committed incremental branch can still be routed to while its search is current and the published branch stays eligible at the same coordinates.
 
 ## Personal route preview
 

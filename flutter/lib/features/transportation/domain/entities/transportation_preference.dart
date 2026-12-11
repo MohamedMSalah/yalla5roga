@@ -1,15 +1,6 @@
-enum TransportationMode {
-  car('CAR'),
-  motorcycle('MOTORCYCLE'),
-  metro('METRO'),
-  walking('WALKING'),
-  bicycle('BICYCLE'),
-  motorScooter('MOTOR_SCOOTER'),
-  taxi('TAXI');
+import 'package:yalla_5roga/core/transportation/transportation_mode.dart';
 
-  const TransportationMode(this.code);
-  final String code;
-}
+export 'package:yalla_5roga/core/transportation/transportation_mode.dart';
 
 class TransportationPreference {
   const TransportationPreference({required this.defaultMode});

@@ -48,6 +48,13 @@ class SmartMeetupProvider extends ChangeNotifier {
   bool _closed = false;
   bool _disposed = false;
 
+  bool get sessionIsClosed {
+    final current = session;
+    return current != null &&
+        (current.status != MeetupSessionStatus.active ||
+            !current.expiresAt.isAfter(DateTime.now()));
+  }
+
   bool get snapshotIsCurrent =>
       !_needsSnapshot && (session?.inputVersion ?? 0) >= _minimumVersion;
 

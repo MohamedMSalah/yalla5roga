@@ -23,8 +23,9 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/map_controls.dart';
-import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
-import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
+import 'package:yalla_5roga/core/places/catalog_definition.dart';
+import 'package:yalla_5roga/core/places/place.dart';
+import 'package:yalla_5roga/core/widgets/map_basemap_status.dart';
 
 /// Shared vector renderer. Routes retain search, network and commit ownership.
 class YallaMapView extends StatefulWidget {
@@ -39,8 +40,10 @@ class YallaMapView extends StatefulWidget {
     this.recentPlaces = const [],
     this.personalLocations = const [],
     this.personalLocationColors = const {},
+    this.participantPins = false,
     this.personalRoute,
     this.reachability,
+    this.pinEntrance,
     this.onPersonalLocationTap,
     this.categories = const [],
     this.selection = const YallaMapPlaceSelection(),
@@ -48,6 +51,7 @@ class YallaMapView extends StatefulWidget {
     this.idleDebounce = const Duration(milliseconds: 400),
     this.onTap,
     this.onUserMove,
+    this.onMapTouchChanged,
     this.onUserIdle,
     this.onSelectionSettled,
     this.onBoundsChanged,
@@ -75,8 +79,10 @@ class YallaMapView extends StatefulWidget {
   final Map<String, String> placeLabelPrefixes;
   final List<PersonalMapMarker> personalLocations;
   final Map<String, String> personalLocationColors;
+  final bool participantPins;
   final PersonalRouteOverlay? personalRoute;
   final ValueListenable<ReachabilityMapFrame?>? reachability;
+  final ValueListenable<Map<String, double>>? pinEntrance;
   final void Function(String key, Place? catalogPlace)? onPersonalLocationTap;
   final List<CatalogDefinition> categories;
   final YallaMapPlaceSelection selection;
@@ -84,6 +90,7 @@ class YallaMapView extends StatefulWidget {
   final ValueChanged<LatLng>? onTap, onUserIdle;
   final ValueChanged<LatLng>? onSelectionSettled;
   final VoidCallback? onUserMove;
+  final ValueChanged<bool>? onMapTouchChanged;
   final ValueChanged<String>? onBoundsChanged;
   final void Function(String bounds, ml.CameraPosition position)?
   onViewportChanged;
@@ -110,6 +117,8 @@ class _YallaMapViewState extends State<YallaMapView>
   final _route = PersonalRouteMapLayer();
   final _exploration = ReachabilityMapLayer();
   bool _explorationQueued = false, _explorationDirty = false;
+  bool _entranceQueued = false, _entranceDirty = false;
+  (int, int)? _entranceFailedAt;
   (int, int)? _explorationFailedAt;
   bool _personalInstalled = false;
   bool _recentInstalled = false;
@@ -156,6 +165,7 @@ class _YallaMapViewState extends State<YallaMapView>
   void initState() {
     super.initState();
     widget.reachability?.addListener(_queueExploration);
+    widget.pinEntrance?.addListener(_queueEntrance);
     _resources.connection.addListener(_networkChanged);
   }
 
@@ -247,6 +257,11 @@ class _YallaMapViewState extends State<YallaMapView>
       widget.reachability?.addListener(_queueExploration);
       _queueExploration();
     }
+    if (oldWidget.pinEntrance != widget.pinEntrance) {
+      oldWidget.pinEntrance?.removeListener(_queueEntrance);
+      widget.pinEntrance?.addListener(_queueEntrance);
+      _queueEntrance();
+    }
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.detach();
     }
@@ -317,6 +332,7 @@ class _YallaMapViewState extends State<YallaMapView>
     final generation = (_epoch, _styleLoads);
     bool current() => mounted && _ready && generation == (_epoch, _styleLoads);
     final number = context.l10n.n;
+    final selfLabel = context.l10n.you;
     _work = _work
         .then((_) async {
           while (_dirty && current()) {
@@ -395,11 +411,16 @@ class _YallaMapViewState extends State<YallaMapView>
             ], dark: _dark);
             if (!current()) return;
             if (!_installed) {
-              await YallaMapClusters.install(map, dark: _dark);
+              await YallaMapClusters.install(
+                map,
+                dark: _dark,
+                cluster: widget.pinEntrance == null,
+              );
               await _markers.install(
                 map,
                 dark: _dark,
                 showChecks: selection.showChecks,
+                allowOverlap: widget.pinEntrance != null,
               );
               await map.addGeoJsonSource('yalla-user', {
                 'type': 'FeatureCollection',
@@ -457,6 +478,7 @@ class _YallaMapViewState extends State<YallaMapView>
               }
               _installed = true;
               if (widget.reachability != null) _queueExploration();
+              if (widget.pinEntrance != null) _queueEntrance();
               widget.controller.attach();
               _settled();
             }
@@ -465,7 +487,12 @@ class _YallaMapViewState extends State<YallaMapView>
             if (!current()) return;
             final personal = widget.personalLocations;
             if (!_personalInstalled && personal.isNotEmpty) {
-              await _personal.install(map, dark: _dark, current: current);
+              await _personal.install(
+                map,
+                dark: _dark,
+                current: current,
+                participantPins: widget.participantPins,
+              );
               if (!current()) return;
               _personalInstalled = true;
             }
@@ -475,6 +502,8 @@ class _YallaMapViewState extends State<YallaMapView>
                 personal,
                 current: current,
                 colors: widget.personalLocationColors,
+                participantPins: widget.participantPins,
+                selfLabel: widget.participantPins ? selfLabel : null,
               );
               if (!current()) return;
               await _markers.setPersonalOverlaps(map, {
@@ -585,6 +614,35 @@ class _YallaMapViewState extends State<YallaMapView>
         .whenComplete(() {
           _explorationQueued = false;
           if (mounted && _explorationDirty) _queueExploration();
+        });
+  }
+
+  void _queueEntrance() {
+    _entranceDirty = true;
+    final generation = (_epoch, _styleLoads);
+    if (!_ready ||
+        !_installed ||
+        _entranceQueued ||
+        _entranceFailedAt == generation) {
+      return;
+    }
+    _entranceQueued = true;
+    bool current() => mounted && _ready && generation == (_epoch, _styleLoads);
+    _work = _work
+        .then((_) async {
+          if (!current()) return;
+          _entranceDirty = false;
+          await _markers.entranceFrame(
+            _native!,
+            widget.pinEntrance?.value ?? const {},
+          );
+        })
+        .catchError((Object error) {
+          if (current()) _entranceFailedAt = generation;
+        })
+        .whenComplete(() {
+          _entranceQueued = false;
+          if (mounted && _entranceDirty) _queueEntrance();
         });
   }
 
@@ -717,6 +775,13 @@ class _YallaMapViewState extends State<YallaMapView>
     _idle = Timer(widget.idleDebounce, () => unawaited(_publishViewport()));
   }
 
+  void _endTouch(int pointer) {
+    _pointers.remove(pointer);
+    if (_pointers.isNotEmpty) return;
+    widget.onMapTouchChanged?.call(false);
+    _settled();
+  }
+
   Future<void> _publishViewport() async {
     final native = _native;
     if (!mounted ||
@@ -786,6 +851,8 @@ class _YallaMapViewState extends State<YallaMapView>
       final layers = [
         if (_personalInstalled && widget.personalLocations.isNotEmpty)
           PersonalLocationMapLayer.dots,
+        if (_personalInstalled && widget.participantPins)
+          PersonalLocationMapLayer.symbols,
         YallaMapMarkers.selectedPins,
         YallaMapMarkers.pins,
         YallaMapMarkers.privatePins,
@@ -924,6 +991,7 @@ class _YallaMapViewState extends State<YallaMapView>
   @override
   void dispose() {
     widget.reachability?.removeListener(_queueExploration);
+    widget.pinEntrance?.removeListener(_queueEntrance);
     _resources.connection.removeListener(_networkChanged);
     _epoch++;
     _ready = false;
@@ -967,17 +1035,12 @@ class _YallaMapViewState extends State<YallaMapView>
       // Selection updates GeoJSON layers without rebuilding the platform view.
       _nativeSurface = Listener(
         onPointerDown: (event) {
+          if (_pointers.isEmpty) widget.onMapTouchChanged?.call(true);
           _pointers.add(event.pointer);
           _idle?.cancel();
         },
-        onPointerUp: (event) {
-          _pointers.remove(event.pointer);
-          if (_pointers.isEmpty) _settled();
-        },
-        onPointerCancel: (event) {
-          _pointers.remove(event.pointer);
-          if (_pointers.isEmpty) _settled();
-        },
+        onPointerUp: (event) => _endTouch(event.pointer),
+        onPointerCancel: (event) => _endTouch(event.pointer),
         child: ml.MapLibreMap(
           key: ValueKey((_mapKey, _style)),
           styleString: renderStyle,
@@ -1026,37 +1089,15 @@ class _YallaMapViewState extends State<YallaMapView>
       fit: StackFit.expand,
       children: [
         IgnorePointer(ignoring: !widget.interactive, child: _nativeSurface),
-        AnimatedBuilder(
-          animation: widget.controller,
-          builder: (_, _) =>
-              widget.controller.failed ||
-                  (widget.showOfflineResourcesMessage &&
-                      _resources.connection.value == false)
-              ? PositionedDirectional(
-                  top: widget.attributionTop == null
-                      ? attributionTop
-                      : attributionTop + 36,
-                  start: 12,
-                  end: 12 + widget.controlsEndInset,
-                  child: Material(
-                    color: context.palette.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      child: Text(
-                        widget.showOfflineResourcesMessage &&
-                                _resources.connection.value == false
-                            ? context.l10n.mapOfflineResources
-                            : context.l10n.mapBasemapUnavailable,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                )
-              : const SizedBox.shrink(),
+        MapBasemapStatus(
+          controller: widget.controller,
+          offline: () =>
+              widget.showOfflineResourcesMessage &&
+              _resources.connection.value == false,
+          top: widget.attributionTop == null
+              ? attributionTop
+              : attributionTop + 36,
+          endInset: widget.controlsEndInset,
         ),
         if (widget.showLocationButton)
           PositionedDirectional(

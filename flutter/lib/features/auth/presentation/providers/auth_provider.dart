@@ -16,6 +16,7 @@ import 'package:yalla_5roga/core/utils/validators.dart';
 import 'package:yalla_5roga/features/auth/domain/entities/phone_verification.dart';
 import 'package:yalla_5roga/features/auth/domain/entities/user.dart';
 import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.dart';
+import 'package:yalla_5roga/core/media/media_reference.dart';
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider({required this.repository});
@@ -410,6 +411,42 @@ class AuthProvider extends ChangeNotifier {
     );
   }
 
+  Future<ProfileUpdateResult> saveProfileEdits({
+    String? name,
+    String? imagePath,
+    required MediaUploadService Function() mediaUploads,
+    required bool Function() isActive,
+  }) async {
+    final previousImage = user?.imageUrl;
+    final wantsNewImage = imagePath != null && imagePath != previousImage;
+    String? imageRef;
+    if (wantsNewImage) {
+      try {
+        imageRef = isLocalFilePath(imagePath)
+            ? (await mediaUploads().uploadLocalImage(
+                path: imagePath,
+                purpose: MediaPurpose.profile,
+              )).reference
+            : imagePath;
+      } catch (_) {
+        return ProfileUpdateResult.imageUploadFailed;
+      }
+    }
+
+    if (!isActive()) return ProfileUpdateResult.failed;
+    final success = await syncProfileToBackend(
+      name: name == user?.name ? null : name,
+      imageUrl: imageRef,
+    );
+    if (!isActive() || !success) return ProfileUpdateResult.failed;
+    if (wantsNewImage &&
+        isMediaReference(previousImage) &&
+        previousImage != imageRef) {
+      unawaited(mediaUploads().deleteMediaReference(previousImage));
+    }
+    return ProfileUpdateResult.saved;
+  }
+
   Future<bool> syncProfileToBackend({
     String? name,
     String? phone,
@@ -618,3 +655,5 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 }
+
+enum ProfileUpdateResult { saved, failed, imageUploadFailed }

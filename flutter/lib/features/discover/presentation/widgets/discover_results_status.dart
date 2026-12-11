@@ -3,21 +3,7 @@ import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/discover/presentation/catalog_installation_copy.dart';
-
-enum DiscoverResultsStatus {
-  loading,
-  updating,
-  partial,
-  offline,
-  offlinePartial,
-  offlineEmpty,
-  offlineUnavailable,
-  offlineRatingUnavailable,
-  empty,
-  ratingEmpty,
-  ratingUnavailable,
-  failed,
-}
+import 'package:yalla_5roga/features/discover/presentation/providers/discover_results_state.dart';
 
 class DiscoverResultsStatusRow extends StatelessWidget {
   const DiscoverResultsStatusRow({

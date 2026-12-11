@@ -73,6 +73,33 @@ void main() {
     expect(find.text('Reset to default'), findsNothing);
   });
 
+  testWidgets('meetup starting point hides a legacy transportation value', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: [L10n.delegate],
+        home: Scaffold(
+          body: EffectiveStartingLocationCard(
+            value: EffectiveStartingLocation(
+              status: EffectiveLocationStatus.ready,
+              consentPolicyVersion: 'current',
+              inputVersion: 3,
+              name: 'Home',
+              transportation: TransportationMode.car,
+            ),
+            showTransportation: false,
+            onEdit: null,
+            onReset: null,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Home · Default'), findsOneWidget);
+    expect(find.textContaining('Transportation'), findsNothing);
+  });
+
   test(
     'discards an in-flight outing response after the account changes',
     () async {

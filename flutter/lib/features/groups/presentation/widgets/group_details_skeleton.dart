@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/widgets/app_shimmer.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_list.dart';
+import 'package:yalla_5roga/core/widgets/group_page_list.dart';
 
 class GroupDetailsSkeleton extends StatelessWidget {
   const GroupDetailsSkeleton({super.key, this.compact = false});

@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
-import 'package:yalla_5roga/features/invitations/presentation/widgets/invitations_list.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/group_details_page.dart';
-import 'package:yalla_5roga/features/invitations/presentation/widgets/invitations_states.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/invitations/domain/entities/group_invitation.dart';
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/invitations/presentation/widgets/outing_invitation_target.dart';
+import 'package:yalla_5roga/features/invitations/presentation/widgets/invitations_body.dart';
+import 'package:yalla_5roga/features/invitations/presentation/widgets/decline_invitation_dialog.dart';
 
 class InvitationsPage extends StatefulWidget {
   const InvitationsPage({
@@ -54,7 +53,7 @@ class _InvitationsPageState extends State<InvitationsPage> {
 
   Future<void> _decline(GroupInvitation invitation) async {
     final l10n = context.l10n;
-    final confirmed = await _confirmDecline(l10n);
+    final confirmed = await DeclineInvitationDialog.show(context);
     if (!confirmed || !mounted) return;
 
     final provider = context.read<InvitationsProvider>();
@@ -62,27 +61,6 @@ class _InvitationsPageState extends State<InvitationsPage> {
     if (success && mounted) {
       AppSnackBar.show(l10n.invitationDeclined(invitation.groupName));
     }
-  }
-
-  Future<bool> _confirmDecline(L10n l10n) async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(l10n.declineInvitationTitle),
-            content: Text(l10n.declineInvitationMessage),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text(l10n.cancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text(l10n.decline),
-              ),
-            ],
-          ),
-        ) ??
-        false;
   }
 
   @override
@@ -101,37 +79,19 @@ class _InvitationsPageState extends State<InvitationsPage> {
               children: [
                 if (widget.invitedOuting case final outing?)
                   OutingInvitationTarget(outing: outing),
-                Expanded(child: _buildBody(l10n, provider)),
+                Expanded(
+                  child: InvitationsBody(
+                    provider: provider,
+                    targetInvitationId: widget.targetInvitationId,
+                    onAccept: _accept,
+                    onDecline: _decline,
+                  ),
+                ),
               ],
             ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildBody(L10n l10n, InvitationsProvider provider) {
-    if (provider.isInitialLoading ||
-        (provider.isLoading && provider.items.isEmpty)) {
-      return const InvitationsSkeleton();
-    }
-
-    if (provider.errorMessage != null && provider.items.isEmpty) {
-      return InvitationsErrorState(
-        message: provider.errorMessage!,
-        onRetry: () => provider.loadInvitations(forceRefresh: true),
-      );
-    }
-
-    if (provider.items.isEmpty) {
-      return InvitationsEmptyState(l10n: l10n);
-    }
-
-    return InvitationsList(
-      provider: provider,
-      targetInvitationId: widget.targetInvitationId,
-      onAccept: _accept,
-      onDecline: _decline,
     );
   }
 }

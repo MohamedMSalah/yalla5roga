@@ -2,26 +2,23 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/widgets/connection_indicator.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
-import 'package:yalla_5roga/core/widgets/app_error_state.dart';
 import 'package:yalla_5roga/features/chat/domain/entities/chat_message.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/member_display_name.dart';
-import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
 import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/chat/presentation/providers/outing_chat_provider.dart';
 import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_composer.dart';
 import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_mention_picker.dart';
-import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_mention_text.dart';
-import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_message_list.dart';
-import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_skeleton.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
+import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_timeline.dart';
+import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_connection_status.dart';
+import 'package:yalla_5roga/features/chat/presentation/providers/chat_mentions.dart';
 
 class OutingChatPage extends StatefulWidget {
   const OutingChatPage({super.key, required this.event, this.messageId});
@@ -39,7 +36,7 @@ class _OutingChatPageState extends State<OutingChatPage>
   final _focusNode = FocusNode();
 
   /// Query after `@` while mentioning; null when the picker is hidden.
-  final _selectedMentions = <({int start, int end, String id, String name})>[];
+  final _selectedMentions = <ChatMentionSpan>[];
   String _previousText = '';
   String? _mentionQuery;
   int? _mentionStart;
@@ -191,34 +188,11 @@ class _OutingChatPageState extends State<OutingChatPage>
   void _onTextChanged() {
     final next = _controller.text;
     if (next != _previousText) {
-      var prefix = 0;
-      while (prefix < next.length &&
-          prefix < _previousText.length &&
-          next[prefix] == _previousText[prefix]) {
-        prefix++;
-      }
-      var suffix = 0;
-      while (suffix < next.length - prefix &&
-          suffix < _previousText.length - prefix &&
-          next[next.length - suffix - 1] ==
-              _previousText[_previousText.length - suffix - 1]) {
-        suffix++;
-      }
-      final oldEnd = _previousText.length - suffix;
-      final delta = next.length - _previousText.length;
-      final retained = <({int start, int end, String id, String name})>[];
-      for (final mention in _selectedMentions) {
-        if (mention.end <= prefix) {
-          retained.add(mention);
-        } else if (mention.start >= oldEnd) {
-          retained.add((
-            start: mention.start + delta,
-            end: mention.end + delta,
-            id: mention.id,
-            name: mention.name,
-          ));
-        }
-      }
+      final retained = retainChatMentions(
+        _previousText,
+        next,
+        _selectedMentions,
+      );
       _selectedMentions
         ..clear()
         ..addAll(retained);
@@ -233,40 +207,16 @@ class _OutingChatPageState extends State<OutingChatPage>
       return;
     }
 
-    final cursor = selection.baseOffset;
-    if (cursor < 0 || cursor > text.length) {
+    final mention = chatMentionAt(text, selection.baseOffset);
+    if (mention == null) {
       _clearMention();
       return;
     }
-
-    final before = text.substring(0, cursor);
-    final atIndex = before.lastIndexOf('@');
-    if (atIndex < 0) {
-      _clearMention();
-      return;
-    }
-    if (atIndex > 0) {
-      final previous = before[atIndex - 1];
-      if (!_isMentionBoundary(previous)) {
-        _clearMention();
-        return;
-      }
-    }
-
-    final query = before.substring(atIndex + 1);
-    if (query.contains('\n') || query.length > 80) {
-      _clearMention();
-      return;
-    }
-
     setState(() {
-      _mentionStart = atIndex;
-      _mentionQuery = query;
+      _mentionStart = mention.start;
+      _mentionQuery = mention.query;
     });
   }
-
-  bool _isMentionBoundary(String char) =>
-      char == ' ' || char == '\n' || char == '\t';
 
   void _clearMention() {
     if (_mentionQuery == null && _mentionStart == null) return;
@@ -274,41 +224,6 @@ class _OutingChatPageState extends State<OutingChatPage>
       _mentionQuery = null;
       _mentionStart = null;
     });
-  }
-
-  bool _showMentionAll(String? query) {
-    if (query == null) return false;
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return true;
-    return outingChatMentionAllToken.startsWith(q) ||
-        'everyone'.startsWith(q) ||
-        'الجميع'.startsWith(q);
-  }
-
-  List<GroupMember> _mentionCandidates(
-    List<GroupMember> members, {
-    String? currentUserId,
-  }) {
-    final query = _mentionQuery;
-    if (query == null) return const [];
-    final q = query.trim().toLowerCase();
-    final filtered = members.where((member) {
-      if (currentUserId != null &&
-          currentUserId.isNotEmpty &&
-          member.id == currentUserId) {
-        return false;
-      }
-      final name = MemberDisplayName.resolve(member).toLowerCase();
-      if (name.isEmpty) return false;
-      if (q.isEmpty) return true;
-      return name.contains(q) ||
-          name.split(RegExp(r'\s+')).any((part) => part.startsWith(q));
-    }).toList();
-    filtered.sort(
-      (a, b) =>
-          MemberDisplayName.resolve(a).compareTo(MemberDisplayName.resolve(b)),
-    );
-    return filtered;
   }
 
   void _insertMentionToken(String token) {
@@ -351,24 +266,10 @@ class _OutingChatPageState extends State<OutingChatPage>
 
   Future<void> _send() async {
     final draft = _controller.value;
-    var text = draft.text;
     final outing =
         context.read<OutingsProvider>().findById(_outingId) ?? widget.event;
-    if (outing.isChatClosed || text.trim().isEmpty) return;
-    final mentions = [..._selectedMentions]
-      ..sort((a, b) => b.start.compareTo(a.start));
-    for (final mention in mentions) {
-      if (text.substring(mention.start, mention.end) == '@${mention.name}' &&
-          (mention.end == text.length ||
-              RegExp(r'[\s,.!?;:]').hasMatch(text[mention.end]))) {
-        text = text.replaceRange(
-          mention.start,
-          mention.end,
-          '<@${Uri.encodeComponent(mention.id)}|${Uri.encodeComponent(mention.name)}>',
-        );
-      }
-    }
-    text = text.trim();
+    if (outing.isChatClosed || draft.text.trim().isEmpty) return;
+    final text = encodeChatMentions(draft.text, _selectedMentions);
     final user = context.read<AuthProvider>().user;
     if (user == null) return;
     final editing = _editing;
@@ -511,8 +412,12 @@ class _OutingChatPageState extends State<OutingChatPage>
     final messages = chat.messagesFor(_outingId);
     final mentionCandidates = closed
         ? const <GroupMember>[]
-        : _mentionCandidates(members, currentUserId: currentUserId);
-    final showMentionAll = !closed && _showMentionAll(_mentionQuery);
+        : chatMentionCandidates(
+            members,
+            query: _mentionQuery,
+            currentUserId: currentUserId,
+          );
+    final showMentionAll = !closed && showChatMentionAll(_mentionQuery);
     final showMentions = !closed && _mentionQuery != null;
 
     return Scaffold(
@@ -523,53 +428,18 @@ class _OutingChatPageState extends State<OutingChatPage>
           width: Responsive.contentMaxWidth,
           child: Column(
             children: [
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: ConnectionIndicator(
-                  connected: chat.isRoomConnected(_outingId),
-                  reconnecting: chat.isRoomReconnecting(_outingId),
-                  label: chat.isRoomConnected(_outingId)
-                      ? l10n.chatConnected
-                      : chat.isRoomReconnecting(_outingId)
-                      ? l10n.chatReconnecting
-                      : l10n.chatOffline,
-                ),
-              ),
-              Expanded(
-                child: chat.isInitialLoadingFor(_outingId)
-                    ? const OutingChatSkeleton()
-                    : messages.isEmpty && chat.errorMessage != null
-                    ? AppErrorState(
-                        message: chat.errorMessage!,
-                        onRetry: () => chat.load(_outingId, forceRefresh: true),
-                      )
-                    : messages.isEmpty
-                    ? AppEmptyState(
-                        icon: Icons.chat_bubble_outline,
-                        message: l10n.noChatMessages,
-                        subtitle: closed
-                            ? l10n.chatClosedHint
-                            : l10n.noChatMessagesHint,
-                      )
-                    : OutingChatMessageList(
-                        key: ValueKey((_outingId, currentUserId)),
-                        highlightedMessageId: widget.messageId,
-                        onVisibleMessage: _recordVisibleMessage,
-                        messages: messages,
-                        members: members,
-                        onEdit: closed ? null : _edit,
-                        onDelete: closed
-                            ? null
-                            : (message) =>
-                                  chat.mutateMessage(_outingId, message.id),
-                        onRetry: closed ? null : chat.retryMessage,
-                        currentUserId: currentUserId,
-                        currentUserName: currentUser?.name,
-                        loadingOlder: chat.isLoadingOlder(_outingId),
-                        onLoadOlder: chat.hasOlder(_outingId)
-                            ? () => chat.loadOlder(_outingId)
-                            : null,
-                      ),
+              OutingChatConnectionStatus(chat: chat, outingId: _outingId),
+              OutingChatTimeline(
+                outingId: _outingId,
+                chat: chat,
+                messages: messages,
+                members: members,
+                closed: closed,
+                currentUserId: currentUserId,
+                currentUserName: currentUser?.name,
+                highlightedMessageId: widget.messageId,
+                onVisibleMessage: _recordVisibleMessage,
+                onEdit: _edit,
               ),
               if (showMentions)
                 OutingChatMentionPicker(

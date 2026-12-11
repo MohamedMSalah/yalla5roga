@@ -1,10 +1,6 @@
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_branch_picker.dart';
-import 'package:yalla_5roga/core/widgets/custom_button.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:yalla_5roga/features/place_reviews/presentation/widgets/ratings_summary_widget.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -12,18 +8,15 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_camera_manager.dart';
-import 'package:yalla_5roga/core/maps/personal_location_map_layer.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_markers.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
-import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
-import 'package:yalla_5roga/features/saved_locations/presentation/widgets/personal_locations_map.dart';
-import 'package:yalla_5roga/core/widgets/map_controls.dart';
-import 'package:yalla_5roga/core/widgets/place_catalog_filters.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 import 'package:yalla_5roga/features/outings/domain/repositories/location_repository.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/pick_location_provider.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_location_map.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_map_center_pin.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_location_search_overlay.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_location_picker_dock.dart';
 
 class PickLocationPage extends StatelessWidget {
   const PickLocationPage({
@@ -277,173 +270,58 @@ class _PickerState extends State<_Picker> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            Consumer<PickLocationProvider>(
-              builder: (_, state, _) {
-                Widget map(
-                  BuildContext context,
-                  List<PersonalMapMarker> markers, [
-                  void Function(String, Place?)? onTap,
-                ]) => YallaMapView(
-                  controller: _map,
-                  showLocationButton: false,
-                  personalLocations: markers,
-                  onPersonalLocationTap: onTap,
-                  center: center,
-                  zoom: center == cairoMapCenter ? 12 : 15,
-                  selectionBottom: _height * _collapsed,
-                  onTap: (point) => _pin(point, focus: true),
-                  onUserMove: () {
-                    widget.placeCatalog?.cameraMoving();
-                    picker.startMoving();
-                  },
-                  onUserIdle: _pin,
-                  onBoundsChanged: widget.placeCatalog?.setBounds,
-                  categories: widget.placeCatalog?.categories ?? const [],
-                  places:
-                      widget.placeCatalog?.places
-                          .where((p) => !p.id.startsWith('private:'))
-                          .map((p) => p.toOutingPlace())
-                          .toList() ??
-                      picker.catalog,
-                  privatePlaces:
-                      widget.placeCatalog?.places
-                          .where((p) => p.id.startsWith('private:'))
-                          .map((p) => p.toOutingPlace())
-                          .toList() ??
-                      const [],
-                  selection: YallaMapPlaceSelection(
-                    mode: picker.multiple
-                        ? YallaMapSelectionMode.multiple
-                        : YallaMapSelectionMode.single,
-                    focusedId: state.candidate?.id,
-                    selected: state.selected,
-                  ),
-                  onPlaceTap: _choose,
-                );
-                if (!widget.includePersonalLocations) {
-                  return map(context, const []);
-                }
-                return PersonalLocationsMap(
-                  controller: _map,
-                  showToggle: !searching,
-                  onCatalogPlaceSelected: _choose,
-                  togglePadding: const EdgeInsetsDirectional.only(
-                    top: 8,
-                    start: 12,
-                  ),
-                  builder: map,
-                );
-              },
+            OutingLocationMap(
+              mapController: _map,
+              center: center,
+              selectionBottom: _height * _collapsed,
+              searching: searching,
+              catalog: widget.placeCatalog,
+              showPersonalLocations: widget.includePersonalLocations,
+              onPin: (point) => _pin(point, focus: true),
+              onIdle: _pin,
+              onChoose: _choose,
             ),
             if (!searching)
-              Align(
-                child: IgnorePointer(
-                  child: Selector<PickLocationProvider, bool>(
-                    selector: (_, picker) => picker.moving,
-                    builder: (_, moving, _) => Transform.translate(
-                      offset: Offset(0, -21 - _height * _collapsed / 2),
-                      child: AnimatedSlide(
-                        offset: moving ? const Offset(0, -.25) : Offset.zero,
-                        duration: reducedMotion
-                            ? Duration.zero
-                            : const Duration(milliseconds: 160),
-                        curve: Curves.easeOut,
-                        child: Image.asset(
-                          '${YallaMapMarkers.assetPath}/temporary.png',
-                          width: 44,
-                          height: 44,
-                          excludeFromSemantics: true,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              OutingMapCenterPin(
+                selectionBottom: _height * _collapsed,
+                reducedMotion: reducedMotion,
               ),
             if (!searching)
-              Align(
-                alignment: AlignmentDirectional.bottomCenter,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: Responsive.contentMaxWidth,
-                  ),
-                  child: DraggableScrollableSheet(
-                    controller: _sheet,
-                    expand: false,
-                    initialChildSize: _collapsed,
-                    minChildSize: _collapsed,
-                    maxChildSize: .88,
-                    shouldCloseOnMinExtent: false,
-                    builder: (context, scrollController) => _Details(
-                      scrollController: scrollController,
-                      onConfirm: _confirm,
-                      wizard: embedded,
-                      onUseCenter: () => _pin(_map.selectionPoint),
-                      onAdd: () {
-                        if (picker.add()) {
-                          _collapse();
-                          _fit();
-                        }
-                      },
-                      onRemove: (index) {
-                        picker.remove(index);
-                        _collapse();
-                        _fit();
-                      },
-                      onFocusPlace: _choose,
-                    ),
-                  ),
-                ),
+              OutingLocationPickerDock(
+                sheet: _sheet,
+                collapsed: _collapsed,
+                onConfirm: _confirm,
+                embedded: embedded,
+                onUseCenter: () => _pin(_map.selectionPoint),
+                onAdd: () {
+                  if (picker.add()) {
+                    _collapse();
+                    _fit();
+                  }
+                },
+                onRemove: (index) {
+                  picker.remove(index);
+                  _collapse();
+                  _fit();
+                },
+                onChoose: _choose,
               ),
-            Align(
-              alignment: AlignmentDirectional.topCenter,
-              child: SafeArea(
-                bottom: false,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: Responsive.contentMaxWidth,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        MapSearchBar(
-                          controller: _query,
-                          focusNode: _searchFocus,
-                          onChanged: (value) {
-                            picker.search(value);
-                            widget.placeCatalog?.update(
-                              widget.placeCatalog!.filters.copyWith(
-                                search: value,
-                              ),
-                              debounce: true,
-                            );
-                          },
-                          leading: embedded ? null : const BackButton(),
-                          trailing: Selector<PickLocationProvider, bool>(
-                            selector: (_, picker) => picker.locating,
-                            builder: (_, locating, _) =>
-                                MapCurrentLocationButton(
-                                  busy: locating,
-                                  onPressed: _locate,
-                                ),
-                          ),
-                        ),
-                        if (searching)
-                          Flexible(
-                            child: _SearchResults(
-                              onChoose: _choose,
-                              query: _query,
-                              catalog: widget.placeCatalog,
-                              includeGeocodingSearch:
-                                  widget.includeGeocodingSearch,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            OutingLocationSearchOverlay(
+              query: _query,
+              searchFocus: _searchFocus,
+              onSearch: (value) {
+                picker.search(value);
+                widget.placeCatalog?.update(
+                  widget.placeCatalog!.filters.copyWith(search: value),
+                  debounce: true,
+                );
+              },
+              onLocate: _locate,
+              onChoose: _choose,
+              embedded: embedded,
+              searching: searching,
+              catalog: widget.placeCatalog,
+              includeGeocodingSearch: widget.includeGeocodingSearch,
             ),
           ],
         );
@@ -453,319 +331,4 @@ class _PickerState extends State<_Picker> {
   }
 
   LatLng? _initialCenter;
-}
-
-class _SearchResults extends StatelessWidget {
-  const _SearchResults({
-    required this.onChoose,
-    required this.query,
-    this.catalog,
-    required this.includeGeocodingSearch,
-  });
-  final PlaceCatalogProvider? catalog;
-  final bool includeGeocodingSearch;
-
-  final ValueChanged<Place> onChoose;
-  final TextEditingController query;
-
-  @override
-  Widget build(BuildContext context) {
-    final picker = context.watch<PickLocationProvider>();
-    final l10n = context.l10n;
-
-    final places = [
-      if (catalog case final publicCatalog?)
-        ...publicCatalog.places.map((place) => place.toOutingPlace()),
-      if (catalog == null || includeGeocodingSearch)
-        ...(query.text.trim().isEmpty ? picker.catalog : picker.results).where(
-          (place) => place.status == 'active',
-        ),
-    ];
-    return Card(
-      margin: const EdgeInsets.only(top: 8),
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        children: [
-          if (catalog case final catalog?) ...[
-            PlaceCatalogFilters(catalog: catalog),
-            CatalogLoadMore(catalog: catalog),
-          ],
-          for (final place in places)
-            ListTile(
-              leading: const Icon(Icons.place_outlined),
-              title: Text(place.displayName(l10n.locale.languageCode)),
-              subtitle: place.area.isEmpty ? null : Text(place.area),
-              onTap: () => onChoose(place),
-            ),
-          if (catalog != null && picker.results.any((p) => p.id.isEmpty)) ...[
-            ListTile(title: Text(l10n.catalogSearchLocations)),
-            for (final hit in picker.results.where((p) => p.id.isEmpty))
-              ListTile(
-                leading: const Icon(Icons.travel_explore),
-                title: Text(hit.name),
-                subtitle: Text(hit.area),
-                onTap: () => onChoose(hit),
-              ),
-          ],
-          if (!picker.searching && places.isEmpty && !picker.searchFailed)
-            ListTile(title: Text(l10n.mapNoResults)),
-          if (picker.searchFailed)
-            ListTile(
-              title: Text(l10n.mapLookupFailed),
-              trailing: IconButton(
-                tooltip: l10n.tryAgain,
-                onPressed: () => picker.search(query.text, retry: true),
-                icon: const Icon(Icons.refresh),
-              ),
-            ),
-          if (picker.attribution case final credit?)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                credit,
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Details extends StatelessWidget {
-  const _Details({
-    required this.scrollController,
-    required this.onConfirm,
-    required this.onUseCenter,
-    required this.onAdd,
-    required this.onRemove,
-    required this.onFocusPlace,
-    required this.wizard,
-  });
-
-  final ScrollController scrollController;
-  final bool wizard;
-  final VoidCallback onConfirm;
-  final VoidCallback onUseCenter;
-  final VoidCallback onAdd;
-  final ValueChanged<int> onRemove;
-  final ValueChanged<Place> onFocusPlace;
-
-  @override
-  Widget build(BuildContext context) {
-    final picker = context.watch<PickLocationProvider>();
-    final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final candidate = picker.candidate;
-    final canContinue = picker.multiple
-        ? !wizard ||
-              (picker.selected.length >= 2 &&
-                  picker.selected.every(_validSelection))
-        : picker.canUseCandidate &&
-              (!wizard || (candidate != null && _validSelection(candidate)));
-    final confirm = CustomButton(
-      label: wizard
-          ? l10n.continueToDetails
-          : picker.multiple
-          ? l10n.mapUsePlaces
-          : l10n.confirmLocation,
-      onPressed: canContinue ? onConfirm : null,
-    );
-    final content = ListView(
-      controller: scrollController,
-      padding: EdgeInsets.fromLTRB(
-        16,
-        10,
-        16,
-        wizard ? 6 : 16 + MediaQuery.paddingOf(context).bottom,
-      ),
-      children: [
-        Center(
-          child: Container(
-            width: 32,
-            height: 4,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.outline,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          picker.multiple
-              ? l10n.placesSelectedMax(
-                  picker.selected.length,
-                  picker.maxSelections,
-                )
-              : l10n.pickLocation,
-          style: theme.textTheme.titleLarge,
-        ),
-        const SizedBox(height: 4),
-        if (picker.moving || candidate == null) ...[
-          Text(l10n.mapPinHint),
-          if (!picker.moving &&
-              (!picker.multiple ||
-                  picker.selected.length < picker.maxSelections))
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                onPressed: onUseCenter,
-                child: Text(l10n.mapUseCenter),
-              ),
-            ),
-        ] else if (candidate.id.isEmpty)
-          TextField(
-            controller: picker.nameController,
-            onChanged: picker.rename,
-            maxLength: 100,
-            buildCounter: (
-              _, {
-              required currentLength,
-              required isFocused,
-              maxLength,
-            }) => null,
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(
-              labelText: l10n.chooseLocation,
-              helperText: candidate.area.isEmpty ? null : candidate.area,
-              helperMaxLines: 2,
-            ),
-          )
-        else
-          MapSelectedLocationCard(
-            title: candidate.name,
-            subtitle: candidate.area,
-            metadata: RatingsSummaryWidget(
-              placeId: candidate.id,
-              statistics: candidate.ratingStatistics,
-              compact: true,
-            ),
-            imageUrl: candidate.imageUrl,
-            selected: true,
-            trailing: wizard && !picker.multiple
-                ? IconButton(
-                    tooltip: l10n.mapRemovePlace,
-                    onPressed: picker.clearCandidate,
-                    icon: const Icon(Icons.close),
-                  )
-                : null,
-          ),
-        if (wizard &&
-            candidate != null &&
-            candidate.brandId.isNotEmpty &&
-            candidate.branchCount > 1)
-          PlaceBranchesButton(
-            count: candidate.branchCount,
-            onPressed: () async {
-              final branch = await pickPlaceBranch(context, candidate);
-              if (context.mounted && branch != null) {
-                onFocusPlace(branch.toOutingPlace());
-              }
-            },
-          ),
-        if (wizard && !picker.multiple && candidate?.id.isEmpty == true)
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
-              onPressed: picker.clearCandidate,
-              child: Text(l10n.mapRemovePlace),
-            ),
-          ),
-        if (picker.lookingUp) ...[
-          const SizedBox(height: 4),
-          Semantics(liveRegion: true, child: Text(l10n.lookingUpLocation)),
-        ],
-        if (picker.lookupFailed) Text(l10n.mapLookupFailed),
-        if (picker.duplicate) Text(l10n.mapAlreadySelected),
-        const SizedBox(height: 8),
-        if (picker.multiple && candidate != null)
-          FilledButton.tonalIcon(
-            onPressed: picker.canUseCandidate ? onAdd : null,
-            icon: const Icon(Icons.add_location_alt_outlined),
-            label: Text(l10n.mapAddPlace),
-          ),
-        if (!wizard) confirm,
-        if (picker.attribution case final credit?)
-          Text(credit, style: theme.textTheme.labelSmall),
-        if (picker.multiple)
-          for (final (index, place) in picker.selected.indexed)
-            _SelectedPlace(
-              place: place,
-              index: index,
-              count: picker.selected.length,
-              onFocus: () => onFocusPlace(place),
-              onRemove: () => onRemove(index),
-              onMove: (delta) => picker.move(index, index + delta),
-            ),
-      ],
-    );
-    return Material(
-      color: theme.colorScheme.surface,
-      elevation: 5,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      clipBehavior: Clip.antiAlias,
-      child: wizard
-          ? Column(
-              children: [
-                Expanded(child: content),
-                const Divider(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-                  child: confirm,
-                ),
-              ],
-            )
-          : content,
-    );
-  }
-
-  bool _validSelection(Place place) =>
-      place.status != 'permanently_closed' &&
-      (place.id.isNotEmpty || place.hasCoordinates);
-}
-
-class _SelectedPlace extends StatelessWidget {
-  const _SelectedPlace({
-    required this.place,
-    required this.index,
-    required this.count,
-    required this.onFocus,
-    required this.onRemove,
-    required this.onMove,
-  });
-
-  final Place place;
-  final int index;
-  final int count;
-  final VoidCallback onFocus;
-  final VoidCallback onRemove;
-  final ValueChanged<int> onMove;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return MapSelectedLocationCard(
-      title: '${l10n.n(index + 1)}. ${place.name}',
-      subtitle: place.area,
-      metadata: RatingsSummaryWidget(
-        placeId: place.id,
-        statistics: place.ratingStatistics,
-        compact: true,
-      ),
-      imageUrl: place.imageUrl,
-      onTap: onFocus,
-      selected: true,
-      trailing: PopupMenuButton<int>(
-        tooltip: l10n.mapEditPlace(place.name),
-        onSelected: (value) => value == 0 ? onRemove() : onMove(value),
-        itemBuilder: (_) => [
-          if (index > 0) PopupMenuItem(value: -1, child: Text(l10n.mapMoveUp)),
-          if (index + 1 < count)
-            PopupMenuItem(value: 1, child: Text(l10n.mapMoveDown)),
-          PopupMenuItem(value: 0, child: Text(l10n.mapRemovePlace)),
-        ],
-      ),
-    );
-  }
 }

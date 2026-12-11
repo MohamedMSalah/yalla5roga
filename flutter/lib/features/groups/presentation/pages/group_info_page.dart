@@ -5,28 +5,21 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/member_display_name.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import 'package:yalla_5roga/core/widgets/app_error_state.dart';
-import 'package:yalla_5roga/core/widgets/app_shimmer.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/realtime_route.dart';
-import 'package:yalla_5roga/core/widgets/section_header.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_role.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/cards/group_bio_card.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_skeleton.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_hero_card.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_history_links.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_info_actions_section.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_member_preview.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_members_section.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_name_editor.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_chrome.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_personal_settings.dart';
 import 'package:yalla_5roga/features/location_privacy/presentation/providers/location_privacy_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/features/shell/presentation/shell_route_navigation.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_info_sections.dart';
 
 class GroupInfoPage extends StatefulWidget {
   const GroupInfoPage({
@@ -84,14 +77,6 @@ class _GroupInfoPageState extends State<GroupInfoPage>
     return saved;
   }
 
-  List<GroupMember> _acceptedMembers(Group group) => {
-    for (final member in group.members)
-      if (!member.isPending &&
-          member.id.isNotEmpty &&
-          !member.id.startsWith('preview_'))
-        member.id: member,
-  }.values.toList(growable: false);
-
   Future<void> _showMembers() async {
     await MemberDisplayName.ensureLoaded();
     if (!mounted) return;
@@ -108,7 +93,7 @@ class _GroupInfoPageState extends State<GroupInfoPage>
           return Text(context.l10n.dataLoadFailed);
         }
         return GroupMembersSection(
-          members: [..._acceptedMembers(group), ...group.pendingMembers],
+          members: [...group.acceptedRoster, ...group.pendingMembers],
           canManage: _groups.canManage(group),
           onAddMember: () => _groups.promptAddMember(group.id),
           onRemoveMember: (member) =>
@@ -153,7 +138,7 @@ class _GroupInfoPageState extends State<GroupInfoPage>
         group != null && canParticipate && _groups.canManage(group);
     final members = group == null
         ? const <GroupMember>[]
-        : _acceptedMembers(group);
+        : group.acceptedRoster;
     final soleMember =
         canManage && members.length == 1 && group.acceptedMemberCount == 1;
     final lastOwner =
@@ -173,29 +158,7 @@ class _GroupInfoPageState extends State<GroupInfoPage>
         bottomNavigationBar: group == null
             ? null
             : ShellRouteNavigation(section: 1, l10n: l10n),
-        appBar: GroupPageAppBar(
-          title: l10n.groupInfo,
-          actions: [
-            if (canParticipate)
-              GroupPageMenuAction(
-                l10n.members,
-                Icons.people_outline,
-                _showMembers,
-              ),
-            if (canManage) ...[
-              GroupPageMenuAction(
-                l10n.groupName,
-                Icons.edit_outlined,
-                () => _editName(group),
-              ),
-              GroupPageMenuAction(
-                l10n.changeGroupImage,
-                Icons.photo_camera_outlined,
-                () => _groups.changeImage(group.id),
-              ),
-            ],
-          ],
-        ),
+        appBar: GroupPageAppBar(title: l10n.groupInfo),
         body: group == null
             ? _loading
                   ? const GroupDetailsSkeleton(compact: true)
@@ -203,66 +166,36 @@ class _GroupInfoPageState extends State<GroupInfoPage>
                       message: l10n.dataLoadFailed,
                       onRetry: () => _load(retry: true),
                     )
-            : GroupPageList(
-                children: [
-                  GroupHeroCard(
-                    group: group,
-                    compact: true,
-                    memberCount: group.acceptedMemberCount,
-                    outingCount: outingCount,
-                    role: canParticipate
-                        ? (canManage ? l10n.owner : l10n.member)
-                        : null,
-                  ),
-                  const SizedBox(height: 14),
-                  SectionHeader(title: l10n.groupManagementTitle),
-                  const SizedBox(height: 8),
-                  GroupBioCard(
-                    bio: group.bio,
-                    onSave: canManage
-                        ? (bio) => _save(() => _groups.updateBio(group.id, bio))
-                        : null,
-                  ),
-                  if (canParticipate) ...[
-                    const SizedBox(height: 14),
-                    GroupMemberPreview(
-                      key: _membersKey,
-                      members: members,
-                      onView: _showMembers,
-                      onInvite: () => _groups.promptAddMember(group.id),
-                    ),
-                    const SizedBox(height: 14),
-                    GroupHistoryLinks(
-                      groupId: group.id,
-                      canViewInvitations: canParticipate,
-                    ),
-                    const SizedBox(height: 14),
-                    GroupPersonalSettings(groupId: group.id),
-                    const SizedBox(height: 14),
-                    GroupInfoActionsSection(
-                      leaving: leaving,
-                      deleting: soleMember,
-                      blockedMessage: blockedMessage,
-                      onAction: () => _groups.confirmLeaveGroup(
-                        group.id,
-                        delete: soleMember,
-                        onSuccess: () {
-                          privacy.forgetGroup(group.id);
-                          sync.openLists();
-                        },
-                      ),
-                    ),
-                  ] else if (_loading) ...[
-                    const SizedBox(height: 14),
-                    const AppShimmer(
-                      child: ShimmerBone(
-                        width: double.infinity,
-                        height: 104,
-                        radius: 19,
-                      ),
-                    ),
-                  ],
-                ],
+            : GroupInfoSections(
+                group: group,
+                canParticipate: canParticipate,
+                outings: outingCount,
+                role: canParticipate
+                    ? (canManage ? l10n.owner : l10n.member)
+                    : null,
+                members: members,
+                membersKey: _membersKey,
+                onMembers: _showMembers,
+                onEditName: canManage ? () => _editName(group) : null,
+                onEditImage: canManage
+                    ? () => _groups.changeImage(group.id)
+                    : null,
+                onSaveBio: canManage
+                    ? (bio) => _save(() => _groups.updateBio(group.id, bio))
+                    : null,
+                onInvite: () => _groups.promptAddMember(group.id),
+                leaving: leaving,
+                deleting: soleMember,
+                blockedMessage: blockedMessage,
+                onMembershipAction: () => _groups.confirmLeaveGroup(
+                  group.id,
+                  delete: soleMember,
+                  onSuccess: () {
+                    privacy.forgetGroup(group.id);
+                    sync.openLists();
+                  },
+                ),
+                loading: _loading,
               ),
       ),
     );

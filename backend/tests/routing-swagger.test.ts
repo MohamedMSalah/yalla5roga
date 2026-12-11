@@ -3,6 +3,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import app from "../src/app.js";
@@ -15,6 +16,8 @@ const meetupPath = "/api/smart-meetups/{sessionId}";
 const matrixPath = meetupPath + "/recommendations/{placeId}/transportation";
 const routePath = meetupPath + "/recommendations/{placeId}/my-route";
 const startingPath = meetupPath + "/my-starting-location";
+const searchesPath = meetupPath + "/searches";
+const searchPath = searchesPath + "/{searchId}";
 const choices = {
   car: "CAR", car2: "CAR", walking: "WALKING", bicycle: "BICYCLE",
   motorcycle: "MOTORCYCLE", scooter: "MOTOR_SCOOTER", taxi: "TAXI", metro: "METRO", unconsented: "CAR",
@@ -145,13 +148,14 @@ test("served Swagger contracts verify private transportation and preserve person
     await withApi(app, async base => {
       const spec = await (await fetch(base + "/api-docs/openapi.json")).json() as OpenApi;
       let sessionId = randomUUID();
+      let searchId = "";
       let placeId = venueIds[0];
       let query = "";
       async function call(method: string, path: string,
         { token = "car", body, status = 200, extra = "" }: { token?: string; body?: unknown; status?: number; extra?: string } = {}) {
         const suffix = [matrixPath, routePath].includes(path) ? query + extra : "";
         const response = await fetch(base + path.replace("{groupId}", groupId)
-          .replace("{sessionId}", sessionId).replace("{placeId}", placeId) + suffix, {
+          .replace("{sessionId}", sessionId).replace("{searchId}", searchId).replace("{placeId}", placeId) + suffix, {
           method, headers: { ...(token ? { Authorization: "Bearer " + token } : {}),
             ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -243,7 +247,8 @@ test("served Swagger contracts verify private transportation and preserve person
       await call("GET", matrixPath);
       assert.deepEqual(matrixCalls.at(-1)?.sources, [{ lat: 30.0432, lon: 31.2385 }]);
 
-      graphEpoch++;
+      if (live) graphBump++;
+      else graphEpoch++;
       fault = "transient";
       const unavailable = await call("GET", matrixPath);
       assert.ok(unavailable.options.every(row => !row.isBest && row.durationSeconds === null));
@@ -252,6 +257,61 @@ test("served Swagger contracts verify private transportation and preserve person
       assert.deepEqual(preserved.recommendations.map(row => row.placeId), afterMove.recommendations.map(row => row.placeId));
       assert.equal(matrixCalls.length, before);
 
+      if (live) {
+        fault = null;
+        graphBump = 0;
+        const initialRoutes = routes;
+        const started = await call("POST", searchesPath, { status: 202, body: { idempotency_key: randomUUID() } });
+        searchId = started.searchId;
+        let state = started;
+        const deadline = performance.now() + 15_000;
+        while (state.status === "RUNNING" && performance.now() < deadline) {
+          await delay(200);
+          state = await call("GET", searchPath);
+        }
+        assert.ok(["COMPLETED", "PARTIAL", "EXHAUSTED"].includes(state.status), state.status);
+        const [memberA, memberB] = await Promise.all([
+          call("GET", searchPath + "/results"),
+          call("GET", searchPath + "/results", { token: "car2" }),
+        ]);
+        assert.equal(memberA.searchId, searchId);
+        assert.equal(memberB.searchId, searchId);
+        assert.deepEqual(memberA.recommendations, memberB.recommendations);
+        assert.equal(memberA.recommendations.length, venueIds.length);
+        assert.equal(routes, initialRoutes);
+        assert.equal(matrixCalls.length, before);
+
+        const selected = memberA.recommendations[0];
+        placeId = selected.placeId;
+        query = `?calculation_id=${selected.discoveryBatchId}&input_version=${memberA.inputVersion}`;
+        const [optionsA, optionsB, routeA, routeB] = await Promise.all([
+          call("GET", matrixPath), call("GET", matrixPath, { token: "car2" }),
+          call("GET", routePath), call("GET", routePath, { token: "car2" }),
+        ]);
+        await call("GET", matrixPath, { extra: "&participant_id=car2", status: 400 });
+        await call("GET", routePath, { token: "car2", extra: "&participant_id=car", status: 400 });
+        for (const result of [optionsA, optionsB]) {
+          assert.deepEqual(Object.keys(result).sort(), ["inputVersion", "options", "placeId"]);
+          const options = result.options.filter(row => row.isAvailable);
+          assert.ok(options.length > 0);
+          assert.equal(options.filter(row => row.isBest).length, 1);
+          assert.ok(options[0].isBest);
+          const durations = options.map(row => row.durationSeconds);
+          assert.deepEqual(durations, [...durations].sort((a, b) => a - b));
+        }
+        const carA = optionsA.options.find(row => row.mode === "CAR");
+        const carB = optionsB.options.find(row => row.mode === "CAR");
+        assert.ok(carA?.isAvailable && carB?.isAvailable);
+        assert.ok(carA.distanceMeters < 25_000 && carB.distanceMeters > 200_000);
+        assert.equal(routeA.routing.status, "AVAILABLE");
+        assert.equal(routeB.routing.status, "AVAILABLE");
+        assert.deepEqual([routeA.origin.latitude, routeA.origin.longitude], [30.0432, 31.2385]);
+        assert.deepEqual([routeB.origin.latitude, routeB.origin.longitude], [31.2001, 29.9187]);
+        assert.deepEqual(routeA.destination, routeB.destination);
+        assert.notDeepEqual(routeA.routing.geometry, routeB.routing.geometry);
+        assert.deepEqual((await call("GET", searchPath + "/results")).recommendations, memberA.recommendations);
+        t.diagnostic(`Valhalla graph ${routeA.routing.routing_graph_version}. Both members saw ${memberA.recommendations.length} identically ranked branches. Same-place CAR results (seconds/meters): ${carA.durationSeconds}/${carA.distanceMeters} and ${carB.durationSeconds}/${carB.distanceMeters}.`);
+      }
     });
   } finally {
     engine.closeAllConnections();

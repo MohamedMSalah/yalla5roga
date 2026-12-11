@@ -19,11 +19,15 @@ abstract final class MeetupTransportationModel {
       final status = MeetupTransportAvailability.values
           .where((value) => value.code == row['availability'])
           .firstOrNull;
-      if (mode == null || status == null || !seen.add(mode)) continue;
+      if (mode == null || status == null) continue;
       final available = status == MeetupTransportAvailability.available;
+      if (row.containsKey('isAvailable') && row['isAvailable'] != available) {
+        continue;
+      }
       final duration = available ? _nonnegative(row['durationSeconds']) : null;
       final distance = available ? _nonnegative(row['distanceMeters']) : null;
       if (available && (duration == null || distance == null)) continue;
+      if (!seen.add(mode)) continue;
       options.add(
         MeetupTransportationOption(
           mode: mode,
@@ -34,6 +38,14 @@ abstract final class MeetupTransportationModel {
         ),
       );
     }
+    options.sort((a, b) {
+      final duration = (a.durationSeconds ?? double.infinity).compareTo(
+        b.durationSeconds ?? double.infinity,
+      );
+      if (duration != 0) return duration;
+      if (a.isBest != b.isBest) return a.isBest ? -1 : 1;
+      return a.mode.index.compareTo(b.mode.index);
+    });
     return List.unmodifiable(options);
   }
 
