@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
+import 'package:yalla_5roga/core/widgets/place_cover_image.dart';
 
 import '../../domain/entities/meetup_preferences.dart';
 import '../../domain/entities/meetup_results.dart';
@@ -59,8 +59,10 @@ class SmartMeetupMapPlaceCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PlaceCoverImage.fromSuggested(
-                  place: place,
+                PlaceCoverImage(
+                  url: place.coverImageUrl,
+                  vibe: place.vibe,
+                  categoryId: place.categoryId,
                   width: 56,
                   height: 56,
                   radius: AppRadii.small,
@@ -146,22 +148,23 @@ class _CompactPlaceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final place = row.place;
+    final language = l10n.locale.languageCode;
+    final area = row.city?.label(language) ?? place.localizedArea(l10n);
     final category =
         context
             .watch<MeetupPreferencesProvider>()
             .categories
             .where((option) => option.id == place.categoryId)
             .firstOrNull
-            ?.label(l10n.locale.languageCode) ??
-        (l10n.locale.languageCode == 'ar'
-            ? place.categoryNameAr
-            : place.categoryNameEn);
+            ?.label(language) ??
+        (language == 'ar' ? place.categoryNameAr : place.categoryNameEn);
     final rating = row.averageRating;
     final facts = [
       if (category.isNotEmpty) category,
       if (rating != null)
         l10n.meetupPlaceRatingSummary(rating, row.ratingCount),
-      if (row.budgetLevel != BudgetLevel.unknown) budgetSymbol(row.budgetLevel),
+      if (row.budgetLevel != BudgetLevel.unknown)
+        '${budgetSymbol(row.budgetLevel)} ${budgetLabel(l10n, row.budgetLevel)}',
     ];
     return Material(
       color: context.palette.surface,
@@ -180,8 +183,10 @@ class _CompactPlaceCard extends StatelessWidget {
               spacing: AppSpacing.compact,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PlaceCoverImage.fromSuggested(
-                  place: place,
+                PlaceCoverImage(
+                  url: place.coverImageUrl,
+                  vibe: place.vibe,
+                  categoryId: place.categoryId,
                   width: 64,
                   height: 64,
                   radius: AppRadii.small,
@@ -197,6 +202,8 @@ class _CompactPlaceCard extends StatelessWidget {
                       ),
                       if (facts.isNotEmpty)
                         Text(facts.join(' · '), style: context.texts.bodySmall),
+                      if (area.isNotEmpty)
+                        Text(area, style: context.texts.bodySmall),
                     ],
                   ),
                 ),
@@ -213,7 +220,7 @@ class _CompactPlaceCard extends StatelessWidget {
               children: [
                 TextButton(
                   onPressed: onDetails,
-                  child: Text(l10n.meetupViewPlace),
+                  child: Text(l10n.smartMeetupViewDetails),
                 ),
                 FilledButton.icon(
                   onPressed: onSelect,
@@ -221,7 +228,7 @@ class _CompactPlaceCard extends StatelessWidget {
                   label: Text(
                     selecting
                         ? l10n.meetupSelectMapVenue
-                        : l10n.smartMeetupOutingHere,
+                        : l10n.smartMeetupUseForOuting,
                   ),
                 ),
               ],

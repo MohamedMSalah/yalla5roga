@@ -1,41 +1,27 @@
 import 'dart:async';
 
-import 'package:share_plus/share_plus.dart';
-import 'package:latlong2/latlong.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
-import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
-import 'package:yalla_5roga/core/widgets/full_screen_photo_gallery.dart';
-
 import 'package:yalla_5roga/features/discover/presentation/widgets/place_branch_picker.dart';
 
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/features/place_reviews/presentation/pages/reviews_list_page.dart';
-import 'package:yalla_5roga/features/place_reviews/presentation/widgets/ratings_summary_widget.dart';
-import 'package:yalla_5roga/core/widgets/place_catalog_filters.dart'
-    show PlaceCatalogAttribution;
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/theme/app_tokens.dart';
-import 'package:yalla_5roga/core/theme/app_palette.dart';
-import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/app_launcher.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/save_place_button.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_badge.dart';
-import 'package:yalla_5roga/core/widgets/app_hero.dart';
 import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
-import 'package:yalla_5roga/core/widgets/custom_button.dart';
-import 'package:yalla_5roga/core/widgets/gradient_action_button.dart';
-import 'package:yalla_5roga/core/widgets/app_shimmer.dart';
-import 'package:yalla_5roga/features/discover/data/place_share_link.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_details_tabs.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_overview.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_details_skeleton.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_directions_sheet.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_gallery_header.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_details_summary.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_details_actions.dart';
 
 class DiscoverPlaceDetailsPage extends StatefulWidget {
   const DiscoverPlaceDetailsPage({
@@ -93,41 +79,6 @@ class DiscoverPlaceDetailsPage extends StatefulWidget {
   State<DiscoverPlaceDetailsPage> createState() => _DiscoverPlaceDetailsState();
 }
 
-class _PlacePhotoCredit extends StatelessWidget {
-  const _PlacePhotoCredit({required this.credit});
-
-  final DiscoverPhotoCredit credit;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final style = context.texts.bodySmall;
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: AppSpacing.sm,
-      children: [
-        Text(
-          l10n.placePhotoCredit(credit.attribution),
-          style: style?.copyWith(color: context.palette.textSecondary),
-        ),
-        if (credit.sourceUrl case final url?)
-          TextButton(
-            onPressed: () => AppLauncher.open(url),
-            child: Text(l10n.placePhotoSource),
-          ),
-        if (credit.license case final license?)
-          if (credit.licenseUrl case final url?)
-            TextButton(
-              onPressed: () => AppLauncher.open(url),
-              child: Text(license),
-            )
-          else
-            Text(license, style: style),
-      ],
-    );
-  }
-}
-
 class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
     with SingleTickerProviderStateMixin {
   SuggestedPlace? _place;
@@ -154,36 +105,7 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
     final selected = await showModalBottomSheet<NavigationApp>(
       context: context,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                context.l10n.placeChooseNavigationApp,
-                style: context.texts.titleLarge,
-              ),
-              for (final app in apps)
-                ListTile(
-                  leading: Icon(switch (app) {
-                    NavigationApp.waze => Icons.navigation_outlined,
-                    NavigationApp.browser => Icons.language_outlined,
-                    _ => Icons.map_outlined,
-                  }),
-                  title: Text(switch (app) {
-                    NavigationApp.deviceMaps => context.l10n.placeDeviceMaps,
-                    NavigationApp.googleMaps => context.l10n.placeGoogleMaps,
-                    NavigationApp.appleMaps => context.l10n.placeAppleMaps,
-                    NavigationApp.waze => context.l10n.placeWaze,
-                    NavigationApp.browser => context.l10n.placeBrowser,
-                  }),
-                  onTap: () => Navigator.pop(context, app),
-                ),
-            ],
-          ),
-        ),
-      ),
+      builder: (context) => PlaceDirectionsSheet(apps: apps),
     );
     if (selected == null) return;
     final opened = await AppLauncher.openDirectionsIn(
@@ -270,7 +192,7 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
         appBar: AppPageBar(title: l10n.allPlaces),
         body: Center(
           child: _loading
-              ? const _PlaceDetailsSkeleton()
+              ? const PlaceDetailsSkeleton()
               : _unavailable
               ? Text(l10n.noPlaces)
               : TextButton(onPressed: _load, child: Text(l10n.catalogRetry)),
@@ -283,10 +205,7 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
     );
     final gallery = laidOut.gallery;
     final coverIndex = laidOut.coverIndex;
-    final photoCredit =
-        gallery[_photoIndex.clamp(0, gallery.length - 1)].credit;
 
-    final shareLink = PlaceShareLink.forPlace(place.id);
     final surface = palette.surface;
     final tabs = TabBar(
       controller: _tabs,
@@ -316,357 +235,25 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
           constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
           child: NestedScrollView(
             headerSliverBuilder: (context, innerBoxIsScrolled) => [
-              SliverAppBar(
-                pinned: true,
-                backgroundColor: surface,
-                surfaceTintColor: Colors.transparent,
-                shape: const RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(AppRadii.card),
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                expandedHeight: (MediaQuery.sizeOf(context).height * .38).clamp(
-                  240.0,
-                  400.0,
-                ),
-                leading: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xs),
-                  child: Material(
-                    color: surface,
-                    shape: const CircleBorder(),
-                    child: const BackButton(),
-                  ),
-                ),
-                actions: [
-                  if (shareLink != null)
-                    Builder(
-                      builder: (buttonContext) => IconButton.filledTonal(
-                        tooltip: l10n.share,
-                        icon: const Icon(Icons.ios_share_outlined),
-                        onPressed: () async {
-                          final box =
-                              buttonContext.findRenderObject() as RenderBox?;
-                          await SharePlus.instance.share(
-                            ShareParams(
-                              uri: shareLink,
-                              title: place.localizedName(l10n),
-                              sharePositionOrigin: box == null
-                                  ? null
-                                  : box.localToGlobal(Offset.zero) & box.size,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                ],
-                flexibleSpace: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final collapsed =
-                        constraints.maxHeight <=
-                        MediaQuery.paddingOf(context).top + kToolbarHeight + 32;
-                    return FlexibleSpaceBar(
-                      titlePadding: const EdgeInsetsDirectional.only(
-                        start: 72,
-                        end: 24,
-                        bottom: 16,
-                      ),
-                      title: collapsed
-                          ? Row(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadii.small,
-                                  ),
-                                  child: PlaceCoverImage(
-                                    url: place.coverImageUrl,
-                                    vibe: place.vibe,
-                                    width: 36,
-                                    height: 36,
-                                    fade: false,
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.compact),
-                                Expanded(
-                                  child: Text(
-                                    place.localizedName(l10n),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.texts.titleMedium?.copyWith(
-                                      color: palette.textPrimary,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : null,
-                      background: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          PageView.builder(
-                            controller: _photos,
-                            itemCount: gallery.length,
-                            onPageChanged: (index) =>
-                                setState(() => _photoIndex = index),
-                            itemBuilder: (context, index) => GestureDetector(
-                              onTap: gallery[index].imageUrl.isEmpty
-                                  ? null
-                                  : () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => FullScreenPhotoGallery(
-                                          title: place.localizedName(l10n),
-                                          images: gallery
-                                              .map((image) => image.imageUrl)
-                                              .toList(),
-                                          captions: gallery
-                                              .map((image) => image.caption)
-                                              .toList(),
-                                          initialIndex: index,
-                                        ),
-                                      ),
-                                    ),
-                              child: AppHero(
-                                tag: index == coverIndex
-                                    ? widget.coverHeroTag
-                                    : null,
-                                url: gallery[index].imageUrl,
-                                radius: 0,
-                                child: PlaceCoverImage(
-                                  url: gallery[index].imageUrl,
-                                  vibe: place.vibe,
-                                  categoryId: place.categoryId,
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  fade: false,
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (gallery.length > 1)
-                            PositionedDirectional(
-                              end: AppSpacing.md,
-                              bottom: AppSpacing.xxl,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: surface,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadii.pill,
-                                  ),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                                  child: Text(
-                                    '${l10n.n((_photoIndex + 1).clamp(1, gallery.length))} / ${l10n.n(gallery.length)}',
-                                    style: context.texts.labelMedium,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+              PlaceGalleryHeader(
+                place: place,
+                gallery: gallery,
+                coverIndex: coverIndex,
+                photoIndex: _photoIndex,
+                photos: _photos,
+                coverHeroTag: widget.coverHeroTag,
+                onPhotoChanged: (index) => setState(() => _photoIndex = index),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(24, 0, 24, 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (gallery
-                              .where((image) => image.imageUrl.isNotEmpty)
-                              .length >
-                          1) ...[
-                        SizedBox(
-                          height: 76,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: gallery.length > 5 ? 5 : gallery.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(width: AppSpacing.sm),
-                            itemBuilder: (context, index) {
-                              final remaining = gallery.length - 5;
-                              final overflow = remaining > 0 && index == 4;
-                              return InkWell(
-                                key: ValueKey('place-thumbnail-$index'),
-                                onTap: overflow
-                                    ? () => Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) =>
-                                              FullScreenPhotoGallery(
-                                                title: place.localizedName(
-                                                  l10n,
-                                                ),
-                                                images: gallery
-                                                    .map(
-                                                      (image) => image.imageUrl,
-                                                    )
-                                                    .toList(),
-                                                captions: gallery
-                                                    .map(
-                                                      (image) => image.caption,
-                                                    )
-                                                    .toList(),
-                                                initialIndex: index,
-                                              ),
-                                        ),
-                                      )
-                                    : () => _photos.animateToPage(
-                                        index,
-                                        duration: AppMotion.of(
-                                          context,
-                                          AppMotion.standard,
-                                        ),
-                                        curve: Curves.easeOutCubic,
-                                      ),
-                                borderRadius: BorderRadius.circular(
-                                  AppRadii.small,
-                                ),
-                                child: Container(
-                                  width: 68,
-                                  height: 68,
-                                  padding: const EdgeInsets.all(3),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadii.small,
-                                    ),
-                                    border: Border.all(
-                                      color: _photoIndex == index
-                                          ? palette.brand
-                                          : palette.border,
-                                      width: _photoIndex == index ? 2 : 1,
-                                    ),
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadii.small,
-                                    ),
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        PlaceCoverImage(
-                                          url: gallery[index].imageUrl,
-                                          vibe: place.vibe,
-                                          categoryId: place.categoryId,
-                                        ),
-                                        if (overflow)
-                                          ColoredBox(
-                                            color: palette.surface.withValues(
-                                              alpha: .72,
-                                            ),
-                                            child: Center(
-                                              child: Text(
-                                                '+${l10n.n(remaining)}',
-                                                style:
-                                                    context.texts.titleMedium,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                      ],
-                      if (photoCredit != null)
-                        _PlacePhotoCredit(credit: photoCredit),
-                      if (_failed)
-                        TextButton(
-                          onPressed: _load,
-                          child: Text(l10n.catalogRetry),
-                        ),
-                      Row(
-                        children: [
-                          if (place.brandLogoUrl.isNotEmpty) ...[
-                            ClipOval(
-                              child: PlaceCoverImage(
-                                url: place.brandLogoUrl,
-                                vibe: place.vibe,
-                                width: 36,
-                                height: 36,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                          ],
-                          Expanded(
-                            child: Text(
-                              place.localizedName(l10n),
-                              style: context.texts.headlineMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: palette.textPrimary,
-                              ),
-                            ),
-                          ),
-                          if (place.brandVerified)
-                            Icon(
-                              Icons.verified_rounded,
-                              color: palette.brandStrong,
-                              semanticLabel: l10n.placeVerifiedBrand,
-                            ),
-                        ],
-                      ),
-                      if (place.localizedCategory(l10n).isNotEmpty)
-                        Text(
-                          place.localizedCategory(l10n),
-                          style: context.texts.bodyMedium?.copyWith(
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                      if (place.ratingStatistics?.averageRating
-                          case final rating?)
-                        Text(
-                          '★ ${rating.toStringAsFixed(1)}  ·  ${l10n.placeRatingCount(place.ratingStatistics!.ratingCount)}',
-                          style: context.texts.bodyMedium,
-                        ),
-                      if (place.branchCount > 1)
-                        Text(
-                          l10n.placeBranchCount(place.branchCount),
-                          style: context.texts.bodyMedium,
-                        ),
-                      if (place.localizedSummary(l10n).isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          place.localizedSummary(l10n),
-                          style: context.texts.bodyMedium?.copyWith(
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: AppSpacing.md),
-                      Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.sm,
-                        children: [
-                          if (place.priceLevel case final level?)
-                            AppBadge(
-                              label: l10n.priceLevelLabel(level.name),
-                              color: palette.brandSoft,
-                              textColor: palette.brandStrong,
-                            ),
-                          if (place.status != 'active')
-                            AppBadge(
-                              label: l10n.catalogStatus(place.status),
-                              color: palette.surfaceMuted,
-                              textColor: palette.textSecondary,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+              PlaceDetailsSummary(
+                place: place,
+                gallery: gallery,
+                photoIndex: _photoIndex,
+                photos: _photos,
+                onRetry: _failed ? _load : null,
               ),
               SliverPersistentHeader(
                 pinned: true,
-                delegate: _PlaceTabsHeader(
+                delegate: PlaceTabsHeader(
                   tabs: tabs,
                   color: surface,
                   height:
@@ -681,16 +268,14 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
             body: TabBarView(
               controller: _tabs,
               children: [
-                _KeepAlivePlaceTab(
-                  child: _PlaceOverview(
+                KeepAlivePlaceTab(
+                  child: PlaceOverview(
                     place: place,
                     taxonomy: _taxonomy,
                     extra: widget.overviewExtra,
-                    onOpenDiscover: () => _openInDiscover(place),
-                    onDirections: () => _chooseDirections(place),
                   ),
                 ),
-                _KeepAlivePlaceTab(
+                KeepAlivePlaceTab(
                   child: PlaceBranchList(
                     key: ValueKey((place.id, place.brandId)),
                     current: place,
@@ -710,7 +295,7 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
                   ),
                 ),
                 if (_reviewsStarted)
-                  _KeepAlivePlaceTab(
+                  KeepAlivePlaceTab(
                     child: ReviewsListPage(
                       placeId: place.id,
                       initialStatistics: place.ratingStatistics,
@@ -725,451 +310,11 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
           ),
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final save = SavePlaceButton(
-                        key: ValueKey(place.id),
-                        place: place,
-                        showLabel: true,
-                      );
-                      final directions = CustomButton(
-                        label: l10n.placeDirections,
-                        icon: Icons.directions_outlined,
-                        onPressed:
-                            place.latitude != null && place.longitude != null
-                            ? () => _chooseDirections(place)
-                            : null,
-                      );
-                      if (constraints.maxWidth < 320 ||
-                          MediaQuery.textScalerOf(context).scale(14) > 20) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            save,
-                            const SizedBox(height: AppSpacing.sm),
-                            directions,
-                          ],
-                        );
-                      }
-                      return Row(
-                        children: [
-                          Expanded(child: save),
-                          const SizedBox(width: AppSpacing.compact),
-                          Expanded(child: directions),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  GradientActionButton(
-                    label: l10n.planOutingHere,
-                    icon: Icons.event_available_outlined,
-                    onTap: place.status == 'active'
-                        ? () => Get.to(
-                            () => CreateOutingPage(suggestedPlace: place),
-                          )
-                        : null,
-                    gradient: AppPalette.actionGradient,
-                    highlight: LinearGradient(
-                      colors: [
-                        palette.brandSoft.withValues(alpha: .16),
-                        Colors.transparent,
-                      ],
-                    ),
-                    borderColor: palette.brand,
-                    textStyle: context.texts.labelLarge?.copyWith(
-                      color: AppPalette.gradientText,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      bottomNavigationBar: PlaceDetailsActions(
+        place: place,
+        onDirections: () => _chooseDirections(place),
+        onPlan: () => Get.to(() => CreateOutingPage(suggestedPlace: place)),
       ),
     );
   }
-}
-
-class _PlaceTabsHeader extends SliverPersistentHeaderDelegate {
-  _PlaceTabsHeader({
-    required this.tabs,
-    required this.color,
-    required this.height,
-  });
-  final TabBar tabs;
-  final Color color;
-  final double height;
-  @override
-  double get minExtent => height;
-  @override
-  double get maxExtent => height;
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) => Material(color: color, child: tabs);
-  @override
-  bool shouldRebuild(covariant _PlaceTabsHeader oldDelegate) =>
-      oldDelegate.tabs != tabs ||
-      oldDelegate.color != color ||
-      oldDelegate.height != height;
-}
-
-class _KeepAlivePlaceTab extends StatefulWidget {
-  const _KeepAlivePlaceTab({required this.child});
-  final Widget child;
-
-  @override
-  State<_KeepAlivePlaceTab> createState() => _KeepAlivePlaceTabState();
-}
-
-class _KeepAlivePlaceTabState extends State<_KeepAlivePlaceTab>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    return widget.child;
-  }
-}
-
-class _PlaceOverview extends StatefulWidget {
-  const _PlaceOverview({
-    required this.place,
-    required this.taxonomy,
-    required this.onOpenDiscover,
-    required this.onDirections,
-    this.extra,
-  });
-  final SuggestedPlace place;
-  final PlaceCatalogProvider taxonomy;
-  final VoidCallback onOpenDiscover;
-  final VoidCallback onDirections;
-  final Widget? extra;
-
-  @override
-  State<_PlaceOverview> createState() => _PlaceOverviewState();
-}
-
-class _PlaceOverviewState extends State<_PlaceOverview> {
-  final YallaMapController _map = YallaMapController();
-  bool _descriptionExpanded = false;
-
-  @override
-  void dispose() {
-    _map.dispose();
-    super.dispose();
-  }
-
-  IconData _vibeIcon(String id) {
-    if (id.contains('group') || id.contains('family')) {
-      return Icons.groups_outlined;
-    }
-    if (id.contains('outdoor') || id.contains('garden')) {
-      return Icons.park_outlined;
-    }
-    if (id.contains('romantic')) return Icons.favorite_outline;
-    if (id.contains('quiet')) return Icons.volume_off_outlined;
-    if (id.contains('study')) return Icons.menu_book_outlined;
-    if (id.contains('coffee')) return Icons.coffee_outlined;
-    if (id.contains('entertainment')) return Icons.celebration_outlined;
-    return Icons.auto_awesome_outlined;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final place = widget.place;
-    final l10n = context.l10n;
-    final palette = context.palette;
-    final description = place.localizedDescription(l10n).trim();
-    final hasPin = place.latitude != null && place.longitude != null;
-    return ListView(
-      key: PageStorageKey('place-overview-${place.id}'),
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      children: [
-        if (widget.extra case final extra?) ...[
-          extra,
-          const SizedBox(height: AppSpacing.lg),
-        ],
-        RatingsSummaryWidget(
-          placeId: place.id,
-          statistics: place.ratingStatistics,
-        ),
-        if (place.vibeIds.isNotEmpty)
-          ListenableBuilder(
-            listenable: widget.taxonomy,
-            builder: (context, _) {
-              final available = {
-                for (final vibe in widget.taxonomy.vibes) vibe.id: vibe,
-              };
-              return Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  for (final id in place.vibeIds)
-                    if (available[id] case final definition?)
-                      Chip(
-                        avatar: Icon(
-                          _vibeIcon(id),
-                          size: 18,
-                          color: palette.brandStrong,
-                        ),
-                        label: Text(definition.label(l10n.locale.languageCode)),
-                      ),
-                ],
-              );
-            },
-          ),
-        const SizedBox(height: AppSpacing.lg),
-        if (description.isNotEmpty) ...[
-          Text(
-            description,
-            maxLines: _descriptionExpanded ? null : 3,
-            overflow: _descriptionExpanded ? null : TextOverflow.ellipsis,
-            style: context.texts.bodyLarge?.copyWith(
-              height: 1.6,
-              color: palette.textSecondary,
-            ),
-          ),
-          if (description.length > 150)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                onPressed: () => setState(
-                  () => _descriptionExpanded = !_descriptionExpanded,
-                ),
-                child: Text(
-                  _descriptionExpanded
-                      ? l10n.placeReadLess
-                      : l10n.placeReadMore,
-                ),
-              ),
-            ),
-          const SizedBox(height: AppSpacing.xl),
-        ],
-        if (place.address.isNotEmpty || place.area.isNotEmpty)
-          _PlaceInfoRow(
-            icon: Icons.location_on_outlined,
-            text: place.address.isEmpty
-                ? [
-                    place.localizedArea(l10n),
-                    place.localizedGovernorate(l10n),
-                  ].where((part) => part.isNotEmpty).join(' · ')
-                : place.address,
-          ),
-        if (place.openingHours.isNotEmpty)
-          _PlaceInfoRow(
-            icon: Icons.schedule_outlined,
-            text: place.openingHours,
-          ),
-        if (place.distanceKm != null)
-          _PlaceInfoRow(
-            icon: Icons.near_me_outlined,
-            text: l10n.catalogDistanceLabel(place.distanceKm!),
-          ),
-        if (place.priceMin != null || place.priceMax != null)
-          _PlaceInfoRow(
-            icon: Icons.payments_outlined,
-            text: [
-              if (place.priceMin != null)
-                l10n.formatPrice(place.priceMin!, place.currency),
-              if (place.priceMax != null)
-                l10n.formatPrice(place.priceMax!, place.currency),
-            ].join(' – '),
-          ),
-        if (place.phone.isNotEmpty)
-          TextButton.icon(
-            onPressed: () => AppLauncher.open('tel:${place.phone}'),
-            icon: const Icon(Icons.call_outlined),
-            label: Text(place.phone),
-          ),
-        if (place.website.isNotEmpty)
-          TextButton.icon(
-            onPressed: () => AppLauncher.open(place.website),
-            icon: const Icon(Icons.language_outlined),
-            label: Text(l10n.placeWebsite),
-          ),
-        if (place.prices.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.xl),
-          Text(
-            l10n.prices,
-            style: context.texts.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          for (final price in place.prices)
-            _PlaceValueRow(
-              label: l10n.discoverPriceLabel(price.labelKey),
-              value: l10n.formatPrice(price.amount, price.currency),
-            ),
-        ],
-        if (place.hours.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.xl),
-          Text(
-            l10n.workingHours,
-            style: context.texts.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          for (final hour in place.hours)
-            _PlaceValueRow(
-              label: l10n.weekdayLabel(hour.day.name),
-              value: hour.isClosed
-                  ? l10n.closed
-                  : '${l10n.formatClock(hour.opensAt ?? '')} – ${l10n.formatClock(hour.closesAt ?? '')}',
-            ),
-        ],
-        if (hasPin) ...[
-          const SizedBox(height: AppSpacing.xl),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            child: SizedBox(
-              height: 190,
-              child: YallaMapView(
-                controller: _map,
-                center: LatLng(place.latitude!, place.longitude!),
-                zoom: 15,
-                places: [place.toOutingPlace()],
-                selection: YallaMapPlaceSelection(
-                  focusedId: place.id,
-                  selected: [place.toOutingPlace()],
-                ),
-                customControls: true,
-                interactive: false,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            children: [
-              TextButton.icon(
-                onPressed: widget.onOpenDiscover,
-                icon: const Icon(Icons.map_outlined),
-                label: Text(l10n.viewOnMap),
-              ),
-              TextButton.icon(
-                onPressed: widget.onDirections,
-                icon: const Icon(Icons.directions_outlined),
-                label: Text(l10n.placeDirections),
-              ),
-            ],
-          ),
-        ],
-        if (place.source == 'osm' || place.source == 'overture') ...[
-          const SizedBox(height: AppSpacing.xl),
-          const PlaceCatalogAttribution(),
-        ],
-      ],
-    );
-  }
-}
-
-class _PlaceInfoRow extends StatelessWidget {
-  const _PlaceInfoRow({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: context.palette.textSecondary),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(child: Text(text, style: context.texts.bodyMedium)),
-      ],
-    ),
-  );
-}
-
-class _PlaceValueRow extends StatelessWidget {
-  const _PlaceValueRow({required this.label, required this.value});
-  final String label, value;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-    child: Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      spacing: AppSpacing.md,
-      runSpacing: AppSpacing.xs,
-      children: [
-        Text(label, style: context.texts.bodyMedium),
-        Text(
-          value,
-          style: context.texts.bodyMedium?.copyWith(
-            color: context.palette.brandStrong,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _PlaceDetailsSkeleton extends StatelessWidget {
-  const _PlaceDetailsSkeleton();
-
-  @override
-  Widget build(BuildContext context) => AppShimmer(
-    child: SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ShimmerBone(
-            width: MediaQuery.sizeOf(context).width,
-            height: MediaQuery.sizeOf(context).height * .38,
-            radius: AppRadii.card,
-          ),
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  height: 70,
-                  child: Row(
-                    children: [
-                      for (var index = 0; index < 4; index++) ...[
-                        const ShimmerBone(width: 62, height: 62),
-                        const SizedBox(width: AppSpacing.sm),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                const ShimmerLine(width: 220, height: 26),
-                const SizedBox(height: AppSpacing.md),
-                const ShimmerLine(width: 160),
-                const SizedBox(height: AppSpacing.xl),
-                const ShimmerBone(height: 54),
-                const SizedBox(height: AppSpacing.xl),
-                const ShimmerLine(width: 200),
-                const SizedBox(height: AppSpacing.md),
-                const ShimmerLine(width: 250),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }

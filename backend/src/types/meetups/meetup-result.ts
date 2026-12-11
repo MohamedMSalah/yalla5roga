@@ -71,7 +71,7 @@ export type MeetupResult = {
     status: "MORE_POSSIBLE" | "EXHAUSTED" | "LIMIT_REACHED";
   };
   preferences: MeetupPreferences;
-  sharedGeometry?: import("../../repositories/meetups/meetup-spatial.repository.js").ReachableGeometry | null;
+  sharedGeometry?: import("../../repositories/meetups/meetup-spatial.repository.js").SharedAreaGeometry | null;
   calculation: {
     id: string;
     inputVersion: number;

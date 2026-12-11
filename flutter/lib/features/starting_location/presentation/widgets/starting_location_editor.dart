@@ -15,7 +15,7 @@ import 'package:yalla_5roga/features/saved_locations/presentation/pages/add_edit
 import 'package:yalla_5roga/features/saved_locations/presentation/providers/saved_locations_provider.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/location_source_selector.dart';
 import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
-import 'package:yalla_5roga/features/transportation/presentation/widgets/transportation_mode_selector.dart';
+import 'package:yalla_5roga/core/widgets/transportation_mode_selector.dart';
 
 import '../../domain/entities/effective_starting_location.dart';
 import '../../domain/repositories/starting_location_repository.dart';
@@ -210,6 +210,8 @@ class _AccountEditorState extends State<_AccountEditor>
           if (value != null && !widget.actionOnly)
             EffectiveStartingLocationCard(
               value: value,
+              showTransportation:
+                  widget.scope.context == StartingLocationContext.outing,
               onEdit: _location.loading ? null : () => _edit(value),
               onReset: _location.loading ? null : _reset,
             ),

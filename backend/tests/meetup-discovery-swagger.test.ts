@@ -27,15 +27,21 @@ test("served Swagger discovery enforces shared coverage, geographic filters, con
     uid, firebase: { sign_in_provider: "custom" },
   }));
   const groupId = randomUUID();
+  // Keep the no-category search independent of other fixtures in the catalog.
+  const regionSuffix = randomUUID().slice(0, 8).toUpperCase();
+  const cairoCode = `EG-TC${regionSuffix}`;
+  const gizaCode = `EG-TG${regionSuffix}`;
+  const outsideCode = `EG-TA${regionSuffix}`;
   const cairo = { latitude: 30.0459, longitude: 31.236 };
   const giza = { latitude: 29.9753, longitude: 31.1376 };
   const place = {
     name: "Discovery fixture", price_level: "budget" as const, opening_hours: "24/7",
-    category_id: common, ...cairo,
+    category_id: common, search_region_id: cairoCode, ...cairo,
   };
+  const gizaPlace = { ...giza, search_region_id: gizaCode };
   const fixtures = [
-    ...Array.from({ length: 54 }, (_, index) => ({ ...place, ...(index % 2 ? giza : cairo) })),
-    ...Array.from({ length: 4 }, () => ({ ...place, category_id: small, ...giza })),
+    ...Array.from({ length: 54 }, (_, index) => index % 2 ? { ...place, ...gizaPlace } : place),
+    ...Array.from({ length: 4 }, () => ({ ...place, category_id: small, ...gizaPlace })),
     ...Array.from({ length: 6 }, () => ({ ...place, category_id: rare })),
     ...Array.from({ length: 320 }, () => ({
       ...place, category_id: unknownHours, opening_hours: null, price_level: "moderate" as const,
@@ -44,8 +50,8 @@ test("served Swagger discovery enforces shared coverage, geographic filters, con
     { ...place, opening_hours: null },
     { ...place, status: "temporarily_closed" },
     { ...place, is_active: false },
-    { ...place, city: "Cairo", latitude: 31.2001, longitude: 29.9187 },
-    { ...place, name: "Outside first radius in selected district", latitude: 30.18, search_region_id: "EG-C" },
+    { ...place, search_region_id: outsideCode, latitude: 31.2001, longitude: 29.9187 },
+    { ...place, name: "Outside first radius in selected district", latitude: 30.18 },
     { ...place, name: "Low rating" },
     { ...place, name: "Unrated" },
   ].map(row => ({ id: randomUUID(), ...row }));
@@ -95,10 +101,10 @@ test("served Swagger discovery enforces shared coverage, geographic filters, con
         governorates: { id: string; administrative_code: string | null }[];
         areas: { id: string; governorate_id: string; name_en: string }[] }>("GET", "/api/smart-meetups/filter-options");
       const countryId = geography.countries.find(country => country.iso2 === "EG")!.id;
-      const governorateIds = geography.governorates.filter(region => ["EG-C", "EG-GZ"].includes(region.administrative_code ?? ""))
+      const governorateIds = geography.governorates.filter(region => [cairoCode, gizaCode].includes(region.administrative_code ?? ""))
         .map(region => region.id);
       assert.equal(governorateIds.length, 2);
-      const gizaId = geography.governorates.find(region => region.administrative_code === "EG-GZ")!.id;
+      const gizaId = geography.governorates.find(region => region.administrative_code === gizaCode)!.id;
       const gizaArea = geography.areas.find(area => area.governorate_id === gizaId && area.name_en === "Test District")!.id;
       const preferences = { ...defaultMeetupPreferences(), countryId, governorateIds, budgetLevels: ["AFFORDABLE"],
         minimumRating: 4.5, requireOpenAtMeetupTime: true, plannedMeetupAt: "2026-12-03T18:00:00Z" };
@@ -107,9 +113,12 @@ test("served Swagger discovery enforces shared coverage, geographic filters, con
       await setCategories([]);
       const unfilteredCategory = await calculate();
       assert.equal(unfilteredCategory.recommendations.length, 10, JSON.stringify(unfilteredCategory));
-      assert.ok(unfilteredCategory.recommendations.every(row =>
-        row.place.name !== "Outside first radius in selected district" &&
-        [common, small, rare].includes(row.place.category_id ?? "") && row.geographicMetrics?.participantCount === 1));
+      assert.ok(unfilteredCategory.recommendations.every(row => row.place.name !== "Outside first radius in selected district"),
+        "a batch that fills in the first shared area must exclude places outside that area");
+      assert.ok(unfilteredCategory.recommendations.every(row => [common, small, rare].includes(row.place.category_id ?? "")),
+        "no-category search should allow fixture venues that satisfy the other filters");
+      assert.ok(unfilteredCategory.recommendations.every(row => row.geographicMetrics?.participantCount === 1),
+        `single-origin geographic metrics must be present (shared geometry: ${unfilteredCategory.sharedGeometry?.type ?? "none"})`);
 
       await setCategories([common]);
       let batch = await calculate();
@@ -167,7 +176,7 @@ test("served Swagger discovery enforces shared coverage, geographic filters, con
       await setCategories([small]);
       const short = await calculate();
       assert.equal(short.recommendations.length, 4);
-      assert.ok(short.recommendations.every(row => row.place.city.id === "EG-GZ" && row.place.category_id === small));
+      assert.ok(short.recommendations.every(row => row.place.city.id === gizaCode && row.place.category_id === small));
       assert.deepEqual(short.discovery, { discoveredPlaceCount: 4, status: "EXHAUSTED" });
       const stale = await call<{ code: string }>("POST", calculatePath, { after_batch_id: batch.calculation!.id }, 409);
       assert.equal(stale.code, "stale_meetup_result");
@@ -206,8 +215,12 @@ test("served Swagger discovery enforces shared coverage, geographic filters, con
       }
     });
   } finally {
+    await prisma.groups.deleteMany({ where: { id: groupId } });
     await clearFixtureAccounts([uid]);
     await prisma.places.deleteMany({ where: { id: { in: fixtures.map(row => row.id) } } });
+    const regions = { administrative_code: { in: [cairoCode, gizaCode, outsideCode] } };
+    await prisma.areas.deleteMany({ where: { governorates_ref: regions } });
+    await prisma.governorates.deleteMany({ where: regions });
     await removeMeetupFixtureCategories(categories);
     await prisma.place_categories.deleteMany({ where: { id: { in: categories } } });
     await prisma.$disconnect();

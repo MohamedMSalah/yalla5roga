@@ -110,7 +110,7 @@ export class SmartMeetupRealtimeService {
     }));
   }
 
-  async deliverDiscovery(io: Server, requester: string, event: DiscoveryEvent) {
+  async deliverDiscovery(io: Server, requester: string, event: DiscoveryEvent, actor = requester) {
     const { sessionId, searchId, batchId, inputVersion, stage, candidateCount, rankedCount } = event;
     const room = meetupRealtimeRoom(sessionId);
     const ids = [...(io.sockets.adapter.rooms.get(room) ?? [])];
@@ -124,12 +124,13 @@ export class SmartMeetupRealtimeService {
         meetup_discovery_batches_via_search_id: { some: { id: batchId, ...(processing && { status: "running" }) } },
       }, select: { status: true } }),
     ]);
-    if (!search || !state?.active || !this.policy.permits(state, requester) ||
+    if (!search || !state?.active || !this.policy.permits(state, actor) ||
         (stage !== "search_cancelled" && state.input_version !== inputVersion)) return;
     const payload = { sessionId, searchId, batchId, inputVersion, stage, candidateCount, rankedCount };
+    const committed = stage === "batch_results_ready";
     for (const id of ids) {
       const socket = io.sockets.sockets.get(id);
-      if (socket?.data.uid === requester && socket.rooms.has(room)) {
+      if (socket?.rooms.has(room) && this.policy.permits(state, socket.data.uid) && (committed || socket.data.uid === actor)) {
         socket.emit("smart_meetup:" + stage, payload);
       }
     }

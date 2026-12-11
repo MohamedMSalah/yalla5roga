@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
-import 'package:yalla_5roga/features/transportation/presentation/widgets/transportation_mode_chip.dart';
+import 'package:yalla_5roga/core/widgets/transportation_mode_chip.dart';
 
 import '../../domain/entities/saved_location.dart';
 import 'saved_locations_design.dart';
@@ -38,57 +39,70 @@ class SavedLocationCard extends StatelessWidget {
     return SavedLocationsSurface(
       selected: isDefault,
       onTap: onTap,
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 10, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.all(AppSpacing.compact),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SavedLocationGlyph(location.type.icon),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(location.name, style: context.texts.titleMedium),
-                const SizedBox(height: 2),
-                Text(
-                  detail,
-                  style: context.texts.bodySmall?.copyWith(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SavedLocationGlyph(location.type.icon),
+              const SizedBox(width: AppSpacing.compact),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(location.name, style: context.texts.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      detail,
+                      style: context.texts.bodySmall?.copyWith(
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (onRemove != null)
+                IconButton(
+                  constraints: const BoxConstraints(
+                    minWidth: AppSizes.touchTarget,
+                    minHeight: AppSizes.touchTarget,
+                  ),
+                  tooltip: l.savedLocationDiscardPending,
+                  onPressed: onRemove,
+                  icon: const Icon(Icons.close_rounded),
+                )
+              else if (onTap != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 6, top: 11),
+                  child: Icon(
+                    context.chevronForward,
+                    size: 18,
                     color: palette.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    if (isDefault) _badge(context, l.startingDefaultIndicator),
-                    _metaChip(
-                      context,
-                      icon: TransportationModeChip.icon(transportation),
-                      label: TransportationModeChip.label(l, transportation),
-                    ),
-                    _metaChip(
-                      context,
-                      icon: location.privacyMode.icon,
-                      label: location.privacyMode.label(l),
-                    ),
-                    if (pending) _badge(context, l.savedLocationPending),
-                  ],
-                ),
-              ],
-            ),
+            ],
           ),
-          if (onRemove != null)
-            IconButton(
-              tooltip: l.savedLocationDiscardPending,
-              onPressed: onRemove,
-              icon: const Icon(Icons.close_rounded),
-            )
-          else if (onTap != null)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 6, top: 11),
-              child: Icon(context.chevronForward, size: 18),
-            ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              if (isDefault) _badge(context, l.startingDefaultIndicator),
+              _metaChip(
+                context,
+                icon: TransportationModeChip.icon(transportation),
+                label: TransportationModeChip.label(l, transportation),
+              ),
+              _metaChip(
+                context,
+                icon: location.privacyMode.icon,
+                label: location.privacyMode.label(l),
+              ),
+              if (pending) _badge(context, l.savedLocationPending),
+            ],
+          ),
         ],
       ),
     );
@@ -96,7 +110,7 @@ class SavedLocationCard extends StatelessWidget {
 
   Widget _badge(BuildContext context, String label) => DecoratedBox(
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(AppRadii.control),
       color: context.palette.brandSoft,
     ),
     child: Padding(
@@ -116,7 +130,7 @@ class SavedLocationCard extends StatelessWidget {
     required String label,
   }) => DecoratedBox(
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadii.small),
       color: context.palette.surfaceMuted,
     ),
     child: Padding(

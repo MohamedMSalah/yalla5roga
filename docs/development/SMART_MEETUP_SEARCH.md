@@ -1,6 +1,6 @@
 # Smart Meetup geographic search
 
-Accepted group members can start a requester-owned search, recover it after reconnecting, cancel an active batch and ask for more places. The compatibility calculation endpoint uses the same geographic services. Published results identify physical catalog branches.
+Accepted group members can start a search, recover its published results after reconnecting, and ask for more places. The search initiator can cancel an active batch and apply preferences scoped to their search. Every current member viewing the same search receives the committed physical branches in the same order. The compatibility calculation endpoint uses the same geographic services.
 
 ## Geographic search and ranking
 
@@ -10,7 +10,7 @@ Accepted group members can start a requester-owned search, recover it after reco
 4. Rank by mean and maximum geographic distance and the spread between participant distances. Balanced, Shortest Distance and Maximum Fairness shift the weights. Optional ranking priorities consider rating and budget. Repetition penalties give comparable categories and brands room while preserving branch identity.
 5. Publish up to 10 new places by default, with a maximum of 50 unique places per search. Search for More Places excludes committed branch IDs and preserves earlier batch order.
 
-A worker rechecks inputs and destination points before publishing. Readback checks current access, version and catalog eligibility. Expired calculations can retain eligible map pins, while outing handoff and routing require a current calculation. The sole contributing member can see their own shared-area overlay. Socket events carry IDs and counts. Clients reconcile after reconnecting.
+A worker rechecks inputs and destination points before publishing. Readback checks current access, version and catalog eligibility. Committed pins remain usable for current searches after their individual calculations expire. Outing handoff and the separate route-preview endpoint still require a current calculation. The sole contributing member can see their own geographic shared-area overlay. The group receives a notification with IDs and counts when a batch is committed. Clients reconcile after reconnecting.
 
 ## Personal transportation
 
@@ -18,9 +18,9 @@ Opening a recommended place loads `GET /api/smart-meetups/{sessionId}/recommenda
 
 The Valhalla matrix adapter estimates Car, Motorcycle, Bicycle and Walking. Metro and Public Transportation use real multimodal itineraries when transit tiles are available. Metro requires metro for all transit legs. Public Transportation requires an identifiable transit leg.
 
-Available options appear in ascending duration. The first receives Best, with a stable order for ties. Unavailable options have null duration and distance. Routing failures stay within place details.
+Available options appear in ascending duration with `isAvailable: true`. The first receives Best, with a stable order for ties. Unavailable options include a reason and null duration and distance. Routing failures stay within place details.
 
-The client uses an account-bound, cancellable request without a persisted snapshot. The backend batches overlapping road requests for the same authorized origin, shares Valhalla concurrency limits and caches measurements by graph, authorization scope and coordinates. Road measurements use the configured routing TTL. Successful transit estimates expire after 30 seconds. The server rechecks authorization and the current recommendation after routing. [API contract](../API_CONTRACTS.md#personal-smart-meetup-transportation) · [Routing operations](VALHALLA_ROUTING.md)
+The client uses an account-bound, cancellable request without a persisted snapshot. The backend batches overlapping road requests for the same authorized origin and shares Valhalla concurrency limits. Cache keys use the caller, authorization revision, origin, destination, costing and graph revision. Road measurements use the configured routing TTL. Transit estimates and confirmed no-route results expire within 30 seconds. Transient provider failures can be retried. The server rechecks authorization and the current recommendation after routing. [API contract](../API_CONTRACTS.md#personal-smart-meetup-transportation) · [Routing operations](VALHALLA_ROUTING.md)
 
 ## Swagger verification
 

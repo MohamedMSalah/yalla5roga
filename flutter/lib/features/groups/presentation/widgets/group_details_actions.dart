@@ -2,90 +2,84 @@ import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
-class GroupDetailsActions extends StatelessWidget {
-  const GroupDetailsActions({
+class GroupActionsRow extends StatelessWidget {
+  const GroupActionsRow({
     super.key,
     required this.onCreate,
     required this.onMeetup,
   });
-  final VoidCallback onCreate, onMeetup;
+
+  final VoidCallback onCreate;
+  final VoidCallback onMeetup;
 
   @override
-  Widget build(BuildContext context) {
-    final style = FilledButton.styleFrom(
-      minimumSize: const Size.fromHeight(56),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.compact,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.control),
-      ),
-      textStyle: context.texts.labelLarge,
-    );
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpacing.compact,
-        children: [
-          Expanded(
-            child: FilledButton(
-              style: style,
-              onPressed: onCreate,
-              child: _ActionLabel(
-                label: context.l10n.groupCreateOutingAction,
-                icon: const Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Icon(Icons.calendar_today_outlined, size: 21),
-                    Padding(
-                      padding: EdgeInsets.only(top: 4),
-                      child: Icon(Icons.add_rounded, size: 12),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: FilledButton.tonal(
-              style: style.copyWith(
-                backgroundColor: WidgetStatePropertyAll(
-                  context.palette.brandSoft,
-                ),
-                foregroundColor: WidgetStatePropertyAll(
-                  context.palette.brandStrong,
-                ),
-                side: WidgetStatePropertyAll(
-                  BorderSide(color: context.palette.brandSoftBorder),
-                ),
-              ),
-              onPressed: onMeetup,
-              child: _ActionLabel(
-                label: context.l10n.smartMeetupSmartSearch,
-                icon: const Icon(Icons.location_searching_rounded, size: 21),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.sm.w,
+      children: [
+        Expanded(child: CreateOutingButton(onPressed: onCreate)),
+        Expanded(child: SmartMeetButton(onPressed: onMeetup)),
+      ],
+    ),
+  );
 }
 
-class _ActionLabel extends StatelessWidget {
-  const _ActionLabel({required this.label, required this.icon});
+class CreateOutingButton extends StatelessWidget {
+  const CreateOutingButton({super.key, required this.onPressed});
 
-  final String label;
-  final Widget icon;
+  final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    spacing: AppSpacing.xs,
-    children: [
-      icon,
-      Flexible(child: Text(label, textAlign: TextAlign.center)),
-    ],
+  Widget build(BuildContext context) => _GroupActionButton(
+    label: context.l10n.createOuting,
+    icon: Icons.add_rounded,
+    onPressed: onPressed,
+  );
+}
+
+class SmartMeetButton extends StatelessWidget {
+  const SmartMeetButton({super.key, required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => _GroupActionButton(
+    label: context.l10n.groupSmartMeetAction,
+    icon: Icons.auto_fix_high_rounded,
+    onPressed: onPressed,
+  );
+}
+
+class _GroupActionButton extends StatelessWidget {
+  const _GroupActionButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: onPressed,
+    style: FilledButton.styleFrom(
+      minimumSize: const Size.fromHeight(AppSizes.touchTarget),
+      shape: const StadiumBorder(),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm.w,
+        vertical: AppSpacing.sm,
+      ),
+    ),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: AppSpacing.xs.w,
+      children: [
+        Icon(icon, size: AppSizes.icon),
+        Flexible(child: Text(label, textAlign: TextAlign.center)),
+      ],
+    ),
   );
 }

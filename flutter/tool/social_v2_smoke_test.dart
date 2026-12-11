@@ -96,8 +96,11 @@ void main() {
     expect((await chat.markRead(outingId)).outingId, outingId);
 
     final inbox = await NotificationsRemoteDataSourceImpl(client)
-        .getNotifications();
-    expect(inbox.items.map((item) => item.outingId), contains(outingId));
+        .getSyncPage(member, 0);
+    expect(
+      inbox.events.map((event) => event.notification?.outingId),
+      contains(outingId),
+    );
   }, skip: Platform.environment['YALLA_SMOKE_API_ORIGIN'] == null);
 }
 

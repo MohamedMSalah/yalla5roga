@@ -10,7 +10,7 @@ import 'package:yalla_5roga/features/discover/presentation/providers/discover_pr
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
+import 'package:yalla_5roga/core/widgets/place_cover_image.dart';
 
 /// Same branch query/cache/provider as Discover; choosing returns a physical ID.
 Future<SuggestedPlace?> pickPlaceBranch(
@@ -181,86 +181,102 @@ class _BranchList extends StatelessWidget {
                   branch.localizedArea(l10n),
                   branch.localizedGovernorate(l10n),
                 ].where((part) => part.isNotEmpty).join(' · ');
-                final card = ListTile(
-                  selected: branch.id == current.id,
-                  minVerticalPadding: embedded ? 12 : 8,
-                  leading: embedded
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(AppRadii.small),
-                          child: PlaceCoverImage.fromSuggested(
-                            place: branch,
-                            width: 70,
-                            height: 70,
+                final canSelect = embedded
+                    ? !selected
+                    : branch.latitude != null && branch.longitude != null;
+                void select() {
+                  if (onSelected != null) {
+                    onSelected!(branch);
+                  } else {
+                    Navigator.of(context).pop(branch);
+                  }
+                }
+
+                if (!embedded) {
+                  return ListTile(
+                    selected: selected,
+                    title: Text(
+                      branch.branchLabel.isEmpty
+                          ? branch.localizedName(l10n)
+                          : branch.branchLabel,
+                    ),
+                    subtitle: branch.distanceKm == null
+                        ? null
+                        : Text(l10n.catalogDistanceLabel(branch.distanceKm!)),
+                    trailing: Icon(
+                      selected ? Icons.check : Icons.place_outlined,
+                    ),
+                    onTap: canSelect ? select : null,
+                  );
+                }
+
+                return Card(
+                  color: selected
+                      ? context.palette.brandSoft
+                      : context.palette.surface,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: canSelect ? select : null,
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: AppSpacing.md,
+                        children: [
+                          PlaceCoverImage(
+                            url: branch.coverImageUrl,
+                            vibe: branch.vibe,
+                            categoryId: branch.categoryId,
+                            width: 56,
+                            height: 56,
+                            radius: AppRadii.small,
                           ),
-                        )
-                      : null,
-                  title: Text(
-                    embedded
-                        ? (branch.branchName.isEmpty
-                              ? branch.localizedName(l10n)
-                              : branch.branchName)
-                        : (branch.branchLabel.isEmpty
-                              ? branch.localizedName(l10n)
-                              : branch.branchLabel),
-                    style: embedded
-                        ? context.texts.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          )
-                        : null,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: AppSpacing.xs,
+                              children: [
+                                Text(
+                                  branch.branchName.isEmpty
+                                      ? branch.localizedName(l10n)
+                                      : branch.branchName,
+                                  style: context.texts.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (location.isNotEmpty) Text(location),
+                                if (branch.address.isNotEmpty &&
+                                    branch.address != location)
+                                  Text(branch.address),
+                                if (branch.openingHours.isNotEmpty)
+                                  Text(branch.openingHours),
+                                Wrap(
+                                  spacing: AppSpacing.md,
+                                  runSpacing: AppSpacing.xs,
+                                  children: [
+                                    if (branch.ratingStatistics?.averageRating
+                                        case final rating?)
+                                      Text('★ ${rating.toStringAsFixed(1)}'),
+                                    if (branch.distanceKm != null)
+                                      Text(
+                                        l10n.catalogDistanceLabel(
+                                          branch.distanceKm!,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            selected ? Icons.check : context.chevronForward,
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  subtitle: embedded
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (location.isNotEmpty) Text(location),
-                            if (branch.address.isNotEmpty)
-                              Text(
-                                branch.address,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            if (branch.openingHours.isNotEmpty)
-                              Text(branch.openingHours),
-                            if (branch.ratingStatistics?.averageRating
-                                case final rating?)
-                              Text('★ ${rating.toStringAsFixed(1)}'),
-                            if (branch.distanceKm != null)
-                              Text(
-                                l10n.catalogDistanceLabel(branch.distanceKm!),
-                              ),
-                          ],
-                        )
-                      : branch.distanceKm == null
-                      ? null
-                      : Text(l10n.catalogDistanceLabel(branch.distanceKm!)),
-                  trailing: branch.id == current.id
-                      ? const Icon(Icons.check)
-                      : Icon(
-                          embedded
-                              ? context.chevronForward
-                              : Icons.place_outlined,
-                        ),
-                  onTap:
-                      (embedded
-                          ? selected
-                          : branch.latitude == null || branch.longitude == null)
-                      ? null
-                      : () {
-                          if (onSelected != null) {
-                            onSelected!(branch);
-                          } else {
-                            Navigator.of(context).pop(branch);
-                          }
-                        },
                 );
-                return embedded
-                    ? Card(
-                        color: selected
-                            ? context.palette.brandSoft
-                            : context.palette.surface,
-                        child: card,
-                      )
-                    : card;
               },
             ),
           ),

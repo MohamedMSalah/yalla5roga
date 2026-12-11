@@ -42,4 +42,6 @@ class MeetupTransportationOption {
   final MeetupTransportAvailability availability;
   final double? durationSeconds, distanceMeters;
   final bool isBest;
+
+  bool get isAvailable => availability == MeetupTransportAvailability.available;
 }

@@ -124,17 +124,16 @@ export function extendMeetupOpenApi(spec: {
   const ring = { type: "array", minItems: 4, items: position, description: "Closed linear ring." };
   const polygonRings = { type: "array", minItems: 1, items: ring,
     description: "Exterior ring followed by interior rings that define holes." };
-  spec.components.schemas.MeetupReachableGeometry = {
+  spec.components.schemas.MeetupSharedGeometry = {
     oneOf: [
       object({ type: choices(["Polygon"]), coordinates: polygonRings }),
       object({ type: choices(["MultiPolygon"]), coordinates: { type: "array", minItems: 1, items: polygonRings } }),
     ],
-    description: "Valid GeoJSON reachable geometry in WGS84. Polygon holes and disconnected parts are retained.",
+    description: "Geographic shared search area in WGS84, based on distance from authorized starts. It carries no travel-time meaning.",
   };
-  const reachableGeometry = ref("MeetupReachableGeometry");
   const optionalGeometry = {
-    oneOf: [reachableGeometry, { type: "object", nullable: true, enum: [null] }],
-    description: "Null when there is no common coverage or a participant's privacy settings prevent display.",
+    oneOf: [ref("MeetupSharedGeometry"), { type: "object", nullable: true, enum: [null] }],
+    description: "Null when no shared area can be displayed or location privacy prevents display.",
   };
   spec.components.schemas.MeetupPlaceSummary = object({
     id: uuid, branch_id: uuid, brand_id: { ...uuid, nullable: true }, brand_name: nullableString,
@@ -184,7 +183,7 @@ export function extendMeetupOpenApi(spec: {
       }),
     }, ["status", "sessionStatus", "inputVersion", "isPartial", "intendedParticipantCount", "includedParticipantCount",
       "unavailableParticipantCount", "preferences", "calculation", "recommendations", "discovery"]),
-    description: "Recommendations are a single batch ranked by geodesic distance, fairness and selected preferences.",
+    description: "Up to 10 recommended branches ranked by geodesic distance, fairness and selected preferences. Personal routing runs independently.",
   };
   const result = ref("MeetupResult");
   spec.paths[path + "/results"] = {
@@ -211,23 +210,27 @@ export function extendMeetupOpenApi(spec: {
       ...operation("getMeetupCalculation", "Revalidate a calculation scoped to this session", ["sessionId", "calculationId"], result),
       description: "Committed discovery batches remain selectable while their search is current and the venues are eligible. "
         + "The result inputVersion is current. Calculation inputVersion identifies the original batch inputs. "
-        + "A changed input version omits the prior recommendations and estimates.",
+        + "A changed input version omits the prior recommendations.",
     },
   };
   const searchStatus = choices(searchStatuses);
   const createdAt = { type: "string", format: "date-time" };
   const requestKey = { type: "string", minLength: 1, maxLength: 128, pattern: "^[A-Za-z0-9_.:-]+$" };
   const searchFields = {
-    searchId: uuid, sessionId: uuid, status: searchStatus, resultCount: { ...count, maximum: 50 }, preferences,
+    searchId: uuid, sessionId: uuid, status: searchStatus, resultCount: { ...count, maximum: 50 },
+    preferences: { ...spec.components.schemas.MeetupPreferences, nullable: true,
+      description: "Effective search preferences. Requester-only preferences are hidden from other members." },
+    canManage: { ...flag, description: "The caller owns this search and can cancel its active batch." },
     inputVersion: { ...version, description: "Current meetup inputs. The batch retains the version used when it was reserved." },
     createdAt, expiresAt: createdAt, batchSize: { ...version, maximum: 50 }, maxResults: { ...version, maximum: 50 },
-    latestBatchId: uuid, batch: ref("MeetupDiscoveryBatch"), areaIds,
+    latestBatchId: uuid, batch: ref("MeetupDiscoveryBatch"),
+    areaIds: { ...areaIds, description: "Verified areas fixed for this search. A non-owner receives an empty array." },
   };
   const progressFields = { batchId: uuid, inputVersion: version,
     stage: choices(discoveryStages), candidateCount: count, rankedCount: count };
   spec.components.schemas.MeetupDiscoveryProgress = {
     ...object({ sessionId: uuid, searchId: uuid, ...progressFields }),
-    description: "Requester-only Socket.IO payload for smart_meetup:<stage> after an authorized meetup:join.",
+    description: "Socket.IO metadata after an authorized meetup:join. Current members receive batch_results_ready; other stages go to the member running the batch.",
   };
   spec.components.schemas.MeetupDiscoveryBatch = object({
     ...progressFields, sequence: version, status: choices([...searchStatuses, "QUEUED"]),
@@ -256,17 +259,20 @@ export function extendMeetupOpenApi(spec: {
     description: "Requester-only filters. An empty object searches all eligible places with Balanced optimization.",
   };
   spec.paths[searches] = { post: {
-    ...operation("startMeetupDiscovery", "Start a private incremental search", bySession,
+    ...operation("startMeetupDiscovery", "Start an incremental group search", bySession,
       discovery, object({ idempotency_key: requestKey, area_ids: areaIds, search_preferences: searchPreferences },
         ["idempotency_key"]), true, 202),
     "x-socket-io": { join: "meetup:join", event: "smart_meetup:<stage>", payload: ref("MeetupDiscoveryProgress") },
     description: "Finds places in a geographic area shared by authorized participant locations. The radius expands until the batch fills or the expansion limit is reached. "
-      + "Poll for status or join the meetup Socket.IO room for requester-only stages. "
+      + "Current members can read committed places in the same order. The requester can also join the meetup Socket.IO room for discovery stages. "
       + "Retries replay the reserved first batch. Start, restart, more and calculate share an account limit of "
       + meetupSearchCommandsPerMinute + " commands per minute.",
   } };
   spec.paths[searches + "/current"] = {
-    get: operation("currentMeetupDiscovery", "Recover the caller’s latest search after reconnecting", bySession, discovery),
+    get: {
+      ...operation("currentMeetupDiscovery", "Recover the current group search", bySession, discovery),
+      description: "Prefers the caller’s current search, then falls back to the most recent compatible search in this session.",
+    },
   };
   spec.paths[searches + "/restart"] = { post: {
     ...operation("restartMeetupDiscovery", "Start a fresh search and supersede the caller’s prior search", bySession, discovery,
@@ -276,11 +282,13 @@ export function extendMeetupOpenApi(spec: {
     description: "Uses saved preferences by default. Search preferences apply only to the requester's new search. A session manager can instead supply new shared preferences. An input or consent change supersedes the existing search.",
   } };
   spec.paths[search] = {
-    get: operation("getMeetupDiscoveryStatus", "Read durable search and latest batch status", bySearch, discovery),
+    get: operation("getMeetupDiscoveryStatus", "Read durable search and latest batch status as a current member", bySearch, discovery),
   };
   spec.components.schemas.MeetupTransportationOption = object({
-    mode: choices(meetupTransportationModes), availability: choices(transportationAvailability),
-    durationSeconds: measurement, distanceMeters: measurement, isBest: flag,
+    mode: choices(meetupTransportationModes),
+    isAvailable: { ...flag, description: "True when routing returned both a duration and a distance." },
+    availability: choices(transportationAvailability), durationSeconds: measurement, distanceMeters: measurement,
+    isBest: { ...flag, description: "True only for the first available option after sorting by duration." },
   });
   spec.components.schemas.MeetupTransportationRecommendations = object({
     placeId: uuid, inputVersion: version,
@@ -294,9 +302,11 @@ export function extendMeetupOpenApi(spec: {
     parameters: [...transportation.parameters,
       { in: "query", name: "calculation_id", required: true, schema: uuid },
       { in: "query", name: "input_version", required: true, schema: { ...version, maximum: Number.MAX_SAFE_INTEGER } }],
-    description: "Current group membership, a current recommendation and the caller’s location authorization govern estimates. "
+    description: "Uses the authenticated member’s authorized starting location for a current batch and branch. "
+      + "No member identifier or coordinates may be supplied. "
       + "Available options are ordered by duration and exactly one fastest option is Best when any option is available. "
-      + "Unavailable options follow with null measurements. Provider failures are reported per mode. The response is private and contains no origins.",
+      + "Unavailable options follow with null measurements. Unsupported graph modes and routing failures are reported per mode. "
+      + "The private response contains no origin, geometry or other member’s estimates.",
   } };
   const accumulated = operation("getMeetupDiscoveryResults", "Read committed recommendations in discovery order", bySearch,
     ref("MeetupDiscoveryResults"));
@@ -304,18 +314,20 @@ export function extendMeetupOpenApi(spec: {
     ...accumulated,
     parameters: [...accumulated.parameters, { in: "query", name: "batch_id", schema: uuid,
       description: "Return only this batch's recommendations. Omit to read all committed batches." }],
-    description: "Places are ranked independently of transportation. "
+    description: "Current members reading this search receive the same committed branches in the same order. "
+      + "Places are ranked independently of transportation. "
       + "Current searches revalidate catalog eligibility. "
       + "A changed input version supersedes the search and clears its recommendations from the response.",
   } };
   spec.paths[search + "/more"] = { post: {
     ...operation("continueMeetupDiscovery", "Append a batch of previously unseen venues", bySearch, discovery,
       object({ idempotency_key: requestKey, after_batch_id: uuid }), true, 202),
-    description: "Use the latest terminal batch ID as the cursor. Retrying a key returns the original batch state. A competing request with an outdated cursor returns 409.",
+    description: "Any current member can append to this search. Use the latest terminal batch ID as the cursor. "
+      + "Retries by the same member replay the original batch. A competing request with an outdated cursor returns 409.",
   } };
   spec.paths[search + "/cancel"] = {
-    post: operation("cancelMeetupDiscovery", "Cancel the identified batch and preserve committed results", bySearch,
-      discovery, object({ batch_id: uuid }), true),
+    post: operation("cancelMeetupDiscovery", "Cancel a batch of a search you own and preserve committed results",
+      bySearch, discovery, object({ batch_id: uuid }), true),
   };
   const effective = object({
     status: choices(["READY", "CONSENT_REQUIRED", "GROUP_EXCLUDED", "STARTING_LOCATION_REQUIRED"]),

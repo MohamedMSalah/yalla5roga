@@ -4,7 +4,7 @@ import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
 import 'package:yalla_5roga/features/transportation/presentation/providers/transportation_preferences_provider.dart';
-import 'package:yalla_5roga/features/transportation/presentation/widgets/transportation_mode_chip.dart';
+import 'package:yalla_5roga/core/widgets/transportation_mode_chip.dart';
 
 import 'saved_locations_design.dart';
 

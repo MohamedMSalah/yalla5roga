@@ -6,7 +6,7 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/notification_button.dart';
+import 'package:yalla_5roga/features/notifications/presentation/widgets/notification_button.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_socket_client.dart';
 import 'package:yalla_5roga/features/notifications/data/models/notification_model.dart';
 import 'package:yalla_5roga/features/notifications/data/services/notification_sync_service.dart';

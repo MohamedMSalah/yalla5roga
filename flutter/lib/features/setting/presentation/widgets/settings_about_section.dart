@@ -8,6 +8,8 @@ import '../pages/profile_info_page.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_tile.dart';
 
+import 'package:yalla_5roga/features/setting/presentation/widgets/profile_info_block.dart';
+
 class SettingsAboutSection extends StatelessWidget {
   const SettingsAboutSection({super.key});
   @override

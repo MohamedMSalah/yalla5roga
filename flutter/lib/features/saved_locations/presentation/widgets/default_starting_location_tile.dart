@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
 import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
-import 'package:yalla_5roga/features/transportation/presentation/widgets/transportation_mode_selector.dart';
+import 'package:yalla_5roga/core/widgets/transportation_mode_selector.dart';
 
 import '../../domain/entities/default_starting_location.dart';
 import '../../domain/entities/saved_location.dart';

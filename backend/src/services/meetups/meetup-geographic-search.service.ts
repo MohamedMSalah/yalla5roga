@@ -1,5 +1,5 @@
 import { meetupSearchPolicy } from "../../config/meetup-discovery.js";
-import type { GeographicArea, ReachableGeometry } from "../../repositories/meetups/meetup-spatial.repository.js";
+import type { GeographicArea, SharedAreaGeometry } from "../../repositories/meetups/meetup-spatial.repository.js";
 import type { DiscoveryStage } from "../../types/meetups/meetup-discovery.js";
 import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
 import type { MeetupLocationParticipant } from "../../types/meetups/meetup-session.js";
@@ -31,7 +31,7 @@ type SearchOptions = {
     candidates(area: GeographicArea, limit: number): Promise<{
       candidates: GeographicCandidate[];
       limited: boolean;
-      geometry: ReachableGeometry | null;
+      geometry: SharedAreaGeometry | null;
     }>;
     stage?(stage: DiscoveryStage, counts?: { candidate_count: number }): Promise<void>;
   };
@@ -40,7 +40,7 @@ type SearchOptions = {
 export type MeetupSearchOutcome = {
   ranked: RankedMeetupCandidate[];
   participantCount: number;
-  geometry: ReachableGeometry | null;
+  geometry: SharedAreaGeometry | null;
   candidateCount: number;
   iterations: number;
   exhausted: boolean;

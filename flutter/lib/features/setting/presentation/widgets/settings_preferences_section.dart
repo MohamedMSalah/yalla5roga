@@ -5,7 +5,6 @@ import 'package:yalla_5roga/core/localization/locale_provider.dart';
 import 'package:yalla_5roga/core/theme/theme_provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_switch.dart';
-import 'package:yalla_5roga/core/widgets/language_choice.dart';
 import 'package:yalla_5roga/features/invitations/presentation/pages/invitations_page.dart';
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/pages/notification_settings_page.dart';
@@ -121,7 +120,10 @@ class SettingsPreferencesSection extends StatelessWidget {
           subtitle: locale.isRtl ? l10n.arabic : l10n.english,
           background: context.palette.surfaceMuted,
           foreground: context.palette.textPrimary,
-          trailing: const LanguageChoice(),
+          trailing: Semantics(
+            label: l10n.arabic,
+            child: AppSwitch(value: locale.isRtl, onChanged: locale.setArabic),
+          ),
         ),
       ],
     );

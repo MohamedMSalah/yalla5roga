@@ -7,6 +7,7 @@ import 'meetup_recommendation_model.dart';
 abstract final class MeetupDiscoveryModel {
   static MeetupDiscovery fromJson(Map<String, dynamic> json) {
     final batch = json['batch'] as Map<String, dynamic>;
+    final preferences = json['preferences'] as Map<String, dynamic>?;
     final limit = (json['maxResults'] as int).clamp(
       1,
       MeetupDiscovery.resultLimit,
@@ -44,9 +45,10 @@ abstract final class MeetupDiscoveryModel {
       ),
       resultCount: (json['resultCount'] as int).clamp(0, limit),
       maxResults: limit,
-      preferences: MeetupPreferencesModel.fromJson(
-        json['preferences'] as Map<String, dynamic>,
-      ),
+      preferences: preferences == null
+          ? null
+          : MeetupPreferencesModel.fromJson(preferences),
+      canManage: json['canManage'] as bool? ?? true,
       recommendations: List.unmodifiable(rows.values),
     );
   }

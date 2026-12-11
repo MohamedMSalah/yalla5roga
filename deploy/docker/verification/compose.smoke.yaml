@@ -1,0 +1,38 @@
+# Local synthetic fixtures only. Use a distinct Compose project name.
+services:
+  backend:
+    command: [node, dist/server.js]
+    environment:
+      NODE_ENV: development
+      DEPLOYMENT_ENV: staging
+      DATABASE_URL: postgresql://bundle_fixture@fixture-db:5432/yalla_test_package?sslmode=disable
+      DIRECT_URL: postgresql://bundle_fixture@fixture-db:5432/yalla_test_package?sslmode=disable
+    networks: [ingress, routing, metrics, database-fixture]
+
+  migration:
+    environment:
+      DATABASE_URL: postgresql://bundle_fixture@fixture-db:5432/yalla_test_package?sslmode=disable
+      DIRECT_URL: postgresql://bundle_fixture@fixture-db:5432/yalla_test_package?sslmode=disable
+    networks: [database-fixture]
+
+  fixture-db:
+    image: postgis/postgis:16-3.4-alpine
+    pull_policy: never
+    environment:
+      POSTGRES_USER: bundle_fixture
+      POSTGRES_DB: yalla_test_package
+      POSTGRES_HOST_AUTH_METHOD: trust
+    networks: [database-fixture]
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ${YALLA_SMOKE_SEED_PATH:?Set the V2 reference seed path}:/seed.sql:ro
+    healthcheck:
+      test: [CMD, pg_isready, -U, bundle_fixture, -d, yalla_test_package]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+networks:
+  database-fixture:
+    internal: true

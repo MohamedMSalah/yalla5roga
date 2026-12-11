@@ -354,7 +354,7 @@ Notification rollout compatibility: the existing token registration accepts noti
 - `backend/src/config/places-openapi.ts`, `backend/src/cli/places-sync.ts`: Swagger augmentation and deployable/manual worker.
 - Former `.github/workflows/places-sync.yml` and `backend/deploy/places-sync.{service,timer}`: removed on 2026-11-15; imports are manual only.
 - `backend/scripts/{deploy-places-migration,places-openapi-verification,places-import-verification,places-osm-probe,places-source-health,places-live-readback}.ts`, `backend/tests/places-catalog.test.ts`: target-checked deployment, isolated lifecycle/HTTP checks and source/import evidence.
-- `flutter/lib/features/discover/domain/entities/place_catalog.dart`, `presentation/providers/place_catalog_provider.dart`, `flutter/lib/core/widgets/place_catalog_filters.dart`: shared dynamic definitions, query/offline policy and widgets used by Discover/Create Outing/map picker.
+- `flutter/lib/core/places/` holds the place and catalog definition models used by the shared map. Discover owns the query and offline policy in `presentation/providers/place_catalog_provider.dart` and the catalog controls in `presentation/widgets/place_catalog_filters.dart`. Discover, Create Outing and the map picker use those same controls.
 - Existing canonical Place/SuggestedPlace, datasource/repository, ApiClient snapshots, AppSync, socket client, Discover and create/location views contain the integrations.
 - `docs/audit/PLACES_MANAGEMENT.md` and `PLACES_*.json`: operation/deployment/verification evidence. Private row backups remain ignored under `backend/.database-backups/`.
 

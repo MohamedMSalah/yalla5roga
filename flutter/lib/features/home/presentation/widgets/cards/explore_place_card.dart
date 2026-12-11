@@ -4,8 +4,8 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_pressable.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_category_style.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
+import 'package:yalla_5roga/core/theme/place_category_style.dart';
+import 'package:yalla_5roga/core/widgets/place_cover_image.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/save_place_button.dart';
 
 class ExplorePlaceCard extends StatelessWidget {
@@ -52,7 +52,12 @@ class ExplorePlaceCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  PlaceCoverImage.fromSuggested(place: place, fade: false),
+                  PlaceCoverImage(
+                    url: place.coverImageUrl,
+                    vibe: place.vibe,
+                    categoryId: place.categoryId,
+                    fade: false,
+                  ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

@@ -8,6 +8,43 @@ class L10n {
   String get groupCreateOutingAction => _t('Create an Outing', 'إنشاء خروجة');
   String get smartMeetupSmartSearch => _t('Smart Search', 'بحث ذكي');
   String get smartMeetupStartSearch => _t('Start Search', 'ابدأ البحث');
+  String get smartMeetTitle => _t('Smart Meet', 'سمارت ميت');
+  String get smartMeetupEditFilters => _t('Edit Filters', 'عدّل الفلاتر');
+  String get smartMeetupResetFilters =>
+      _t('Reset Filters', 'إعادة ضبط الفلاتر');
+  String get smartMeetupAllCategories => _t('All categories', 'كل الأنواع');
+  String get smartMeetupMaximumFairness => _t('Maximum Fairness', 'أقصى عدالة');
+  String smartMeetupParticipantCount(int count) => _t(
+    count == 1 ? '1 participant' : '${n(count)} participants',
+    count == 1 ? 'مشارك واحد' : '${n(count)} مشاركين',
+  );
+  String smartMeetupUsableStarts(int count) => _t(
+    count == 1
+        ? '1 starting location ready'
+        : '${n(count)} starting locations ready',
+    count == 1 ? 'نقطة بداية واحدة جاهزة' : '${n(count)} نقاط بداية جاهزة',
+  );
+  String get smartMeetupPreparing =>
+      _t('Checking meetup readiness…', 'بنتحقق من جاهزية المقابلة…');
+  String get smartMeetupStartingSearch =>
+      _t('Starting search…', 'بنبدأ البحث…');
+  String get smartMeetupCancellingSearch =>
+      _t('Cancelling search…', 'بنلغي البحث…');
+  String get smartMeetupCheckingParticipants =>
+      _t('Checking participants…', 'بنتحقق من المشاركين…');
+  String get smartMeetupFindingSharedArea =>
+      _t('Finding a shared search area…', 'بنحدد منطقة بحث مشتركة…');
+  String get smartMeetupExpandingSearchArea =>
+      _t('Expanding search area…', 'بنوسّع منطقة البحث…');
+  String get smartMeetupFindingSuitablePlaces =>
+      _t('Finding suitable places…', 'بندور على أماكن مناسبة…');
+  String get smartMeetupRankingRecommendations =>
+      _t('Ranking recommendations…', 'بنرتّب الترشيحات…');
+  String get smartMeetupFrameParticipants =>
+      _t('Show participant locations', 'اعرض نقاط بداية المشاركين');
+  String get smartMeetupUseForOuting =>
+      _t('Use for Outing', 'استخدم المكان للخروجة');
+  String get smartMeetupViewDetails => _t('View Details', 'اعرض التفاصيل');
   String get smartMeetupGroupMembers => _t('Group Members', 'أعضاء الجروب');
   String get smartMeetupAllPlaces => _t('All places', 'كل الأماكن');
   String get smartMeetupAnyBudget => _t('Any budget', 'أي ميزانية');
@@ -33,8 +70,8 @@ class L10n {
   );
   String get smartMeetupApply => _t('Apply', 'تطبيق');
   String get smartMeetupNetworkRequired => _t(
-    'Smart Meetup requires an internet connection. Connect to a network and try again.',
-    'المقابلة الذكية محتاجة اتصال بالإنترنت. اتصل بالشبكة وحاول تاني.',
+    'You are offline. Connect to the internet to use Smart Meetup.',
+    'إنت غير متصل بالإنترنت. اتصل بالشبكة عشان تستخدم المقابلة الذكية.',
   );
   String get smartMeetupSearching =>
       _t('Searching for places…', 'بنبحث عن أماكن…');
@@ -226,8 +263,8 @@ class L10n {
   String get meetupCalculationFailed =>
       _t('Recommendations could not be calculated.', 'تعذّر حساب الترشيحات.');
   String meetupPartialResults(int count) => _t(
-    '$count participants are ready for route estimates.',
-    '${n(count)} من المشاركين جاهزين لحساب وقت ومسافة المشوار.',
+    '${n(count)} participants have a starting point for this search.',
+    '${n(count)} من المشاركين عندهم نقطة بداية للبحث ده.',
   );
   String meetupParticipantsReady(int ready, int total) => _t(
     '$ready of $total participants ready',
@@ -264,10 +301,8 @@ class L10n {
     'Reconnect to continue searching.',
     'اتصل بالإنترنت عشان تكمّل البحث.',
   );
-  String get meetupSearchRoutingFailed => _t(
-    'Routing is temporarily unavailable.',
-    'حساب المسارات مش متاح مؤقتًا.',
-  );
+  String get meetupSearchRoutingFailed =>
+      _t('Search is temporarily unavailable.', 'البحث مش متاح مؤقتًا.');
   String meetupDiscoveredCount(int count, int limit) =>
       '${n(count)}/${n(limit)}';
   String meetupDiscoveredPlaces(int count, int limit) => _t(
@@ -283,8 +318,8 @@ class L10n {
       _t('Participant travel estimates', 'تقديرات مشاوير المشاركين');
   String get meetupYourTravel => _t('You', 'أنت');
   String get meetupTravelVisibility => _t(
-    'Travel estimates are visible to each participant for their own trip.',
-    'كل مشارك يقدر يشوف تقديرات مشواره هو.',
+    'The shared area is based on geographic distance. Open a recommended place to see your own travel estimates.',
+    'المنطقة المشتركة بتعتمد على المسافة الجغرافية. افتح أي مكان مرشّح عشان تشوف تقديرات مشوارك.',
   );
   String meetupEstimatedTime(String value) =>
       _t('Estimated time · $value', 'الوقت التقديري · $value');
@@ -391,8 +426,8 @@ class L10n {
     'عدد المشاركين اللي عندهم نقطة بداية أكبر من الحد المسموح.',
   );
   String get meetupSearchMatrixIncomplete => _t(
-    'Some travel estimates were unavailable.',
-    'بعض تقديرات المشاوير مش متاحة.',
+    'Some places could not be included in this search.',
+    'مقدرناش نضمّ بعض الأماكن للبحث ده.',
   );
   String get meetupSearchDeadline =>
       _t('This search timed out. Try again.', 'وقت البحث خلص. جرّب تاني.');
@@ -426,10 +461,10 @@ class L10n {
   String get meetupTravelFairness => _t('Travel fairness', 'توزيع وقت المشوار');
   String get meetupBalanced => _t('Balanced', 'متوازن');
   String get meetupBalancedHint => _t(
-    'Keep the longest individual journey as short as possible.',
-    'خلّي أطول مشوار على أي حد أقصر ما يمكن.',
+    'Balance overall distance with similar distances for everyone.',
+    'وازن بين المسافة الإجمالية وتقارب المسافات لكل المشاركين.',
   );
-  String get meetupEqualTravel => _t('Equal Travel', 'مشاوير متقاربة');
+  String get meetupEqualTravel => _t('Distance Fairness', 'مسافات متقاربة');
   String get meetupEqualTravelHint => _t(
     'Keep journey times close while avoiding unnecessarily long trips.',
     'قرّب أوقات المشاوير من بعض من غير مشاوير طويلة على الفاضي.',
@@ -542,6 +577,8 @@ class L10n {
   );
   String get locationPrivacySavedCopy =>
       _t('Showing last synced settings', 'عرض آخر إعدادات متزامنة');
+  String get locationPrivacyLoad =>
+      _t('Tap to load your privacy setting', 'اضغط لتحميل إعداد الخصوصية');
   String get locationPrivacyHint => _t(
     'Manage what your groups see and how Smart Meetup uses your starting point.',
     'تحكّم في اللي مجموعاتك بتشوفه وإزاي Smart Meetup بيستخدم نقطة بدايتك.',
@@ -602,8 +639,7 @@ class L10n {
     'مجموعاتك هتظهر هنا بعد ما تنضم لمجموعة أو تنشئ واحدة.',
   );
 
-  String get meetupYourTransportation =>
-      _t('Your transportation options', 'خيارات المواصلات ليك');
+  String get meetupHowToGetThere => _t('How to get there', 'إزاي توصل للمكان');
   String get meetupTransportationBest => _t('Best', 'الأفضل');
   String get meetupTransportationLoading =>
       _t('Checking transportation options…', 'بنشوف خيارات المواصلات…');
@@ -1018,6 +1054,10 @@ class L10n {
   String get placeHighestRated => _t('Highest rated', 'الأعلى تقييماً');
   String get placeLowestRated => _t('Lowest rated', 'الأقل تقييماً');
   String get placeWithPhotos => _t('With photos', 'بالصور');
+  String get placeReviewsOffline =>
+      _t('Reviews are unavailable offline.', 'التقييمات غير متاحة دون اتصال.');
+  String get placeNoReviews =>
+      _t('No written reviews yet.', 'لا توجد تقييمات مكتوبة بعد.');
   String get placeBeFirstToReview => _t(
     'No written reviews yet. Share your experience with this branch.',
     'لا توجد مراجعات مكتوبة بعد. شارك تجربتك مع هذا الفرع.',
@@ -2373,6 +2413,7 @@ class L10n {
   );
   String get chooseGroup => _t('Choose a group', 'اختر مجموعة');
   String get groupDetails => _t('Group details', 'تفاصيل المجموعة');
+  String get groupSmartMeetAction => _t('Smart meet', 'لقاء ذكي');
   String get groupInfo => _t('Group info', 'معلومات المجموعة');
   String get groupActions => _t('Group actions', 'إجراءات المجموعة');
   String get groupBio => _t('About', 'عن المجموعة');
@@ -2390,6 +2431,8 @@ class L10n {
     'No active votes yet. Start an outing to vote together.',
     'لا توجد تصويتات نشطة بعد. ابدأ خرجة للتصويت معاً.',
   );
+  String get groupNoUpcomingOutings =>
+      _t('No upcoming outings', 'لا توجد خروجات قادمة');
   String get groupNoActiveVotes =>
       _t('No active votes yet', 'لا توجد تصويتات نشطة بعد');
   String get groupStartVote =>

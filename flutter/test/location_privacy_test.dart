@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -25,6 +27,55 @@ import 'package:yalla_5roga/features/outings/presentation/providers/outings_prov
 import 'support/location_screen_capture.dart';
 
 void main() {
+  testWidgets('Group Info restores effective privacy without a GET', (
+    tester,
+  ) async {
+    final repository = _PrivacyRepository();
+    final previous = LocationPrivacyProvider(repository, _Groups(), 'owner');
+    await Future.wait([previous.refreshSettings(), previous.refreshGroups()]);
+    previous.dispose();
+    repository
+      ..settingsReads = 0
+      ..groupReads = 0
+      ..online = false;
+    final provider = LocationPrivacyProvider(repository, _Groups(), 'owner');
+    addTearDown(provider.dispose);
+
+    await tester.pumpWidget(_app(provider, initialRoute: '/group-settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('My Location Privacy'), 160);
+    expect(find.text('Approximate Area · Using Default'), findsOneWidget);
+    await tester.tap(find.text('My Location Privacy'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupLocationPrivacySheet), findsOneWidget);
+    await _pick(tester, 'Hidden');
+    expect(find.text('Hidden · Custom'), findsOneWidget);
+    expect(repository.settingsReads, 0);
+    expect(repository.groupReads, 0);
+    expect(repository.pending.single.groupId, 'family');
+  });
+
+  testWidgets('a cold Group Info waits for explicit privacy loading', (
+    tester,
+  ) async {
+    final repository = _PrivacyRepository();
+    final provider = LocationPrivacyProvider(repository, _Groups(), 'owner');
+    addTearDown(provider.dispose);
+
+    await tester.pumpWidget(_app(provider, initialRoute: '/group-settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('My Location Privacy'), 160);
+    expect(find.text('Tap to load your privacy setting'), findsOneWidget);
+    expect(repository.settingsReads, 0);
+    expect(repository.groupReads, 0);
+
+    await tester.tap(find.text('My Location Privacy'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupLocationPrivacySheet), findsOneWidget);
+    expect(repository.settingsReads, 1);
+    expect(repository.groupReads, 1);
+  });
+
   testWidgets(
     'privacy page displays three choices and routing consent separately',
     (tester) async {
@@ -247,6 +298,90 @@ void main() {
       LocationVisibility.hidden,
     );
   });
+
+  test(
+    'a global edit updates inherited group privacy before confirmation',
+    () async {
+      final repository = _PrivacyRepository();
+      final provider = LocationPrivacyProvider(repository, _Groups(), 'owner');
+      addTearDown(provider.dispose);
+      await Future.wait([provider.refreshSettings(), provider.refreshGroups()]);
+
+      final release = Completer<void>();
+      repository.writeDelay = release.future;
+      final update = provider.updateVisibility(LocationVisibility.hidden);
+      final group = provider.groupById('family')!;
+      expect(provider.groupVisibility(group), LocationVisibility.hidden);
+      expect(provider.groupPrivacyPending(group), isTrue);
+      expect(
+        repository.cachedSettings?.visibility,
+        LocationVisibility.approximate,
+      );
+
+      release.complete();
+      expect(await update, isTrue);
+      expect(repository.cachedSettings?.visibility, LocationVisibility.hidden);
+      expect(provider.groupPrivacyPending(group), isFalse);
+    },
+  );
+
+  test('a group edit rolls back when the backend rejects it', () async {
+    final repository = _PrivacyRepository()
+      ..groupOverride = LocationVisibility.hidden;
+    final provider = LocationPrivacyProvider(repository, _Groups(), 'owner');
+    addTearDown(provider.dispose);
+    await Future.wait([provider.refreshSettings(), provider.refreshGroups()]);
+
+    final release = Completer<void>();
+    repository
+      ..writeDelay = release.future
+      ..online = false;
+    final update = provider.updateGroupPrivacy('family', null);
+    final group = provider.groupById('family')!;
+    expect(provider.groupVisibility(group), LocationVisibility.approximate);
+    expect(provider.groupPrivacyPending(group), isTrue);
+
+    release.complete();
+    expect(await update, isFalse);
+    expect(provider.groupVisibility(group), LocationVisibility.hidden);
+    expect(repository.cachedGroups?.single.override, LocationVisibility.hidden);
+    expect(repository.pending, isEmpty);
+  });
+
+  test('membership invalidation evicts an unopened group from disk', () async {
+    final repository = _PrivacyRepository()
+      ..groupOverride = LocationVisibility.exact;
+    final previous = LocationPrivacyProvider(repository, _Groups(), 'owner');
+    await previous.refreshGroups();
+    previous.dispose();
+
+    final provider = LocationPrivacyProvider(repository, _Groups(), 'owner');
+    addTearDown(provider.dispose);
+    provider.invalidateGroup('family');
+    await provider.observeGroupPrivacy();
+    expect(provider.groupById('family'), isNull);
+    expect(repository.cachedGroups, isEmpty);
+    expect(repository.groupReads, 1);
+  });
+
+  test('a late cache read cannot restore a previous account', () async {
+    final repository = _PrivacyRepository();
+    final delayed = Completer<LocationPrivacySettings?>();
+    final provider = LocationPrivacyProvider(repository, _Groups(), 'owner');
+    addTearDown(provider.dispose);
+
+    repository.delayedSettingsRead = delayed.future;
+    final previous = provider.restoreCachedPrivacy();
+    provider.bindAccount('other');
+    repository.delayedSettingsRead = null;
+    await provider.restoreCachedPrivacy();
+
+    delayed.complete(repository._settings());
+    await previous;
+    expect(provider.displayVisibility, isNull);
+    expect(provider.hasPendingPrivacy, isFalse);
+    expect(repository.settingsReads, 0);
+  });
 }
 
 Future<void> _pick(WidgetTester tester, String text) async {
@@ -263,6 +398,7 @@ Future<void> _pick(WidgetTester tester, String text) async {
 
 Widget _app(
   LocationPrivacyProvider provider, {
+  String initialRoute = '/privacy',
   GlobalKey<NavigatorState>? navigator,
   bool arabic = false,
   bool dark = false,
@@ -278,7 +414,7 @@ Widget _app(
   child: MaterialApp(
     debugShowCheckedModeBanner: false,
     navigatorKey: navigator,
-    initialRoute: '/privacy',
+    initialRoute: initialRoute,
     locale: Locale(arabic ? 'ar' : 'en'),
     supportedLocales: const [Locale('en'), Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -393,6 +529,10 @@ class _PrivacyRepository extends Fake implements LocationPrivacyRepository {
   LocationVisibility? groupOverride;
   LocationVisibility? expectedPrivacy;
   LocationPrivacySettings? cachedSettings;
+  Future<LocationPrivacySettings?>? delayedSettingsRead;
+  List<GroupLocationPrivacy>? cachedGroups;
+  Future<void>? writeDelay;
+  var settingsReads = 0;
   var groupReads = 0;
   List<PendingLocationPrivacyChange> pending = [];
 
@@ -407,7 +547,8 @@ class _PrivacyRepository extends Fake implements LocationPrivacyRepository {
   );
 
   @override
-  Future<LocationPrivacySettings?> readCachedSettings() async => cachedSettings;
+  Future<LocationPrivacySettings?> readCachedSettings() async =>
+      delayedSettingsRead == null ? cachedSettings : await delayedSettingsRead;
 
   @override
   Future<void> cacheSettings(LocationPrivacySettings? settings) async {
@@ -416,6 +557,7 @@ class _PrivacyRepository extends Fake implements LocationPrivacyRepository {
 
   @override
   Future<Either<Failure, LocationPrivacySettings>> getSettings() async {
+    settingsReads++;
     if (!online) return const Left(NetworkFailure());
     return Right(cachedSettings = _settings());
   }
@@ -425,6 +567,7 @@ class _PrivacyRepository extends Fake implements LocationPrivacyRepository {
     LocationVisibility next, {
     LocationVisibility? expected,
   }) async {
+    await writeDelay;
     if (!online) return const Left(NetworkFailure());
     visibility = next;
     expectedPrivacy = expected;
@@ -432,14 +575,17 @@ class _PrivacyRepository extends Fake implements LocationPrivacyRepository {
   }
 
   @override
-  Future<List<GroupLocationPrivacy>?> readCachedGroups() async => null;
+  Future<List<GroupLocationPrivacy>?> readCachedGroups() async => cachedGroups;
 
   @override
-  Future<void> cacheGroups(List<GroupLocationPrivacy> groups) async {}
+  Future<void> cacheGroups(List<GroupLocationPrivacy> groups) async {
+    cachedGroups = groups;
+  }
 
   @override
   Future<Either<Failure, List<GroupLocationPrivacy>>> getGroupPrivacy() async {
     groupReads++;
+    if (!online) return const Left(NetworkFailure());
     return Right([
       GroupLocationPrivacy(
         groupId: 'family',
@@ -455,7 +601,11 @@ class _PrivacyRepository extends Fake implements LocationPrivacyRepository {
     String groupId,
     LocationVisibility? visibility, {
     LocationVisibility? expected,
-  }) async => Right(groupOverride = visibility);
+  }) async {
+    await writeDelay;
+    if (!online) return const Left(NetworkFailure());
+    return Right(groupOverride = visibility);
+  }
 
   @override
   Future<List<PendingLocationPrivacyChange>> readPendingPrivacy() async =>

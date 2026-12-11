@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/maps/location_repository.dart';
 import 'package:yalla_5roga/core/maps/location_search_provider.dart';
@@ -16,17 +14,24 @@ import 'package:yalla_5roga/core/utils/map_location.dart';
 import 'package:yalla_5roga/core/widgets/app_alert.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
 import 'package:yalla_5roga/core/widgets/app_offline_indicator.dart';
-import 'package:yalla_5roga/core/widgets/app_search_field.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
-import 'package:yalla_5roga/features/transportation/presentation/widgets/transportation_mode_selector.dart';
 
 import '../../domain/entities/default_starting_location.dart';
 import '../../domain/entities/saved_location.dart';
 import '../providers/saved_locations_provider.dart';
 import '../widgets/location_source_selector.dart';
-import '../widgets/saved_location_editor_map.dart';
 import '../widgets/saved_locations_design.dart';
+
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_address_picker.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_selected_address.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_gps_feedback.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_transportation_options.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_privacy_options.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_name_field.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_default_option.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_editor_actions.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/providers/saved_location_address_provider.dart';
 
 class AddEditLocationPage extends StatefulWidget {
   const AddEditLocationPage({
@@ -59,13 +64,11 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
   final _name = TextEditingController();
   final _map = YallaMapController();
   final _mapKey = GlobalKey();
-  final _addressCache = <(LatLng, String), (LocationHit, DateTime)>{};
+  late final SavedLocationAddressProvider _addressLookup;
   late final _clientId = newClientUuid();
   late final int _session;
   late final LatLng _initialCenter;
   LocationSearchProvider? _search;
-  Completer<void>? _reverse;
-  Timer? _reverseDebounce;
   SavedLocationType? _type;
   TransportationMode? _transportation;
   bool _transportationChanged = false;
@@ -91,6 +94,9 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
   @override
   void initState() {
     super.initState();
+    _addressLookup = SavedLocationAddressProvider(
+      context.read<LocationRepository>(),
+    );
     final existing = widget.existing;
     _session =
         widget.expectedSession ??
@@ -132,8 +138,9 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_active) return;
       final provider = context.read<SavedLocationsProvider>();
-      if (!provider.hasLoaded && !provider.isLoading)
+      if (!provider.hasLoaded && !provider.isLoading) {
         unawaited(provider.refresh());
+      }
       if (_privacy == SavedLocationPrivacy.authorizedExact) _loadGroups();
       if (widget.initialMethod == LocationSelectionMethod.gps) {
         unawaited(_chooseGps());
@@ -191,15 +198,9 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
     }
   }
 
-  void _cancelReverse() {
-    _reverseDebounce?.cancel();
-    _reverse?.complete();
-    _reverse = null;
-  }
-
   @override
   void dispose() {
-    _cancelReverse();
+    _addressLookup.cancel();
     _search?.dispose();
     _map.dispose();
     _query.dispose();
@@ -241,7 +242,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
         ? input
         : LatLng(input.latitude, (input.longitude + 180) % 360 - 180);
     if (point == _point && hit == null && _address != null) return;
-    _cancelReverse();
+    _addressLookup.cancel();
     setState(() {
       _edited = true;
       if (_point != point) _placeId = null;
@@ -271,45 +272,17 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
   }
 
   void _resolve(LatLng point) {
-    _cancelReverse();
-    final language = context.l10n.locale.languageCode;
-    final key = (point, language);
-    if (_addressCache[key] case (final hit, final expiration)
-        when expiration.isAfter(DateTime.now())) {
-      setState(() => _applyAddress(hit));
-      return;
-    }
-    final repository = context.read<LocationRepository>();
-    final request = Completer<void>();
-    setState(() => _reverse = request);
-    _reverseDebounce = Timer(const Duration(milliseconds: 325), () async {
-      try {
-        final lookup = await repository
-            .reverseGeocode(
-              latitude: point.latitude,
-              longitude: point.longitude,
-              language: language,
-              cancelled: request.future,
-            )
-            .timeout(const Duration(seconds: 5));
-        if (!mounted || !_active || _reverse != request) return;
-        if (lookup.hits.firstOrNull case final hit?) {
-          _applyAddress(hit);
-          if (lookup.cacheSeconds > 0) {
-            if (_addressCache.length >= 24)
-              _addressCache.remove(_addressCache.keys.first);
-            _addressCache[key] = (
-              hit,
-              DateTime.now().add(Duration(seconds: lookup.cacheSeconds)),
-            );
-          }
-        }
-      } on Object {
-        // Valid coordinates remain usable when address lookup is unavailable.
-      } finally {
-        if (mounted && identical(_reverse, request)) setState(_cancelReverse);
-      }
-    });
+    _addressLookup.resolve(
+      point,
+      language: context.l10n.locale.languageCode,
+      isActive: () => mounted && _active,
+      onHit: (hit) {
+        if (mounted) setState(() => _applyAddress(hit));
+      },
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
   }
 
   void _clearSearch() {
@@ -363,8 +336,9 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
   Future<void> _submit() async {
     final provider = context.read<SavedLocationsProvider>();
     final draft = _draft(provider);
-    if (_locked || _choosing || !_active || draft == null || !draft.isValid)
+    if (_locked || _choosing || !_active || draft == null || !draft.isValid) {
       return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       _submitting = true;
@@ -445,8 +419,9 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
     return PopScope<bool>(
       canPop: !_requiredSetup && !_locked && (!_edited || !_active),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_requiredSetup && _edited && !_locked)
+        if (!didPop && !_requiredSetup && _edited && !_locked) {
           unawaited(_discard());
+        }
       },
       child: SavedLocationsScaffold(
         title: _requiredSetup
@@ -481,47 +456,44 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
                             onSelect: busy ? null : _selectType,
                           ),
                           const SizedBox(height: 16),
-                          TextField(
+                          SavedLocationNameField(
                             controller: _name,
-                            enabled: !busy,
-                            maxLength: 100,
-                            textCapitalization: TextCapitalization.words,
-                            textInputAction: TextInputAction.next,
+                            busy: busy,
+                            edited: _nameEdited,
                             onChanged: (_) => setState(() {
                               _edited = true;
                               _manuallyNamed = true;
                               _nameEdited = true;
                             }),
-                            decoration: InputDecoration(
-                              labelText: l.savedLocationName,
-                              hintText: l.savedLocationNameHint,
-                              prefixIcon: const Icon(Icons.edit_outlined),
-                              counterText: '',
-                              errorText:
-                                  _nameEdited && _name.text.trim().isEmpty
-                                  ? l.savedLocationNameRequired
-                                  : null,
-                              suffixIcon: _name.text.isEmpty
-                                  ? null
-                                  : IconButton(
-                                      tooltip: MaterialLocalizations.of(context)
-                                          .deleteButtonTooltip,
-                                      onPressed: busy
-                                          ? null
-                                          : () => setState(() {
-                                              _name.clear();
-                                              _edited = true;
-                                              _manuallyNamed = true;
-                                              _nameEdited = true;
-                                            }),
-                                      icon: const Icon(Icons.close_rounded),
-                                    ),
-                            ),
+                            onClear: () => setState(() {
+                              _name.clear();
+                              _edited = true;
+                              _manuallyNamed = true;
+                              _nameEdited = true;
+                            }),
                           ),
                           const SizedBox(height: 12),
-                          _mapAndSearch(busy),
+                          SavedLocationAddressPicker(
+                            busy: busy,
+                            search: _search!,
+                            mapKey: _mapKey,
+                            mapController: _map,
+                            initialCenter: _initialCenter,
+                            point: _point,
+                            pinIcon: _type?.icon ?? Icons.place_rounded,
+                            query: _query,
+                            onSelected: _selectPoint,
+                            onMapMoved: () => _mapInteracted = true,
+                            onGps: _chooseGps,
+                            onClear: _clearSearch,
+                            onHit: _useHit,
+                          ),
                           const SizedBox(height: 10),
-                          _selectedLocation(),
+                          SavedLocationSelectedAddress(
+                            hasPoint: _point != null,
+                            resolving: _addressLookup.resolving,
+                            address: _address ?? _area,
+                          ),
                           const SizedBox(height: 4),
                           OutlinedButton.icon(
                             onPressed: busy ? null : _chooseGps,
@@ -533,30 +505,18 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
                           ),
                           if (_choosing) const LinearProgressIndicator(),
                           if (_locationIssue case final issue?)
-                            _gpsFeedback(issue),
+                            SavedLocationGpsFeedback(issue: issue),
                           const SizedBox(height: 14),
-                          SavedLocationsSurface(
-                            padding: EdgeInsets.zero,
-                            child: SwitchListTile(
-                              secondary: const SavedLocationGlyph(
-                                Icons.star_border_rounded,
-                              ),
-                              title: Text(l.savedLocationDefaultSwitch),
-                              subtitle: Text(
-                                first
-                                    ? l.savedLocationFirstDefault
-                                    : l.savedLocationAutomaticallyUsed,
-                              ),
-                              value: first || currentDefault || _setAsDefault,
-                              onChanged: busy || first || currentDefault
-                                  ? null
-                                  : (enabled) {
-                                      setState(() {
-                                        _edited = true;
-                                        _setAsDefault = enabled;
-                                      });
-                                    },
-                            ),
+                          SavedLocationDefaultOption(
+                            first: first,
+                            currentDefault: currentDefault,
+                            selected: _setAsDefault,
+                            onChanged: busy
+                                ? null
+                                : (enabled) => setState(() {
+                                    _edited = true;
+                                    _setAsDefault = enabled;
+                                  }),
                           ),
                           const SizedBox(height: 12),
                           SavedLocationsSurface(
@@ -574,369 +534,61 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
                                     12,
                                   ),
                               children: [
-                                _transportationOptions(busy),
+                                SavedLocationTransportationOptions(
+                                  mode: _transportation,
+                                  onChanged: busy
+                                      ? null
+                                      : (mode) => setState(() {
+                                          _transportation = mode;
+                                          _transportationChanged = true;
+                                          _edited = true;
+                                        }),
+                                ),
                                 const SizedBox(height: 10),
-                                _privacyOptions(busy, groups),
+                                SavedLocationPrivacyOptions(
+                                  busy: busy,
+                                  groups: groups,
+                                  privacy: _privacy,
+                                  exactGroups: _exactGroups,
+                                  onPrivacyChanged: (mode) {
+                                    setState(() {
+                                      _edited = true;
+                                      _privacy = mode;
+                                    });
+                                    if (mode ==
+                                        SavedLocationPrivacy.authorizedExact) {
+                                      _loadGroups();
+                                    }
+                                  },
+                                  onGroupChanged: (id, selected) =>
+                                      setState(() {
+                                        _edited = true;
+                                        if (selected) {
+                                          _exactGroups.add(id);
+                                        } else {
+                                          _exactGroups.remove(id);
+                                        }
+                                      }),
+                                ),
                               ],
                             ),
                           ),
-                          if (provider.writeFailure case final failure?
-                              when _saveAttempted)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Semantics(
-                                liveRegion: true,
-                                child: Text(
-                                  FailureMessageMapper.localize(failure, l),
-                                ),
-                              ),
-                            ),
-                          const SizedBox(height: 16),
-                          SavedLocationsAction(
-                            label: isEditing
-                                ? l.saveChanges
-                                : l.savedLocationSave,
-                            icon: Icons.check_rounded,
-                            loading: _submitting,
-                            onPressed: canSave ? _submit : null,
+                          SavedLocationEditorActions(
+                            failure: provider.writeFailure,
+                            showFailure: _saveAttempted,
+                            isEditing: isEditing,
+                            saving: _submitting,
+                            onSave: canSave ? _submit : null,
+                            onDelete: busy ? null : () => _delete(provider),
+                            onSignOut: busy ? null : widget.onSignOut,
+                            showSignOut: widget.onSignOut != null,
                           ),
-                          if (widget.onSignOut != null)
-                            TextButton(
-                              onPressed: busy ? null : widget.onSignOut,
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(48, 48),
-                              ),
-                              child: Text(l.logOut),
-                            ),
-                          if (isEditing)
-                            TextButton.icon(
-                              style: TextButton.styleFrom(
-                                foregroundColor: Theme.of(context)
-                                    .colorScheme
-                                    .error,
-                                minimumSize: const Size(48, 48),
-                              ),
-                              onPressed: busy ? null : () => _delete(provider),
-                              icon: const Icon(Icons.delete_outline_rounded),
-                              label: Text(l.savedLocationDelete),
-                            ),
                         ],
                       ),
                     ),
                   ),
                 ],
               ),
-      ),
-    );
-  }
-
-  Widget _mapAndSearch(bool busy) {
-    final l = context.l10n;
-    final search = _search!;
-    final height = (MediaQuery.sizeOf(context).height * .38)
-        .clamp(250.0, 360.0)
-        .toDouble();
-    final map = SizedBox(
-      key: _mapKey,
-      height: height,
-      child: SavedLocationEditorMap(
-        controller: _map,
-        initialCenter: _initialCenter,
-        point: _point,
-        icon: _type?.icon ?? Icons.place_rounded,
-        enabled: !busy,
-        onSelected: _selectPoint,
-        onMapMoved: () => _mapInteracted = true,
-        onGps: busy ? null : _chooseGps,
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ListenableBuilder(
-          listenable: search,
-          builder: (context, _) => AppSearchField(
-            controller: _query,
-            hint: l.savedLocationSearch,
-            enabled: !busy,
-            onChanged: search.search,
-            onClear: _query.text.isEmpty || busy ? null : _clearSearch,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Stack(
-          children: [
-            map,
-            ListenableBuilder(
-              listenable: search,
-              builder: (context, _) {
-                if (_query.text.trim().length < 2)
-                  return const SizedBox.shrink();
-                return PositionedDirectional(
-                  top: 0,
-                  start: 0,
-                  end: 0,
-                  child: SavedLocationsSurface(
-                    padding: EdgeInsets.zero,
-                    child: search.busy
-                        ? const LinearProgressIndicator()
-                        : search.failed || search.hits.isEmpty
-                        ? Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Text(
-                              search.failed
-                                  ? l.savedLocationSearchUnavailable
-                                  : l.noPlaceResults,
-                            ),
-                          )
-                        : ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxHeight: height * .82,
-                            ),
-                            child: ListView(
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              shrinkWrap: true,
-                              children: [
-                                for (final hit in search.hits.take(5))
-                                  ListTile(
-                                    leading: const Icon(Icons.place_outlined),
-                                    title: Text(hit.name),
-                                    subtitle: _searchSubtitle(hit),
-                                    onTap: busy ? null : () => _useHit(hit),
-                                  ),
-                                if (search.attribution case final attribution?)
-                                  Padding(
-                                    padding:
-                                        const EdgeInsetsDirectional.fromSTEB(
-                                          16,
-                                          0,
-                                          16,
-                                          8,
-                                        ),
-                                    child: Text(
-                                      attribution,
-                                      style: context.texts.labelSmall,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(l.savedLocationSelectionHint, style: context.texts.bodySmall),
-      ],
-    );
-  }
-
-  Widget? _searchSubtitle(LocationHit hit) {
-    final details = {
-      hit.address ?? hit.area,
-      ?hit.governorate,
-    }.where((value) => value.isNotEmpty);
-    return details.isEmpty ? null : Text(details.join(', '));
-  }
-
-  Widget _selectedLocation() {
-    final l = context.l10n;
-    return SavedLocationsSurface(
-      feature: true,
-      padding: EdgeInsets.zero,
-      child: Semantics(
-        liveRegion: true,
-        child: ListTile(
-          leading: const SavedLocationGlyph(Icons.place_outlined),
-          title: Text(
-            _point == null
-                ? l.savedLocationNoSelection
-                : l.savedLocationLocationSelected,
-          ),
-          subtitle: _point == null
-              ? null
-              : Text(
-                  _reverse != null
-                      ? l.savedLocationResolvingAddress
-                      : _address ?? _area ?? l.savedLocationAddressUnavailable,
-                ),
-        ),
-      ),
-    );
-  }
-
-  Widget _gpsFeedback(MapLocationIssue issue) {
-    final l = context.l10n;
-    final message = switch (issue) {
-      MapLocationIssue.disabled => l.locationDisabled,
-      MapLocationIssue.denied => l.locationPermissionDenied,
-      MapLocationIssue.deniedForever => l.savedLocationPermissionSettings,
-      MapLocationIssue.unavailable => l.couldNotGetLocation,
-    };
-    return Semantics(
-      liveRegion: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            message,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-          if (issue == MapLocationIssue.deniedForever)
-            TextButton(
-              onPressed: Geolocator.openAppSettings,
-              child: Text(l.openAppSettings),
-            ),
-          if (issue == MapLocationIssue.disabled)
-            TextButton(
-              onPressed: Geolocator.openLocationSettings,
-              child: Text(l.openAppSettings),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _transportationOptions(bool busy) {
-    final l = context.l10n;
-    return SavedLocationsSurface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.directions_car_outlined,
-                color: context.palette.brandStrong,
-                size: 18,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  l.transportationLocation,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TransportationModeSelector(
-            value: _transportation,
-            onChanged: busy
-                ? null
-                : (mode) => setState(() {
-                    _transportation = mode;
-                    _transportationChanged = true;
-                    _edited = true;
-                  }),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            l.transportationLocationHint,
-            style: TextStyle(
-              color: context.palette.textMuted,
-              fontSize: Responsive.fontSm,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _privacyOptions(bool busy, GroupsProvider? groups) {
-    final l = context.l10n;
-    return SavedLocationsSurface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.shield_outlined,
-                color: context.palette.brandStrong,
-                size: 18,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  l.savedLocationPrivacyTitle,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final mode in SavedLocationPrivacy.values)
-                ChoiceChip(
-                  avatar: Icon(mode.icon, size: 18),
-                  label: Text(mode.label(l)),
-                  selected: _privacy == mode,
-                  onSelected: busy
-                      ? null
-                      : (_) {
-                          setState(() {
-                            _edited = true;
-                            _privacy = mode;
-                          });
-                          if (mode == SavedLocationPrivacy.authorizedExact)
-                            _loadGroups();
-                        },
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _privacy.description(l),
-            style: TextStyle(
-              color: context.palette.textSecondary,
-              fontSize: Responsive.fontSm,
-            ),
-          ),
-          if (_privacy == SavedLocationPrivacy.authorizedExact) ...[
-            const SizedBox(height: 10),
-            Text(
-              l.savedLocationPrivacyGroups,
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 4),
-            if (groups?.isLoading == true && groups!.groups.isEmpty)
-              const LinearProgressIndicator()
-            else if ((groups?.groups.isEmpty ?? true))
-              Text(
-                l.savedLocationPrivacyNoGroups,
-                style: TextStyle(color: context.palette.textMuted),
-              )
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final group in groups!.groups)
-                    FilterChip(
-                      label: Text(group.name),
-                      selected: _exactGroups.contains(group.id),
-                      onSelected: busy
-                          ? null
-                          : (selected) => setState(() {
-                              _edited = true;
-                              if (selected) {
-                                _exactGroups.add(group.id);
-                              } else {
-                                _exactGroups.remove(group.id);
-                              }
-                            }),
-                    ),
-                ],
-              ),
-          ],
-        ],
       ),
     );
   }

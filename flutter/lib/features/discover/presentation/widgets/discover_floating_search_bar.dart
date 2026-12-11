@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/notification_button.dart';
+import 'package:yalla_5roga/features/notifications/presentation/widgets/notification_button.dart';
 
 class DiscoverFloatingSearchBar extends StatelessWidget {
   const DiscoverFloatingSearchBar({

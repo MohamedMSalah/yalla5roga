@@ -71,7 +71,7 @@ test("served Smart Meetup Swagger validates search cursors and delegates cancell
   const batchId = randomUUID();
   const basePath = "/api/smart-meetups/{sessionId}/searches/{searchId}";
   const cancelled = {
-    searchId, sessionId, status: "CANCELLED", inputVersion: 1, resultCount: 0, batchSize: 10, maxResults: 50,
+    searchId, sessionId, status: "CANCELLED", inputVersion: 1, resultCount: 0, batchSize: 10, maxResults: 50, canManage: true,
     areaIds: [],
     preferences: { cityIds: [], categoryIds: [], budgetLevels: [], minimumRating: null, additionalPriorities: [],
       plannedMeetupAt: null, requireOpenAtMeetupTime: false },

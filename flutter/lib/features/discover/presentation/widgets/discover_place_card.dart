@@ -3,11 +3,11 @@ import 'package:yalla_5roga/features/place_reviews/presentation/widgets/ratings_
 import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/place_catalog_filters.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_catalog_filters.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_category_style.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
+import 'package:yalla_5roga/core/theme/place_category_style.dart';
+import 'package:yalla_5roga/core/widgets/place_cover_image.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/save_place_button.dart';
 
 class DiscoverPlaceCard extends StatelessWidget {
@@ -92,8 +92,10 @@ class DiscoverPlaceCard extends StatelessWidget {
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
-                                PlaceCoverImage.fromSuggested(
-                                  place: place,
+                                PlaceCoverImage(
+                                  url: place.coverImageUrl,
+                                  vibe: place.vibe,
+                                  categoryId: place.categoryId,
                                   radius: 16,
                                   width: imageSize,
                                   height: imageSize,

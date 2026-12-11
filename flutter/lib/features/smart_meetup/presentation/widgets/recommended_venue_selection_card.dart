@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
+import 'package:yalla_5roga/core/widgets/place_cover_image.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing_enums.dart';
 
 import '../../domain/entities/meetup_preferences.dart';
@@ -65,8 +65,10 @@ class RecommendedVenueSelectionCard extends StatelessWidget {
               builder: (context, constraints) => Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  PlaceCoverImage.fromSuggested(
-                    place: place,
+                  PlaceCoverImage(
+                    url: place.coverImageUrl,
+                    vibe: place.vibe,
+                    categoryId: place.categoryId,
                     width: (constraints.maxWidth * .24).clamp(48.0, 84.0),
                     height: 86,
                     radius: 13,

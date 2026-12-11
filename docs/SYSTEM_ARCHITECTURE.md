@@ -373,9 +373,7 @@ Authenticated owner APIs hold exact saved starting points. The group-area API pr
 
 ## Group Smart Meetup
 
-The existing notification worker delivers versioned Meetup hints on the shared Socket.IO server. The projection remains in authenticated REST, and reconnecting clients reconcile by reading current state. Session rooms authorize current group membership or Quick Meetup ownership without inheriting the broader outing chat audience.
-
-Both session types use adaptive network search and canonical geography filters. Flutter renders authorized graph edges when the optional expansion engine is available, with permitted contours as a fallback. [Client handoff](development/SMART_MEETUP_SEARCH.md#flutter-handoff)
+The existing notification worker delivers versioned Meetup hints on the shared Socket.IO server. The projection remains in authenticated REST, and reconnecting clients reconcile by reading current state. Session rooms authorize current group participation independently of the outing chat audience.
 
 The API resolves consented locations, expands a shared area and ranks indexed PostGIS candidates by distance and fairness. PostgreSQL stores up to ten new branches per default batch and 50 unique branches per search. A separate endpoint asks Valhalla for travel options after a member opens a recommended place.
 
@@ -391,15 +389,13 @@ flowchart LR
   Transport -->|Authorized route estimates| Valhalla[Private Valhalla]
 ```
 
-The API process runs the job after it reserves a requester-scoped batch. PostgreSQL is authoritative for the ledger and reconnect status. The authenticated expansion endpoint projects permissible contour history from a bounded process cache. Group members receive their own travel estimates. Group shared geometry and metrics are withheld when another member contributed a route origin.
+The API process runs the job after it reserves a batch. PostgreSQL owns the ordered ledger and reconnect status. Every current participant in the same search can read its committed places and request another batch. The search API withholds geographic geometry and metrics when another member contributes an origin. [Geographic search and ranking](development/SMART_MEETUP_SEARCH.md)
 
 The outing API accepts an optional Smart Meetup selection on the existing create command. The command checks the current result and saves canonical venues in the regular outing and vote-option records. The normal voting lifecycle owns venue resolution.
 
 The Express planning API scopes meetup sessions to their group and optional outing in Neon. Session reads resolve the current roster and consent before projecting readiness. The response exposes a verified district when shareable and uses private, non-cacheable headers.
 
-Quick Meetup extends the same API, session table, versioning and routing coordinator with an owner-only standalone flow. Neon holds temporary guest inputs under the session FK. The existing scheduler expires sessions and removes guest rows. Flutter keeps the owner projection and guest points in route memory.
-
-Both session types use the same preference API and session-owned rows. A preference update and its calculation input version advance together. The private routing service groups resolved participant inputs by costing profile and measures shortlisted destinations before publication.
+A shared preference update and its calculation input version advance together. Personal routing resolves the current caller's authorized origin and runs independently after a place is opened.
 
 ## Temporary planning inputs
 

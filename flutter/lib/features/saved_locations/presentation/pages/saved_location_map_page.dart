@@ -6,10 +6,11 @@ import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_style.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
-import 'package:yalla_5roga/core/widgets/custom_button.dart';
 import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
 
 import '../providers/saved_locations_provider.dart';
+
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_map_confirmation.dart';
 
 class SavedLocationMapPage extends StatefulWidget {
   const SavedLocationMapPage({super.key, this.initial, required this.session});
@@ -95,32 +96,10 @@ class _SavedLocationMapPageState extends State<SavedLocationMapPage> {
                       ],
                     ),
                   ),
-                  Padding(
-                    padding: Responsive.pagePadding(),
-                    child: ListenableBuilder(
-                      listenable: _controller,
-                      builder: (context, _) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            _controller.failed
-                                ? l.mapBasemapUnavailable
-                                : l.savedLocationMapHint,
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 8),
-                          CustomButton(
-                            label: l.selectMapLocation,
-                            onPressed:
-                                _settledPoint == null ||
-                                    _moving ||
-                                    !_controller.ready
-                                ? null
-                                : _confirm,
-                          ),
-                        ],
-                      ),
-                    ),
+                  SavedLocationMapConfirmation(
+                    controller: _controller,
+                    pointSelected: _settledPoint != null && !_moving,
+                    onConfirm: _confirm,
                   ),
                 ],
               )

@@ -5,7 +5,7 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_network_image.dart';
 import 'package:yalla_5roga/core/widgets/app_pressable.dart';
 import 'package:yalla_5roga/core/widgets/cairo_skyline_header.dart';
-import 'package:yalla_5roga/core/widgets/notification_button.dart';
+import 'package:yalla_5roga/features/notifications/presentation/widgets/notification_button.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/home/presentation/widgets/home_style.dart';
 import 'package:yalla_5roga/features/setting/presentation/pages/edit_profile_page.dart';

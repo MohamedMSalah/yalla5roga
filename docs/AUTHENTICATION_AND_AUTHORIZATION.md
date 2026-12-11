@@ -222,7 +222,7 @@ Preference reads follow the session's visibility. Preference replacement and res
 
 Recommendation reads and discovery follow the same session visibility. An exact batch lookup is scoped by both IDs. The server rechecks the current input version and venue eligibility before releasing places. Geographic search uses authorized location inputs. The personal transportation endpoint rechecks current membership, private-routing consent and the requested branch before sending the caller’s origin to Valhalla. The response includes the caller’s measurements and availability only.
 
-Incremental discovery also binds every search, batch and calculation lookup to its verified requester. The shared meetup socket room rechecks current session access and sends incremental stage events only to that requester's sockets. Using new shared preferences in a restart requires session-manager access.
+Current session members can read the same incremental search, batch and calculation, and append places to its result list. Only the initiating user can cancel a batch. The user's selected areas and requester-only filter values are private. The shared Meetup socket room rechecks current session access before publishing committed-batch hints. In-progress events go to the caller who initiated the work. Updating shared preferences during a restart requires session-manager access.
 
 Any authorized requester can apply optional filters to their own search. The shared area and geographic score details are withheld when a second participant contributes. Personal transportation responses contain no origins, route geometry or participant identifiers.
 

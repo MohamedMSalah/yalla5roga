@@ -30,6 +30,18 @@ class SavedLocationsProvider extends ChangeNotifier {
   List<PendingLocationChange> get pending => List.unmodifiable(_pending);
   bool hasPendingEdit(String id) => _pending.any((change) => change.id == id);
 
+  static List<SavedLocation> orderForDisplay(
+    List<SavedLocation> locations,
+    String? defaultId,
+  ) {
+    return [...locations]..sort((first, second) {
+      if (first.id == defaultId) return first.id == second.id ? 0 : -1;
+      if (second.id == defaultId) return 1;
+      final date = second.createdAt.compareTo(first.createdAt);
+      return date == 0 ? first.id.compareTo(second.id) : date;
+    });
+  }
+
   List<SavedLocation> locations = const [];
   DefaultStartingLocation? defaultLocation;
   String? _startingLocationId;

@@ -5,7 +5,7 @@ import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.da
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_hero.dart';
 import 'package:yalla_5roga/core/widgets/place_card.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
+import 'package:yalla_5roga/core/widgets/place_cover_image.dart';
 
 /// Horizontal featured place card used in Discover carousels.
 class DiscoverPlaceCard extends StatelessWidget {
@@ -50,8 +50,10 @@ class DiscoverPlaceCard extends StatelessWidget {
         tag: heroTag,
         url: place.coverImageUrl,
         radius: 16.r,
-        child: PlaceCoverImage.fromSuggested(
-          place: place,
+        child: PlaceCoverImage(
+          url: place.coverImageUrl,
+          vibe: place.vibe,
+          categoryId: place.categoryId,
           width: compact ? 200.w : 220.w,
           height: 168.h,
           fit: BoxFit.cover,

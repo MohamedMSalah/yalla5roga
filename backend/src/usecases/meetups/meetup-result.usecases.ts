@@ -5,7 +5,7 @@ import { MeetupCandidateFilterService } from "../../services/meetups/meetup-cand
 import { MeetupInvalidationService } from "../../services/meetups/meetup-invalidation.service.js";
 import { MeetupResultPrivacySerializer } from "../../services/meetups/meetup-result-privacy.serializer.js";
 import { meetupSearchPolicy } from "../../config/meetup-discovery.js";
-import { discoverySearchPreferences } from "../../repositories/meetups/meetup-discovery.repository.js";
+import { discoveryConfiguration, discoverySearchPreferences } from "../../repositories/meetups/meetup-discovery.repository.js";
 import { MeetupSpatialRepository } from "../../repositories/meetups/meetup-spatial.repository.js";
 import { canViewSharedArea, eligibleLocationParticipants, MeetupGeographicSearchService, geographicCalculationStatus }
   from "../../services/meetups/meetup-geographic-search.service.js";
@@ -52,7 +52,7 @@ export class GetMeetupResultsUseCase {
   }
 
   async read(tx: Prisma.TransactionClient, session: MeetupSession, uid: string,
-    options: { calculationId?: string; lockCatalog?: boolean;
+    options: { calculationId?: string; lockCatalog?: boolean; allowExpiredDiscovery?: boolean;
       captureLocationParticipants?: (participants: MeetupLocationParticipant[]) => void }): Promise<MeetupResult> {
     let participants: MeetupLocationParticipant[] = [];
     const resolved = await this.flow.resolve(tx, session, uid, undefined, rows => { participants = rows; });
@@ -66,19 +66,27 @@ export class GetMeetupResultsUseCase {
       : null;
     const batch = requested?.meetup_discovery_batches_via_calculation_id[0];
     const search = batch?.meetup_discovery_searches_ref;
-    if (search && search.requester_id !== uid) throw new NotFoundError("Meetup calculation");
     const preferences = search ? discoverySearchPreferences(search, resolved.preferences) : resolved.preferences;
+    const configuration = search && discoveryConfiguration(search);
+    const privatePreferences = search && configuration && search.requester_id !== uid &&
+      (configuration.requesterPreferences || configuration.areaIds.length > 0);
     const record = options.calculationId ? requested : await this.calculations.latest(tx, session.id);
     const intended = readiness?.intended ?? 0;
     const included = eligibleLocationParticipants(participants).length;
-    const state = record ? catalogCalculationStatus(record) : null;
-    let current = record !== null && await this.versions.execute(tx, record, resolved, fingerprint);
-    if (current && search) {
-      current = resolved.status === "ACTIVE" && search.expires_at > new Date() &&
-        !["superseded", "expired"].includes(search.status) && search.input_version === resolved.input_version &&
-        search.configuration_fingerprint === discoveryFingerprint(preferences);
-    }
-    if (current && record && state && published(state)) current = await this.calculations.isAvailable(tx, record.id);
+    const now = new Date();
+    const currentSearch = search && resolved.status === "ACTIVE" && search.expires_at > now &&
+      !["superseded", "expired"].includes(search.status) && search.input_version === resolved.input_version &&
+      search.configuration_fingerprint === discoveryFingerprint(preferences);
+    // An incremental search can still display committed pins after the short
+    // calculation lifetime. Location and catalog checks still apply to them.
+    const retained = Boolean(options.allowExpiredDiscovery && currentSearch && batch &&
+      ["completed", "partial"].includes(batch.status) && record && record.completed_at && record.expires_at <= now &&
+      ["ready", "partial", "stale"].includes(record.status) && record.input_version === resolved.input_version &&
+      record.input_fingerprint === fingerprint && record.optimization_policy_version === meetupOptimizationPolicyVersion);
+    const state = retained ? (included === intended ? "READY" : "PARTIAL") : record ? catalogCalculationStatus(record) : null;
+    let current = record !== null && (!search || Boolean(currentSearch)) &&
+      (retained || await this.versions.execute(tx, record, resolved, fingerprint));
+    if (current && !retained && record && state && published(state)) current = await this.calculations.isAvailable(tx, record.id);
     const geometry = current && record && canViewSharedArea(uid, participants)
       ? await this.calculations.sharedGeometry(tx, record.id) : null;
     const shareGeometry = geometry !== null;
@@ -88,7 +96,8 @@ export class GetMeetupResultsUseCase {
       recommendations = await this.recommendations.list(tx, record.id);
       const placeIds = recommendations.map(row => row.recommendation.place_id);
       if (options.lockCatalog) await this.recommendations.lockCatalogPlaces(tx, placeIds);
-      const persisted = await this.filters.findPersistedCandidates(tx, placeIds, [record.id], preferences, search?.created_at ?? record.created_at);
+      const persisted = await this.filters.findPersistedCandidates(tx, placeIds, [record.id], preferences,
+        search?.created_at ?? record.created_at, retained);
       eligible = persisted.map(row => row.candidate);
       if (search) {
         const eligibleIds = new Set(eligible.map(place => place.placeId));
@@ -110,7 +119,8 @@ export class GetMeetupResultsUseCase {
       return details !== null && typeof details === "object" && !Array.isArray(details) && details.catalogExhausted === true;
     });
     return {
-      status, sessionStatus: resolved.status, inputVersion: resolved.input_version, preferences,
+      status, sessionStatus: resolved.status, inputVersion: resolved.input_version,
+      preferences: privatePreferences ? resolved.preferences : preferences,
       intendedParticipantCount: intended, includedParticipantCount: included,
       unavailableParticipantCount: intended - included, isPartial: included > 0 && included < intended,
       sharedGeometry: current && shareGeometry ? geometry : null,
@@ -121,7 +131,7 @@ export class GetMeetupResultsUseCase {
             state === "NO_MATCHING_VENUES" && record?.failure_code !== "CATALOG_SCAN_BOUNDED" ||
             catalogExhausted) ? "EXHAUSTED" : "MORE_POSSIBLE",
       },
-      calculation: record ? this.serializer.calculation(record, status) : null,
+      calculation: record ? this.serializer.calculation(record, status, retained ? search?.expires_at : record.expires_at) : null,
       recommendations: published(status) ? recommendations.map(row =>
         this.serializer.recommendation(row, eligible.find(place => place.placeId === row.recommendation.place_id)!, shareGeometry)) : [],
     };
@@ -142,7 +152,7 @@ export class RefreshMeetupResultsUseCase {
     private readonly spatial = new MeetupSpatialRepository(),
     private readonly events = new MeetupEventPublisher()) {}
 
-  // Keep provider calls outside retried database transactions.
+  // Keep the bounded spatial search outside retried session transactions.
   async execute(uid: string, sessionId: string, afterBatchId?: string, disconnect?: AbortSignal): Promise<MeetupResult> {
     const deadline = AbortSignal.timeout(meetupSearchPolicy.deadlineMs);
     const signal = disconnect ? AbortSignal.any([disconnect, deadline]) : deadline;

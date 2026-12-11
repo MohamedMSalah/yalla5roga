@@ -1,0 +1,15 @@
+{
+	admin off
+	email {$ACME_EMAIL}
+}
+
+http://127.0.0.1:2020 {
+	respond /health "ok"
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	@private path /metrics /metrics/* /health/dependencies /health/dependencies/* /api-docs /api-docs/*
+	respond @private 404
+	reverse_proxy backend:3000
+}

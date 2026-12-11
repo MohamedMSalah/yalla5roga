@@ -4,7 +4,7 @@ import type { MeetupPreferences } from "../../types/meetups/meetup-preferences.j
 import { meetupOptimizationPolicyVersion } from "../../types/meetups/meetup-result.js";
 
 type Position = [longitude: number, latitude: number];
-export type ReachableGeometry =
+export type SharedAreaGeometry =
   | { type: "Polygon"; coordinates: Position[][] }
   | { type: "MultiPolygon"; coordinates: Position[][][] };
 
@@ -114,7 +114,7 @@ export class MeetupSpatialRepository {
     evaluatedAt: Date, excludedIds: readonly string[], take: number) {
     const { radiusMeters, origins } = area;
     const hours = openingHoursSql(preferences, evaluatedAt);
-    const [result] = await tx.$queryRaw<Array<{ geometry: ReachableGeometry | null; rows: GeographicCandidateRow[] }>>`
+    const [result] = await tx.$queryRaw<Array<{ geometry: SharedAreaGeometry | null; rows: GeographicCandidateRow[] }>>`
       WITH origins AS MATERIALIZED (${originsSql(origins)}),
       -- The conservative bounds preserve the geometry index. Geography distances
       -- below enforce the exact equal-radius constraint for every origin.
@@ -156,7 +156,7 @@ export class MeetupSpatialRepository {
     return result;
   }
 
-  async candidateIds(tx: Prisma.TransactionClient, preferences: MeetupPreferences, geometry: ReachableGeometry | undefined,
+  async candidateIds(tx: Prisma.TransactionClient, preferences: MeetupPreferences, geometry: SharedAreaGeometry | undefined,
     evaluatedAt: Date, options: { only?: readonly string[]; excluded?: readonly string[]; take: number }) {
     if (!geometry && !options.only?.length) return [];
     const hours = openingHoursSql(preferences, evaluatedAt);

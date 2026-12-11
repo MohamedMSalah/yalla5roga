@@ -6,7 +6,7 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_badge.dart';
 import 'package:yalla_5roga/core/widgets/app_card.dart';
 import 'package:yalla_5roga/core/widgets/app_hero.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_cover_image.dart';
+import 'package:yalla_5roga/core/widgets/place_cover_image.dart';
 
 class SuggestedPlaceTile extends StatelessWidget {
   const SuggestedPlaceTile({
@@ -43,8 +43,10 @@ class SuggestedPlaceTile extends StatelessWidget {
             tag: heroTag,
             url: place.coverImageUrl,
             radius: 14.r,
-            child: PlaceCoverImage.fromSuggested(
-              place: place,
+            child: PlaceCoverImage(
+              url: place.coverImageUrl,
+              vibe: place.vibe,
+              categoryId: place.categoryId,
               width: thumb,
               height: thumb,
               fade: false,

@@ -49,6 +49,17 @@ export class MeetupDiscoveryRepository {
     });
   }
 
+  async currentForMember(tx: Prisma.TransactionClient, sessionId: string, uid: string, inputVersion: number) {
+    const own = await this.current(tx, sessionId, uid);
+    if (own?.input_version === inputVersion && own.status !== "expired" && own.expires_at > new Date()) return own;
+    const shared = await tx.meetup_discovery_searches.findFirst({
+      where: { meetup_session_id: sessionId, input_version: inputVersion, expires_at: { gt: new Date() },
+        status: { in: ["running", "completed", "partial", "exhausted", "limit_reached"] } },
+      orderBy: [{ created_at: "desc" }, { id: "desc" }],
+    });
+    return shared ?? own;
+  }
+
   async latest(tx: Prisma.TransactionClient, search_id: string) {
     const row = await tx.meetup_discovery_batches.findFirst({
       where: { search_id }, orderBy: { sequence: "desc" },

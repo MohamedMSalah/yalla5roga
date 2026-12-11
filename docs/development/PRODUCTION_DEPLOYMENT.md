@@ -2,6 +2,8 @@
 
 Use a long-lived Linux service or container with one Node process. The current Socket.IO adapter, replay window, rate limits and job orchestration are process-local. Select a host that supports WebSocket upgrades and HTTP long polling on the same listener. This runbook uses Node 24 and the pnpm version pinned in `backend/package.json`.
 
+For a portable Docker release with Caddy, private Valhalla, and optional monitoring, use the [Docker release instructions](../../deploy/docker/README.md). Its application and migration images have separate targets. Use the staging acceptance criteria below before opening production ingress.
+
 ## Configure and build
 
 Before building a release candidate, verify its Git tree excludes database exports and local observability artifacts. Keep private backups in approved encrypted storage outside the checkout. If backup files have been pushed, contain access and remediate the Git history before promoting any affected release.

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/place_catalog_filters.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_catalog_filters.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/catalog_search_text.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_map_provider.dart';

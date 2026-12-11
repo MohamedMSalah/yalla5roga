@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { BudgetLevel, MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
 import type { MeetupLocationPoint } from "../../types/meetups/meetup-session.js";
-import { MeetupSpatialRepository, type GeographicArea, type ReachableGeometry } from "../../repositories/meetups/meetup-spatial.repository.js";
+import { MeetupSpatialRepository, type GeographicArea, type SharedAreaGeometry } from "../../repositories/meetups/meetup-spatial.repository.js";
 import { BayesianRatingService } from "../places/bayesian-rating.service.js";
 import { ResolvePlaceBudgetLevelService, type ComparablePlacePrice } from "./resolve-place-budget-level.service.js";
 
@@ -48,7 +48,7 @@ export class MeetupCandidateFilterService {
   }
 
   async findCatalogCandidates(tx: Prisma.TransactionClient, placeIds: readonly string[],
-    preferences: MeetupPreferences, evaluatedAt: Date, geometry?: ReachableGeometry): Promise<MeetupCandidate[]> {
+    preferences: MeetupPreferences, evaluatedAt: Date, geometry?: SharedAreaGeometry): Promise<MeetupCandidate[]> {
     if (!placeIds.length) return [];
     const ids = await this.spatial.candidateIds(tx, preferences, geometry, evaluatedAt, { only: placeIds, take: placeIds.length });
     return this.loadCatalogCandidates(tx, ids.map(row => row.id));

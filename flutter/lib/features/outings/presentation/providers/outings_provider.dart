@@ -1020,6 +1020,25 @@ class OutingsProvider extends ChangeNotifier {
     refreshSchedule();
   }
 
+  String coverImageFor(Outing outing) {
+    if (outing.status == OutingStatus.voting) {
+      return optionImagesFor(outing, isTied(outing.id)).firstOrNull ??
+          outing.image;
+    }
+    final winner = winningOptionFor(outing.id);
+    return (winner != null && winner.imageUrl.trim().isNotEmpty)
+        ? winner.imageUrl
+        : outing.image;
+  }
+
+  List<String> optionImagesFor(Outing outing, bool tied) {
+    final options = tied ? tiedOptionsFor(outing.id) : optionsFor(outing.id);
+    return [
+      for (final option in options)
+        if (option.imageUrl.trim().isNotEmpty) option.imageUrl,
+    ];
+  }
+
   @override
   void dispose() {
     _scheduleTimer?.cancel();

@@ -312,17 +312,17 @@ Only the owner can grant or withdraw consent to the current policy or exclude an
 
 ## Group Smart Meetup
 
-Group and standalone discovery publish up to ten unseen, fully routed places per batch and up to 50 per requester search. Cancellation preserves committed batches. A change to the roster, permission, starting point, travel mode or stored preference supersedes searches that used the earlier inputs.
+Group discovery publishes up to ten unseen places per batch and up to 50 per search. Current group members viewing the same search receive the same committed order. Cancellation by the search initiator preserves committed batches. Changes to the roster, location permission, starting point or shared search preferences supersede searches that used the earlier inputs.
 
 The search builds a shared geographic area from authorized locations and expands it when eligible venues are sparse. Ranking includes maximum and average geodesic distance and the distribution between participants. The route engine provides personal transportation estimates only after someone opens a place.
 
-Balanced is the default. The ranking favors lower times and distances and considers the longest trip and travel-time spread across participants. Shortest total time, shortest distance and maximum fairness use different weights. Top Rated uses the catalog's Bayesian estimate, and Budget Friendly gives a preference to known lower budget tiers. Optional hard filters remain in force on every contour. Each eligible physical branch is evaluated independently.
+Balanced is the default. Ranking considers average distance, maximum distance and how evenly distance is distributed across participants. Shortest Distance and Maximum Fairness change those weights. Top Rated uses the catalog's Bayesian estimate, and Budget Friendly gives a preference to known lower budget tiers. Optional filters remain in force at every search expansion. Each eligible physical branch is evaluated independently.
 
 ### Recommendation eligibility and privacy
 
-Group viewers can read published venue facts, ranks and their own road estimates. A group shared geometry or routing aggregate is available when only the caller's authorized origin contributed. The standalone owner can see geometry and aggregates calculated with their own and planner-entered guest origins. Each result reports which participant count the search could include. Legacy calculations and estimate snapshots expire within 30 minutes and at context expiry. Current incremental pins can survive estimate expiry and are rechecked against the catalog. Handoff also checks the exact current calculation.
+Group viewers can read published venue facts and ranks and request their own transportation options for an eligible place. Only the sole contributing group member can see the geographic shared-area overlay or geographic score details. Each result reports the number of included participants. Current incremental pins can survive calculation expiry and are rechecked against the catalog. Outing handoff checks the exact current calculation.
 
-A group or outing has an independent 24-hour planning session with current participation requirements. The session creator can change shared preferences or cancel while still authorized. Participants can opt in to Valhalla in their own context. A participant without a routable input appears as excluded from the result count.
+A group or outing has an independent 24-hour planning session with current participation requirements. The session creator can change shared preferences or close the session while still authorized. Participants can opt in to Valhalla in their own context. A participant without an authorized geographic origin appears as excluded from the result count.
 
 ## Quick Meetup
 

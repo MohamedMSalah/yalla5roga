@@ -405,11 +405,13 @@ Internal routing requires a current saved-default opt-in or explicit consent for
 
 ## Group Smart Meetup
 
-Accepted members open Smart Search from Group Details. The app explains the internet requirement if they are offline. Smart Meetup shows optional Meetup Preferences, the accepted group roster, and Start Search. Start Search opens the map immediately and prepares the authorized session in the background. The server includes eligible participants automatically. If usable inputs are missing, the map explains what the viewer can do. Results based on only some members say so.
+Accepted members open Smart Meet from Group Details. The app explains the internet requirement if they are offline. Smart Meet opens a single map and verifies the session before showing authorized starting points. The participants sheet shows who is ready and helps the viewer reach My Locations when they need to set up their own location. The server includes eligible participants automatically and indicates when only some members contributed.
 
-Group and Quick Meetup can search for venues inside a shared reachable region calculated from consented road-network trips. Group Smart Search defaults to All places, Any budget, Any rating and Balanced. Changes apply only to the requester's search. Existing callers can still use the geographic and opening-hours filters. The API returns up to ten ranked venues by default and appends up to 50 distinct venues for the same inputs.
+Group Smart Meet searches the shared geographic area calculated from authorized starting points. The filter chips default to All categories, Any budget, Any rating and Balanced. Filter edits stay in the viewer's draft until they press Start Search. Existing callers can still use the geographic and opening-hours filters. The API returns up to ten ranked venues by default and appends up to 50 distinct venues for the same inputs.
 
-The requester can recover an incremental search after reconnecting. Changing participant inputs or preferences supersedes results based on the earlier version. The same map shows the search, any permitted road replay and the committed category pins. The replay uses connected streets near visible approximate areas and fades as results arrive. Tapping a pin opens a dismissible place card with details and Outing Here, which starts the existing outing flow with that place and group. The map offers more places when available. Unsupported modes, absent routing coverage and empty searches have explicit outcomes.
+The same map shows live discovery stages and lets the search initiator cancel the active batch. Activity pulses accompany visible participants. The geographic shared area appears when the backend authorizes its geometry for the viewer. Current members see the same ranked pins for a search. Search for More Places appends to that search and keeps the existing pins in order. Members can recover their search after reconnecting. Changes to verified participant inputs or shared session preferences supersede the earlier results.
+
+Tapping a pin opens a dismissible card with place details and an action to use the place for an outing. How to get there loads the signed-in viewer's available routes in duration order, with a Best chip for the fastest. Multi-place selection keeps the existing voting workflow.
 
 ## Quick Meetup
 

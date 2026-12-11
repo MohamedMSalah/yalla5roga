@@ -41,6 +41,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
     this.savedOutings,
     this.onNotificationRecovery,
     this.onSavedLocationRecovery,
+    this.hasPendingLocationPrivacy,
     this.onLocationSettingsChanged,
     this.onLocationGroupMembershipChanged,
     this.onCatalogRecovery,
@@ -80,6 +81,7 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
   final InvitationsProvider invitations;
   final Future<void> Function()? onNotificationRecovery;
   final Future<void> Function()? onSavedLocationRecovery;
+  final bool Function()? hasPendingLocationPrivacy;
   final Future<void> Function()? onLocationSettingsChanged;
   final void Function(String)? onLocationGroupMembershipChanged;
   final Future<void> Function({bool force})? onCatalogRecovery;
@@ -386,6 +388,10 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
       // A server restart/expired cursor invalidates these account snapshots
       // even when their normal TTL has not elapsed. Catalogs/saved data stay put.
       _groupsDirty = _outingsDirty = true;
+      _locationSettingsDirty = true;
+    }
+    // Local privacy edits are not part of the socket replay.
+    if (recoverSession && hasPendingLocationPrivacy?.call() == true) {
       _locationSettingsDirty = true;
     }
     // Chat messages themselves are not journaled: only the active threads

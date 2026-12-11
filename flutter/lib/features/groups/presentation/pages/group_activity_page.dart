@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
 import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/realtime_route.dart';
@@ -12,6 +11,7 @@ import 'package:yalla_5roga/features/groups/presentation/providers/groups_provid
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/event_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_activity_list.dart';
 
 /// Navigation into the current group's existing outing-scoped activities.
 class GroupActivityPage extends StatefulWidget {
@@ -103,26 +103,10 @@ class _GroupActivityPageState extends State<GroupActivityPage>
     return Scaffold(
       appBar: AppPageBar(title: title, subtitle: widget.groupName),
       body: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
-          child: !authorized || rows.isEmpty
-              ? AppEmptyState(
-                  icon: Icons.event_available_outlined,
-                  message: l10n.notificationTargetUnavailable,
-                )
-              : ListView(
-                  padding: Responsive.pagePadding(),
-                  children: [
-                    for (final entry in rows.entries)
-                      ListTile(
-                        title: Text(l10n.digits(entry.value)),
-                        onTap: _opening == null ? () => _open(entry.key) : null,
-                        trailing: _opening == entry.key
-                            ? const CircularProgressIndicator.adaptive()
-                            : null,
-                      ),
-                  ],
-                ),
+        child: GroupActivityList(
+          rows: authorized ? rows : const {},
+          openingId: _opening,
+          onOpen: _open,
         ),
       ),
     );

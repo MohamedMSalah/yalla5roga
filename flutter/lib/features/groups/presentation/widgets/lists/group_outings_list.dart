@@ -2,20 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
 import 'package:yalla_5roga/core/widgets/app_error_state.dart';
 import 'package:yalla_5roga/core/widgets/app_shimmer.dart';
 import 'package:yalla_5roga/core/widgets/section_header.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_outing_card.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_empty_card.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_colors.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_outing_card.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_upcoming_outing_card.dart';
+import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/outings/presentation/outing_l10n.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/event_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/cards/active_vote_card.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/cards/active_vote_card.dart'
+    as full_list;
 import 'package:yalla_5roga/features/outings/presentation/widgets/cards/outing_list_tile.dart';
 
 enum GroupOutingsSection { activeVotes, upcoming, history }
@@ -41,7 +43,6 @@ class GroupOutingsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final style = GroupPageColors(context);
     final isVoting = section == GroupOutingsSection.activeVotes;
     final outings = context.select((OutingsProvider provider) {
       final source = switch (section) {
@@ -49,139 +50,131 @@ class GroupOutingsList extends StatelessWidget {
         GroupOutingsSection.upcoming => provider.upcoming,
         GroupOutingsSection.history => provider.history,
       };
-      return source.where((outing) => outing.groupId == group.id).toList();
-    }).toList();
+      final scoped = source.where((outing) => outing.groupId == group.id);
+      return (preview ? scoped.take(_previewSize) : scoped).toList();
+    });
     final (loaded, error) = context.select(
       (OutingsProvider provider) => (provider.hasLoaded, provider.errorMessage),
     );
-    if (section == GroupOutingsSection.upcoming) {
-      outings.sort((a, b) {
-        final first = a.scheduledAt;
-        final second = b.scheduledAt;
-        if (first == null) return second == null ? 0 : 1;
-        return second == null ? -1 : first.compareTo(second);
-      });
-    }
     final title = switch (section) {
       GroupOutingsSection.activeVotes => l10n.activeVotes,
-      GroupOutingsSection.upcoming =>
-        preview ? l10n.groupUpcomingOutingsTitle : l10n.upcoming,
+      GroupOutingsSection.upcoming => l10n.upcoming,
       GroupOutingsSection.history => l10n.outingHistory,
     };
-    if (!loaded && error == null) {
-      if (preview && !isVoting) return const SizedBox.shrink();
-      return Padding(
-        padding: EdgeInsets.only(top: preview ? 24 : 0),
-        child: const AppShimmer(
-          child: ShimmerBone(width: double.infinity, height: 80, radius: 19),
-        ),
-      );
-    }
-    if (error != null && outings.isEmpty) {
-      if (preview && !isVoting) return const SizedBox.shrink();
-      return Padding(
-        padding: EdgeInsets.only(top: preview ? 24 : 0),
-        child: AppErrorState(
-          message: error,
-          onRetry: () =>
-              context.read<OutingsProvider>().load(forceRefresh: true),
-        ),
-      );
-    }
-    final visible = preview ? outings.take(_previewSize).toList() : outings;
-    if (preview && isVoting && visible.isEmpty) return const SizedBox.shrink();
+
+    final showProblem = outings.isEmpty && (error != null || !loaded);
+    final body = showProblem
+        ? error != null
+              ? AppErrorState(
+                  message: error,
+                  onRetry: () =>
+                      context.read<OutingsProvider>().load(forceRefresh: true),
+                )
+              : const AppShimmer(
+                  child: ShimmerBone(
+                    width: double.infinity,
+                    height: 80,
+                    radius: AppRadii.card,
+                  ),
+                )
+        : outings.isEmpty
+        ? _emptyState(context)
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpacing.sm.w,
+            children: [
+              for (final outing in outings)
+                KeyedSubtree(
+                  key: ValueKey(outing.id),
+                  child: _card(context, outing),
+                ),
+            ],
+          );
+    if (!preview && showProblem) return body;
 
     return Padding(
-      padding: EdgeInsets.only(top: preview ? 24 : 0),
+      padding: EdgeInsets.only(top: preview ? AppSpacing.lg.w : 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.xs.w,
         children: [
           SectionHeader(
             title: title,
             icon: preview
-                ? (isVoting
-                      ? Icons.how_to_vote_outlined
-                      : Icons.calendar_month_rounded)
-                : (isVoting
-                      ? Icons.bolt_outlined
-                      : Icons.calendar_month_outlined),
-            titleStyle: preview
-                ? context.texts.titleLarge?.copyWith(
-                    color: style.text,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w700,
-                  )
-                : null,
-            trailing:
-                preview && outings.length > _previewSize && onSeeAll != null
-                ? TextButton(
+                ? null
+                : isVoting
+                ? Icons.bolt_outlined
+                : Icons.calendar_month_outlined,
+            titleStyle: preview ? context.texts.headlineSmall : null,
+            trailing: onSeeAll == null
+                ? null
+                : TextButton(
                     onPressed: onSeeAll,
                     style: TextButton.styleFrom(
-                      foregroundColor: style.accent,
+                      foregroundColor: context.palette.brandStrong,
                       padding: EdgeInsets.zero,
-                      minimumSize: const Size(48, 48),
+                      minimumSize: const Size.square(AppSizes.touchTarget),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Flexible(child: Text(l10n.seeAll)),
-                        Icon(context.chevronForward, size: 19),
+                        Icon(context.chevronForward, size: AppSizes.icon),
                       ],
                     ),
-                  )
-                : null,
+                  ),
           ),
-          const SizedBox(height: 10),
-          if (visible.isEmpty)
-            if (preview)
-              GroupDetailsEmptyCard(voting: isVoting, onCreate: onCreate)
-            else
-              AppEmptyState(
-                icon: Icons.event_busy_outlined,
-                message: switch (section) {
-                  GroupOutingsSection.activeVotes => l10n.groupNoActiveVotes,
-                  GroupOutingsSection.upcoming => l10n.noGroupOutings,
-                  GroupOutingsSection.history => l10n.noOutingHistory,
-                },
-                compact: true,
-              )
-          else
-            for (final (index, outing) in visible.indexed)
-              Padding(
-                key: ValueKey(outing.id),
-                padding: EdgeInsets.only(top: index == 0 ? 0 : 9),
-                child: preview
-                    ? GroupDetailsOutingCard(outing: outing, voting: isVoting)
-                    : isVoting
-                    ? ActiveVoteCard(outing: outing)
-                    : section == GroupOutingsSection.upcoming
-                    ? GroupUpcomingOutingCard(outing: outing)
-                    : OutingListTile(
-                        title: outing.title,
-                        statusLabel: outing.statusLabel(l10n),
-                        subtitle: [
-                          outing.localizedWhen(l10n),
-                          outing.localizedPlace,
-                        ].where((part) => part.trim().isNotEmpty).join(' · '),
-                        image: outing.image,
-                        occasion: outing.occasion,
-                        heroTag: HeroTags.outingCover(
-                          'group-history',
-                          outing.id,
-                        ),
-                        onTap: () => Get.to(
-                          () => EventPage(
-                            event: outing,
-                            coverHeroTag: HeroTags.outingCover(
-                              'group-history',
-                              outing.id,
-                            ),
-                          ),
-                        ),
-                      ),
-              ),
+          body,
         ],
       ),
     );
+  }
+
+  Widget _emptyState(BuildContext context) {
+    final l10n = context.l10n;
+    if (preview) {
+      return section == GroupOutingsSection.activeVotes
+          ? EmptyVotesCard(onCreate: onCreate)
+          : GroupOutingsEmptyCard(
+              icon: Icons.event_busy_outlined,
+              title: l10n.groupNoUpcomingOutings,
+            );
+    }
+    return AppEmptyState(
+      icon: Icons.event_busy_outlined,
+      message: switch (section) {
+        GroupOutingsSection.activeVotes => l10n.groupNoActiveVotes,
+        GroupOutingsSection.upcoming => l10n.noGroupOutings,
+        GroupOutingsSection.history => l10n.noOutingHistory,
+      },
+      compact: true,
+    );
+  }
+
+  Widget _card(BuildContext context, Outing outing) {
+    final l10n = context.l10n;
+    switch (section) {
+      case GroupOutingsSection.activeVotes:
+        return preview
+            ? ActiveVoteCard(outing: outing)
+            : full_list.ActiveVoteCard(outing: outing);
+      case GroupOutingsSection.upcoming:
+        return UpcomingOutingCard(outing: outing);
+      case GroupOutingsSection.history:
+        final tag = HeroTags.outingCover('group-history', outing.id);
+        return OutingListTile(
+          title: outing.title,
+          statusLabel: outing.statusLabel(l10n),
+          subtitle: [
+            outing.localizedWhen(l10n),
+            outing.localizedPlace,
+          ].where((part) => part.trim().isNotEmpty).join(' · '),
+          image: outing.image,
+          occasion: outing.occasion,
+          heroTag: tag,
+          onTap: () =>
+              Get.to(() => EventPage(event: outing, coverHeroTag: tag)),
+        );
+    }
   }
 }

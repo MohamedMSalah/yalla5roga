@@ -42,6 +42,7 @@ class MeetupDiscovery {
     required this.resultCount,
     required this.maxResults,
     required this.preferences,
+    this.canManage = true,
     int? batchInputVersion,
     this.batchSequence = 1,
     this.areaIds = const {},
@@ -61,7 +62,8 @@ class MeetupDiscovery {
   final int? locationParticipantCount, excludedParticipantCount;
   final MeetupSearchStatus status;
   final MeetupDiscoveryStage? stage;
-  final MeetupPreferences preferences;
+  final MeetupPreferences? preferences;
+  final bool canManage;
   final Set<String> areaIds;
   final String? failureCode;
   final ReachableGeometry? sharedGeometry;

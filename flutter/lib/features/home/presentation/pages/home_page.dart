@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_offline_indicator.dart';
 import 'package:yalla_5roga/core/widgets/app_page_background.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/home/presentation/widgets/cards/featured_outing_card.dart';
@@ -15,6 +12,7 @@ import 'package:yalla_5roga/features/home/presentation/widgets/home_section_head
 import 'package:yalla_5roga/features/home/presentation/widgets/home_style.dart';
 import 'package:yalla_5roga/features/home/presentation/widgets/quick_actions.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
+import 'package:yalla_5roga/features/home/presentation/widgets/home_offline_notice.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({
@@ -50,7 +48,7 @@ class HomePage extends StatelessWidget {
                     onTap: () => Get.to(() => const CreateOutingPage()),
                   ),
                 ),
-                const Padding(padding: inset, child: _HomeOfflineNotice()),
+                const Padding(padding: inset, child: HomeOfflineNotice()),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     HomeStyle.gutter,
@@ -84,21 +82,6 @@ class HomePage extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _HomeOfflineNotice extends StatelessWidget {
-  const _HomeOfflineNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    final offline = context.select<AppSyncProvider, bool>(
-      (p) => p.status == SyncStatus.offline,
-    );
-    return Padding(
-      padding: EdgeInsets.only(top: offline ? 12 : 0),
-      child: AppOfflineIndicator(isOffline: offline),
     );
   }
 }

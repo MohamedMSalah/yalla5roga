@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/utils/member_display_name.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
+import 'package:yalla_5roga/features/chat/presentation/providers/chat_mentions.dart';
 
-/// Token inserted for @all mentions (must match composer insert logic).
-const outingChatMentionAllToken = 'all';
+export '../providers/chat_mentions.dart' show outingChatMentionAllToken;
 
 class OutingChatMentionText extends StatelessWidget {
   const OutingChatMentionText({

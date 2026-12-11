@@ -27,6 +27,8 @@ flowchart LR
 
 Feature folders under `flutter/lib/features/` normally contain `presentation/`, `domain/` and `data/`. Widgets depend on domain types and compose UI state with Provider. Repositories use `dartz Either` for failures. Infrastructure adapters own HTTP, Firebase, media, maps and Socket.IO integrations. `AppDependencies` and `RepositoryFactory` supply dependencies. App-wide state is registered in `app.dart`; screen-specific forms, searches and route previews use route-scoped state.
 
+Route entry points live under each feature's `presentation/pages/`. They own route arguments, lifecycle subscriptions and navigation. Significant feature UI lives in `presentation/widgets/`, with typed inputs and callbacks for forms, lists, dialogs and sheets. Provider and service layers own data projection and mutations. Shared widgets in `core/widgets/` accept presentation data and callbacks independently of feature providers.
+
 The shell retains mounted Home, Groups, Outings, Discover and Settings tabs. Shared components live in `core/widgets/`, responsive helpers in `core/responsive/`, and theme and motion tokens in `core/theme/` and `core/animations/`. English and Arabic use manual `L10n` and directional layouts. Preserve system text scaling, contrast, accessibility semantics and reduced motion when changing screens. See the [design system](../DESIGN.md).
 
 Home and Settings use the shared `AppPageBackground` gradient and `CairoSkylineHeader` artwork. `LocaleProvider` observes the device language list, resolves the best supported locale with English as a fallback, and reads a saved override when present. `ThemeProvider` restores a saved Light or Dark choice and otherwise lets Flutter follow system brightness. Settings can return either preference to Device default independently.
@@ -59,9 +61,11 @@ Business rules and user-visible authorization belong in the [product scenarios](
 
 A shared 1.4 size multiplier applies to place pins at every zoom, including their selected states, private places, custom points, personal location markers, clusters and the fixed location picker pin. Selection retains its existing relative growth and geographic anchor.
 
-My Locations uses a lazy sliver list, a shared default picker and an inline transportation selector. The Add/Edit form debounces address search through the geocoding repository and resolves selected MapLibre points and one-shot GPS requests independently. Group Settings and Location Privacy use the same group override sheet and provider.
+My Locations uses a lazy sliver list, a shared default picker and an inline transportation selector. When saved content is available offline, its status banner wraps below the Saved Locations heading. The Add/Edit form debounces address search through the geocoding repository and resolves selected MapLibre points and one-shot GPS requests independently. Group Settings and Location Privacy use the same group override sheet and provider.
 
 Personal locations, transportation and privacy have their own SQLite store, scoped by account and API origin. It migrates existing saved-location snapshots and queued edits from preferences on first use. The directory is excluded from Android backup and iOS backup. Logout clears the account rows. AppSyncProvider coalesces metadata-only socket invalidations and supported reconnect writes, with versioned edits and compare-and-set preference mutations. Reconnection refreshes loaded settings surfaces. Group Smart Meetup clears other members' markers and route previews after input invalidation and reads the current server projection before showing them again.
+
+Group Info restores the account privacy setting and group overrides from this store without a privacy GET on open. A group with no override inherits the current global setting. If a cached setting is missing, the member can load it from the privacy card. Edits show as pending until confirmed or safely queued. Only qualifying, more restrictive edits are kept for offline replay. Reconnect, membership changes and write conflicts reconcile through the existing privacy provider and server checks.
 
 The public catalog, map cache, image cache and private data have separate storage lifecycles.
 
@@ -82,11 +86,13 @@ The shared repository coordinates version checks independently of login, with st
 
 ## Smart Meetup client and compatibility
 
-Group Smart Meetup uses a route-local search provider and the MapLibre selection flow. Place details lazily loads the current participant’s transportation options through an account-bound repository. Flutter reads the canonical country and governorate options, supports optional search area IDs, and defaults to Balanced with all governorates in the selected country.
+Group Smart Meetup uses a route-local search provider in manual-start mode. It verifies the session and displays readiness and authorized starting points on the same MapLibre surface that shows progress and results. A local `MeetupPreferences` draft becomes the requester's filter configuration when they press Start Search. Existing search callers can still use canonical country and governorate options and optional search area IDs.
+
+Home and Group Details use the same Smart Meetup network gate. It checks the current device connection if sync has not already reported an offline state, then shows a localized dialog when offline.
 
 `MeetupSearchProvider` keeps the active batch and accumulated results. It reconciles valid Socket.IO hints with REST, polls while a search is running, issues idempotent start and continuation commands, and cancels by active batch. Result pins and venue selection stay available during a continuation. Before reusing a result for an outing or route, the client validates the exact calculation, venue and input version. The personal route overlay renders caller-authorized geometry only. Stale results trigger revalidation and can be refreshed without discarding the outing draft.
 
-The backend searches a shared geographic area over consented locations. Flutter renders the permitted geometry and catalog pins and clears stale or unauthorized overlays. Place details loads personal transportation on demand. [Search pipeline](development/SMART_MEETUP_SEARCH.md)
+The backend searches a shared geographic area over consented locations. Flutter shows activity for visible origins, renders permitted shared geometry in native map layers and reveals ranked catalog pins in order. It clears stale or unauthorized overlays. Current members reconcile committed batches over REST after a batch-ready event. The search initiator retains cancellation controls. The How to get there section loads through an account-bound repository when a place opens and keeps its state independent of search. [Search pipeline](development/SMART_MEETUP_SEARCH.md)
 
 ## Native integrations and verification
 

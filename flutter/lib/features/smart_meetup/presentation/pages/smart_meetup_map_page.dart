@@ -7,7 +7,6 @@ import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_markers.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
-import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
@@ -18,6 +17,7 @@ import 'package:yalla_5roga/features/saved_locations/presentation/pages/my_locat
 import 'package:yalla_5roga/features/starting_location/domain/repositories/starting_location_repository.dart';
 
 import '../../domain/entities/meetup_preferences.dart';
+import '../../domain/entities/meetup_reachability.dart';
 import '../../domain/entities/meetup_result_handoff_model.dart';
 import '../../domain/entities/meetup_results.dart';
 import '../../domain/entities/meetup_session.dart';
@@ -29,17 +29,18 @@ import '../providers/meetup_preferences_provider.dart';
 import '../providers/meetup_reachability_overlay.dart';
 import '../providers/meetup_search_provider.dart';
 import '../providers/smart_meetup_provider.dart';
-import '../widgets/applied_preferences_bar.dart';
 import '../widgets/group_meetup_map_overlays.dart';
+import '../widgets/group_meetup_map_participants_sheet.dart';
 import '../widgets/group_meetup_preferences.dart';
 import '../widgets/meetup_preferences_bottom_sheet.dart';
 import '../widgets/meetup_venue_selection_sheet.dart';
 import '../widgets/meetup_transportation_section.dart';
 import '../widgets/smart_meetup_map_canvas.dart';
-import '../widgets/smart_meetup_map_header.dart';
-import '../widgets/smart_meetup_map_dock.dart';
 import '../widgets/smart_meetup_realtime_route.dart';
 import '../widgets/stale_meetup_result_dialog.dart';
+
+import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/applied_meetup_preferences_sheet.dart';
+import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/standalone_meetup_results_layout.dart';
 
 class SmartMeetupMapPage extends StatefulWidget {
   const SmartMeetupMapPage({
@@ -68,6 +69,7 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
   late final StartingLocationRepository _locations;
   late final String? _account;
   late final MeetupPreferencesProvider _options;
+  GroupsProvider? _groups;
   MeetupSearchProvider? _sessionSearch;
   MeetupSearchProvider get _search => _sessionSearch!;
   SmartMeetupProvider? _sessionLoader;
@@ -75,12 +77,21 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
   bool _sessionFailure = false;
   bool _active = false;
   bool _showingPlaceDetails = false;
+  bool _showingGroupSheet = false;
   bool get _compact => widget.groupId != null;
-  final _map = MeetupMapInteraction();
+  late MeetupPreferences _draft =
+      widget.searchPreferences ?? const MeetupPreferences();
+  bool _editing = false;
+  late final _map = MeetupMapInteraction(groupMap: _compact);
   final _selection = MeetupMapSelection();
-  late final _pins = MeetupPinEntrance(highlightBest: _compact);
-  late final _exploration = MeetupReachabilityOverlay();
+  late final _pins = MeetupPinEntrance(
+    highlightBest: _compact,
+    stagger: _compact,
+  );
+  late final _exploration = MeetupReachabilityOverlay(animateSearch: _compact);
   MeetupSession? _originSession;
+  List<MeetupRecommendation> _visibleRows = const [];
+  ReachableGeometry? _visibleGeometry;
   bool _opening = false;
   bool _listView = false;
   double _minimumSheetSize = .24;
@@ -96,9 +107,16 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     final sessions = context.read<SmartMeetupRepository>();
     _options = MeetupPreferencesProvider(sessions, _account)
       ..options = widget.options;
+    if (widget.groupId case final groupId?) {
+      _groups = context.read<GroupsProvider>()..openGroup(groupId);
+      _map.addListener(_synchronizeExploration);
+    }
     if (widget.session case final initial?) _attachSearch(initial);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (widget.groupId case final groupId?) {
+        unawaited(_groups!.ensureGroupLoaded(groupId));
+      }
       if (_options.options == null) unawaited(_options.loadOptions());
     });
   }
@@ -111,10 +129,30 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
       account: _account,
       initial: session,
       searchPreferences: widget.searchPreferences,
+      manualStart: _compact,
+      recoverResultsOnOpen: widget.session != null,
     )..setOffline(_sync.status == SyncStatus.offline);
     _search.addListener(_sessionChanged);
     _search.recommendations.addListener(_resultsChanged);
     _search.setActive(_active);
+  }
+
+  void _prepareAgain() {
+    if (!_isCurrent || _sync.status == SyncStatus.offline) return;
+    if (_sessionSearch case final previous?) {
+      previous.removeListener(_sessionChanged);
+      previous.recommendations.removeListener(_resultsChanged);
+      previous.dispose();
+      _sessionSearch = null;
+      _originSession = null;
+      _visibleRows = const [];
+      _visibleGeometry = null;
+      _selection.value = null;
+      _pins.update(const []);
+      _exploration.clear();
+      _map.resetSession();
+    }
+    unawaited(_prepareSearch());
   }
 
   Future<void> _prepareSearch() async {
@@ -160,15 +198,27 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _pins.setReducedMotion(reduce);
+      _exploration.setReducedMotion(reduce);
     });
   }
 
   @override
   void setMeetupRouteActive(bool active) {
+    if ((_active != active, widget.groupId) case (true, final String groupId)) {
+      if (active) {
+        _sync.retainRealtime(this, groupId: groupId, revalidate: false);
+      } else {
+        _sync.releaseRealtime(this);
+      }
+    }
     _active = active;
     if (_sessionSearch case final search?) {
-      search.setActive(active || _showingPlaceDetails);
-      _exploration.synchronize(search);
+      search.setActive(active || _showingPlaceDetails || _showingGroupSheet);
+      if (_compact) {
+        _sessionChanged();
+      } else {
+        _synchronizeExploration();
+      }
     } else if (active) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_sessionFailure) unawaited(_prepareSearch());
@@ -199,34 +249,69 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
   void _sessionChanged() {
     // Clear sensitive origin markers until the server confirms current inputs.
     final session = _search.inputsVerified ? _search.session : null;
-    if (session?.inputVersion != _originSession?.inputVersion) {
+    if (session?.id != _originSession?.id ||
+        session?.inputVersion != _originSession?.inputVersion) {
       _originSession = session;
       unawaited(
         _map.updateOrigins(session, _account, _locations, compact: _compact),
       );
     }
-    _exploration.synchronize(_search);
+    if (_compact) {
+      _resultsChanged();
+    } else {
+      _synchronizeExploration();
+    }
+  }
+
+  void _synchronizeExploration() {
+    if (_sessionSearch case final search?) {
+      _exploration.synchronize(
+        search,
+        origins: _map.origins,
+        colors: _map.originColors,
+      );
+    }
   }
 
   void _resultsChanged() {
-    final rows = _search.recommendations.value;
+    _synchronizeExploration();
+    final rows = !_compact || _search.canUsePlaces
+        ? _search.recommendations.value
+        : const <MeetupRecommendation>[];
+    final geometry = _compact && _search.canUsePlaces
+        ? _search.currentResults?.sharedGeometry
+        : null;
+    if (_compact &&
+        identical(rows, _visibleRows) &&
+        identical(geometry, _visibleGeometry)) {
+      return;
+    }
+    _visibleRows = rows;
+    _visibleGeometry = geometry;
     _selection.reconcile(rows);
-    _pins.update(rows);
+    _pins.update(rows, initialDelay: _exploration.pinDelay);
     // The search publishes the verified session before this next frame.
     // Include its available origins in the one automatic camera update.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !identical(rows, _search.recommendations.value)) return;
+      if (!mounted ||
+          !identical(rows, _visibleRows) ||
+          !identical(geometry, _visibleGeometry) ||
+          _sessionSearch == null) {
+        return;
+      }
       _map.frameFirstResults(
         rows
             .map((row) => row.place.toOutingPlace())
             .where(YallaMapMarkers.validPoint)
             .toList(),
+        sharedGeometry: geometry,
       );
     });
   }
 
   bool get _isCurrent =>
       mounted &&
+      _account != null &&
       _account == _auth.user?.id &&
       (ModalRoute.of(context)?.isCurrent ?? true);
 
@@ -235,19 +320,6 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     if (session == null) return;
     final current = _search.staleSearch ? null : _search.search;
     final preferences = current?.preferences ?? session.preferences;
-    if (_compact) {
-      final draft = await GroupMeetupPreferencesSheet.edit(
-        context,
-        preferences,
-        _options,
-      );
-      if (draft != null &&
-          _isCurrent &&
-          session.inputVersion == _search.session?.inputVersion) {
-        _search.changeSearchPreferences(draft);
-      }
-      return;
-    }
     final areaIds = current?.areaIds ?? const <String>{};
     if (!_search.inputsVerified ||
         _search.offline ||
@@ -255,20 +327,10 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
         _search.busy) {
       await AppBottomSheet.show<void>(
         context: context,
-        builder: (context) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: AppSpacing.sm,
-          children: [
-            Text(
-              context.l10n.meetupPreferences,
-              style: context.texts.titleLarge,
-            ),
-            AppliedPreferencesBar(
-              preferences: preferences,
-              options: _options.options,
-              areaIds: areaIds,
-            ),
-          ],
+        builder: (context) => AppliedMeetupPreferencesSheet(
+          preferences: preferences,
+          options: _options.options,
+          areaIds: areaIds,
         ),
       );
       return;
@@ -292,6 +354,72 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
       );
     }
   }
+
+  Future<void> _editGroupFilter(GroupMeetupFilter filter) async {
+    if (!_isCurrent ||
+        _showingGroupSheet ||
+        _sessionSearch?.running == true ||
+        _sessionSearch?.busy == true) {
+      return;
+    }
+    _showingGroupSheet = true;
+    final MeetupPreferences? draft;
+    try {
+      draft = await GroupMeetupPreferencesSheet.edit(
+        context,
+        _draft,
+        _options,
+        filter: filter,
+      );
+    } finally {
+      _showingGroupSheet = false;
+      if (mounted) _sessionSearch?.setActive(_active);
+    }
+    if (draft case final updated? when _isCurrent) {
+      setState(() {
+        _draft = updated;
+        _editing = true;
+      });
+    }
+  }
+
+  void _showGroupFilters() {
+    setState(() {
+      _draft = _sessionSearch?.search?.preferences ?? _draft;
+      _editing = true;
+      _selection.value = null;
+    });
+  }
+
+  void _startGroupSearch() {
+    final search = _sessionSearch;
+    if (!_isCurrent || search == null || !search.canStart) return;
+    setState(() => _editing = false);
+    _selection.value = null;
+    search.start(_draft);
+  }
+
+  Future<void> _participants() async {
+    if (!_isCurrent || _showingGroupSheet) return;
+    _showingGroupSheet = true;
+    final bool? locations;
+    try {
+      locations = await AppBottomSheet.show<bool>(
+        context: context,
+        builder: (_) => GroupMeetupMapParticipantsSheet(
+          search: _sessionSearch,
+          account: _account,
+          groupId: widget.groupId!,
+        ),
+      );
+    } finally {
+      _showingGroupSheet = false;
+      if (mounted) _sessionSearch?.setActive(_active);
+    }
+    if (locations == true && _isCurrent) _openLocations();
+  }
+
+  void _openLocations() => Get.to(() => const MyLocationsPage());
 
   void _view(bool list) {
     setState(() => _listView = list);
@@ -319,6 +447,10 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     if (_opening || !_isCurrent) return;
     _opening = true;
     try {
+      if (details) {
+        await _showDetails(calculationId, ids.single);
+        return;
+      }
       final checked = await _search.validate(calculationId, ids);
       if (!mounted || !_isCurrent) return;
       if (checked == null) {
@@ -327,44 +459,17 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
         if (_search.authorized &&
             (failure == null || code == 404 || code == 409)) {
           final restart = await StaleMeetupResultDialog.show(context);
-          if (restart && _isCurrent) _search.restart();
+          if (restart && _isCurrent) {
+            if (_compact) {
+              _showGroupFilters();
+            } else {
+              _search.restart();
+            }
+          }
         } else if (failure != null && _search.authorized) {
           context.showSnack(
             FailureMessageMapper.localize(failure, context.l10n),
           );
-        }
-        return;
-      }
-      if (details) {
-        final row = checked.recommendations.firstWhere(
-          (row) => row.place.id == ids.single,
-        );
-        final account = _account;
-        final expiresAt = checked.calculation?.expiresAt;
-        _showingPlaceDetails = true;
-        try {
-          await Get.to(
-            () => DiscoverPlaceDetailsPage(
-              placeId: row.place.id,
-              initialPlace: row.place,
-              overviewExtra: account == null || expiresAt == null
-                  ? null
-                  : MeetupTransportationSection(
-                      search: _search,
-                      account: account,
-                      expiresAt: expiresAt,
-                      request: (
-                        sessionId: _search.id,
-                        calculationId: calculationId,
-                        placeId: row.place.id,
-                        inputVersion: checked.inputVersion,
-                      ),
-                    ),
-            ),
-          );
-        } finally {
-          _showingPlaceDetails = false;
-          if (mounted) _search.setActive(_active);
         }
         return;
       }
@@ -397,7 +502,52 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     }
   }
 
+  Future<void> _showDetails(String calculationId, String placeId) async {
+    final search = _search;
+    final results = search.currentResults;
+    final session = search.session;
+    final account = _account;
+    if (!search.canUsePlaces ||
+        results == null ||
+        session == null ||
+        account == null) {
+      return;
+    }
+    final row = results.recommendations
+        .where(
+          (row) =>
+              row.place.id == placeId && row.discoveryBatchId == calculationId,
+        )
+        .firstOrNull;
+    if (row == null) return;
+
+    _showingPlaceDetails = true;
+    try {
+      await Get.to(
+        () => DiscoverPlaceDetailsPage(
+          placeId: placeId,
+          initialPlace: row.place,
+          overviewExtra: MeetupTransportationSection(
+            search: search,
+            account: account,
+            expiresAt: session.expiresAt,
+            request: (
+              sessionId: session.id,
+              calculationId: calculationId,
+              placeId: placeId,
+              inputVersion: results.inputVersion,
+            ),
+          ),
+        ),
+      );
+    } finally {
+      _showingPlaceDetails = false;
+      if (mounted) search.setActive(_active);
+    }
+  }
+
   Future<void> _selectForVoting() async {
+    if (!_isCurrent || _showingGroupSheet) return;
     final byCalculation = <String, List<MeetupRecommendation>>{};
     for (final row in _search.recommendations.value) {
       if (row.discoveryBatchId case final calculation?) {
@@ -410,23 +560,37 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
         : byCalculation.values.where((rows) => rows.length >= 2).lastOrNull;
     if (batch == null || !_search.canUsePlaces) return;
     final calculation = batch.first.discoveryBatchId!;
-    final ids = await MeetupVenueSelectionSheet.show(
-      context,
-      state: _search,
-      isAvailable: () =>
-          _search.canUsePlaces &&
-          _search.recommendations.value.any(
-            (row) => row.discoveryBatchId == calculation,
-          ),
-      isOffline: () => _search.offline,
-      recommendations: batch,
-      limit: widget.selectionLimit ?? 5,
-    );
+    final Set<String>? ids;
+    if (_compact) _showingGroupSheet = true;
+    try {
+      ids = await MeetupVenueSelectionSheet.show(
+        context,
+        state: _search,
+        isAvailable: () =>
+            _search.canUsePlaces &&
+            _search.recommendations.value.any(
+              (row) => row.discoveryBatchId == calculation,
+            ),
+        isOffline: () => _search.offline,
+        recommendations: batch,
+        limit: widget.selectionLimit ?? 5,
+      );
+    } finally {
+      if (_compact) {
+        _showingGroupSheet = false;
+        if (mounted) _sessionSearch?.setActive(_active);
+      }
+    }
     if (ids != null && _isCurrent) await _use(calculation, ids);
   }
 
   @override
   void dispose() {
+    if (widget.groupId case final groupId?) {
+      _map.removeListener(_synchronizeExploration);
+      _groups?.closeGroup(groupId);
+      _sync.releaseRealtime(this);
+    }
     _sync.removeListener(_syncChanged);
     _auth.removeListener(_accountChanged);
     _sessionLoader?.dispose();
@@ -451,22 +615,26 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
       ChangeNotifierProvider.value(value: _map),
       ChangeNotifierProvider.value(value: _selection),
       ChangeNotifierProvider.value(value: _pins),
-      Provider.value(value: _exploration),
+      ListenableProvider.value(value: _exploration),
     ],
     child: _compact
         ? Scaffold(
-            appBar: AppBar(title: Text(context.l10n.smartMeetup)),
+            appBar: SmartMeetAppBar(onParticipants: _participants),
             body: Stack(
               fit: StackFit.expand,
               children: [
-                const SmartMeetupMapCanvas(compact: true),
+                const SmartMeetupMapCanvas(compact: true, groupMap: true),
                 GroupMeetupMapOverlays(
-                  preparing: _sessionSearch == null && !_sessionFailure,
+                  preferences: _draft,
+                  editing: _editing,
                   preparationFailed: _sessionFailure,
                   offline: _sync.status == SyncStatus.offline,
-                  onPrepare: _prepareSearch,
-                  onPreferences: _filters,
-                  onLocations: () => Get.to(() => const MyLocationsPage()),
+                  onPrepare: _prepareAgain,
+                  onEditFilters: _showGroupFilters,
+                  onFilter: _editGroupFilter,
+                  onStart: _startGroupSearch,
+                  onParticipants: _participants,
+                  onLocations: _openLocations,
                   onVoting: _selectForVoting,
                   selectionLimit: widget.selectionLimit ?? 5,
                   selecting: widget.selectionLimit != null,
@@ -477,64 +645,19 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
               ],
             ),
           )
-        : Scaffold(
-            body: SafeArea(
-              child: Column(
-                children: [
-                  SmartMeetupMapHeader(
-                    groupId: widget.groupId,
-                    onFilters: _filters,
-                    onList: () => _view(true),
-                    onMap: () => _view(false),
-                    listView: _listView,
-                  ),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        _minimumSheetSize =
-                            ((120 +
-                                        MediaQuery.textScalerOf(context)
-                                            .scale(28)) /
-                                    constraints.maxHeight)
-                                .clamp(.24, 1.0);
-                        return Stack(
-                          children: [
-                            Positioned.fill(
-                              child: Offstage(
-                                offstage: _listView,
-                                child: const SmartMeetupMapCanvas(),
-                              ),
-                            ),
-                            DraggableScrollableSheet(
-                              controller: _sheet,
-                              initialChildSize: .44.clamp(
-                                _minimumSheetSize,
-                                1.0,
-                              ),
-                              minChildSize: _minimumSheetSize,
-                              maxChildSize: 1,
-                              builder: (context, scrollController) =>
-                                  SmartMeetupMapDock(
-                                    scrollController: scrollController,
-                                    onUse: (calculation, ids) =>
-                                        _use(calculation, ids),
-                                    onDetails: (pick) => _use(
-                                      pick.calculationId,
-                                      {pick.placeId},
-                                      details: true,
-                                    ),
-                                    onVoting: _selectForVoting,
-                                    selectionLimit: widget.selectionLimit ?? 5,
-                                  ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
+        : StandaloneMeetupResultsLayout(
+            groupId: widget.groupId,
+            onFilters: _filters,
+            onList: () => _view(true),
+            onMap: () => _view(false),
+            listView: _listView,
+            sheet: _sheet,
+            onSheetMinimum: (size) => _minimumSheetSize = size,
+            onUse: (calculation, ids) => _use(calculation, ids),
+            onDetails: (pick) =>
+                _use(pick.calculationId, {pick.placeId}, details: true),
+            onVoting: _selectForVoting,
+            selectionLimit: widget.selectionLimit ?? 5,
           ),
   );
 }

@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_card.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
-import 'package:yalla_5roga/core/widgets/app_network_image.dart';
 import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
 import 'package:yalla_5roga/core/widgets/custom_button.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/pick_device_contacts_page.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
+import 'package:yalla_5roga/core/widgets/selection_toggle_button.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/invite_guest_list.dart';
 
 typedef SelectedEventGuests = ({Set<String> ids, Set<String> phones});
 
@@ -90,16 +89,9 @@ class _InviteGuestsPageState extends State<InviteGuestsPage> {
         title: l10n.invitePeople,
         trailing: widget.contacts.isEmpty
             ? null
-            : TextButton(
+            : SelectionToggleButton(
+                allSelected: _allSelected,
                 onPressed: _toggleSelectAll,
-                child: Text(
-                  _allSelected ? l10n.clearSelection : l10n.selectAll,
-                  style: TextStyle(
-                    color: AppColors.brand600,
-                    fontWeight: FontWeight.w800,
-                    fontSize: Responsive.fontSm,
-                  ),
-                ),
               ),
       ),
       body: SafeArea(
@@ -126,61 +118,11 @@ class _InviteGuestsPageState extends State<InviteGuestsPage> {
                       message: l10n.invitePeopleHint,
                       compact: true,
                     )
-                  : ListView.builder(
-                      padding: Responsive.pagePadding(),
-                      itemCount: widget.contacts.length,
-                      itemBuilder: (context, index) {
-                        final person = widget.contacts[index];
-                        final selected = _selected.contains(person.id);
-                        return Padding(
-                          padding: EdgeInsets.only(
-                            bottom: index == widget.contacts.length - 1
-                                ? 0
-                                : 8.h,
-                          ),
-                          child: AppCard(
-                            onTap: () => _toggle(person.id),
-                            color: selected ? context.palette.brandSoft : null,
-                            child: Row(
-                              children: [
-                                AppNetworkImage.avatar(
-                                  url: person.avatar,
-                                  width: 40.w,
-                                  height: 40.w,
-                                  radius: 12.r,
-                                ),
-                                12.gapW,
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        person.name,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      Text(
-                                        groups.groupsForMember(person.id),
-                                        style: TextStyle(
-                                          color: context.palette.textMuted,
-                                          fontSize: 10.sp,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Checkbox(
-                                  value: selected,
-                                  activeColor: AppColors.brand600,
-                                  onChanged: (_) => _toggle(person.id),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
+                  : InviteGuestList(
+                      contacts: widget.contacts,
+                      selectedIds: _selected,
+                      onToggle: _toggle,
+                      groupsForMember: groups.groupsForMember,
                     ),
             ),
             Padding(

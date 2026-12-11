@@ -2,13 +2,11 @@ import 'package:yalla_5roga/core/widgets/realtime_route.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_error_state.dart';
 import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_skeleton.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_invitation_history.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/lists/group_outings_list.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_history_content.dart';
 
 class GroupHistoryPage extends StatefulWidget {
   const GroupHistoryPage({
@@ -73,26 +71,12 @@ class _GroupHistoryPageState extends State<GroupHistoryPage>
       body: SafeArea(
         top: false,
         child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
-            child: _loading && !allowed
-                ? const GroupDetailsSkeleton()
-                : !allowed
-                ? AppErrorState(
-                    message: context.l10n.dataLoadFailed,
-                    onRetry: _load,
-                  )
-                : ListView(
-                    padding: Responsive.pagePadding(),
-                    children: [
-                      Text(group.name, style: context.texts.titleLarge),
-                      Responsive.spaceLg.gapH,
-                      if (widget.invitations)
-                        GroupInvitationHistory(group: group)
-                      else
-                        GroupOutingsList(group: group, section: widget.section),
-                    ],
-                  ),
+          child: GroupHistoryContent(
+            group: allowed ? group : null,
+            onRetry: _load,
+            loading: _loading,
+            invitations: widget.invitations,
+            section: widget.section,
           ),
         ),
       ),
