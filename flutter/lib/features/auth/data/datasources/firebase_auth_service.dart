@@ -432,6 +432,7 @@ class FirebaseAuthService {
   }
 
   Future<void> signOut() async {
+    clearPhoneVerificationToken();
     try {
       await beforeSignOut?.call();
     } catch (error) {

@@ -332,6 +332,17 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
         ),
       },
       requestBodies: {
+        DeleteAccount: {
+          description: "Include exactly one reauthentication credential for an initial request.",
+          content: { "application/json": { schema: {
+            oneOf: [
+              { type: "object", additionalProperties: false, required: ["currentPassword"],
+                properties: { currentPassword: { type: "string", format: "password", minLength: 6, maxLength: 128 } } },
+              { type: "object", additionalProperties: false, required: ["phoneVerificationToken"],
+                properties: { phoneVerificationToken: { type: "string", maxLength: 10000 } } },
+            ],
+          } } },
+        },
         MediaUploadRequest: {
           required: true,
           content: {
@@ -664,6 +675,10 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
               description: "Unique E.164 lookup number.",
             },
             has_password: { type: "boolean" },
+            location_onboarding_completed: {
+              type: "boolean",
+              description: "Whether the account has completed initial My Locations setup. Owner only.",
+            },
             image_url: { type: "string", nullable: true },
             created_at: dateTime,
             updated_at: dateTime,
@@ -1848,7 +1863,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
           properties: {
             purpose: {
               type: "string",
-              enum: ["profile", "group", "outing", "place", "chat"],
+              enum: ["profile", "group", "outing", "place", "chat", "review"],
               description:
                 "Drives visibility (place is public, everything else private) and object-key layout.",
             },
@@ -1866,7 +1881,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
               ...uuid,
               nullable: true,
               description:
-                "Group/outing UUID required for group, outing, and chat uploads. Omit for profile and place uploads.",
+                "Use a group or outing UUID when attaching its cover. Required for chat (outing UUID) and review photos (place UUID).",
             },
             media_id: {
               ...uuid,

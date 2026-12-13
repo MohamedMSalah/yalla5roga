@@ -21,9 +21,9 @@ import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
-import 'package:yalla_5roga/core/widgets/app_bottom_nav.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_nav_layout.dart';
 import 'package:yalla_5roga/core/widgets/app_map.dart';
+import 'package:yalla_5roga/core/widgets/navigation/liquid_glass_bottom_nav_bar.dart';
 import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/saved_locations/domain/repositories/saved_location_local_store.dart';
@@ -539,7 +539,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
       expect(discover.selectedPlace, isNull);
-      await tester.tap(find.text(_l10n.navHome));
+      await tester.tap(find.bySemanticsLabel(_l10n.navHome));
       await tester.pumpAndSettle();
       await tester.tap(homeCard(remotePlace.name));
       await tester.pumpAndSettle();
@@ -1047,7 +1047,7 @@ void main() {
           of: carousel,
           matching: find.byType(PageView),
         );
-        final navigation = find.byType(AppBottomNav);
+        final navigation = find.byType(LiquidGlassBottomNavBar);
         final search = find.byType(TextField);
         final controls = find.byTooltip(l10n.mapAppearance);
         final layers = tester.getRect(controls);
@@ -1098,6 +1098,13 @@ void main() {
         expect(
           tester.getRect(carousel).bottom,
           lessThan(tester.getRect(navigation).top),
+        );
+        expect(
+          find.descendant(
+            of: navigation,
+            matching: find.byType(BackdropFilter),
+          ),
+          findsNothing,
         );
         expect(
           tester.widget<PageView>(pageView).scrollDirection,
@@ -1162,7 +1169,7 @@ void main() {
           final remoteQueries = repository.remoteQueries;
           keyboardInset.value = 300;
           await tester.pumpAndSettle();
-          expect(find.byType(AppBottomNav), findsNothing);
+          expect(navigation, findsNothing);
           expect(tester.getRect(firstCard).height, closeTo(cardHeight, .01));
           expect(
             tester.getRect(carousel).bottom,
@@ -1178,7 +1185,7 @@ void main() {
           expect(repository.remoteQueries, remoteQueries);
           keyboardInset.value = 0;
           await tester.pumpAndSettle();
-          expect(find.byType(AppBottomNav), findsOneWidget);
+          expect(navigation, findsOneWidget);
           expect(tester.getRect(firstCard).height, closeTo(cardHeight, .01));
           expect(catalog.selectedPlaceId, first.id);
         }

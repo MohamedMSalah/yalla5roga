@@ -9,10 +9,9 @@ import type {
   UpdateUserInput,
   User,
 } from "../../types/users/user.types.js";
-import { ConflictError, UnauthorizedError, ValidationError } from "../../utils/errors.js";
+import { UnauthorizedError, ValidationError } from "../../utils/errors.js";
 
-const PHONE_ALREADY_LINKED =
-  "This phone number is already associated with another account";
+import { deletionInProgress, phoneAlreadyRegistered } from "../../services/users/account-deletion-access.js";
 
 /** Keep the existing client profile name limit. */
 const MAX_NAME_LENGTH = 30;
@@ -55,11 +54,12 @@ export class SyncUserUseCase {
 
     if (input.phoneVerificationToken) {
       const proof = await this.phones.verifyProof(input.phoneVerificationToken);
-      // Never merge registered identities or transfer their phone credentials.
-      if (proof.uid !== input.id && await this.users.hasRegisteredIdentity(proof.uid)) {
-        throw new ConflictError(PHONE_ALREADY_LINKED);
-      }
       await this.assertPhoneAvailable(proof.phone, input.id);
+      // Credential repair is for an existing active account. A fresh
+      // profile must use the canonical Firebase UID from its phone proof.
+      if (proof.uid !== input.id && (!existing || await this.users.hasRegisteredIdentity(proof.uid))) {
+        throw phoneAlreadyRegistered();
+      }
       await this.phones.bindPhone(input.id, proof);
       verifiedPhone = proof.phone;
     } else if (verifiedPhone && verifiedPhone !== existing?.phone) {
@@ -138,15 +138,15 @@ export class SyncUserUseCase {
       if ((error as { code?: string }).code !== "P2002") throw error;
       const existing = await this.users.findById(input.id);
       if (existing?.phone === verifiedPhone) return existing;
-      throw new ConflictError(PHONE_ALREADY_LINKED);
+      await this.assertPhoneAvailable(verifiedPhone, input.id);
+      throw phoneAlreadyRegistered();
     }
   }
 
   private async assertPhoneAvailable(phone: string, userId: string) {
-    const ownerId = await this.users.findPhoneOwnerId(phone);
-    if (ownerId && ownerId !== userId) {
-      throw new ConflictError(PHONE_ALREADY_LINKED);
-    }
+    const owner = await this.users.findPhoneOwner(phone);
+    if (owner?.status === "deletion_pending") throw deletionInProgress();
+    if (owner && owner.id !== userId) throw phoneAlreadyRegistered();
   }
 
 }

@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/widgets/animated_icon_switch.dart';
 import 'package:yalla_5roga/core/widgets/app_card.dart';
-import 'package:yalla_5roga/core/widgets/app_switch.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/departure_reminder_preferences_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/widgets/notification_master_switch.dart';
@@ -21,18 +21,52 @@ class NotificationSettingsBody extends StatelessWidget {
     final preferences = notifications.preferences;
     final busy = notifications.isSavingPreferences;
     final muted = !notifications.pushEnabled;
-    final categories = <(String, String, IconData)>[
-      ('chatMessages', l.notificationMessages, Icons.chat_bubble_outline),
-      ('groupEvents', l.notificationGroupUpdates, Icons.groups_outlined),
-      ('outings', l.notificationOutings, Icons.event_outlined),
-      ('voting', l.notificationVoting, Icons.how_to_vote_outlined),
-      (
-        'invitationNotifications',
-        l.notificationInvitations,
-        Icons.mail_outline,
-      ),
-      ('smartMeetup', l.notificationSmartMeetup, Icons.auto_awesome_outlined),
-    ];
+    final categories =
+        <
+          ({
+            String key,
+            String title,
+            IconData activeIcon,
+            IconData inactiveIcon,
+          })
+        >[
+          (
+            key: 'chatMessages',
+            title: l.notificationMessages,
+            activeIcon: Icons.chat_bubble_rounded,
+            inactiveIcon: Icons.speaker_notes_off_rounded,
+          ),
+          (
+            key: 'groupEvents',
+            title: l.notificationGroupUpdates,
+            activeIcon: Icons.groups_rounded,
+            inactiveIcon: Icons.group_off_rounded,
+          ),
+          (
+            key: 'outings',
+            title: l.notificationOutings,
+            activeIcon: Icons.event_available_rounded,
+            inactiveIcon: Icons.event_busy_rounded,
+          ),
+          (
+            key: 'voting',
+            title: l.notificationVoting,
+            activeIcon: Icons.how_to_vote_rounded,
+            inactiveIcon: Icons.ballot_outlined,
+          ),
+          (
+            key: 'invitationNotifications',
+            title: l.notificationInvitations,
+            activeIcon: Icons.mail_rounded,
+            inactiveIcon: Icons.unsubscribe_rounded,
+          ),
+          (
+            key: 'smartMeetup',
+            title: l.notificationSmartMeetup,
+            activeIcon: Icons.auto_awesome_rounded,
+            inactiveIcon: Icons.auto_fix_off_rounded,
+          ),
+        ];
     return SafeArea(
       top: false,
       child: Center(
@@ -47,7 +81,7 @@ class NotificationSettingsBody extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.notifications_active_outlined,
+                      Icons.notifications_outlined,
                       color: context.palette.brandStrong,
                     ),
                     const SizedBox(width: 12),
@@ -80,16 +114,19 @@ class NotificationSettingsBody extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.fromSTEB(12, 2, 6, 2),
                 child: Column(
                   children: [
-                    for (var i = 0; i < categories.length; i++) ...[
-                      if (i > 0) const Divider(height: 1),
+                    for (final (index, category) in categories.indexed) ...[
+                      if (index > 0) const Divider(height: 1),
                       _SwitchRow(
-                        icon: categories[i].$3,
-                        title: categories[i].$2,
-                        value: preferences[categories[i].$1] ?? true,
+                        title: category.title,
+                        activeIcon: category.activeIcon,
+                        inactiveIcon: category.inactiveIcon,
+                        value: notifications.hasLoaded
+                            ? preferences[category.key] ?? true
+                            : null,
                         onChanged: busy || muted
                             ? null
                             : (value) => notifications.updatePreferences({
-                                categories[i].$1: value,
+                                category.key: value,
                               }),
                       ),
                     ],
@@ -114,10 +151,13 @@ class NotificationSettingsBody extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _SwitchRow(
-                      icon: Icons.alarm_outlined,
                       title: l.departureReminders,
                       subtitle: l.notificationDepartureHint,
-                      value: departure.value?.enabled ?? false,
+                      activeIcon: Icons.alarm_on_rounded,
+                      inactiveIcon: Icons.alarm_off_rounded,
+                      value:
+                          departure.value?.enabled ??
+                          (departure.busy ? null : false),
                       onChanged:
                           muted || departure.busy || departure.value == null
                           ? null
@@ -176,17 +216,19 @@ class NotificationSettingsBody extends StatelessWidget {
 
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
-    required this.icon,
     required this.title,
+    required this.activeIcon,
+    required this.inactiveIcon,
     required this.value,
     required this.onChanged,
     this.subtitle,
   });
 
-  final IconData icon;
   final String title;
   final String? subtitle;
-  final bool value;
+  final IconData activeIcon;
+  final IconData inactiveIcon;
+  final bool? value;
   final ValueChanged<bool>? onChanged;
 
   @override
@@ -194,8 +236,6 @@ class _SwitchRow extends StatelessWidget {
     constraints: const BoxConstraints(minHeight: 48),
     child: Row(
       children: [
-        Icon(icon, size: 18, color: context.palette.brandStrong),
-        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,7 +253,14 @@ class _SwitchRow extends StatelessWidget {
             ],
           ),
         ),
-        AppSwitch(value: value, onChanged: onChanged),
+        AnimatedIconSwitch(
+          value: value,
+          semanticLabel: title,
+          semanticValue: value == null ? context.l10n.loadingPreferences : null,
+          activeIcon: activeIcon,
+          inactiveIcon: inactiveIcon,
+          onChanged: onChanged,
+        ),
       ],
     ),
   );

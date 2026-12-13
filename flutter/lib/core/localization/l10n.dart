@@ -1283,26 +1283,40 @@ class L10n {
     _ => group,
   };
   String get openingDetails => _t('Opening details…', 'جاري فتح التفاصيل…');
+  String get savedLocationSaveAndContinue =>
+      _t('Save Location & Continue', 'احفظ الموقع وتابع');
+  String get locationSetupCheckFailed => _t(
+    'We could not check your location setup. Reconnect and try again.',
+    'تعذر التحقق من إعداد موقعك. اتصل بالإنترنت وحاول مرة أخرى.',
+  );
   String get onboardingSkip => _t('Skip', 'تخطي');
   String get onboardingNext => _t('Next', 'التالي');
-  String get onboardingGroups =>
-      _t('Bring your people together', 'اجمع أصحابك');
-  String get onboardingGroupsBody => _t(
-    'Create groups, invite your friends and keep everyone in the loop.',
-    'اعمل مجموعات واعزم أصحابك وخلي الكل متابع الخطط.',
-  );
-  String get onboardingPlans =>
-      _t('Make a plan everyone loves', 'خطط لخروجة تعجب الكل');
-  String get onboardingPlansBody => _t(
-    'Organize outings and vote together on where to go.',
-    'نظم الخروجات وصوتوا مع بعض على المكان.',
-  );
-  String get onboardingDiscover =>
-      _t('Find your next favorite place', 'اكتشف مكانك المفضل الجاي');
+  String get onboardingDiscover => _t('Discover. Explore.', 'اكتشف. استكشف.');
+  String get onboardingDiscoverAccent => _t('Go out.', 'واخرج.');
   String get onboardingDiscoverBody => _t(
-    'Explore nearby places and turn a discovery into your next outing.',
-    'اكتشف الأماكن القريبة وخليها وجهتكم في الخروجة الجاية.',
+    'Find cafés, restaurants and things to do near you. Browse places offline once the catalog is ready.',
+    'اكتشف الكافيهات والمطاعم والأنشطة القريبة منك. تصفّح الأماكن من غير إنترنت بعد تنزيل الدليل.',
   );
+  String get onboardingGroups =>
+      _t('Your friends. Your plans.', 'أصحابك. خططكم.');
+  String get onboardingGroupsAccent => _t('Together.', 'سوا.');
+  String get onboardingGroupsBody => _t(
+    'Make a group, plan the next outing and vote together on where to go.',
+    'اعمل مجموعة، ونظّموا الخروجة الجاية، وصوّتوا سوا على المكان.',
+  );
+  String get onboardingMeetup => _t('Different places.', 'أماكن مختلفة.');
+  String get onboardingMeetupAccent => _t('One meetup.', 'لقاء واحد.');
+  String get onboardingMeetupBody => _t(
+    'Smart Meetup uses the starting locations your group shares to find convenient places for everyone.',
+    'اللقاء الذكي بيستخدم نقاط البداية اللي مجموعتك بتشاركها عشان يلاقي أماكن مناسبة للجميع.',
+  );
+  String get onboardingCreateAccount => _t('Create Account', 'إنشاء حساب');
+  String get onboardingSignIn => _t('Sign In', 'تسجيل الدخول');
+  String get onboardingWeekendCrew => _t('Weekend crew', 'شِلّة الويك إند');
+  String get onboardingCoffeeGarden => _t('Garden Café', 'جاردن كافيه');
+  String get onboardingSaturdayOuting => _t('Saturday outing', 'خروجة السبت');
+  String get onboardingVoteWinner => _t('Café wins', 'الكافيه كسب');
+  String get onboardingMeetHere => _t('Meet here', 'نتقابل هنا');
   String get accountInformation => _t('Account information', 'معلومات الحساب');
   String get confirmPassword => _t('Confirm password', 'تأكيد كلمة المرور');
   String get optionalProfilePhoto =>
@@ -2142,6 +2156,9 @@ class L10n {
       'account-exists-with-different-credential' =>
         accountExistsDifferentMethod,
       'user-disabled' => accountDisabled,
+      'signup-phone-unavailable' => signupPhoneUnavailable,
+      'ACCOUNT_DELETION_IN_PROGRESS' => accountDeletionInProgress,
+      'PHONE_ALREADY_REGISTERED' => phoneAlreadyInUse,
       'operation-not-allowed' => signInMethodNotEnabled,
       'weak-password' => passwordTooShort,
       'user-not-found' => _t('Account not found.', 'الحساب غير موجود.'),
@@ -3095,6 +3112,8 @@ class L10n {
 
   // --- Notifications ---
   String get notifications => _t('Notifications', 'الإشعارات');
+  String get loadingPreferences =>
+      _t('Loading preferences', 'جارٍ تحميل التفضيلات');
   String get notificationMaster => _t('Push notifications', 'إشعارات الدفع');
   String get notificationMasterHint => _t(
     'Turn off to mute optional push notifications. Your inbox stays available.',
@@ -3315,6 +3334,24 @@ class L10n {
     'سيتم حذف ملفك الشخصي وتسجيل خروجك وإلغاء خروجاتك المجدولة. قد يظل السجل المشترك متاحًا بعد حذف حسابك. لا يمكن التراجع عن هذا الإجراء.',
   );
   String get accountDeleted => _t('Account deleted', 'تم حذف الحساب');
+  String get accountDeletionAccepted => _t(
+    'Account deletion started. You’ve been signed out.',
+    'بدأ حذف الحساب وتم تسجيل خروجك.',
+  );
+  String get accountDeletionInProgress => _t(
+    'Your previous account is still being deleted. Try registering again later.',
+    'جارٍ حذف حسابك السابق. حاول التسجيل مرة أخرى لاحقًا.',
+  );
+  String get accountDeletionReauth => _t(
+    'Confirm your password or verify your phone to delete your account.',
+    'أكّد كلمة المرور أو تحقّق من رقم هاتفك لحذف حسابك.',
+  );
+  String get signupPhoneUnavailable => _t(
+    'This phone can’t be used to register right now. If you recently deleted an account, try again later.',
+    'لا يمكن التسجيل بهذا الرقم الآن. إذا حذفت حسابًا مؤخرًا، حاول مرة أخرى لاحقًا.',
+  );
+  String get deletionSmsCode =>
+      _t('SMS verification code', 'رمز التحقق المرسل بالرسائل النصية');
   String get aboutDeveloper => _t('About Developer', 'عن المطوّر');
   String get developerName => _t('Mohamed Mohamed Salah', 'محمد محمد صلاح');
   String get developerRole => _t('CREATOR & DEVELOPER', 'صاحب الفكرة والمطوّر');

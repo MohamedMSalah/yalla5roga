@@ -26,7 +26,7 @@ export function outingView(row: Prisma.outingsGetPayload<{ include: typeof outin
     cancelled_at, users_ref, ...rest } = row;
   return {
     ...rest,
-    created_by: users_ref.status === "deletion_pending" ? deletedAccountPlaceholder : row.created_by,
+    created_by: users_ref.status === "deletion_pending" || users_ref.status === "deleted" ? deletedAccountPlaceholder : row.created_by,
     type: outing_type,
     location_place_id: selected_place_id,
     location_area: location_area_name,

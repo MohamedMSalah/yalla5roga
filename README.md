@@ -80,6 +80,10 @@ flutter pub get
 
 Follow the [local development guide](docs/development/RUN_LOCAL_AND_PRODUCTION.md) to configure a disposable PostGIS database and matching Firebase development registration before starting the API or connecting a physical Android device.
 
+### Backend and routing in Docker
+
+Start Docker Desktop in Linux-container mode, then run `pnpm docker:yalla5roga:start` from the repository root. The `yalla5roga:latest` image runs the Express API and Valhalla together with the existing Egypt graph mounted read-only. The API and Swagger are available at `http://127.0.0.1:3000` and `http://127.0.0.1:3000/api-docs`. See the [Docker command guide](docs/development/RUN_LOCAL_AND_PRODUCTION.md#unified-docker-stack) for environment setup, status checks and rebuilds.
+
 ## Documentation
 
 | Start here | Details |

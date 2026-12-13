@@ -9,7 +9,9 @@ import 'package:yalla_5roga/features/auth/presentation/widgets/auth_scaffold.dar
 import 'package:yalla_5roga/features/auth/presentation/widgets/auth_brand_bar.dart';
 
 class AuthPage extends StatefulWidget {
-  const AuthPage({super.key});
+  const AuthPage({super.key, this.initialLogin = true});
+
+  final bool initialLogin;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -21,7 +23,9 @@ class _AuthPageState extends State<AuthPage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<AuthProvider>().resetAuthForm();
+      final auth = context.read<AuthProvider>();
+      auth.resetAuthForm();
+      auth.setLogin(widget.initialLogin);
     });
   }
 

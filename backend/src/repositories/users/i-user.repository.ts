@@ -1,3 +1,4 @@
+import type { users_status } from "@prisma/client";
 import type {
   CreateUserInput,
   UpdateUserInput,
@@ -8,7 +9,7 @@ export interface IUserRepository {
   findById(id: string): Promise<User | null>;
   findByPhone(phone: string): Promise<User | null>;
   /** Registration and identity repair must consider accounts of every status. */
-  findPhoneOwnerId(phone: string): Promise<string | null>;
+  findPhoneOwner(phone: string): Promise<{ id: string; status: users_status } | null>;
   hasRegisteredIdentity(id: string): Promise<boolean>;
   /**
    * Phone lookup restricted to users who share an active group with the
@@ -22,5 +23,4 @@ export interface IUserRepository {
   update(id: string, data: UpdateUserInput): Promise<User>;
   enrollPassword(id: string, phone: string, passwordHash: string): Promise<User | null>;
   sync(data: CreateUserInput): Promise<User>;
-  delete(id: string): Promise<User>;
 }

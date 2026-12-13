@@ -34,13 +34,16 @@ GRANT UPDATE (updated_at) ON public.countries, public.governorates, public.areas
  public.category_groups, public.place_categories TO :"runtime_role";
 GRANT UPDATE (created_at) ON public.place_eligibility_policies TO :"runtime_role";
 
+GRANT SELECT, INSERT, UPDATE ON public.users TO :"runtime_role";
+REVOKE DELETE ON public.users FROM :"runtime_role";
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
- public.users, public.user_notification_preferences, public.user_fcm_tokens,
+ public.user_notification_preferences, public.user_fcm_tokens,
  public.password_recoveries, public.password_recovery_limits,
  public.groups, public.group_members, public.group_invitations,
  public.outings, public.outing_participants, public.outing_attendance, public.outing_arrivals,
  public.outing_vote_options, public.outing_voting_rounds, public.outing_voting_round_options,
- public.outing_votes, public.outing_drafts, public.outing_draft_guests, public.outing_draft_places,
+ public.outing_votes, public.outing_voting_views, public.outing_drafts, public.outing_draft_guests, public.outing_draft_places,
  public.saved_outings, public.saved_places, public.saved_locations, public.default_starting_locations,
  public.starting_location_overrides, public.user_location_privacy, public.group_location_privacy_overrides,
  public.meetup_sessions, public.meetup_participants, public.meetup_location_requests,
@@ -64,8 +67,8 @@ GRANT SELECT, INSERT ON public.catalog_changes TO :"runtime_role";
 GRANT USAGE ON SEQUENCE public.catalog_changes_id_seq TO :"runtime_role";
 
 -- The inbox trigger advances the account head and appends journal entries in
--- the notification transaction. The API reads changes but never rewrites them.
-GRANT SELECT, INSERT ON public.notification_sync_heads, public.notification_sync_changes TO :"runtime_role";
+-- the notification transaction. Account erasure removes the entire private cursor.
+GRANT SELECT, INSERT, DELETE ON public.notification_sync_heads, public.notification_sync_changes TO :"runtime_role";
 GRANT UPDATE (cursor) ON public.notification_sync_heads TO :"runtime_role";
 
 -- Includes functions invoked from V2 triggers under the application role.
@@ -74,6 +77,7 @@ GRANT EXECUTE ON FUNCTION
  public.v2_log_catalog(text,text,text), public.v2_rating_delta(uuid,smallint,boolean,integer),
  public.v2_invalidate_catalog_place(uuid), public.v2_stale_reminders(text,uuid),
  public.v2_close_voting(uuid), public.v2_resolve_tie(uuid,text,integer,timestamptz),
- public.v2_expire_private_inputs(), public.v2_restore_abandoned_leases(), public.v2_purge_invalid_fcm_tokens()
+ public.v2_expire_private_inputs(), public.v2_restore_abandoned_leases(), public.v2_purge_invalid_fcm_tokens(),
+ public.v2_chat_account_mention_pattern(text)
  TO :"runtime_role";
 COMMIT;

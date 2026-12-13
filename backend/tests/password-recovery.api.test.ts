@@ -93,7 +93,7 @@ await test("password recovery HTTP/OpenAPI integration", {
 
     await t.test("successful recovery preserves UID/profile; new password logs in; old password and replay fail",async()=>{
       const g=await authorize(); assert.equal(checkedRevocation,true);
-      const stored=await prisma!.password_recoveries.findFirstOrThrow();
+      const stored=await prisma!.password_recoveries.findFirstOrThrow({ where: { user_id: uid, reset_hash: { not: null } } });
       assert.match(stored.reset_hash!,/^[a-f0-9]{64}$/);assert.notEqual(stored.reset_hash,g.resetToken);
       await reset(g.resetToken);
       assert.equal((await call("loginWithPhonePassword",{phone,password:"NewPass2!"})).uid,uid);

@@ -189,8 +189,9 @@ class FakeUsers implements IUserRepository {
     return Promise.resolve(this.users.has(id));
   }
 
-  async findPhoneOwnerId(phone: string) {
-    return (await this.findByPhone(phone))?.id ?? null;
+  async findPhoneOwner(phone: string) {
+    const user = await this.findByPhone(phone);
+    return user ? { id: user.id, status: "active" as const } : null;
   }
   findByEmail(email: string) {
     for (const user of this.users.values()) {

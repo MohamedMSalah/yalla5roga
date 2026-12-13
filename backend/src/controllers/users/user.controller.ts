@@ -131,8 +131,8 @@ export class UserController {
   deleteCuser = async (req: Request, res: Response, next: NextFunction) => {
     try {
       if (!req.user?.uid) throw new UnauthorizedError();
-      await this.deleteUser.execute(req.user.uid);
-      res.status(202).json({ success: true, data: { status: "accepted" } });
+      await this.deleteUser.execute(req.user.uid, req.body);
+      res.set("Cache-Control", "no-store").status(202).json({ success: true, data: { status: "accepted" } });
     } catch (error) {
       next(error);
     }
@@ -142,8 +142,8 @@ export class UserController {
     try {
       if (!req.user?.uid) throw new UnauthorizedError();
       if (req.user.uid !== req.params.id) throw new ForbiddenError();
-      await this.deleteUser.execute(req.user.uid);
-      res.status(202).json({ success: true, data: { status: "accepted" } });
+      await this.deleteUser.execute(req.user.uid, req.body);
+      res.set("Cache-Control", "no-store").status(202).json({ success: true, data: { status: "accepted" } });
     } catch (error) {
       next(error);
     }

@@ -221,7 +221,11 @@ class AppDependencies {
       mediaUploads: mediaUploads,
     );
 
-    final auth = AuthProvider(repository: authRepository);
+    late final Future<void> Function(String) purgeDeletedAccount;
+    final auth = AuthProvider(
+      repository: authRepository,
+      purgeDeletedAccount: (uid) => purgeDeletedAccount(uid),
+    );
     await auth.restoreSession();
     final locale = LocaleProvider(prefs);
 
@@ -466,6 +470,21 @@ class AppDependencies {
       },
       onLocationGroupMembershipChanged: locationPrivacy.invalidateGroup,
     );
+    purgeDeletedAccount = (userId) async {
+      await Future.wait([
+        snapshots.clear(userId),
+        queue.clear(userId),
+        chatRepository.local.clearAccount(userId),
+        savedOutingsRepository.clearAccount(userId),
+        personalLocationCache.clear(userId),
+        notificationsLocal.clearAccount(userId),
+        notificationActions.clearAccount(userId),
+        localNotifications.clearAccount(userId),
+        inviteDeepLinks.clearPendingInvitation(),
+        mediaUrls.clearForAccount(userId),
+        outingChatSocket.disconnect(),
+      ]);
+    };
     activeSync = sync;
     final meetup = repos.smartMeetup();
     activeMeetupRealtime = SocketSmartMeetupRealtime(

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/utils/app_permissions.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/widgets/animated_icon_switch.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
-import 'package:yalla_5roga/core/widgets/app_switch.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/fcm_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 
@@ -67,11 +67,21 @@ class _NotificationMasterSwitchState extends State<NotificationMasterSwitch> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<NotificationsProvider>();
-    // Never paint the switch as enabled before the OS permission is known.
-    final value = _granted == true && provider.pushEnabled;
-    return AppSwitch(
+    final l10n = context.l10n;
+    final value = !provider.hasLoaded
+        ? null
+        : !provider.pushEnabled
+        ? false
+        : _granted;
+    return AnimatedIconSwitch(
       value: value,
-      onChanged: _busy || provider.isSavingPreferences ? null : _toggle,
+      semanticLabel: l10n.notificationMaster,
+      semanticValue: value == null ? l10n.loadingPreferences : null,
+      activeIcon: Icons.notifications_active_rounded,
+      inactiveIcon: Icons.notifications_off_rounded,
+      onChanged: _busy || provider.isSavingPreferences || _granted == null
+          ? null
+          : _toggle,
     );
   }
 }

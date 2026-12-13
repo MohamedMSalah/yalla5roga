@@ -131,7 +131,10 @@ function contractCell(method: string, route: string) {
   const template = route.replace(/:(\w+)/g, "{$1}");
   const operation = openApi.paths?.[template]?.[method.toLowerCase()];
   if (!operation) return ["Undocumented", "—", "—", "—", "BLOCKED (OpenAPI)"].join(" | ");
-  const auth = (operation.security ?? openApi.security)?.flatMap(item => Object.keys(item));
+  const requirements = operation.security ?? openApi.security ?? [];
+  const schemes = [...new Set(requirements.flatMap(item => Object.keys(item)))];
+  const anonymous = requirements.some(item => Object.keys(item).length === 0);
+  const auth = schemes.length ? `${schemes.join(", ")}${anonymous ? " (optional)" : ""}` : "Public per OpenAPI";
   const params = operation.parameters?.map(param => refName(param.$ref) ??
     `${param.in} ${param.name}${param.required ? " (required)" : ""}`) ?? [];
   const request = [
@@ -143,7 +146,7 @@ function contractCell(method: string, route: string) {
   ].filter(Boolean).join(" ");
   const success = responses.filter(([code]) => /^2/.test(code)).map(describeStatus).join("<br>");
   const failure = responses.filter(([code]) => !/^2/.test(code)).map(describeStatus).join("<br>");
-  return [auth?.length ? [...new Set(auth)].join(", ") : "Public per OpenAPI", request || "—",
+  return [auth, request || "—",
     success || operation.summary || "—", failure || "—",
     `PARTIALLY VERIFIED (OpenAPI \`${operation.operationId ?? template}\`)`].map(cell).join(" | ");
 }

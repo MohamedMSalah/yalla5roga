@@ -385,7 +385,9 @@ class SavedLocationsProvider extends ChangeNotifier {
     Iterable<SavedLocation> rows,
     DefaultStartingLocation? selected,
   ) {
-    defaultLocation = selected;
+    defaultLocation = selected?.source == StartingLocationSource.savedLocation
+        ? selected
+        : null;
     locations = List.unmodifiable(
       rows.map(
         (location) => location.withDefault(
@@ -405,10 +407,15 @@ class SavedLocationsProvider extends ChangeNotifier {
         if (_startingLocationId == id) _startingLocationId = null;
       });
 
-  Future<bool> setDefault(StartingLocationSource source, String id) => _write(
-    () => _locations.setDefault(source, id),
-    (selected) => _applyView(locations, selected),
-  );
+  Future<bool> setDefault(StartingLocationSource source, String id) {
+    if (source != StartingLocationSource.savedLocation) {
+      return Future.value(false);
+    }
+    return _write(
+      () => _locations.setDefault(source, id),
+      (selected) => _applyView(locations, selected),
+    );
+  }
 
   Future<bool> updateDefaultBookmarkTransportation(
     TransportationMode? mode,
@@ -431,8 +438,10 @@ class SavedLocationsProvider extends ChangeNotifier {
     );
   }
 
-  Future<bool> clearDefault() =>
-      _write(_locations.clearDefault, (_) => defaultLocation = null);
+  Future<bool> clearDefault() async {
+    if (locations.isNotEmpty) return false;
+    return _write(_locations.clearDefault, (_) => defaultLocation = null);
+  }
 
   void savedPlaceRemoved(String id) {
     if (!hasAccount || (!hasLoaded && !isLoading && !isSaving)) return;

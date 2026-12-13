@@ -53,6 +53,11 @@ class SavedOutingsRepositoryImpl implements SavedOutingsRepository {
     return completer.future;
   }
 
+  Future<void> clearAccount(String userId) async {
+    await _draftTail;
+    await local.clearAccount(userId);
+  }
+
   void _checkAccount(String uid) {
     if (currentUserId() != uid) throw StateError('Account changed');
   }

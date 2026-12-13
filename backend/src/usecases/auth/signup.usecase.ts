@@ -9,12 +9,11 @@ import type {
   SignupInput,
 } from "../../types/auth/auth.types.js";
 import { FirebasePhoneIdentity } from "../../services/phone/phone-identity.js";
-import { ConflictError, UnauthorizedError, ValidationError } from "../../utils/errors.js";
+import { UnauthorizedError, ValidationError } from "../../utils/errors.js";
 import { ClaimGroupInvitationsUseCase } from "../groups/claim-group-invitations.usecase.js";
 import { truncateDisplayName } from "../users/sync-user.usecase.js";
 
-const PHONE_ALREADY_LINKED =
-  "This phone number is already associated with another account";
+import { deletionInProgress, phoneAlreadyRegistered } from "../../services/users/account-deletion-access.js";
 
 export class SignupUseCase {
   constructor(
@@ -35,12 +34,18 @@ export class SignupUseCase {
       throw new ValidationError("name is required");
     }
 
-    const proof = await this.phones.verifyProof(input.phoneVerificationToken);
+    const proof = await this.phones.verifyProof(input.phoneVerificationToken, { signup: true });
     if (proof.phone !== phone) {
       throw new UnauthorizedError("Verified phone does not match the signup phone");
     }
 
+    await this.assertPhoneAvailable(phone, proof.uid);
     let user = await this.users.findById(proof.uid);
+    if (!user && await this.users.hasRegisteredIdentity(proof.uid)) {
+      // A durable UID tombstone wins even if an identity provider ever
+      // returns the old UID after removal.
+      throw new UnauthorizedError("Account unavailable");
+    }
     let passwordHash: string | undefined;
     if (!user) {
       passwordHash = await hashPassword(input.password);
@@ -53,6 +58,7 @@ export class SignupUseCase {
         });
       } catch (error) {
         if ((error as { code?: string }).code !== "P2002") throw error;
+        await this.assertPhoneAvailable(phone, proof.uid);
         user = await this.users.findById(proof.uid);
       }
     }
@@ -64,11 +70,17 @@ export class SignupUseCase {
     // A retry can finish invitation claiming or session issuance without changing the account.
     if (!user?.password_hash || user.phone !== phone ||
         !(await verifyPassword(input.password, user.password_hash))) {
-      throw new ConflictError(PHONE_ALREADY_LINKED);
+      throw phoneAlreadyRegistered();
     }
 
     await this.claims.execute({ userId: user.id, verifiedPhone: phone });
     const session = await this.issueSession(user.id);
     return { ...session, user: toPublicUser(user) };
+  }
+
+  private async assertPhoneAvailable(phone: string, uid: string) {
+    const owner = await this.users.findPhoneOwner(phone);
+    if (owner?.status === "deletion_pending") throw deletionInProgress();
+    if (owner && owner.id !== uid) throw phoneAlreadyRegistered();
   }
 }

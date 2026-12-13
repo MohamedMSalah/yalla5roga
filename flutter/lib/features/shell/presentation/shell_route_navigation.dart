@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
-import 'package:yalla_5roga/core/widgets/app_bottom_nav.dart';
+import 'package:yalla_5roga/core/widgets/navigation/liquid_glass_bottom_nav_bar.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
 
 List<AppBottomNavItem> shellNavigationItems(L10n l10n) => [
@@ -49,7 +49,7 @@ class ShellRouteNavigation extends StatelessWidget {
     if (shell == null || MediaQuery.viewInsetsOf(context).bottom > 0) {
       return const SizedBox.shrink();
     }
-    return AppBottomNav(
+    return LiquidGlassBottomNavBar(
       items: shellNavigationItems(l10n),
       currentIndex: section,
       onChanged: (index) {

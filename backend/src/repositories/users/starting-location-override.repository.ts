@@ -87,7 +87,7 @@ export class StartingLocationOverrideRepository {
   async defaults(tx: Prisma.TransactionClient, userIds: string[]) {
     if (!userIds.length) return [];
     const rows = await tx.default_starting_locations.findMany({
-      where: { user_id: { in: userIds } },
+      where: { user_id: { in: userIds }, saved_location_id: { not: null } },
       include: { saved_locations_ref: { select: personal }, saved_places_ref: { select: bookmark } },
     });
     const ids = await publicCatalog(tx, rows);

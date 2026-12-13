@@ -10,6 +10,28 @@
 
 The optional [Valhalla sidecar](VALHALLA_ROUTING.md) is needed to exercise actual road-network calculations. Check the graph and provider status before testing recommendations.
 
+## Unified Docker stack
+
+Run these commands from the repository root with Docker Desktop in Linux-container mode or from a WSL distribution integrated with that engine. The unified stack runs one application container from `yalla5roga:latest`. PostgreSQL on Neon, Firebase and Cloudflare R2 use the services configured in `.env.device`. Prepare this file using the [environment reference](ENVIRONMENT_CONFIGURATION.md). A `DATABASE_URL` using a host-local PostgreSQL server must use a host reachable from the container, such as `host.docker.internal` on Docker Desktop.
+
+The external volume `yalla5roga-routing-device_routing_graph` must already contain a verified Egypt graph. Set `GRAPH_VOLUME` when the verified graph is stored in a different volume. Follow the [routing guide](VALHALLA_ROUTING.md) for graph recovery. The mount is read-only. The API publishes port `3000` on host loopback by default. Set `YALLA_DOCKER_PORT` if it is occupied. The backend reaches Valhalla on port `8002` inside the container.
+
+| Command | Behavior |
+| --- | --- |
+| `pnpm docker:yalla5roga:start` | Starts the current image and builds it only if `yalla5roga:latest` is missing. |
+| `pnpm docker:yalla5roga:stop` | Gracefully stops the application container and its backend and routing processes. |
+| `pnpm docker:yalla5roga:restart` | Restarts the services from the existing image. |
+| `pnpm docker:yalla5roga:rebuild` | Builds with cached layers and verifies the replacement before releasing the previous image. Add `--no-cache` for a fresh build. |
+| `pnpm docker:yalla5roga:status` | Checks the container, backend, Prisma migration ledger, PostgreSQL connectivity, Valhalla, graph, backend-to-Valhalla connection, Smart Meetup and Swagger. |
+| `pnpm docker:yalla5roga:logs` | Shows both processes in the same container log. Add `--follow` to stream new entries. |
+| `pnpm docker:yalla5roga:clean` | Removes obsolete unified project resources and preserves the current image, graph volumes and database data. |
+
+Run `pnpm docker:yalla5roga:status` after a start or restart. The API exposes liveness and readiness at `http://127.0.0.1:3000/health/live` and `http://127.0.0.1:3000/health/ready`. Open Swagger at `http://127.0.0.1:3000/api-docs`. Compare the migration ledger against the source revision you plan to run before rebuilding against shared Neon. Apply schema changes separately through the [deployment runbook](PRODUCTION_DEPLOYMENT.md).
+
+If a rebuild is interrupted, the `yalla5roga-rebuild-hold` container may still reference the previous image. Inspect the holder's image ID before removing it. To recover the held image, tag that ID as `yalla5roga:latest`, remove the stopped holder, and start the unified stack again.
+
+The existing `pnpm dev:device` workflow and the [portable VPS release](../../deploy/docker/README.md) remain available. Stop the process holding host port `3000` or pick a separate Docker port before running the two local workflows together.
+
 ## Development commands
 
 Run these from the root unless a command specifies a package directory.

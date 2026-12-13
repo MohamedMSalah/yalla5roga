@@ -1,6 +1,6 @@
 # Database V2 deletion policies
 
-Every foreign key declares its deletion action. Account deletion requires the service to coordinate separately persisted identity cleanup, group ownership transfers and purgeable objects. An account with owned groups or authored outings requires an explicit transfer or coordinated deletion before the account row can be removed. The account cleanup intent has its own hashed key and survives removal of the user. The media queue preserves object keys for external confirmation. Removing a database row never deletes a storage object.
+Every foreign key declares its deletion action. Account deletion requires the service to coordinate separately persisted identity cleanup, group ownership transfers and purgeable objects. Deletion preserves the original user row and its historical references. The account cleanup intent has a hashed key and a restricted reference to the retained user row. The media queue preserves object keys for external confirmation. Removing a database row never deletes a storage object.
 
 Canonical country, geography, category and brand dependencies can block deletion. Venue-dependent bookmarks, prices, hours, and derived statistics follow their venue. Historical outing and vote-option snapshots can survive deletion of the selected venue. Transfer group ownership and adjust membership within the same transaction. The deferred owner-membership constraint validates the result at commit.
 
@@ -276,8 +276,13 @@ Canonical country, geography, category and brand dependencies can block deletion
 
 ## Account deletion and cleanup
 
+The account moves from active to deletion pending in the same transaction that erases private data, cancels affected outings, transfers eligible groups and records provider work. Pending accounts cannot authenticate. The unique index reserves the original phone until Firebase and R2 work are both complete. Finalization writes the terminal status and completion timestamp, and clears the phone in the same transaction. A check constraint requires terminal rows to hold only the scrubbed profile fields. The original ID and creation timestamp remain available for historical foreign keys.
+
+Phone-linked invitations and pending invitations from the old account are erased. Historical invitations sent to other people can retain their anonymized sender reference. Closed ballot records, outings and chat identifiers survive. The service redacts chat from the departing sender and structured mentions of that sender. Personal RSVP and arrival data, inbox and outbox copies, meetup inputs and affected derived searches, and owned private objects follow the erasure journal. Commercial catalog assets with independent publication references stay attached to their public entities.
+
 | Parent | Referencing child | Foreign key columns | On delete |
 | --- | --- | --- | --- |
+| `users` | `account_deletions` | `user_id` | RESTRICT |
 | `account_deletions` | `account_deletion_media` | `account_key` | CASCADE |
 
 ## Catalog and client synchronization

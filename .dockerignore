@@ -10,6 +10,12 @@
 !backend/prisma/**
 !backend/licenses/
 !backend/licenses/**
+!backend/scripts/
+!backend/scripts/valhalla-graph.py
+!deploy/
+!deploy/docker/
+!deploy/docker/unified/
+!deploy/docker/unified/*.mjs
 !scripts/
 !scripts/environment.mjs
 !scripts/production-environment.mjs

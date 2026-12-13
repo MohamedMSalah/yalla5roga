@@ -31,15 +31,15 @@ export class ValidationError extends AppError {
 }
 
 export class UnauthorizedError extends AppError {
-  constructor(message = "Unauthorized") {
-    super(401, message);
+  constructor(message = "Unauthorized", code?: string) {
+    super(401, message, code);
     this.name = "UnauthorizedError";
   }
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message = "Forbidden") {
-    super(403, message);
+  constructor(message = "Forbidden", code?: string) {
+    super(403, message, code);
     this.name = "ForbiddenError";
   }
 }

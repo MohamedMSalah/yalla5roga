@@ -81,6 +81,7 @@ class _BootstrapGate extends StatefulWidget {
 }
 
 class _BootstrapGateState extends State<_BootstrapGate> {
+  final _splashComplete = Completer<void>();
   AppDependencies? _dependencies;
   _StartupFailure? _failure;
   Future<void>? _crashReporting;
@@ -92,6 +93,16 @@ class _BootstrapGateState extends State<_BootstrapGate> {
   void initState() {
     super.initState();
     unawaited(_bootstrap());
+  }
+
+  void _finishSplash() {
+    if (!_splashComplete.isCompleted) _splashComplete.complete();
+  }
+
+  @override
+  void dispose() {
+    _finishSplash();
+    super.dispose();
   }
 
   Future<void> _bootstrap() async {
@@ -124,6 +135,7 @@ class _BootstrapGateState extends State<_BootstrapGate> {
       final dependencies = await AppDependencies.create().timeout(
         _bootstrapTimeout,
       );
+      if (attempt == 1) await _splashComplete.future;
       if (!mounted || attempt != _attempt) return;
 
       final userId = dependencies.auth.user?.id;
@@ -200,6 +212,7 @@ class _BootstrapGateState extends State<_BootstrapGate> {
     return StartupShell(
       failure: _failure?.kind,
       onRetry: _starting ? null : _bootstrap,
+      onSplashComplete: _finishSplash,
     );
   }
 }

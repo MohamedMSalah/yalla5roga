@@ -42,6 +42,7 @@ class AddEditLocationPage extends StatefulWidget {
     this.initialPoint,
     this.initialType,
     this.expectedSession,
+    this.setupClientId,
     this.onSetupComplete,
     this.onSignOut,
   });
@@ -52,6 +53,7 @@ class AddEditLocationPage extends StatefulWidget {
   final LatLng? initialPoint;
   final SavedLocationType? initialType;
   final int? expectedSession;
+  final String? setupClientId;
   final VoidCallback? onSetupComplete;
   final VoidCallback? onSignOut;
 
@@ -65,7 +67,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
   final _map = YallaMapController();
   final _mapKey = GlobalKey();
   late final SavedLocationAddressProvider _addressLookup;
-  late final _clientId = newClientUuid();
+  late final _clientId = widget.setupClientId ?? newClientUuid();
   late final int _session;
   late final LatLng _initialCenter;
   LocationSearchProvider? _search;
@@ -138,7 +140,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_active) return;
       final provider = context.read<SavedLocationsProvider>();
-      if (!provider.hasLoaded && !provider.isLoading) {
+      if (!_requiredSetup && !provider.hasLoaded && !provider.isLoading) {
         unawaited(provider.refresh());
       }
       if (_privacy == SavedLocationPrivacy.authorizedExact) _loadGroups();
@@ -299,7 +301,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
     _selectPoint(point, hit: hit);
   }
 
-  SavedLocationDraft? _draft(SavedLocationsProvider provider) {
+  SavedLocationDraft? _draft() {
     final point = _point;
     final type = _type;
     if (point == null || type == null) return null;
@@ -326,7 +328,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
               privacyMode: SavedLocationPrivacy.authorizedExact,
             ),
       ],
-      setAsDefault: _requiredSetup || _setAsDefault || _isFirst(provider),
+      setAsDefault: !_requiredSetup && _setAsDefault,
       clientId: existing == null ? _clientId : null,
       clientEditId: existing == null ? null : _clientId,
       baseUpdatedAt: existing?.updatedAt,
@@ -335,7 +337,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
 
   Future<void> _submit() async {
     final provider = context.read<SavedLocationsProvider>();
-    final draft = _draft(provider);
+    final draft = _draft();
     if (_locked || _choosing || !_active || draft == null || !draft.isValid) {
       return;
     }
@@ -415,7 +417,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
     final first = _requiredSetup || _isFirst(provider);
     final currentDefault = _isCurrentDefault(provider);
     final isEditing = widget.existing != null;
-    final canSave = !busy && (_draft(provider)?.isValid ?? false);
+    final canSave = !busy && (_draft()?.isValid ?? false);
     return PopScope<bool>(
       canPop: !_requiredSetup && !_locked && (!_edited || !_active),
       onPopInvokedWithResult: (didPop, _) {
@@ -577,6 +579,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
                             failure: provider.writeFailure,
                             showFailure: _saveAttempted,
                             isEditing: isEditing,
+                            completingSetup: _requiredSetup,
                             saving: _submitting,
                             onSave: canSave ? _submit : null,
                             onDelete: busy ? null : () => _delete(provider),

@@ -4,3 +4,4 @@ backend/prisma/migrations/20261114010000_voting_deadline_durations/migration.sql
 backend/prisma/migrations/20261202000000_database_v2_initial/migration.sql -text whitespace=cr-at-eol
 backend/prisma/migrations/20261203010000_catalog_outdoor_and_learning_categories/migration.sql -text whitespace=cr-at-eol
 backend/prisma/migrations/20261204000000_compact_catalog_change_dependencies/migration.sql -text whitespace=cr-at-eol
+backend/prisma/migrations/20261213000000_optimize_discoverable_place_suppressions/migration.sql text eol=lf

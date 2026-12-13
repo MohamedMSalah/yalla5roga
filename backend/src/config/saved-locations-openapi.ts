@@ -96,7 +96,7 @@ export function extendSavedLocationsOpenApi(spec: {
     type: "object", nullable: true, enum: [null],
   };
   const effectiveSchema = object({
-    source, reference_id: uuid, name: text(100), ...coordinates, approximate_area: area,
+    source: { type: "string", enum: ["saved_location"] }, reference_id: uuid, name: text(100), ...coordinates, approximate_area: area,
     location_type: input.location_type, place_id: input.place_id, preferred_transportation_mode: storedMode,
     privacy_mode: privacy, is_default: { type: "boolean", enum: [true] },
   });
@@ -236,13 +236,10 @@ export function extendSavedLocationsOpenApi(spec: {
       200: response(nullable(effectiveSchema), effective, "The selected location, or null when setup is required"),
     }),
     put: operation("Set your default starting location", "setDefaultStartingLocation", {
-      200: response(ref("EffectiveStartingLocation"), {
-        ...effective, source: "saved_place", location_type: "custom",
-        name: "Bookmarked library", place_id: exampleId,
-      }), ...invalid, ...missing, ...conflict,
+      200: response(ref("EffectiveStartingLocation"), effective), ...invalid, ...missing, ...conflict,
     }, {
-      description: "For saved_place, referenceId is the catalog place UUID on the caller's existing bookmark.",
-      requestBody: body(ref("StartingLocationSelection"), { source: "saved_place", referenceId: exampleId }),
+      description: "Select a personal saved location. A bookmark selection returns 409.",
+      requestBody: body(ref("StartingLocationSelection"), { source: "saved_location", referenceId: exampleId }),
     }),
     delete: operation("Clear your default starting location", "clearDefaultStartingLocation", {
       200: cleared, ...conflict,

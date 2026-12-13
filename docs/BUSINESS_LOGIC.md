@@ -292,11 +292,11 @@ The deadline worker selects only rounds with at least two candidates, so older s
 
 ## Default starting location
 
-An account can have one default from an owned personal location or a Saved Place association with usable coordinates. A single transactional update replaces the selection. Deleting the selected personal location or bookmark clears the preference. Clear is idempotent. Missing effective coordinates require setup and do not cause fallback to a different point. GPS and map pins become named personal locations only after the user submits the form.
+An account with one or more personal saved locations has exactly one default. The first committed location becomes the default and completes initial location setup. Later additions preserve the selection unless explicitly chosen as the default. Removing the default promotes the oldest remaining location, with UUID as the tie-breaker. Removing the final location clears the default and preserves setup completion. A bookmarked place can be used as a context-specific starting point. GPS and map pins become named personal locations after the user saves the form.
 
 An explicit default choice on a personal-location save commits the coordinates and the preference in one transaction. An ordinary save preserves the preference. Offline adds and edits replay in order after reconnect. The account's confirmed default changes when the API accepts the save. A conflicting offline edit can be discarded so the current server record remains visible.
 
-Using a marker as the current starting location keeps the selection in the owner's app session. Removing that personal location or changing accounts clears the session selection. A coincident personal marker can indicate the default bookmark for the same linked place.
+Using a marker as the current starting location keeps the selection in the owner's app session. Removing that personal location or changing accounts clears the session selection.
 
 ## Effective transportation
 

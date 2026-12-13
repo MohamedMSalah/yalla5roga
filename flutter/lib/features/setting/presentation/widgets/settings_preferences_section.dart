@@ -4,11 +4,10 @@ import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/localization/locale_provider.dart';
 import 'package:yalla_5roga/core/theme/theme_provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_switch.dart';
+import 'package:yalla_5roga/core/widgets/animated_icon_switch.dart';
 import 'package:yalla_5roga/features/invitations/presentation/pages/invitations_page.dart';
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/pages/notification_settings_page.dart';
-import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/widgets/notification_master_switch.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/outing_history_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/saved_outings_page.dart';
@@ -47,9 +46,8 @@ class SettingsPreferencesSection extends StatelessWidget {
     final l10n = context.l10n;
     final locale = context.watch<LocaleProvider>();
     final theme = context.watch<ThemeProvider>();
-    final notifications = context.watch<NotificationsProvider>();
     final savedOutings = context.watch<SavedOutingsProvider>();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = theme.themeMode == ThemeMode.dark;
     return SettingsSection(
       icon: Icons.tune_rounded,
       title: l10n.preferences,
@@ -74,9 +72,7 @@ class SettingsPreferencesSection extends StatelessWidget {
           onTap: () => Get.to(() => const MyLocationsPage()),
         ),
         SettingsTile(
-          icon: notifications.pushEnabled
-              ? Icons.notifications_active_outlined
-              : Icons.notifications_off_outlined,
+          icon: Icons.notifications_outlined,
           title: l10n.notifications,
           background: context.palette.dangerSoft,
           foreground: context.palette.danger,
@@ -84,7 +80,7 @@ class SettingsPreferencesSection extends StatelessWidget {
           onTap: () => Get.to(() => const NotificationSettingsPage()),
         ),
         SettingsTile(
-          icon: isDark ? Icons.dark_mode_rounded : Icons.wb_sunny_rounded,
+          icon: Icons.brightness_6_outlined,
           title: l10n.appTheme,
           background: isDark
               ? context.palette.brandSoft
@@ -92,8 +88,12 @@ class SettingsPreferencesSection extends StatelessWidget {
           foreground: isDark
               ? context.palette.brandStrong
               : context.palette.warning,
-          trailing: AppSwitch(
+          trailing: AnimatedIconSwitch(
             value: isDark,
+            semanticLabel: l10n.appTheme,
+            semanticValue: isDark ? l10n.darkTheme : l10n.lightTheme,
+            activeIcon: Icons.dark_mode_rounded,
+            inactiveIcon: Icons.wb_sunny_rounded,
             onChanged: (value) =>
                 theme.setThemeMode(value ? ThemeMode.dark : ThemeMode.light),
           ),
@@ -120,9 +120,14 @@ class SettingsPreferencesSection extends StatelessWidget {
           subtitle: locale.isRtl ? l10n.arabic : l10n.english,
           background: context.palette.surfaceMuted,
           foreground: context.palette.textPrimary,
-          trailing: Semantics(
-            label: l10n.arabic,
-            child: AppSwitch(value: locale.isRtl, onChanged: locale.setArabic),
+          trailing: AnimatedIconSwitch(
+            value: locale.isRtl,
+            semanticLabel: l10n.appLanguage,
+            semanticValue: locale.isRtl ? l10n.arabic : l10n.english,
+            activeLabel: 'ع',
+            inactiveLabel: 'EN',
+            mirrorInRtl: false,
+            onChanged: locale.setArabic,
           ),
         ),
       ],

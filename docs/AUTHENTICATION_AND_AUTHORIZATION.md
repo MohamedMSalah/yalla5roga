@@ -23,6 +23,8 @@ Firebase provides the UID, phone OTP proof, ID tokens and refresh sessions. Neon
 
 Signup requires an ID token from a phone OTP sign-in within ten minutes. The backend verifies revocation, provider, the current Firebase phone record and normalized phone equality. It retains the verified UID and links pending invitation identities without membership before returning. Retrying with the same verified UID, phone and password preserves the original profile and hash. An already registered UID or phone cannot be claimed with OTP alone.
 
+Account erasure requires the authenticated UID and the current application password or a fresh phone proof for that same UID. The database checks active account state independently of Firebase token revocation. When deletion is pending, signup keeps the phone reserved and returns a retryable conflict to a caller who can prove ownership. The worker releases the phone only when the identity and private objects are gone. The next OTP signup must use a new Firebase UID. [Deletion API](API_CONTRACTS.md#account-deletion)
+
 ## Phone/password (backend-canonical)
 
 1. Signup: store name/phone/`password_hash` in Neon under the OTP-verified Firebase UID; return the existing `idToken` + `customToken` session. Firebase retains the verified phone credential for identity proof, never the application password or profile.

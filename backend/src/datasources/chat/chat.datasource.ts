@@ -31,7 +31,7 @@ const senderProfile = {
 function withSender(row: Prisma.chat_messagesGetPayload<{ include: typeof senderProfile }>): ChatMessage {
   const { outing_participants_ref, text, edited_at, deleted_at, updated_at, ...message } = row;
   const user = outing_participants_ref.users_via_user_id;
-  if (user.status === "deletion_pending") {
+  if (user.status === "deletion_pending" || user.status === "deleted") {
     return { ...message, sender_id: deletedAccountPlaceholder, text: "", sender: "Deleted account", avatar: null };
   }
   return { ...message, text: text ?? "", sender: user.name, avatar: entityImageUrl(user.media_assets_ref) };

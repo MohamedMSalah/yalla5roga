@@ -9,6 +9,7 @@ import { trustedProxyAddresses } from "./config/deployment.js";
 
 import { apiRateLimit } from "./middleware/api-rate-limit.middleware.js";
 import { databaseHealth, installHealth } from "./monitoring/health.js";
+import { installInfrastructureHealth } from "./monitoring/infrastructure-health.js";
 import { requestMonitoring, observeRequestIdentity } from "./monitoring/http.js";
 import { registeredRoutes, compareSwagger } from "./monitoring/routes.js";
 import { logger, errorCode } from "./monitoring/logger.js";
@@ -113,6 +114,61 @@ app.get("/health", async (_req, res) => {
 });
 
 installHealth(app);
+
+/**
+ * @openapi
+ * /health/infrastructure:
+ *   get:
+ *     tags: [System]
+ *     operationId: getInfrastructureHealth
+ *     summary: Check the Docker infrastructure from inside the application container
+ *     security: []
+ *     responses:
+ *       "200":
+ *         description: The configured infrastructure passed its probes
+ *         content:
+ *           application/json:
+ *             schema: { $ref: "#/components/schemas/DockerInfrastructureHealth" }
+ *       "404":
+ *         description: Docker diagnostics are disabled or the connection is not from loopback
+ *       "503":
+ *         description: One or more infrastructure probes failed
+ *         content:
+ *           application/json:
+ *             schema: { $ref: "#/components/schemas/DockerInfrastructureHealth" }
+ * components:
+ *   schemas:
+ *     DockerInfrastructureHealth:
+ *       type: object
+ *       required: [success, status, startupMs, checks]
+ *       properties:
+ *         success: { type: boolean }
+ *         status: { type: string, enum: [ready, unavailable] }
+ *         startupMs: { type: integer, nullable: true }
+ *         checks:
+ *           type: object
+ *           required: [prisma, neon, migrations, backendToValhalla, egyptGraph, smartMeetup]
+ *           properties:
+ *             prisma: { $ref: "#/components/schemas/DockerInfrastructureCheck" }
+ *             neon: { $ref: "#/components/schemas/DockerInfrastructureCheck" }
+ *             migrations: { $ref: "#/components/schemas/DockerInfrastructureCheck" }
+ *             backendToValhalla: { $ref: "#/components/schemas/DockerInfrastructureCheck" }
+ *             egyptGraph: { $ref: "#/components/schemas/DockerInfrastructureCheck" }
+ *             smartMeetup: { $ref: "#/components/schemas/DockerInfrastructureCheck" }
+ *     DockerInfrastructureCheck:
+ *       type: object
+ *       required: [status]
+ *       properties:
+ *         status: { type: string, enum: [ready, unavailable, disabled, postgresql, pending, failed, diverged] }
+ *         latencyMs: { type: number }
+ *         port: { type: integer, minimum: 1, maximum: 65535 }
+ *         pending: { type: array, items: { type: string } }
+ *         failed: { type: array, items: { type: string } }
+ *         unexpected: { type: array, items: { type: string } }
+ *         graphVersion: { type: string }
+ *         matrix: { type: boolean }
+ */
+installInfrastructureHealth(app);
 if (process.env.NODE_ENV !== "production") {
   app.get("/api-docs/openapi.json", (_req, res) => { res.json(swaggerSpec); });
   app.use("/api-docs", serve, setup(swaggerSpec as JsonObject, {

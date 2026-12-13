@@ -57,8 +57,12 @@ import {
  *       Returns a CDN URL for approved assets in the catalog bucket or a short-lived
  *       signed GET URL for authorized objects in private storage. Every asset is access-checked; assets the caller cannot
  *       view (or that do not exist) are omitted instead of failing the batch.
+ *       With no Firebase session, only photos attached to visible reviews are eligible.
  *       Clients should cache images by `media_id`, never by the signing URL.
  *     operationId: getMediaDeliveryUrls
+ *     security:
+ *       - {}
+ *       - bearerAuth: []
  *     requestBody:
  *       $ref: "#/components/requestBodies/MediaSignedUrlsRequest"
  *     responses:
@@ -70,8 +74,6 @@ import {
  *               $ref: "#/components/schemas/MediaUrlListResponse"
  *       "400":
  *         $ref: "#/components/responses/BadRequest"
- *       "401":
- *         $ref: "#/components/responses/Unauthorized"
  *       "500":
  *         $ref: "#/components/responses/InternalServerError"
  * /api/media/{id}/confirm:
@@ -119,9 +121,13 @@ import {
  *     description: >
  *       Approved catalog-bucket assets return the CDN URL. Other authorized assets
  *       use short-lived signed GET URLs. Authorization uses V2 provenance and
- *       discoverability, entity membership, or ownership. Unauthorized
- *       callers receive 403; missing or not-ready assets receive 404.
+ *       discoverability, entity membership, or ownership. Without a Firebase
+ *       session, only photos attached to visible reviews are eligible. Access
+ *       denied returns 403. Missing or not-ready assets return 404.
  *     operationId: getMediaDeliveryUrl
+ *     security:
+ *       - {}
+ *       - bearerAuth: []
  *     parameters:
  *       - $ref: "#/components/parameters/UuidId"
  *     responses:
@@ -131,8 +137,8 @@ import {
  *           application/json:
  *             schema:
  *               $ref: "#/components/schemas/MediaUrlResponse"
- *       "401":
- *         $ref: "#/components/responses/Unauthorized"
+ *       "400":
+ *         $ref: "#/components/responses/BadRequest"
  *       "403":
  *         $ref: "#/components/responses/Forbidden"
  *       "404":

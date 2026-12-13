@@ -38,6 +38,16 @@ class NotificationsLocalDataSource {
     'user_id': userId,
   };
 
+  Future<void> clearAccount(String userId) async {
+    final database = await _database.open();
+    await database.transaction((tx) async {
+      for (final table in [_table, _state, _reads]) {
+        await tx.delete(table, where: _scope, whereArgs: _args(userId));
+      }
+    });
+    _observedRevision.remove(userId);
+  }
+
   Future<NotificationsFeed> readLocal(String userId) async {
     final database = await _database.open();
     return database.transaction((tx) async {

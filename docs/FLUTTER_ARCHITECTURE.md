@@ -8,6 +8,8 @@ Database V2 backend verification and the Flutter compatibility release have sepa
 
 `flutter/lib/main.dart` renders a branded startup gate before configuration, Firebase or dependency construction begins. `AppConfig` and Firebase initialization are bounded, and the dependency graph is built under an overall timeout. A configuration error, timeout or plugin failure replaces the gate with a localized retry action instead of leaving the native launch screen visible. `core/di/app_dependencies.dart` wires preferences, the network stack, repositories and providers. It starts public catalog recovery as soon as its repository exists and restores the Firebase session and matching cached profile independently. `app.dart` installs providers in `MultiProvider` and uses `GetMaterialApp` for imperative GetX navigation. Analytics, Performance and the catalog notification bridge initialize after the first frame. Authenticated push handling waits for the shell. Release APKs require the allowlisted Dart defines from the repository build commands; a build without them reaches the configuration error screen and cannot initialize Firebase.
 
+The Flutter launch screen plays bundled artwork while startup runs. A fast cold launch shows the completed route frame briefly before the handoff, with a deadline for slow image decoding. Reduced motion releases the handoff immediately and shows a still image while initialization continues. The artwork uses sample points and has no dependency on GPS, saved locations or the API.
+
 ```mermaid
 flowchart LR
     Pages["Pages and widgets"] --> Providers["Provider and ChangeNotifier"]
@@ -32,6 +34,10 @@ Route entry points live under each feature's `presentation/pages/`. They own rou
 The shell retains mounted Home, Groups, Outings, Discover and Settings tabs. Shared components live in `core/widgets/`, responsive helpers in `core/responsive/`, and theme and motion tokens in `core/theme/` and `core/animations/`. English and Arabic use manual `L10n` and directional layouts. Preserve system text scaling, contrast, accessibility semantics and reduced motion when changing screens. See the [design system](../DESIGN.md).
 
 Home and Settings use the shared `AppPageBackground` gradient and `CairoSkylineHeader` artwork. `LocaleProvider` observes the device language list, resolves the best supported locale with English as a fallback, and reads a saved override when present. `ThemeProvider` restores a saved Light or Dark choice and otherwise lets Flutter follow system brightness. Settings can return either preference to Device default independently.
+
+The welcome walkthrough runs in a local `PageView` with English and Arabic copy, the existing palette and logo, and one active illustration ticker. Decorative maps are painted on a canvas. System reduced motion stops the ticker and makes the Next action jump to the next page.
+
+Every authenticated entry mounts the account-scoped location gate. Phone verification stays inside registration. A confirmed owner profile or the SQLite completion cache can open the shell immediately. A profile restored from an older app can open the offline shell if it has no pending setup marker. Fresh registrations cache a pending setup flag when the signup response omits the field. Other unknown sessions check location preferences and offer retry and sign-out if the check is unavailable. Accounts awaiting setup use the existing editor with manual selection, optional GPS, and a stable create UUID. The editor waits for server success and keeps its default switch locked. The shell makes invite, place, and push navigation eligible after setup. The public catalog continues initialization independently.
 
 ## Feature entry points
 

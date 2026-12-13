@@ -4,7 +4,6 @@ import type {
   SavedLocationGroupPermission,
   SavedLocationInput,
 } from "../../types/users/saved-location.types.js";
-import { discoverableCatalogIds } from "../../repositories/users/location-privacy.repository.js";
 import { ConflictError, NotFoundError, ValidationError } from "../../utils/errors.js";
 
 const groupPermissionFields = {
@@ -48,14 +47,6 @@ const personalPointFields = {
   privacy_mode: true,
 } as const;
 
-const bookmarkPointFields = {
-  place_id: true,
-  preferred_transport_mode: true,
-  places_ref: {
-    select: { ...pointFields, areas_ref: { select: { name_en: true, name_ar: true } } },
-  },
-} as const;
-
 export class SavedLocationDataSource {
   constructor(private readonly db = prisma) {}
 
@@ -92,7 +83,7 @@ export class SavedLocationDataSource {
         await this.replaceGroupPermissions(tx, userId, id, group_permissions);
       }
       if (inserted && setAsDefault) {
-        await this.upsertDefault(tx, userId, { saved_location_id: id, saved_place_id: null });
+        await this.upsertDefault(tx, userId, id);
       }
       return tx.saved_locations.findUniqueOrThrow({
         where: { user_id_id: { user_id: userId, id } },
@@ -159,7 +150,7 @@ export class SavedLocationDataSource {
         await this.replaceGroupPermissions(tx, userId, id, group_permissions);
       }
       if (setAsDefault) {
-        await this.upsertDefault(tx, userId, { saved_location_id: id, saved_place_id: null });
+        await this.upsertDefault(tx, userId, id);
       }
       return tx.saved_locations.findUniqueOrThrow({ where, select: locationFields });
     });
@@ -178,26 +169,18 @@ export class SavedLocationDataSource {
           select: { id: true },
         });
         if (replacement) {
-          await this.upsertDefault(tx, userId, { saved_location_id: replacement.id, saved_place_id: null });
+          await this.upsertDefault(tx, userId, replacement.id);
         }
       }
       return tx.saved_locations.deleteMany({ where: { id, user_id: userId } });
     });
   }
 
-  async getDefault(userId: string, db: Prisma.TransactionClient = this.db) {
-    const row = await db.default_starting_locations.findUnique({
+  getDefault(userId: string, db: Prisma.TransactionClient = this.db) {
+    return db.default_starting_locations.findUnique({
       where: { user_id: userId },
-      select: {
-        updated_at: true,
-        saved_locations_ref: { select: personalPointFields },
-        saved_places_ref: { select: bookmarkPointFields },
-      },
+      select: { saved_locations_ref: { select: personalPointFields } },
     });
-    const bookmark = row?.saved_places_ref;
-    const publicBookmark = bookmark && (await discoverableCatalogIds(db, [bookmark.place_id])).has(bookmark.place_id)
-      ? bookmark : null;
-    return row && { saved_location: row.saved_locations_ref, saved_place: publicBookmark, updated_at: row.updated_at };
   }
 
   private async replaceGroupPermissions(
@@ -252,20 +235,8 @@ export class SavedLocationDataSource {
     });
   }
 
-  async getBookmarkPoint(tx: Prisma.TransactionClient, userId: string, placeId: string) {
-    const saved = await tx.saved_places.findUnique({
-      where: { user_id_place_id: { user_id: userId, place_id: placeId } },
-      select: bookmarkPointFields,
-    });
-    if (!saved) return null;
-    return { ...saved, discoverable: (await discoverableCatalogIds(tx, [placeId])).has(placeId) };
-  }
-
-  async upsertDefault(
-    tx: Prisma.TransactionClient,
-    userId: string,
-    sources: Pick<Prisma.default_starting_locationsUncheckedCreateInput, "saved_location_id" | "saved_place_id">,
-  ) {
+  async upsertDefault(tx: Prisma.TransactionClient, userId: string, locationId: string) {
+    const sources = { saved_location_id: locationId, saved_place_id: null };
     await tx.default_starting_locations.upsert({
       where: { user_id: userId },
       create: { user_id: userId, ...sources },

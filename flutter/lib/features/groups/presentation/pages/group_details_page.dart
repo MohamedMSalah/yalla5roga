@@ -137,6 +137,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
     return GroupPageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        extendBody: true,
         bottomNavigationBar: ShellRouteNavigation(section: 1, l10n: l10n),
         appBar: GroupDetailsAppBar(
           title: l10n.groupDetails,
@@ -160,9 +161,12 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
               child: group == null
                   ? _loading
                         ? const GroupDetailsSkeleton()
-                        : AppErrorState(
-                            message: l10n.dataLoadFailed,
-                            onRetry: () => _loadGroup(retry: true),
+                        : SafeArea(
+                            top: false,
+                            child: AppErrorState(
+                              message: l10n.dataLoadFailed,
+                              onRetry: () => _loadGroup(retry: true),
+                            ),
                           )
                   : RefreshIndicator(
                       onRefresh: () => _loadGroup(retry: true),

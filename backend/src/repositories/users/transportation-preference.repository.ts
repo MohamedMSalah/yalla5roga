@@ -10,7 +10,7 @@ export class TransportationPreferenceRepository {
   constructor(private readonly db = prisma) {}
 
   async get(userId: string): Promise<TransportationPreferences> {
-    const preferences = await this.db.users.findUnique({ where: { id: userId }, select: accountFields });
+    const preferences = await this.db.users.findUnique({ where: { id: userId, status: "active" }, select: accountFields });
     if (!preferences) throw new NotFoundError("User");
     return { default_transportation_mode: preferences.default_transport_mode };
   }

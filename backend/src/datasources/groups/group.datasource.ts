@@ -218,9 +218,10 @@ export class GroupDatasource {
         throw new ForbiddenError("Cannot remove the last owner from the group");
       }
       const user = await tx.users.findUniqueOrThrow({
-        where: { id: userId },
+        where: { id: userId, status: "active" },
         select: { phone: true },
       });
+      if (!user.phone) throw new NotFoundError("Group member");
       await tx.group_invitations.updateMany({
         where: { group_id: groupId, invited_phone: user.phone, status: "pending",
         },

@@ -22,7 +22,10 @@ function fixture() {
     findById: async (id: string) => rows.get(id) ?? null,
     findByPhone: async (phone: string) => [...rows.values()].find(u => u.phone === phone) ?? null,
     hasRegisteredIdentity: async (id: string) => rows.has(id),
-    findPhoneOwnerId: async (phone: string) => [...rows.values()].find(u => u.phone === phone)?.id ?? null,
+    findPhoneOwner: async (phone: string) => {
+      const user = [...rows.values()].find(u => u.phone === phone);
+      return user ? { id: user.id, status: "active" as const } : null;
+    },
     create: async (input: Partial<User> & { id: string }) => {
       const user = {name:"B", phone:PHONE, created_at:new Date(), updated_at:new Date(), image_url:null, password_hash:null, password_updated_at:null, ...input} as User;
       rows.set(user.id, user);

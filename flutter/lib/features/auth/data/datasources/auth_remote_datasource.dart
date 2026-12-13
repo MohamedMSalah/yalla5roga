@@ -12,7 +12,10 @@ import 'package:yalla_5roga/features/auth/domain/entities/phone_verification.dar
 ///
 /// Phone/password sessions are established by Neon, then exchanged for Firebase tokens.
 abstract class AuthRemoteDataSource {
-  Future<void> deleteAccount();
+  Future<void> deleteAccount({
+    String? currentPassword,
+    String? phoneVerificationToken,
+  });
 
   Future<Map<String, dynamic>> recovery(String path, Map<String, dynamic> body);
 
@@ -63,9 +66,18 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   final ApiClient _client;
 
   @override
-  Future<void> deleteAccount() async {
+  Future<void> deleteAccount({
+    String? currentPassword,
+    String? phoneVerificationToken,
+  }) async {
     try {
-      await _client.delete<Map<String, dynamic>>(ApiConstants.profile);
+      await _client.delete<Map<String, dynamic>>(
+        ApiConstants.profile,
+        data: {
+          'currentPassword': ?currentPassword,
+          'phoneVerificationToken': ?phoneVerificationToken,
+        },
+      );
     } on DioException catch (error) {
       _mapDio(error);
     }

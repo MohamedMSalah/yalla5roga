@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { prisma } from "../src/config/database.js";
+import { hashPassword } from "../src/services/auth/password.js";
 import { EffectiveTransportationResolver } from "../src/services/users/effective-transportation-resolver.js";
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
 
@@ -51,7 +52,7 @@ test("served Saved Locations operations enforce ownership and maintain a single 
   const otherGroupId = randomUUID();
   try {
     await prisma.users.createMany({ data: [
-      { id: owner, name: "Fixture owner", phone: `+2010${randomInt(10000000, 99999999)}` },
+      { id: owner, name: "Fixture owner", password_hash: await hashPassword("FixturePassword1!"), phone: `+2010${randomInt(10000000, 99999999)}` },
       { id: other, name: "Fixture other", phone: `+2011${randomInt(10000000, 99999999)}` },
     ] });
     await createFixtureGroups([
@@ -74,6 +75,7 @@ test("served Saved Locations operations enforce ownership and maintain a single 
       const defaultPath = "/api/users/me/default-starting-location";
       const bookmark = "/api/places/{id}/save";
       const account = "/api/users/me/transportation-preferences";
+      const preferences = "/api/users/cuser/location-preferences";
       const resolve = new EffectiveTransportationResolver();
       const call = async (
         method: string, path: string, status: number, token?: string, body?: unknown, id?: string,
@@ -121,7 +123,14 @@ test("served Saved Locations operations enforce ownership and maintain a single 
       assert.deepEqual(await resolve.resolveForOwner(owner), { mode: "CAR", source: "user_default" });
       await call("POST", list, 400, "owner", { ...input, preferred_transportation_mode: "TRANSIT" });
 
-      const created = await call("POST", list, 201, "owner", input);
+      assert.equal((await call("GET", preferences, 200, "owner")).locationOnboardingCompleted, false);
+      const firstDraft = { ...input, client_id: randomUUID() };
+      const [created, replay] = await Promise.all([
+        call("POST", list, 201, "owner", firstDraft),
+        call("POST", list, 201, "owner-second-device", firstDraft),
+      ]);
+      assert.equal(created.id, replay.id);
+      assert.equal((await call("GET", preferences, 200, "owner")).locationOnboardingCompleted, true);
       assert.equal(created.address, input.address);
       assert.equal(created.is_default, true);
       assert.ok(!("user_id" in created));
@@ -143,6 +152,16 @@ test("served Saved Locations operations enforce ownership and maintain a single 
         ...input, name: "Second location", preferred_transportation_mode: "BICYCLE",
       });
       assert.equal(second.preferred_transportation_mode, "BICYCLE");
+      assert.equal(second.is_default, false);
+      assert.equal((await call("GET", defaultPath, 200, "owner")).reference_id, created.id);
+      await Promise.all(Array.from({ length: 8 }, (_, index) =>
+        call("PUT", defaultPath, 200, "owner", {
+          ...personal, referenceId: index % 2 === 0 ? created.id : second.id,
+        })));
+      assert.equal((await call("GET", list, 200, "owner")).filter(
+        (location: { is_default: boolean }) => location.is_default,
+      ).length, 1);
+      await call("PUT", defaultPath, 200, "owner", { ...personal, referenceId: second.id });
       await call("PATCH", item, 400, "owner", { preferred_transportation_mode: 1 }, created.id);
       await call("PATCH", item, 404, "other", { preferred_transportation_mode: "METRO" }, created.id);
       await call("PATCH", item, 200, "owner", { preferred_transportation_mode: "METRO" }, created.id);
@@ -150,6 +169,7 @@ test("served Saved Locations operations enforce ownership and maintain a single 
       assert.equal(secondDeviceLocation.preferred_transportation_mode, "METRO");
       assert.equal((await call("GET", item, 200, "owner", undefined, second.id)).preferred_transportation_mode, "BICYCLE");
       await call("DELETE", item, 200, "owner", undefined, second.id);
+      assert.equal((await call("GET", defaultPath, 200, "owner")).reference_id, created.id);
 
       const privateDraft = {
         ...input, name: "Private location", privacy_mode: "authorized_exact" as const,
@@ -183,7 +203,7 @@ test("served Saved Locations operations enforce ownership and maintain a single 
         selectedLocation, temporaryOverride: "MOTORCYCLE",
       }), { mode: "MOTORCYCLE", source: "temporary_override" });
       await call("PUT", defaultPath, 404, "other", personal);
-      await call("PUT", defaultPath, 404, "owner", savedPlace);
+      await call("PUT", defaultPath, 409, "owner", savedPlace);
       const selected = await call("PUT", defaultPath, 200, "owner", personal);
       assert.deepEqual(Object.keys(selected).sort(), [
         "approximate_area", "is_default", "latitude", "location_type", "longitude", "name",
@@ -256,8 +276,8 @@ test("served Saved Locations operations enforce ownership and maintain a single 
         mode: null, source: "unspecified",
       });
       await prisma.saved_places.create({ data: { user_id: owner, place_id: unavailable.id } });
-      await call("PUT", defaultPath, 400, "owner", { source: "saved_place", referenceId: unavailable.id });
-      await call("PUT", defaultPath, 404, "other", savedPlace);
+      await call("PUT", defaultPath, 409, "owner", { source: "saved_place", referenceId: unavailable.id });
+      await call("PUT", defaultPath, 409, "other", savedPlace);
       await call("DELETE", defaultPath, 409, "owner");
       await Promise.all(Array.from({ length: 8 }, () => call("PUT", defaultPath, 200, "owner", personal)));
       assert.equal(await prisma.default_starting_locations.count({ where: { user_id: owner } }), 1);
@@ -279,13 +299,11 @@ test("served Saved Locations operations enforce ownership and maintain a single 
       await call("DELETE", item, 200, "owner", undefined, created.id);
       assert.equal(await call("GET", defaultPath, 200, "owner"), null);
 
-      const bookmarkDefault = await call("PUT", defaultPath, 200, "owner", savedPlace);
-      assert.deepEqual(bookmarkDefault, {
-        source: "saved_place", reference_id: place.id, place_id: place.id,
-        name: "Fixture library", latitude: 30, longitude: 31, approximate_area: "Fixture district",
-        location_type: "custom", preferred_transportation_mode: null,
-        privacy_mode: "approximate", is_default: true,
-      });
+      assert.equal((await call("GET", preferences, 200, "owner")).locationOnboardingCompleted, true);
+      await call("PUT", defaultPath, 409, "owner", savedPlace);
+      await assert.rejects(prisma.default_starting_locations.create({
+        data: { user_id: owner, saved_place_id: place.id },
+      }));
       await call("DELETE", bookmark, 200, "owner", undefined, place.id);
       assert.equal(await call("GET", defaultPath, 200, "owner"), null);
       assert.ok(await prisma.places.findUnique({ where: { id: place.id } }));
@@ -294,7 +312,7 @@ test("served Saved Locations operations enforce ownership and maintain a single 
       const retained = await call("POST", list, 201, "other", input);
       const toDelete = await call("POST", list, 201, "owner", input);
       await call("PUT", defaultPath, 200, "owner", { ...personal, referenceId: toDelete.id });
-      await call("DELETE", "/api/users/cuser", 202, "owner");
+      await call("DELETE", "/api/users/cuser", 202, "owner", { currentPassword: "FixturePassword1!" });
       assert.equal(await prisma.saved_locations.count({ where: { user_id: owner } }), 0);
       assert.equal(await prisma.default_starting_locations.count({ where: { user_id: owner } }), 0);
       assert.deepEqual(await call("GET", list, 200, "other"), [retained]);
@@ -302,7 +320,7 @@ test("served Saved Locations operations enforce ownership and maintain a single 
     });
   } finally {
     await prisma.groups.deleteMany({ where: { id: { in: [groupId, otherGroupId] } } });
-    await prisma.users.deleteMany({ where: { id: { in: [owner, other] } } });
+    await prisma.users.deleteMany({ where: { id: { in: [owner, other] }, status: "active" } });
     await prisma.places.deleteMany({ where: { id: { in: places } } });
     await deleteApp(firebase);
     await prisma.$disconnect();

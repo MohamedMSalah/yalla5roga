@@ -19,9 +19,10 @@ import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.da
 import 'package:yalla_5roga/core/media/media_reference.dart';
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({required this.repository});
+  AuthProvider({required this.repository, this.purgeDeletedAccount});
 
   final AuthRepository repository;
+  final Future<void> Function(String userId)? purgeDeletedAccount;
 
   User? _user;
   bool _isLoading = false;
@@ -97,19 +98,46 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> deleteAccount() async {
-    if (_isLoading || _user == null) return false;
+  Future<bool> deleteAccount({
+    String? currentPassword,
+    String? verificationId,
+    String? smsCode,
+  }) async {
+    final userId = _user?.id;
+    if (_isLoading || userId == null) return false;
     _isLoading = true;
     notifyListeners();
     try {
-      final result = await repository.deleteAccount();
-      return result.fold<bool>((failure) {
-        _reportFailure(failure, context: 'deleteAccount');
-        return false;
-      }, (_) => true);
+      final result = await repository.deleteAccount(
+        currentPassword: currentPassword,
+        verificationId: verificationId,
+        smsCode: smsCode,
+      );
+      return await result.fold<Future<bool>>(
+        (failure) async {
+          _reportFailure(failure, context: 'deleteAccount');
+          return false;
+        },
+        (_) async {
+          await _clearDeletedSession(userId);
+          return true;
+        },
+      );
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> _clearDeletedSession(String userId) async {
+    await logout();
+    try {
+      await purgeDeletedAccount?.call(userId);
+    } catch (_) {
+      _reportFailure(
+        const CacheFailure('Account cache could not be cleared'),
+        context: 'purgeDeletedAccount',
+      );
     }
   }
 
@@ -137,12 +165,20 @@ class AuthProvider extends ChangeNotifier {
     final uid = _user?.id;
     final result = await repository.syncProfileToBackend();
     if (_user?.id != uid) return false;
-    return result.fold((_) => false, (user) {
-      _restoredAccountNeedsSync = false;
-      _user = user;
-      notifyListeners();
-      return true;
-    });
+    return result.fold<Future<bool>>(
+      (failure) async {
+        if (uid != null && failure.code == 'ACCOUNT_DELETION_ACCEPTED') {
+          await _clearDeletedSession(uid);
+        }
+        return false;
+      },
+      (user) async {
+        _restoredAccountNeedsSync = false;
+        _user = user;
+        notifyListeners();
+        return true;
+      },
+    );
   }
 
   Future<bool> sendOtp(String phone, {bool updateCurrentUser = false}) async {

@@ -68,7 +68,7 @@ def verified_release(release_id):
     return release, manifest
 
 
-def config_file(work, artifacts, *, building=False, local=False, exploration=False):
+def config_file(work, artifacts, *, building=False, local=False, exploration=False, quiet=False):
     config = json.loads(subprocess.check_output(["valhalla_build_config"]))
     config["mjolnir"].update(
         tile_dir=str(work / "tiles"),
@@ -91,7 +91,7 @@ def config_file(work, artifacts, *, building=False, local=False, exploration=Fal
         config["httpd"]["service"]["timeout_seconds"] = 20
         if local:
             config["httpd"]["service"]["listen"] = "tcp://127.0.0.1:8002"
-        else:
+        if not local or quiet:
             # Requests contain private coordinates. Keep the release ID in service logs.
             config["logging"]["type"] = ""
     if exploration:
@@ -299,10 +299,10 @@ def select(release_id):
     print(json.dumps(manifest, indent=2))
 
 
-def serve(exploration=False):
+def serve(exploration=False, loopback=False):
     release, manifest = verified_release(state()["active"])
     with TemporaryDirectory(prefix="valhalla-", dir="/tmp") as temporary:
-        cfg = config_file(Path(temporary), release, exploration=exploration)
+        cfg = config_file(Path(temporary), release, local=loopback, exploration=exploration, quiet=True)
         print(f"Serving graph {manifest['release']} with Valhalla {VERSION}", flush=True)
         os.execlp("valhalla_service", "valhalla_service", cfg, "1" if exploration else "2")
 
@@ -331,6 +331,8 @@ def main(args):
                 shutil.rmtree(releases_path(release_id))
         case ["serve"]:
             serve()
+        case ["serve", "--loopback"]:
+            serve(loopback=True)
         case ["serve-exploration"]:
             serve(exploration=True)
         case ["health"]:
@@ -340,7 +342,7 @@ def main(args):
         case ["smoke-exploration"]:
             print(json.dumps(exploration_smoke(), indent=2))
         case _:
-            raise ValueError("Use build ID, activate ID, rollback, current, prune ID, serve, serve-exploration, health, smoke, or smoke-exploration")
+            raise ValueError("Use build ID, activate ID, rollback, current, prune ID, serve [--loopback], serve-exploration, health, smoke, or smoke-exploration")
 
 
 if __name__ == "__main__":

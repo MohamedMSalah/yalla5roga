@@ -1,8 +1,9 @@
+import { prisma } from "../../config/database.js";
 import { getFirebaseAuth } from "../../config/firebase.js";
 import { signInWithCustomTokenSession } from "../../config/firebase-client.js";
 import type { FirebaseSession } from "../../config/firebase-client.js";
 import { mapFirebaseAuthError } from "./firebase-auth-errors.js";
-import { isDeletedAccount } from "../users/account-deletion-access.js";
+import { isDeletedAccount, requireSessionAccount } from "../users/account-deletion-access.js";
 import { UnauthorizedError } from "../../utils/errors.js";
 
 /**
@@ -14,10 +15,18 @@ export async function issueFirebaseSession(
 ): Promise<FirebaseSession> {
   if (isDeletedAccount(uid)) throw new UnauthorizedError("Account deleted");
   try {
-    const customToken = await getFirebaseAuth().createCustomToken(uid);
+    // Deletion takes the exclusive lock before it starts the Firebase hold.
+    // Finish minting any in-flight custom token before that clock starts.
+    const customToken = await prisma.$transaction(async tx => {
+      const rows = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM users WHERE id=${uid} AND status='active' FOR SHARE
+      `;
+      if (!rows.length) throw new UnauthorizedError("Account unavailable");
+      return getFirebaseAuth().createCustomToken(uid);
+    });
     if (isDeletedAccount(uid)) throw new UnauthorizedError("Account deleted");
     const session = await signInWithCustomTokenSession(customToken);
-    if (isDeletedAccount(uid)) throw new UnauthorizedError("Account deleted");
+    await requireSessionAccount(uid);
     return session;
   } catch (error) {
     throw mapFirebaseAuthError(error);

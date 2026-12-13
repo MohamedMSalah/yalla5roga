@@ -35,7 +35,7 @@ export async function canonicalizeMentions(text: string, outing: Pick<OutingScop
     throw new ValidationError("Mentions must reference current outing members");
   }
   const users = await prisma.users.findMany({
-    where: { id: { in: ids } }, select: { id: true, name: true },
+    where: { id: { in: ids }, status: "active" }, select: { id: true, name: true },
   });
   const names = new Map(users.map((u) => [u.id, u.name]));
   if (names.size !== ids.length) throw new ValidationError("Mentioned user not found");

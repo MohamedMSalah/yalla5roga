@@ -12,7 +12,9 @@
 
 ## Account deletion
 
-`DELETE /api/users/cuser` and self-scoped `DELETE /api/users/:id` return HTTP 202 with `{"success":true,"data":{"status":"accepted"}}` after the database transaction commits. The path UID must match the Bearer UID. After acceptance, old credentials receive 401 and overlapping valid requests cannot create a second job. An unknown profile returns 404. The app signs out on acceptance while the server finishes Firebase and R2 cleanup independently. [Retention and retry details](SYSTEM_DESIGN.md#coordinated-account-deletion)
+`DELETE /api/users/cuser` and self-scoped `DELETE /api/users/:id` return HTTP 202 with `{"success":true,"data":{"status":"accepted"}}` after the database transaction commits. The path UID must match the Bearer UID. For the initial request, send one JSON field, `currentPassword` or `phoneVerificationToken`. The phone proof must be recent and match the authenticated UID and reserved phone. Missing or incorrect reauthentication returns 403 with `ACCOUNT_DELETION_REAUTH_REQUIRED`. A still-valid signed token for that UID can repeat the deletion request and receives the existing acceptance. Protected operations receive 401 after deletion begins. Flutter signs out and clears private state when the server accepts. [Retention and retry details](SYSTEM_DESIGN.md#coordinated-account-deletion)
+
+A verified signup or sync attempt for a reserved phone receives 409 with `ACCOUNT_DELETION_IN_PROGRESS`. A conflicting registered phone receives 409 with `PHONE_ALREADY_REGISTERED`. When Firebase rejects OTP for a disabled identity before a proof exists, the client gives a retry-later hint for recent deletion. After cleanup, OTP signup uses the new Firebase UID and creates a fresh profile.
 
 | Metadata | Value |
 |----------|-------|
@@ -179,21 +181,21 @@ An outing participant can request `GET /api/outings/:outingId/messages?messageId
 
 ## Media — `/api/media`
 
-The application media routes require a Firebase Bearer token and return object-storage URLs and metadata. Clients upload directly to R2 using the issued URL. The separate development mock routes below carry image bytes.
+Media routes return object-storage URLs and metadata. Firebase Bearer authentication is required for uploads, confirmation, and deletion. URL resolution also accepts anonymous requests within the permissions below. Clients upload directly to R2 using the issued URL. The development mock routes carry image bytes.
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| POST | `/api/media/upload-url` | Yes | Create or re-issue an upload intent. Body: `purpose` (`profile`\|`group`\|`outing`\|`place`\|`chat`), `mime_type`, `file_size`, optional `entity_id`, optional `media_id` (pending retry). Returns `media_id`, `object_key`, `visibility`, `status`, `upload_url`, `upload_expires_at`. |
+| POST | `/api/media/upload-url` | Yes | Create or re-issue an upload intent. Body fields are `purpose` (`profile`\|`group`\|`outing`\|`place`\|`chat`\|`review`), `mime_type`, `file_size`, optional `entity_id`, and optional `media_id` (pending retry). Chat and review require their outing or place ID as `entity_id`. Returns `media_id`, `object_key`, `visibility`, `status`, `upload_url`, `upload_expires_at`. |
 | POST | `/api/media/:id/confirm` | Yes | Validate the private staging object's contents, then publish a server-owned delivery key and mark the asset `ready`. Missing or expired upload → `409`. Invalid image → `400`. |
-| POST | `/api/media/signed-urls` | Yes | Batch resolve up to 50 ids. Body `{ media_ids: [...] }`. Returns `data: [{ media_id, url, visibility, expires_at }]` for assets the caller may view. |
-| GET | `/api/media/:id/url` | Yes | Resolve one asset to a delivery URL after the same access check. |
+| POST | `/api/media/signed-urls` | Optional | Batch resolve up to 50 ids. Body `{ media_ids: [...] }`. Returns `data: [{ media_id, url, visibility, expires_at }]` for assets the caller may view. |
+| GET | `/api/media/:id/url` | Optional | Resolve one asset to a delivery URL after the same access check. |
 | DELETE | `/api/media/:id` | Yes | Delete an owned asset (also used to clean up a failed upload). |
 
 Delivery policy:
 
 - `place` → `visibility=public`. When the `r2` provider is active **and** a real (non-placeholder) `R2_PUBLIC_BASE_URL` is configured, the response URL is the CDN `https://<domain>/<object_key>` with `expires_at: null`; in mock mode or before the CDN domain exists, a short-lived signed URL is returned so the app never receives the placeholder host.
 - `profile`, `group`, `outing`, `chat` → `visibility=private`. Delivery uses a short-lived signed GET URL (`expires_at` set); the client must never persist it as the entity value or as the image-cache identity.
-- View authorization: profile avatars are visible to any authenticated user; group/outing/chat media require membership/participant checks; public assets require authentication. Ownership mismatch returns `404` for confirm/delete to avoid leaking asset existence.
+- View authorization: profile avatars are visible to authenticated users. Group, outing, and chat media require membership or participant access. Public catalog assets require authentication. Anonymous requests can resolve photos attached to visible reviews by active authors. Ownership mismatch returns `404` for confirm/delete.
 - Upload authorization: `profile` = self; `group`/`outing` with `entity_id` = group owner/outing creator (entity-less covers are allowed before creation and authorized when attached); `chat` requires an outing id and participant eligibility; `place` mutations are gated by the catalog APIs.
 - Failed uploads are removed after rejection and the cleanup job reaps expired or abandoned rows and objects. An R2 lifecycle rule on the private `uploads/` prefix catches any staged object replayed within a valid PUT window. The ready key is outside the staging prefix.
 - Entity integration: create/update payloads accept `image_url` as an absolute http(s) URL or `media://<uuid>`; local file paths are rejected. The Flutter client uploads first, then sends the reference. Response fields remain plain strings for backward compatibility.
@@ -453,6 +455,8 @@ See [served Swagger HTTP verification](audit/LOCATION_TIE_OPENAPI_RESULTS.json).
 
 `GET /health/live` reports process liveness. `GET /health/ready` returns 200 or 503 based on initialized dependencies and the shared PostgreSQL probe. `GET /health` retains its legacy 200/500 envelope. `GET /metrics` and `GET /health/dependencies` require the private monitoring bearer. `POST /monitoring/mobile` is opt-in, authenticated with Firebase and limited by account, IP and batch size. OpenAPI JSON is served at `/api-docs/openapi.json` in development and test.
 
+`GET /health/infrastructure` is enabled in the unified Docker container and accepts loopback connections. It reports Prisma and PostgreSQL connectivity, Prisma migration ledger status, backend-to-Valhalla connectivity, an Egypt graph route, and a Smart Meetup road matrix. It returns 200 when the checks pass and 503 with individual check results when a dependency is unavailable or has pending, failed, or divergent migrations. The database check distinguishes Neon and other PostgreSQL targets without returning the connection string.
+
 JSON parsing returns the standard error envelope with 400 for malformed bodies, 413 for oversized bodies and 415 for unsupported encodings or charsets. Production authentication can return 503 when Firebase is unavailable. Production has no mock media routes and reports 503 when a media operation needs unavailable storage.
 
 The server accepts `X-Request-ID`, `X-Correlation-ID`, `X-Client-Source` and `X-Request-Trigger`. It exposes validated request and correlation IDs, the normalized route template and `Server-Timing` when observability is enabled. Existing application envelopes and route paths remain available. Swagger now documents the vote-option write 403 and the replacement options array. See the [route and Flutter consumer inventory](audit/API_CONSUMERS.md).
@@ -491,13 +495,15 @@ Released compatibility routes below share the same owner checks and default inva
 | DELETE | `/api/users/me/saved-locations/:id` | Removes an owned location and returns `data: null` |
 | GET | `/api/users/me/default-starting-location` | Effective starting point or `data: null` when setup is required |
 | PUT | `/api/users/me/default-starting-location` | Replaces the default and returns the effective starting point |
-| DELETE | `/api/users/me/default-starting-location` | Clears a legacy bookmark default idempotently. Returns 409 while a personal location exists |
+| DELETE | `/api/users/me/default-starting-location` | Returns success with no selection when the account has no saved locations. Returns 409 while a personal location exists |
 
 Create requires `name`, `location_type` (`home`, `work`, `gym`, `university`, `parents_house`, `custom`), `latitude`, and `longitude`. The optional `approximate_area`, `address`, and `place_id` accept null. Create and PATCH also accept nullable `preferred_transportation_mode` and `privacy_mode` (`private`, `approximate` or `authorized_exact`; default `approximate`). `group_permissions` is an optional array of up to 100 `{group_id, privacy_mode}` entries; every group must be one the caller currently belongs to, and supplying the array replaces the stored permissions. Reads return transportation, privacy and group permissions. PATCH accepts one or more fields. Coordinates in a PATCH must be supplied together. Location responses add `id`, `is_default`, `created_at`, and `updated_at`. The boolean is true when the owner's preference directly references that personal location.
 
 POST and PATCH accept `set_as_default: true` to commit the default with the saved point. The first personal location becomes the default automatically. Otherwise, omitting the field or sending false preserves the current choice. Deleting the default chooses the oldest remaining location, with UUID as the tie-breaker. Deleting the last personal location clears the selection. Mobile clients can retry a create with the same UUID in `client_id`. PATCH accepts a `client_edit_id` UUID and the original response's `updated_at` in `base_updated_at`. Sending the same accepted edit again returns its current representation. An edit based on a superseded version returns 409. Retry identifiers are input-only.
 
-The legacy PUT accepts `{ "source": "saved_place", "referenceId": "<catalog place UUID>" }` for an existing bookmark when the caller has zero personal locations. It also accepts `source: "saved_location"` with an owned personal location UUID. The owner-only response contains `source`, `reference_id`, `name`, `latitude`, `longitude`, nullable `address` and `approximate_area`, `location_type`, nullable catalog `place_id`, `privacy_mode`, the stored transportation preference and `is_default: true`. A bookmark uses its catalog UUID for `reference_id` and `place_id` and uses `custom` and `approximate`. Missing and other-account references return 404. An unavailable bookmark returns 400 on selection. Unsave clears a selected bookmark. Public places operations return catalog data only.
+The compatibility PUT accepts `{ "source": "saved_location", "referenceId": "<owned location UUID>" }`. Missing and foreign references return 404. A `saved_place` selection returns 409. Bookmarks remain available as explicitly selected starting points for a specific outing or Smart Meetup session.
+
+The first committed create sets `locationOnboardingCompleted` in the same transaction as the location and its default. It remains true after deletion of every saved location. Login, signup, and owner profile responses include `location_onboarding_completed`. Other-account profile summaries omit this field.
 
 ## Transportation preferences
 
