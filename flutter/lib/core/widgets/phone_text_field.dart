@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:yalla_5roga/core/theme/app_colors.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/input_formatters.dart';
 import 'package:yalla_5roga/core/utils/validators.dart';
@@ -19,6 +21,8 @@ class PhoneTextField extends StatelessWidget {
     this.onCallingCodeChanged,
     this.textInputAction,
     this.autovalidateMode,
+    this.compact = false,
+    this.showCountrySelector = false,
   });
 
   final TextEditingController controller;
@@ -32,6 +36,8 @@ class PhoneTextField extends StatelessWidget {
   final ValueChanged<String>? onCallingCodeChanged;
   final TextInputAction? textInputAction;
   final AutovalidateMode? autovalidateMode;
+  final bool compact;
+  final bool showCountrySelector;
 
   @override
   Widget build(BuildContext context) {
@@ -53,36 +59,18 @@ class PhoneTextField extends StatelessWidget {
             ? null
             : Padding(
                 padding: EdgeInsetsDirectional.only(start: 12.w, end: 8.w),
-                child: Semantics(
-                  label: l10n.countryCallingCode,
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: callingCode,
-                      isDense: false,
-                      itemHeight: null,
-                      menuMaxHeight: MediaQuery.sizeOf(context).height * 0.5,
-                      items: [
-                        for (final code in _callingCodes)
-                          DropdownMenuItem(
-                            value: '+$code',
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              child: Center(child: Text(l10n.digits('+$code'))),
-                            ),
-                          ),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) onCallingCodeChanged!(value);
-                      },
-                      underline: const SizedBox.shrink(),
-                      icon: const Icon(Icons.arrow_drop_down),
-                    ),
-                  ),
+                child: _countrySelector(
+                  context,
+                  codes: _callingCodes,
+                  selectedCode: callingCode,
+                  onChanged: (value) {
+                    if (value != null) onCallingCodeChanged!(value);
+                  },
                 ),
               ),
       );
     }
-    // Keep phone rows LTR so "+20" stays on the left of the number in Arabic UI.
+    // Phone digits retain LTR ordering when the surrounding controls mirror.
     return CustomTextField(
       controller: controller,
       onChanged: onChanged,
@@ -92,23 +80,31 @@ class PhoneTextField extends StatelessWidget {
       textInputAction: textInputAction,
       textDirection: TextDirection.ltr,
       autovalidateMode: autovalidateMode,
-      prefix: Padding(
-        padding: EdgeInsetsDirectional.only(start: 12.w, end: 8.w),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.phone_outlined, size: 18.w, color: AppColors.brand600),
-            6.gapW,
-            Text(
-              l10n.phoneCountryCode,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: Responsive.fontBody,
+      compact: compact,
+      mirrorDecoration: showCountrySelector,
+      prefix: showCountrySelector
+          ? _egyptianPrefix(context)
+          : Padding(
+              padding: EdgeInsetsDirectional.only(start: 12.w, end: 8.w),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.phone_outlined,
+                    size: 18.w,
+                    color: AppColors.brand600,
+                  ),
+                  6.gapW,
+                  Text(
+                    l10n.phoneCountryCode,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: Responsive.fontBody,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
       inputFormatters: [
         InputFormatters.localizedDigits(
           arabicDisplay: l10n.locale.languageCode == 'ar',
@@ -118,6 +114,97 @@ class PhoneTextField extends StatelessWidget {
       validator:
           validator ??
           (validate ? (value) => Validators.phone(value, l10n) : null),
+    );
+  }
+
+  Widget _egyptianPrefix(BuildContext context) {
+    final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 10, end: 10),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _countrySelector(
+            context,
+            codes: const ['20'],
+            selectedCode: '+20',
+            showEgyptFlag: true,
+            // The authentication service supports Egyptian numbers.
+            onChanged: (_) {},
+          ),
+          SizedBox(
+            width: AppSpacing.md,
+            height: 22,
+            child: VerticalDivider(width: 1, color: palette.border),
+          ),
+          Icon(Icons.phone_outlined, size: 18, color: palette.textSecondary),
+        ],
+      ),
+    );
+  }
+
+  Widget _countrySelector(
+    BuildContext context, {
+    required List<String> codes,
+    required String selectedCode,
+    required ValueChanged<String?> onChanged,
+    bool showEgyptFlag = false,
+  }) {
+    final l10n = context.l10n;
+    return Semantics(
+      label: l10n.countryCallingCode,
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: selectedCode,
+          isDense: false,
+          itemHeight: null,
+          menuMaxHeight: MediaQuery.sizeOf(context).height * .5,
+          items: [
+            for (final code in codes)
+              DropdownMenuItem(
+                value: '+$code',
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppSizes.touchTarget,
+                  ),
+                  child: Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showEgyptFlag && code == '20') ...[
+                          SvgPicture.asset(
+                            'assets/branding/egypt_flag.svg',
+                            width: 25,
+                            height: 17,
+                            excludeFromSemantics: true,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                        ],
+                        Text(
+                          l10n.digits('+$code'),
+                          textDirection: TextDirection.ltr,
+                          style: showEgyptFlag
+                              ? context.texts.labelLarge?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: context.palette.textPrimary,
+                                )
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+          onChanged: onChanged,
+          icon: Icon(
+            showEgyptFlag
+                ? Icons.keyboard_arrow_down_rounded
+                : Icons.arrow_drop_down,
+            size: showEgyptFlag ? 18 : 24,
+          ),
+        ),
+      ),
     );
   }
 

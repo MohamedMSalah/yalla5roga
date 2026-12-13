@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
 import '../pages/about_developer_page.dart';
-import '../pages/contact_us_page.dart';
+import '../pages/legal_info_page.dart';
 import '../pages/profile_info_page.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_tile.dart';
@@ -40,26 +40,7 @@ class SettingsAboutSection extends StatelessWidget {
           background: context.palette.brandSoft,
           foreground: context.palette.brandStrong,
           trailing: const SettingsChevron(),
-          onTap: () => Get.to(
-            () => ProfileInfoPage(
-              title: l10n.privacyPolicy,
-              children: [
-                ProfileInfoBlock(
-                  title: l10n.privacyPolicy,
-                  body: l10n.privacyPolicyBody,
-                ),
-                TextButton.icon(
-                  onPressed: () => Get.to(
-                    () => const ContactUsPage(
-                      initialTopic: SupportTopic.privacyPolicy,
-                    ),
-                  ),
-                  icon: const Icon(Icons.mail_outline),
-                  label: Text(l10n.contactUs),
-                ),
-              ],
-            ),
-          ),
+          onTap: () => Get.to(() => const LegalInfoPage.privacy()),
         ),
         SettingsTile(
           icon: Icons.description_outlined,
@@ -67,24 +48,7 @@ class SettingsAboutSection extends StatelessWidget {
           background: context.palette.surfaceMuted,
           foreground: context.palette.textPrimary,
           trailing: const SettingsChevron(),
-          onTap: () => Get.to(
-            () => ProfileInfoPage(
-              title: l10n.termsAndConditions,
-              children: [
-                ProfileInfoBlock(
-                  title: l10n.termsAndConditions,
-                  body: l10n.termsBody,
-                ),
-                TextButton.icon(
-                  onPressed: () => Get.to(
-                    () => const ContactUsPage(initialTopic: SupportTopic.terms),
-                  ),
-                  icon: const Icon(Icons.mail_outline),
-                  label: Text(l10n.contactUs),
-                ),
-              ],
-            ),
-          ),
+          onTap: () => Get.to(() => const LegalInfoPage.terms()),
         ),
         SettingsTile(
           icon: Icons.person_outline,

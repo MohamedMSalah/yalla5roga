@@ -1924,20 +1924,32 @@ class L10n {
   );
   String get letsGetYouOut => _t('Let’s get you out.', 'يلا نخرج.');
   String get joinTheFun => _t('Join the fun.', 'انضم للمتعة.');
+  String get authSignInTitle => _t('Welcome Back!', 'أهلاً بعودتك!');
+  String get authSignUpTitle => _t('Create Your Account', 'أنشئ حسابك');
   String get authLoginSubtitle => _t(
-    'Sign in with your phone number to keep planning with friends.',
-    'سجّل دخولك برقم هاتفك وكمّل التخطيط مع أصحابك.',
+    'Sign in to your Yalla 5roga account and plan your next khroga.',
+    'سجّل دخولك إلى حسابك على يلا خروجة وخطّط لخروجتك القادمة.',
   );
   String get authSignupSubtitle => _t(
-    'Create an account, verify your phone, and start making plans.',
-    'أنشئ حساباً، تحقق من هاتفك، وابدأ التخطيط مع أصحابك.',
+    'Join Yalla 5roga and plan amazing outings with your friends.',
+    'انضم إلى يلا خروجة وخطّط لخروجات حلوة مع أصحابك.',
   );
+  String get authSignIn => _t('Sign in', 'تسجيل الدخول');
+  String get authSignUp => _t('Sign up', 'إنشاء حساب');
+  String get authCreateAccount => _t('Create account', 'إنشاء حساب');
+  String get authFullName => _t('Full name', 'الاسم الكامل');
+  String get authNoAccount => _t('Don’t have an account?', 'ليس لديك حساب؟');
+  String get authAlreadyHaveAccount =>
+      _t('Already have an account?', 'لديك حساب بالفعل؟');
+  String get authConsentPrefix => _t('I agree to the ', 'أوافق على ');
+  String get authTermsOfService => _t('Terms of Service', 'شروط الخدمة');
+  String get authConsentAnd => _t(' and ', ' و');
   String get newHere => _t('New here?', 'جديد هنا؟');
   String get createYourAccount => _t('Create your account', 'أنشئ حسابك');
   String get alreadyMember => _t('Already a member?', 'لديك حساب بالفعل؟');
   String get agreeTerms => _t(
-    'I agree to the Terms and Privacy Policy.',
-    'أوافق على الشروط وسياسة الخصوصية.',
+    'I agree to the Terms of Service and Privacy Policy.',
+    'أوافق على شروط الخدمة وسياسة الخصوصية.',
   );
   String get resetLinkSent => _t(
     'A reset code will be sent to your phone',

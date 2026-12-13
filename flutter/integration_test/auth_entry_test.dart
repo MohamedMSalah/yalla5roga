@@ -8,7 +8,7 @@ import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.da
 import 'package:yalla_5roga/features/auth/presentation/pages/auth_page.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/auth/presentation/widgets/auth_form.dart';
-import 'package:yalla_5roga/features/auth/presentation/widgets/auth_tabs.dart';
+import 'package:yalla_5roga/features/auth/presentation/widgets/auth_footer.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -47,13 +47,13 @@ void main() {
     const arabic = L10n(Locale('ar'));
     await tester.tap(
       find.descendant(
-        of: find.byType(AuthTabs),
-        matching: find.text(arabic.register),
+        of: find.byType(AuthFooter),
+        matching: find.text(arabic.authSignUp),
       ),
     );
     await tester.pumpAndSettle();
     expect(auth.isLogin, isFalse);
-    expect(find.text(arabic.joinTheFun), findsOneWidget);
+    expect(find.text(arabic.authSignUpTitle), findsOneWidget);
     expect(find.byType(AuthForm), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
