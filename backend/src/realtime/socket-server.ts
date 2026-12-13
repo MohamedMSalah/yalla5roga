@@ -21,14 +21,33 @@ import { SmartMeetupRealtimeService } from "../services/meetups/smart-meetup-rea
  * persistent WebSocket connections are incompatible without a different
  * topology.
  */
+export function eventBudget() {
+  let reset = 0;
+  let packets = 0;
+  let joins = 0;
+  let reconciles = 0;
+  return (event: unknown, now = Date.now()) => {
+    if (now >= reset) {
+      reset = now + 10_000;
+      packets = joins = reconciles = 0;
+    }
+    if (++packets > 120 || typeof event !== "string") return false;
+    if (event === "data:reconcile") return ++reconciles <= 15;
+    if (event.endsWith(":join") || event.endsWith(":subscribe")) return ++joins <= 40;
+    return true;
+  };
+}
+
 export function attachRealtime(httpServer: HttpServer, sessionRecheckMs?: number): Server {
   const io = new Server(httpServer, {
     path: "/socket.io",
+    maxHttpBufferSize: 64 * 1024,
+    connectTimeout: 15_000,
     allowRequest: (request, callback) => callback(null, isAllowedOrigin(request.headers.origin)),
     cors: {
       origin: corsOrigin,
       credentials: true,
-      allowedHeaders: ["Authorization", "Content-Type", "Accept"],
+      allowedHeaders: ["X-Firebase-AppCheck", "Authorization", "Content-Type", "Accept"],
     },
     // Prefer websocket; polling still allowed for environments that need it.
     transports: ["websocket", "polling"],
@@ -41,6 +60,15 @@ export function attachRealtime(httpServer: HttpServer, sessionRecheckMs?: number
     }, sessionRecheckMs);
   });
 
+  io.on("connection", socket => {
+    const allow = eventBudget();
+    socket.use(([event, ...args], next) => {
+      if (allow(event)) return next();
+      increment("socket_rate_limited_total");
+      const ack = args.at(-1);
+      if (typeof ack === "function") ack({ ok: false, error: "RATE_LIMITED" });
+    });
+  });
   watchSocketServer(io);
   registerChatGateway(io);
   registerGroupGateway(io);

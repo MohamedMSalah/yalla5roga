@@ -1,3 +1,4 @@
+import 'package:yalla_5roga/core/security/app_attestation.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -24,6 +25,7 @@ class NotificationBackgroundRuntime {
         options: DefaultFirebaseOptions.currentPlatform,
       );
     }
+    await AppAttestation.activate();
     final auth = FirebaseAuth.instance;
     await auth.authStateChanges().first.timeout(const Duration(seconds: 5));
     final config = AppConfig.fromEnvironment();
@@ -42,6 +44,7 @@ class NotificationBackgroundRuntime {
     );
     interceptor.bind(dio);
     dio.interceptors.addAll([
+      AppAttestation(config.apiBaseUrl),
       RequestDiagnosticsInterceptor(
         currentUserId: () => auth.currentUser?.uid,
         firebase: false,

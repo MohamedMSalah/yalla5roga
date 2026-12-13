@@ -1,5 +1,7 @@
 # Yalla 5roga — API Contracts
 
+Every documented /api operation accepts the X-Firebase-AppCheck header. Enforcement requires it in addition to any Firebase ID token. A missing or invalid required proof yields 401 with code APP_CHECK_REQUIRED. Socket clients send appCheck in handshake auth. Account login, signup, password verification, password change and profile updates reject extra fields. See the [authorization matrix](audit/SECURITY_AUTHORIZATION_MATRIX.md).
+
 > **V2 status.** Served Swagger documents the backend port and its compatibility fields. Local authenticated contract tests use the V2 account, invitation and participant scopes. Flutter cutover and hosted staging acceptance remain separate. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
 
 ## Initial V2 mappings

@@ -1,5 +1,7 @@
 # Staging and public backend deployment
 
+Before promotion complete the [security release gates and rollback rehearsal](../audit/SECURITY_HARDENING_2026_12.md#required-external-configuration). The local RLS fixture is excluded from production deployment. Use the protected symbol archive for Android and the signed iOS wrapper on macOS.
+
 Use a long-lived Linux service or container with one Node process. The current Socket.IO adapter, replay window, rate limits and job orchestration are process-local. Select a host that supports WebSocket upgrades and HTTP long polling on the same listener. This runbook uses Node 24 and the pnpm version pinned in `backend/package.json`.
 
 For a portable Docker release with Caddy, private Valhalla, and optional monitoring, use the [Docker release instructions](../../deploy/docker/README.md). Its application and migration images have separate targets. Use the staging acceptance criteria below before opening production ingress.

@@ -17,7 +17,7 @@ const options: pino.LoggerOptions = {
   level: ["trace", "debug", "info", "warn", "error", "fatal", "silent"].includes(process.env.LOG_LEVEL ?? "")
     ? process.env.LOG_LEVEL : environment === "test" ? "silent" : "info",
   timestamp: pino.stdTimeFunctions.isoTime,
-  redact: { paths: ["req", "res", "headers", "body", "password", "token", "authorization", "params", "query", "err"], remove: true },
+  redact: { paths: ["req", "res", "headers", "body", "password", "token", "authorization", "params", "query", "err", "appCheck", "idToken", "refreshToken", "latitude", "longitude", "coordinates", "phone", "address", "*.password", "*.token", "*.authorization", "*.coordinates", "*.latitude", "*.longitude"], remove: true },
 };
 const stream = output();
 export const logger = stream ? pino(options, stream) : pino(options);

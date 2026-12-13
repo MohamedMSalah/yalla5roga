@@ -52,7 +52,8 @@ export function clientValues(mode, env) {
     allowedKeys.push("DISCOVER_ALLOW_CATALOG_REPLAY");
   }
   return Object.fromEntries(allowedKeys.filter(key => env[key]?.trim()).map(key => {
-    const value = env[key].trim();
+    const value = mode === "production" && ["API_DIAGNOSTICS", "API_DIAGNOSTICS_LOG"].includes(key)
+      ? "false" : env[key].trim();
     if (/\r|\n|-----BEGIN |(?:postgres(?:ql)?):\/\//i.test(value)) {
       throw new Error(`${key} contains an invalid client value.`);
     }

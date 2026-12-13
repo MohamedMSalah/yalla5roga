@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yalla_5roga/core/cache/private_notification_store.dart';
 import 'package:yalla_5roga/features/notifications/data/services/interactive_notification_handler.dart';
 import 'package:yalla_5roga/features/notifications/domain/entities/push_notification_payload.dart';
 
@@ -17,7 +17,7 @@ class NotificationActionDispatcher {
   final InteractiveNotificationHandler handler;
   final String? Function() currentUserId;
   final Future<void> Function(PushNotificationPayload) onSuccess, onFailure;
-  final _prefs = SharedPreferencesAsync();
+  final _prefs = PrivateNotificationStore();
   final _inFlight = <String>{};
 
   static String prefix(String uid) =>

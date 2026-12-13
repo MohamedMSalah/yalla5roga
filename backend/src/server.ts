@@ -34,7 +34,7 @@ import { getRoutingHealthService } from "./services/routing/valhalla-route-previ
 const started = performance.now();
 const PORT = Number(process.env.PORT?.trim() || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
-const httpServer = http.createServer(app);
+const httpServer = http.createServer({ headersTimeout: 15_000, requestTimeout: 60_000 }, app);
 const stops: (() => void | Promise<void>)[] = [];
 let realtime: ReturnType<typeof attachRealtime> | undefined;
 let stopping = false;

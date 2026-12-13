@@ -1,4 +1,9 @@
+import 'package:yalla_5roga/core/security/app_attestation.dart';
+
 import 'dart:async';
+
+import 'package:yalla_5roga/core/cache/private_app_database.dart';
+import 'package:yalla_5roga/core/cache/private_preferences.dart';
 
 import 'package:yalla_5roga/features/place_reviews/presentation/providers/place_rating_updates.dart';
 import 'package:yalla_5roga/features/place_reviews/domain/repositories/place_reviews_repository.dart';
@@ -144,7 +149,10 @@ class AppDependencies {
 
   static Future<AppDependencies> create({AppConfig? config}) async {
     final appConfig = config ?? AppConfig.instance;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await PrivatePreferences.load(
+      await SharedPreferences.getInstance(),
+      await PrivateAppDatabase().open(),
+    );
     final networkInfo = NetworkInfoImpl(Connectivity());
     YallaMapResources.instance.initialize(networkInfo);
 
@@ -172,6 +180,7 @@ class AppDependencies {
     );
     authInterceptor.bind(dio);
     dio.interceptors.addAll([
+      AppAttestation(appConfig.apiBaseUrl),
       RequestDiagnosticsInterceptor(
         currentUserId: uid,
         telemetry: MobileTelemetry(dio, uid),

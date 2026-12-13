@@ -1,5 +1,7 @@
 # Security policy
 
+[December hardening report](docs/audit/SECURITY_HARDENING_2026_12.md) · [Authorization matrix](docs/audit/SECURITY_AUTHORIZATION_MATRIX.md) · [Private chat proposal](docs/audit/CHAT_E2EE_PROPOSAL.md)
+
 ## Reporting a vulnerability
 
 Contact the repository maintainers through a private channel you already use with them. If GitHub private vulnerability reporting is enabled for the repository, use that channel. Include the affected revision, the impact, and minimal redacted evidence. Keep credentials, personal data, location coordinates, and sensitive logs out of issues, pull requests and attachments.
