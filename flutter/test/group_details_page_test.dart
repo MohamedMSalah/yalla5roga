@@ -13,7 +13,7 @@ import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
 import 'package:yalla_5roga/core/responsive/responsive.dart';
-import 'package:yalla_5roga/core/widgets/app_bottom_nav.dart';
+import 'package:yalla_5roga/core/widgets/navigation/liquid_glass_bottom_nav_bar.dart';
 import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
 import 'package:yalla_5roga/features/auth/domain/entities/user.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
@@ -55,7 +55,11 @@ void main() {
 
       expect(tester.getCenter(create).dy, tester.getCenter(smartMeet).dy);
       expect(
-        tester.widget<AppBottomNav>(find.byType(AppBottomNav)).currentIndex,
+        tester
+            .widget<LiquidGlassBottomNavBar>(
+              find.byType(LiquidGlassBottomNavBar),
+            )
+            .currentIndex,
         1,
       );
       expect(sync.realtimeGroups, contains('friends'));

@@ -10,6 +10,9 @@ export function toPublicUser(user: User): PublicUser {
     created_at: user.created_at,
     updated_at: user.updated_at,
     has_password: Boolean(user.password_hash),
+    ...(user.location_onboarding_completed === undefined ? {} : {
+      location_onboarding_completed: user.location_onboarding_completed,
+    }),
   };
 }
 

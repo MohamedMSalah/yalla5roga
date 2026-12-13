@@ -50,7 +50,6 @@ import 'package:yalla_5roga/features/outings/data/repositories/outings_repositor
 import 'package:yalla_5roga/features/outings/data/repositories/saved_outings_repository_impl.dart';
 import 'package:yalla_5roga/features/outings/domain/repositories/location_repository.dart';
 import 'package:yalla_5roga/features/outings/domain/repositories/outings_repository.dart';
-import 'package:yalla_5roga/features/outings/domain/repositories/saved_outings_repository.dart';
 
 import 'package:yalla_5roga/features/saved_locations/data/datasources/saved_locations_remote_datasource.dart';
 import 'package:yalla_5roga/features/saved_locations/data/repositories/saved_locations_repository_impl.dart';
@@ -142,7 +141,7 @@ class RepositoryFactory {
     );
   }
 
-  SavedOutingsRepository savedOutings({MediaUploadService? mediaUploads}) {
+  SavedOutingsRepositoryImpl savedOutings({MediaUploadService? mediaUploads}) {
     return SavedOutingsRepositoryImpl(
       remote: SavedOutingsRemoteDataSource(apiClient),
       local: SavedOutingsLocalDataSourceImpl(

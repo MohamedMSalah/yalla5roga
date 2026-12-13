@@ -11,6 +11,8 @@ class User extends Equatable {
     this.createdAt,
     this.hasPassword = false,
     this.phoneVerified = false,
+    this.locationOnboardingCompleted,
+    this.isLegacyLocationSetupSession = false,
   });
 
   final String id;
@@ -29,6 +31,12 @@ class User extends Equatable {
   /// True when Firebase has a verified phone number on this identity.
   final bool phoneVerified;
 
+  /// Server confirmation for initial My Locations setup. Null in older sessions.
+  final bool? locationOnboardingCompleted;
+
+  /// The local profile was saved by a client before the setup field existed.
+  final bool isLegacyLocationSetupSession;
+
   User copyWith({
     String? name,
     String? phone,
@@ -38,6 +46,7 @@ class User extends Equatable {
     DateTime? createdAt,
     bool? hasPassword,
     bool? phoneVerified,
+    bool? locationOnboardingCompleted,
   }) {
     return User(
       id: id,
@@ -49,6 +58,10 @@ class User extends Equatable {
       createdAt: createdAt ?? this.createdAt,
       hasPassword: hasPassword ?? this.hasPassword,
       phoneVerified: phoneVerified ?? this.phoneVerified,
+      locationOnboardingCompleted:
+          locationOnboardingCompleted ?? this.locationOnboardingCompleted,
+      isLegacyLocationSetupSession:
+          isLegacyLocationSetupSession && locationOnboardingCompleted == null,
     );
   }
 
@@ -63,5 +76,7 @@ class User extends Equatable {
     createdAt,
     hasPassword,
     phoneVerified,
+    locationOnboardingCompleted,
+    isLegacyLocationSetupSession,
   ];
 }

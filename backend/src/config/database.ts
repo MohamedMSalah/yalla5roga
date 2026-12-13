@@ -91,7 +91,12 @@ const requiredV2Migrations = [
   "20261205010000_saved_location_parents_house",
   "20261206000000_per_location_privacy_and_notifications",
   "20261210000000_current_user_location_settings",
+  "20261210030000_smart_meetup_geographic_search",
   "20261210040000_notification_inbox_sync",
+  "20261212000000_account_deleted_status",
+  "20261212000100_anonymized_account_deletion",
+  "20261212000200_account_erasure_shared_content",
+  "20261212010000_personal_default_starting_location",
 ];
 
 export async function assertDatabaseV2(): Promise<void> {
@@ -114,7 +119,6 @@ export async function assertDatabaseV2(): Promise<void> {
     }
     throw error;
   }
-  if (rows.some(row => !row.ready)) throw new Error("Database V2 schema is required");
   const applied = new Set(rows.map(row => row.migration_name));
   const pending = requiredV2Migrations.filter(migration => !applied.has(migration));
   if (pending.length > 0) {
@@ -122,6 +126,7 @@ export async function assertDatabaseV2(): Promise<void> {
     logger.error({ pendingMigrations: pending }, message);
     throw new Error(`${message} Pending migrations: ${pending.join(", ")}`);
   }
+  if (rows.some(row => !row.ready)) throw new Error("Database V2 schema is required");
 }
 
 if (process.env.NODE_ENV !== "production") {

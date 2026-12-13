@@ -12,7 +12,10 @@ import 'package:yalla_5roga/features/outings/presentation/providers/outings_prov
 import 'package:yalla_5roga/features/outings/presentation/providers/saved_outings_provider.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
 
-Future<void> signOutToLogin(BuildContext context) async {
+Future<void> signOutToLogin(
+  BuildContext context, {
+  bool alreadySignedOut = false,
+}) async {
   final auth = context.read<AuthProvider>();
   final notifications = context.read<NotificationsProvider>();
   final chat = context.read<OutingChatProvider>();
@@ -23,7 +26,7 @@ Future<void> signOutToLogin(BuildContext context) async {
   final shell = context.read<ShellProvider>();
   final mediaUrls = context.read<MediaUrlResolver>();
   final previousUid = auth.user?.id;
-  await auth.logout();
+  if (!alreadySignedOut) await auth.logout();
   if (previousUid != null) {
     await mediaUrls.clearForAccount(previousUid);
   }

@@ -69,6 +69,39 @@ void main() {
 
   tearDown(() => database.close());
 
+  test('account erasure purges only the matching private inbox', () async {
+    const old = 'old-account';
+    const fresh = 'new-account';
+    const backupOrigin = 'https://other.example';
+    final otherOrigin = NotificationsLocalDataSource(
+      origin: backupOrigin,
+      database: database,
+    );
+    await local.applyEvent(old, event(1, item('old-inbox', owner: old)));
+    await local.applyEvent(fresh, event(1, item('new-inbox', owner: fresh)));
+    await otherOrigin.applyEvent(
+      old,
+      event(1, item('other-origin', owner: old)),
+    );
+    await local.queueMarkAllRead(old);
+    await local.clearAccount(old);
+
+    for (final table in [
+      PrivateAppDatabase.notifications,
+      PrivateAppDatabase.notificationState,
+      PrivateAppDatabase.notificationReads,
+    ]) {
+      final rows = await database.query(
+        table,
+        where: 'origin = ? AND user_id = ?',
+        whereArgs: [origin, old],
+      );
+      expect(rows, isEmpty);
+    }
+    expect((await local.readLocal(fresh)).items.single.id, 'new-inbox');
+    expect((await otherOrigin.readLocal(old)).items.single.id, 'other-origin');
+  });
+
   test(
     'v1 migration preserves personal data and inbox survives reopen',
     () async {

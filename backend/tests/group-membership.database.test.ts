@@ -52,6 +52,8 @@ it("HTTP invite -> signup/login -> PostgreSQL membership -> current-user groups"
       const users = {
         findById:(id:string) => tx.users.findUnique({where:{id}}),
         findByPhone:(phone:string) => tx.users.findUnique({where:{phone}}),
+        findPhoneOwner:(phone:string) => tx.users.findUnique({where:{phone},select:{id:true,status:true}}),
+        hasRegisteredIdentity:async (id:string) => Boolean(await tx.users.findUnique({where:{id}})),
         create:(data:never) => tx.users.create({data}),
       } as unknown as IUserRepository;
       const invitations = new GroupInvitationRepository(new GroupInvitationDatasource(tx));
@@ -102,6 +104,7 @@ it("HTTP invite -> signup/login -> PostgreSQL membership -> current-user groups"
         assert.equal(before.invitee_user_id,null); assert.equal(before.invited_phone,futurePhone); assert.equal(before.group_id,group.id);
         const signup = await request("/api/auth/signup",future,{name:"Future B",phone:futurePhone,password:"secret123",phoneVerificationToken:"injected-verified-proof"});
         assert.equal(signup.status,201); assert.equal(signup.body.data.uid,future);
+        assert.equal(signup.body.data.user.location_onboarding_completed, false);
         const retry = await request("/api/auth/signup",future,{name:"Ignored retry name",phone:futurePhone,password:"secret123",phoneVerificationToken:"injected-verified-proof"});
         assert.equal(retry.status, 201);
         assert.equal(retry.body.data.user.name, "Future B");
@@ -112,7 +115,17 @@ it("HTTP invite -> signup/login -> PostgreSQL membership -> current-user groups"
         assert.equal((await request("/api/groups/cuser",future)).body.data.length,0);
         assert.equal((await request(`/api/invitations/${inviteId}/accept`,future,{})).body.data.status,"accepted");
         assert.equal((await request("/api/groups/cuser",future)).body.data[0].id,group.id);
-        assert.equal((await request("/api/auth/login",future,{phone:futurePhone,password:"secret123"})).status,200);
+        const login = () => request("/api/auth/login",future,{phone:futurePhone,password:"secret123"});
+        const pendingLogin = await login();
+        assert.equal(pendingLogin.status, 200);
+        assert.equal(pendingLogin.body.data.user.location_onboarding_completed, false);
+        const first = await tx.saved_locations.create({ data: {
+          user_id: future, name: "Fixture home", location_type: "home", latitude: 30, longitude: 31,
+        } });
+        await tx.saved_locations.delete({ where: { id: first.id } });
+        const completedLogin = await login();
+        assert.equal(completedLogin.status, 200);
+        assert.equal(completedLogin.body.data.user.location_onboarding_completed, true);
         assert.equal(await tx.group_members.count({where:{group_id:group.id,user_id:future}}),1);
         assert.equal(await tx.group_members.count({where:{group_id:group.id}}),3);
         const ownerNotification = await tx.notifications.findFirst({

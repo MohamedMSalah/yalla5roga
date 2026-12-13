@@ -144,8 +144,13 @@ class LocationPrivacyProvider extends ChangeNotifier {
   Future<void> ensureSettings() =>
       settings == null ? refreshSettings() : Future.value();
 
-  Future<bool?> readLocationSetupRequired() =>
-      _repository.readLocationSetupRequired();
+  Future<bool?> readLocationSetupRequired() async {
+    final session = _session;
+    final cached = await _repository.readLocationSetupRequired();
+    if (!matchesSession(session) || cached == false) return cached;
+    final settings = await _repository.readCachedSettings();
+    return settings?.onboardingCompleted == true ? false : cached;
+  }
 
   Future<void> cacheLocationSetupRequired(bool value) =>
       _repository.cacheLocationSetupRequired(value);

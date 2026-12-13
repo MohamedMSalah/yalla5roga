@@ -39,6 +39,9 @@ test("production API operations enforce documented public and protected boundari
       "GET /api/places/{id}/images": { status: 400 },
       "GET /api/places/{id}/prices": { status: 400 },
       "GET /api/places/{placeId}/ratings": { status: 400 },
+      "GET /api/places/{placeId}/reviews": { status: 400 },
+      "POST /api/media/signed-urls": { status: 400 },
+      "GET /api/media/{id}/url": { status: 400 },
       "GET /api/places/changes": { status: 400, query: "?cursor=invalid" },
       "GET /api/places/recommendations": { status: 400, query: "?limit=0" },
       "GET /api/places/geojson": { status: 400 },
@@ -61,7 +64,9 @@ test("production API operations enforce documented public and protected boundari
         if (!operation.responses) continue;
         const method = verb.toUpperCase();
         const key = `${method} ${path}`;
-        const scenario = operation.security?.length === 0 ? publicCases[key] : { status: 401 };
+        const allowsAnonymous = operation.security?.length === 0 ||
+          operation.security?.some(requirement => requirement && Object.keys(requirement).length === 0);
+        const scenario = allowsAnonymous ? publicCases[key] : { status: 401 };
         assert.ok(scenario, `No public test case for ${key}`);
         await t.test(key, { skip: scenario.db && !isolatedDatabase }, async () => {
           const invalidParam = scenario.status === 400 ? "invalid-id" : id;

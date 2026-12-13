@@ -22,6 +22,7 @@ test("committed Meetup hints use current socket authorization and Swagger return
   const ids = { owner: randomUUID(), member: randomUUID(), outsider: randomUUID() };
   type Identity = keyof typeof ids;
   const groupId = randomUUID();
+  const otherGroupId = randomUUID();
   const placeId = randomUUID();
   const unrelatedPlace = randomUUID();
   const sessions: string[] = [];
@@ -36,7 +37,10 @@ test("committed Meetup hints use current socket authorization and Swagger return
     await prisma.users.createMany({ data: Object.entries(ids).map(([name, id], i) => ({
       id, name, phone: `+201${i}${randomInt(10000000, 99999999)}`,
     })) });
-    await createFixtureGroups([{ id: groupId, name: "Realtime fixture", owner: ids.owner }]);
+    await createFixtureGroups([
+      { id: groupId, name: "Realtime fixture", owner: ids.owner },
+      { id: otherGroupId, name: "Separate realtime fixture", owner: ids.owner },
+    ]);
     await prisma.$transaction(tx => createFixturePlaces(tx,
       [placeId, unrelatedPlace].map(id => ({ id, name: "Fixture venue", latitude: 30.05, longitude: 31.23 }))));
     const point = await prisma.saved_locations.create({ data: {
@@ -77,9 +81,9 @@ test("committed Meetup hints use current socket authorization and Swagger return
         };
         const sessionPath = "/api/smart-meetups/{sessionId}";
         const group = await call("POST", "/api/groups/{groupId}/smart-meetup", "owner", { params: { groupId } });
-        const quick = await call("POST", "/api/smart-meetups/standalone", "owner");
-        const sessionId = group.id as string, quickId = quick.id as string;
-        sessions.push(sessionId, quickId);
+        const other = await call("POST", "/api/groups/{groupId}/smart-meetup", "owner", { params: { groupId: otherGroupId } });
+        const sessionId = group.id as string, otherSessionId = other.id as string;
+        sessions.push(sessionId, otherSessionId);
         const params = { sessionId };
 
         const anonymous = client();
@@ -95,13 +99,13 @@ test("committed Meetup hints use current socket authorization and Swagger return
         const ack = (socket: typeof owner, action = "join", body = params) =>
           socket.timeout(2000).emitWithAck("meetup:" + action, body);
         assert.deepEqual(await ack(outsider), { ok: false, error: "FORBIDDEN" });
-        assert.deepEqual(await ack(member, "join", { sessionId: quickId }), { ok: false, error: "FORBIDDEN" });
+        assert.deepEqual(await ack(member, "join", { sessionId: otherSessionId }), { ok: false, error: "FORBIDDEN" });
         assert.deepEqual(await ack(outsider, "join", { sessionId: meetupRealtimeRoom(sessionId) }),
           { ok: false, error: "INVALID_SESSION_ID" });
         assert.deepEqual(await ack(owner), { ok: true, inputVersion: group.input_version });
-        assert.equal((await ack(owner, "join", { sessionId: quickId })).ok, true);
-        assert.equal((await ack(owner, "leave", { sessionId: quickId })).ok, true);
-        assert.equal(socketServer.sockets.sockets.get(owner.id!)?.rooms.has(meetupRealtimeRoom(quickId)), false);
+        assert.equal((await ack(owner, "join", { sessionId: otherSessionId })).ok, true);
+        assert.equal((await ack(owner, "leave", { sessionId: otherSessionId })).ok, true);
+        assert.equal(socketServer.sockets.sockets.get(owner.id!)?.rooms.has(meetupRealtimeRoom(otherSessionId)), false);
         assert.equal(socketServer.sockets.sockets.get(owner.id!)?.rooms.has("user:" + ids.owner), true);
 
         const publisher = new MeetupEventPublisher();
@@ -155,7 +159,7 @@ test("committed Meetup hints use current socket authorization and Swagger return
         await send("READINESS_CHANGED", ready.input_version);
         assert.equal(ready.readiness.usable, 1);
         assert.doesNotMatch(JSON.stringify(ready), /Private reference|Private address|30\.0123|31\.0456/);
-        assert.equal((await call("GET", sessionPath, "owner", { params: { sessionId: quickId } })).input_version, quick.input_version);
+        assert.equal((await call("GET", sessionPath, "owner", { params: { sessionId: otherSessionId } })).input_version, other.input_version);
         await prisma.saved_locations.update({ where: { id: unusedPoint.id }, data: { name: "Unused rename" } });
         const refreshed = await call("GET", sessionPath, "owner", { params });
         assert.ok(refreshed.input_version > ready.input_version);
@@ -248,7 +252,7 @@ test("committed Meetup hints use current socket authorization and Swagger return
       }
     });
   } finally {
-    await prisma.groups.deleteMany({ where: { id: groupId } });
+    await prisma.groups.deleteMany({ where: { id: { in: [groupId, otherGroupId] } } });
     await clearFixtureAccounts(Object.values(ids));
     await prisma.places.deleteMany({ where: { id: { in: [placeId, unrelatedPlace] } } });
     for (const sessionId of sessions) {

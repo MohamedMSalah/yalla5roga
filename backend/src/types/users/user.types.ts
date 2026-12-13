@@ -1,7 +1,9 @@
 import type { users } from "@prisma/client";
 
-export type User = Pick<users, "id" | "name" | "phone" | "password_hash" | "created_at" | "updated_at"> & {
+export type User = Pick<users, "id" | "name" | "password_hash" | "created_at" | "updated_at"> & {
+  phone: string;
   image_url: string | null;
+  location_onboarding_completed?: boolean;
 };
 type UserCredentials = Pick<User, "password_hash">;
 export type PublicUser = Omit<User, keyof UserCredentials> & { has_password: boolean };

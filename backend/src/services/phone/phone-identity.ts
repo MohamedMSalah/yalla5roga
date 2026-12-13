@@ -1,8 +1,9 @@
+import { prisma } from "../../config/database.js";
 import { getFirebaseAuth } from "../../config/firebase.js";
 import { tryNormalizePhoneNumber } from "./normalize-phone.js";
 import { UnauthorizedError } from "../../utils/errors.js";
-import type { Auth } from "firebase-admin/auth";
-import { isDeletedAccount } from "../users/account-deletion-access.js";
+import type { Auth, DecodedIdToken } from "firebase-admin/auth";
+import { deletionInProgress, isDeletedAccount } from "../users/account-deletion-access.js";
 
 export type PhoneProof = { uid: string; phone: string };
 
@@ -12,18 +13,36 @@ export class FirebasePhoneIdentity {
     private readonly now = Date.now,
   ) {}
 
-  async verifyProof(token: string): Promise<PhoneProof> {
-    const { uid, phone } = await this.verifyRecoveryProof(token);
-    return { uid, phone };
+  async verifyProof(token: string, options?: { signup: boolean }): Promise<PhoneProof> {
+    try {
+      const { uid, phone } = await this.verifyRecoveryProof(token);
+      return { uid, phone };
+    } catch (error) {
+      if (options?.signup) {
+        // Report a reserved phone to a caller holding a recent, signed
+        // same-UID phone token, even if Firebase has disabled that UID.
+        // This path can only produce a conflict; proof always requires revocation checks.
+        const decoded = await this.auth().verifyIdToken(token, false).catch(() => null);
+        const phone = decoded && this.recentPhone(decoded);
+        if (decoded && phone && await prisma.users.findUnique({
+          where: { id: decoded.uid, phone, status: "deletion_pending" }, select: { id: true },
+        })) throw deletionInProgress();
+      }
+      throw error;
+    }
+  }
+
+  private recentPhone(decoded: DecodedIdToken): string | null {
+    const age = this.now() / 1000 - decoded.auth_time;
+    return decoded.firebase.sign_in_provider === "phone" && Number.isFinite(age) && age >= -60 && age <= 600
+      ? tryNormalizePhoneNumber(decoded.phone_number ?? "") : null;
   }
 
   async verifyRecoveryProof(token: string): Promise<PhoneProof & { authTime: number }> {
     try {
       const decoded = await this.auth().verifyIdToken(token, true);
-      const phone = tryNormalizePhoneNumber(decoded.phone_number ?? "");
-      const age = this.now() / 1000 - decoded.auth_time;
-      if (!phone || isDeletedAccount(decoded.uid) || decoded.firebase.sign_in_provider !== "phone" ||
-        !Number.isFinite(age) || age < -60 || age > 600) {
+      const phone = this.recentPhone(decoded);
+      if (!phone || isDeletedAccount(decoded.uid)) {
         throw new Error("A recent phone sign-in is required");
       }
       // A token for a phone removed from an identity is no longer proof.

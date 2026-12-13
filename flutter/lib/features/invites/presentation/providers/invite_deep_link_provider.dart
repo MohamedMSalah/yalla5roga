@@ -43,7 +43,7 @@ class InviteDeepLinkProvider extends ChangeNotifier {
   var _flushing = false;
   PendingGroupInvite? _pending;
   String? _pendingPlaceId;
-  bool _canOpenPlace = false;
+  bool _navigationReady = false;
 
   bool get isReady => _ready;
   PendingGroupInvite? get pending => _pending;
@@ -80,7 +80,7 @@ class InviteDeepLinkProvider extends ChangeNotifier {
   /// Call from [MainShell] once the user is authenticated and groups can load.
   Future<void> flushPendingNavigation() async {
     if (_flushing) return;
-    if (!_isAuthenticated()) return;
+    if (!_navigationReady || !_isAuthenticated()) return;
 
     final invite = _pending ?? _readStored();
     if (invite == null) return;
@@ -93,10 +93,16 @@ class InviteDeepLinkProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      if (!_navigationReady || !_isAuthenticated()) {
+        _pending ??= invite;
+        await _store(_pending!);
+        return;
+      }
       await InviteDeepLinkNavigator.open(
         invite,
         groups: _groups,
         shell: _shell,
+        canNavigate: () => _navigationReady && _isAuthenticated(),
       );
     } finally {
       _flushing = false;
@@ -104,14 +110,14 @@ class InviteDeepLinkProvider extends ChangeNotifier {
   }
 
   void setPlaceNavigationReady(bool ready) {
-    _canOpenPlace = ready;
+    _navigationReady = ready;
     if (ready) _openPendingPlace();
   }
 
   void _openPendingPlace() {
     final id = _pendingPlaceId;
     if (id == null ||
-        !_canOpenPlace ||
+        !_navigationReady ||
         !_isAuthenticated() ||
         Get.key.currentState == null) {
       return;
@@ -145,7 +151,9 @@ class InviteDeepLinkProvider extends ChangeNotifier {
     unawaited(_store(invite));
     notifyListeners();
 
-    if (_isAuthenticated() && Get.key.currentState != null) {
+    if (_navigationReady &&
+        _isAuthenticated() &&
+        Get.key.currentState != null) {
       unawaited(flushPendingNavigation());
     }
   }
@@ -165,6 +173,12 @@ class InviteDeepLinkProvider extends ChangeNotifier {
 
   Future<void> _store(PendingGroupInvite invite) async {
     await _prefs.setString(prefsKey, jsonEncode(invite.toJson()));
+  }
+
+  Future<void> clearPendingInvitation() async {
+    _pending = null;
+    await _clearStored();
+    notifyListeners();
   }
 
   Future<void> _clearStored() async {

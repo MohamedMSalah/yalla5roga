@@ -9,11 +9,13 @@ class AppStepProgress extends StatelessWidget {
     required this.total,
     required this.label,
     this.labels,
+    this.showLabel = true,
   });
   final int step;
   final int total;
   final String label;
   final List<String>? labels;
+  final bool showLabel;
   @override
   Widget build(BuildContext context) {
     if (labels case final titles?) return _labeled(context, titles);
@@ -36,8 +38,10 @@ class AppStepProgress extends StatelessWidget {
               ),
             ),
           ],
-          Responsive.spaceSm.gapW,
-          Text(label, style: context.texts.labelMedium),
+          if (showLabel) ...[
+            Responsive.spaceSm.gapW,
+            Text(label, style: context.texts.labelMedium),
+          ],
         ],
       ),
     );

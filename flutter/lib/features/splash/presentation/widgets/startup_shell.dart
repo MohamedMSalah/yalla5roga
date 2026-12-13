@@ -1,20 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:yalla_5roga/core/constants/asset_constants.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/responsive/responsive.dart';
+import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/theme/app_theme.dart';
 import 'package:yalla_5roga/core/widgets/custom_button.dart';
-import 'package:yalla_5roga/core/widgets/loading_indicator.dart';
 
 enum StartupFailureKind { configuration, timeout, unavailable }
 
 class StartupShell extends StatelessWidget {
-  const StartupShell({super.key, required this.failure, required this.onRetry});
+  const StartupShell({
+    super.key,
+    required this.failure,
+    required this.onRetry,
+    required this.onSplashComplete,
+  });
 
   final StartupFailureKind? failure;
   final VoidCallback? onRetry;
+  final VoidCallback onSplashComplete;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +46,13 @@ class StartupShell extends StatelessWidget {
         Responsive.init(context);
         return child ?? const SizedBox.shrink();
       },
-      home: _StartupView(failure: failure, onRetry: onRetry),
+      home: switch (failure) {
+        final failure? => _StartupFailureView(
+          failure: failure,
+          onRetry: onRetry,
+        ),
+        null => _RoutingSplash(onComplete: onSplashComplete),
+      },
     );
   }
 }
@@ -51,17 +66,127 @@ Locale _deviceLocale() {
   return const Locale('en');
 }
 
-class _StartupView extends StatelessWidget {
-  const _StartupView({required this.failure, required this.onRetry});
+class _RoutingSplash extends StatefulWidget {
+  const _RoutingSplash({required this.onComplete});
 
-  final StartupFailureKind? failure;
+  final VoidCallback onComplete;
+
+  @override
+  State<_RoutingSplash> createState() => _RoutingSplashState();
+}
+
+class _RoutingSplashState extends State<_RoutingSplash> {
+  // The GIF stores the completed route in its nineteenth frame.
+  static const _lastMotionFrame = 18;
+  static const _completedRouteHold = Duration(milliseconds: 160);
+  static const _maximumWait = Duration(milliseconds: 2800);
+
+  late final Timer _deadline;
+  Timer? _playback;
+  bool _completed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _deadline = Timer(_maximumWait, _complete);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AppMotion.reduce(context)) _completeAfterFrame();
+  }
+
+  void _completeAfterFrame() {
+    if (_completed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _complete();
+    });
+  }
+
+  void _complete() {
+    if (_completed) return;
+    _completed = true;
+    _deadline.cancel();
+    _playback?.cancel();
+    widget.onComplete();
+  }
+
+  @override
+  void dispose() {
+    _deadline.cancel();
+    _playback?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    const fallback = Center(child: _StartupLogo());
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF160A3A),
+        body: Semantics(
+          label: l10n.appName,
+          value: l10n.startupPreparing,
+          liveRegion: true,
+          child: SizedBox.expand(
+            child: Image.asset(
+              AssetConstants.splashRouting,
+              fit: BoxFit.contain,
+              excludeFromSemantics: true,
+              frameBuilder: (context, child, frame, _) {
+                if (frame == null) return fallback;
+                if (!_completed &&
+                    _playback == null &&
+                    frame >= _lastMotionFrame) {
+                  _playback = Timer(_completedRouteHold, _complete);
+                }
+                return child;
+              },
+              errorBuilder: (context, error, stackTrace) {
+                _completeAfterFrame();
+                return fallback;
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StartupLogo extends StatelessWidget {
+  const _StartupLogo();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 112,
+    height: 112,
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(28),
+    ),
+    child: Image.asset(
+      AssetConstants.logo,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
+    ),
+  );
+}
+
+class _StartupFailureView extends StatelessWidget {
+  const _StartupFailureView({required this.failure, required this.onRetry});
+
+  final StartupFailureKind failure;
   final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final theme = Theme.of(context);
-    final failure = this.failure;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -72,69 +197,39 @@ class _StartupView extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    width: 112,
-                    height: 112,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(28),
-                    ),
-                    child: Image.asset(
-                      AssetConstants.logo,
-                      fit: BoxFit.contain,
-                      excludeFromSemantics: true,
-                    ),
-                  ),
+                  const _StartupLogo(),
                   const SizedBox(height: 24),
                   Text(
                     l10n.appName,
                     style: theme.textTheme.titleLarge,
                     textAlign: TextAlign.center,
                   ),
-                  if (failure == null) ...[
-                    const SizedBox(height: 24),
-                    Semantics(
-                      label: l10n.startupPreparing,
-                      child: const LoadingIndicator(size: 28),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.startupFailedTitle,
+                    style: theme.textTheme.titleMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    switch (failure) {
+                      StartupFailureKind.configuration =>
+                        l10n.startupConfigFailedMessage,
+                      StartupFailureKind.timeout => l10n.startupTimeoutMessage,
+                      StartupFailureKind.unavailable =>
+                        l10n.startupFailedMessage,
+                    },
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      l10n.startupPreparing,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ] else ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.startupFailedTitle,
-                      style: theme.textTheme.titleMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      switch (failure) {
-                        StartupFailureKind.configuration =>
-                          l10n.startupConfigFailedMessage,
-                        StartupFailureKind.timeout =>
-                          l10n.startupTimeoutMessage,
-                        StartupFailureKind.unavailable =>
-                          l10n.startupFailedMessage,
-                      },
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 20),
-                    CustomButton(
-                      label: l10n.retry,
-                      onPressed: onRetry,
-                      expand: false,
-                    ),
-                  ],
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  CustomButton(
+                    label: l10n.retry,
+                    onPressed: onRetry,
+                    expand: false,
+                  ),
                 ],
               ),
             ),

@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import { getFirebaseAuth } from "../config/firebase.js";
 import { AppError, UnauthorizedError } from "../utils/errors.js";
 import { measure } from "../monitoring/context.js";
-import { requireSessionAccount } from "../services/users/account-deletion-access.js";
+import { deletedSession, requireSessionAccount, wasDeletionRequested } from "../services/users/account-deletion-access.js";
 
 type FirebaseDecodedToken = {
   uid: string;
@@ -61,7 +61,15 @@ export async function verifyAppSession(
   checkRevoked = process.env.NODE_ENV === "production",
   allowUnprovisioned = false,
 ): Promise<FirebaseDecodedToken> {
-  const decoded = await getFirebaseAuth().verifyIdToken(token, checkRevoked);
+  const auth = getFirebaseAuth();
+  const decoded = await auth.verifyIdToken(token, checkRevoked).catch(async (error: unknown) => {
+    const { code } = error as { code?: string };
+    if (checkRevoked && ["auth/user-disabled", "auth/user-not-found", "auth/id-token-revoked"].includes(code ?? "")) {
+      const signed = await auth.verifyIdToken(token, false).catch(() => null);
+      if (signed && await wasDeletionRequested(signed.uid)) throw deletedSession();
+    }
+    throw error;
+  });
   if (!["custom", "phone"].includes(decoded.firebase.sign_in_provider)) {
     throw new UnauthorizedError("Sign in with your verified phone");
   }
@@ -146,5 +154,14 @@ export function createOptionalAuthMiddleware(
 }
 
 export const authMiddleware = createAuthMiddleware();
+// A valid signed token for the same UID may repeat only its deletion
+// request after revocation. It never gets an application session.
+export const deletionAuthMiddleware = createAuthMiddleware(async token => {
+  const decoded = await getFirebaseAuth().verifyIdToken(token);
+  if (["custom", "phone"].includes(decoded.firebase.sign_in_provider) && await wasDeletionRequested(decoded.uid)) {
+    return decoded;
+  }
+  return verifyAppSession(token, true);
+});
 export const provisioningAuthMiddleware = createAuthMiddleware(token => verifyAppSession(token, undefined, true));
 export const optionalAuthMiddleware = createOptionalAuthMiddleware();

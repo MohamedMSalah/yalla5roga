@@ -10,11 +10,13 @@ import type {
 
 const profile = {
   id: true, name: true, phone: true, password_hash: true, created_at: true, updated_at: true,
+  location_onboarding_completed: true,
   media_assets_ref: { select: entityImageSelect },
 } satisfies Prisma.usersSelect;
 
-function projectUser({ media_assets_ref: asset, ...user }: Prisma.usersGetPayload<{ select: typeof profile }>): User {
-  return { ...user, image_url: entityImageUrl(asset) };
+function projectUser({ media_assets_ref: asset, phone, ...user }: Prisma.usersGetPayload<{ select: typeof profile }>): User {
+  if (phone === null) throw new Error("Active profile has no phone reservation");
+  return { ...user, phone, image_url: entityImageUrl(asset) };
 }
 
 async function attachProfileImage(
@@ -43,9 +45,8 @@ export class UserDatasource {
     return user && projectUser(user);
   }
 
-  async findPhoneOwnerId(phone: string): Promise<string | null> {
-    const row = await prisma.users.findUnique({ where: { phone }, select: { id: true } });
-    return row?.id ?? null;
+  findPhoneOwner(phone: string) {
+    return prisma.users.findUnique({ where: { phone }, select: { id: true, status: true } });
   }
 
   async hasRegisteredIdentity(id: string): Promise<boolean> {
@@ -135,7 +136,4 @@ export class UserDatasource {
     }
   }
 
-  async delete(id: string): Promise<User> {
-    return projectUser(await prisma.users.delete({ where: { id }, select: profile }));
-  }
 }

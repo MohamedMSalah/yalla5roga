@@ -3,28 +3,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yalla_5roga/core/navigation/app_page_transition.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
-import 'package:yalla_5roga/core/widgets/app_bottom_nav.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_nav_layout.dart';
 import 'package:yalla_5roga/core/widgets/app_fade_switcher.dart';
 import 'package:yalla_5roga/core/widgets/app_hero.dart';
 import 'package:yalla_5roga/core/widgets/app_pressable.dart';
+import 'package:yalla_5roga/core/widgets/navigation/liquid_glass_bottom_nav_bar.dart';
 import 'package:yalla_5roga/features/discover/data/models/suggested_place_model.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_details_page.dart';
 
 void main() {
-  for (final (rtl, highContrast) in [(false, false), (true, true)]) {
+  for (final (rtl, reducedMotion, highContrast) in [
+    (false, false, false),
+    (true, false, false),
+    (true, true, true),
+  ]) {
     testWidgets(
-      'bottom bar layers over the body (high contrast: $highContrast)',
+      'bottom bar expands its selection (RTL: $rtl, reduced motion: $reducedMotion)',
       (tester) async {
         final labels = rtl
             ? ['الرئيسية', 'المجموعات', 'الخروجات', 'استكشف', 'الإعدادات']
             : ['Home', 'Groups', 'Outings', 'Discover', 'Settings'];
-        int? selected;
-        tester.view.physicalSize = rtl
-            ? const Size(320, 740)
-            : const Size(800, 900);
+        final selected = ValueNotifier(0);
+        final viewport = rtl ? const Size(320, 740) : const Size(390, 844);
+        const safeBottom = 24.0;
+        tester.view.physicalSize = viewport;
         tester.view.devicePixelRatio = 1;
+        addTearDown(selected.dispose);
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -35,20 +40,28 @@ void main() {
               extensions: [rtl ? AppPalette.dark : AppPalette.light],
             ),
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(highContrast: highContrast),
+              data: MediaQuery.of(context).copyWith(
+                disableAnimations: reducedMotion,
+                highContrast: highContrast,
+                padding: const EdgeInsets.only(bottom: safeBottom),
+                textScaler: TextScaler.linear(rtl ? 1.3 : 1.0),
+              ),
               child: Directionality(
                 textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
                 child: child!,
               ),
             ),
-            home: AppBottomNavLayout(
-              pages: List.filled(5, const ColoredBox(color: Colors.teal)),
-              items: [
-                for (final label in labels)
-                  AppBottomNavItem(icon: Icons.circle, label: label),
-              ],
-              currentIndex: 0,
-              onChanged: (index) => selected = index,
+            home: ValueListenableBuilder<int>(
+              valueListenable: selected,
+              builder: (context, index, _) => AppBottomNavLayout(
+                pages: List.filled(5, const ColoredBox(color: Colors.teal)),
+                items: [
+                  for (final label in labels)
+                    AppBottomNavItem(icon: Icons.circle, label: label),
+                ],
+                currentIndex: index,
+                onChanged: (value) => selected.value = value,
+              ),
             ),
           ),
         );
@@ -57,26 +70,126 @@ void main() {
           tester.widget<Scaffold>(find.byType(Scaffold)).extendBody,
           isTrue,
         );
-        final indicators = tester
-            .widgetList<AnimatedContainer>(
-              find.descendant(
-                of: find.byType(AppBottomNav),
-                matching: find.byType(AnimatedContainer),
-              ),
-            )
-            .where(
-              (item) =>
-                  item.decoration is BoxDecoration &&
-                  (item.decoration! as BoxDecoration).gradient ==
-                      AppPalette.selectedGradient,
-            );
-        expect(indicators, hasLength(highContrast ? 0 : 1));
-        await tester.tap(find.text(labels[3]));
-        expect(selected, 3);
+        final nav = find.byType(LiquidGlassBottomNavBar);
+        final glass = find.descendant(
+          of: nav,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is ClipRRect &&
+                widget.borderRadius == BorderRadius.circular(36),
+          ),
+        );
+        final bounds = tester.getRect(glass);
+        expect(bounds.left, 16);
+        expect(bounds.right, viewport.width - 16);
+        expect(bounds.bottom, lessThan(viewport.height - safeBottom));
+        expect(bounds.height, inInclusiveRange(64, 68));
+        final blur = find.descendant(
+          of: glass,
+          matching: find.byType(BackdropFilter),
+        );
+        expect(blur, highContrast ? findsNothing : findsOneWidget);
+
+        final home = find.bySemanticsLabel(labels[0]);
+        final groups = find.bySemanticsLabel(labels[1]);
+        final homeBefore = tester.getRect(home);
+        final groupsBefore = tester.getRect(groups);
+        expect(homeBefore.width, greaterThan(groupsBefore.width));
+        expect(
+          homeBefore.center.dx,
+          rtl
+              ? greaterThan(groupsBefore.center.dx)
+              : lessThan(groupsBefore.center.dx),
+        );
+        expect(find.text(labels[0]), findsOneWidget);
+        for (final label in labels.skip(1)) {
+          final tab = find.bySemanticsLabel(label);
+          expect(tester.getSize(tab).width, greaterThanOrEqualTo(48));
+          expect(tester.getSize(tab).height, greaterThanOrEqualTo(48));
+          expect(
+            tester.getSemantics(tab),
+            isSemantics(isSelected: false, hasTapAction: true),
+          );
+          expect(find.text(label), findsNothing);
+        }
+
+        await tester.tap(groups);
+        await tester.pump();
+        expect(selected.value, 1);
+        if (!reducedMotion) {
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(tester.getSize(groups).width, greaterThan(groupsBefore.width));
+          expect(tester.getSize(home).width, lessThan(homeBefore.width));
+          await tester.pumpAndSettle();
+        }
+        expect(
+          tester.getSize(groups).width,
+          greaterThan(tester.getSize(home).width),
+        );
+        expect(
+          tester.getSemantics(groups),
+          isSemantics(isSelected: true, hasTapAction: true),
+        );
+        expect(find.text(labels[0]), findsNothing);
+        expect(find.text(labels[1]), findsOneWidget);
+        expect(tester.getRect(glass), bounds);
         expect(tester.takeException(), isNull);
       },
     );
   }
+
+  testWidgets('bottom bar updates its glass through a live theme switch', (
+    tester,
+  ) async {
+    final mode = ValueNotifier(ThemeMode.light);
+    addTearDown(mode.dispose);
+    await tester.pumpWidget(
+      ValueListenableBuilder<ThemeMode>(
+        valueListenable: mode,
+        builder: (context, themeMode, _) => MaterialApp(
+          theme: ThemeData.light().copyWith(extensions: [AppPalette.light]),
+          darkTheme: ThemeData.dark().copyWith(extensions: [AppPalette.dark]),
+          themeMode: themeMode,
+          themeAnimationDuration: const Duration(milliseconds: 380),
+          home: Scaffold(
+            bottomNavigationBar: LiquidGlassBottomNavBar(
+              currentIndex: 1,
+              items: const [
+                AppBottomNavItem(icon: Icons.home, label: 'Home'),
+                AppBottomNavItem(icon: Icons.groups, label: 'Groups'),
+              ],
+              onChanged: (_) => fail('Changing theme must preserve selection'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    BackdropFilter glass() => tester.widget(find.byType(BackdropFilter));
+    double luminance() {
+      final decoration =
+          (glass().child! as DecoratedBox).decoration as BoxDecoration;
+      final fill = (decoration.gradient! as LinearGradient).colors.last;
+      return fill.computeLuminance();
+    }
+
+    final light = luminance();
+    final lightFilter = glass().filter;
+    mode.value = ThemeMode.dark;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 190));
+    final midway = luminance();
+    final midwayFilter = glass().filter;
+    expect(find.text('Groups'), findsOneWidget);
+    await tester.pumpAndSettle();
+
+    expect(midway, lessThan(light));
+    expect(luminance(), lessThan(midway));
+    expect(midwayFilter, isNot(lightFilter));
+    expect(glass().filter, isNot(midwayFilter));
+    expect(find.text('Groups'), findsOneWidget);
+    expect(find.text('Home'), findsNothing);
+  });
 
   group('HeroTags', () {
     test('same item on different surfaces never collides', () {

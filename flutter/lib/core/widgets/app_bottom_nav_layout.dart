@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
-import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_bottom_nav.dart';
+import 'package:yalla_5roga/core/widgets/navigation/liquid_glass_bottom_nav_bar.dart';
 
 class AppBottomNavLayout extends StatelessWidget {
   const AppBottomNavLayout({
@@ -34,30 +33,26 @@ class AppBottomNavLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final isDiscover = currentIndex == 3;
     return Scaffold(
       resizeToAvoidBottomInset: true,
       extendBody: !keyboardOpen,
       body: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: currentIndex == 3
-                ? double.infinity
-                : Responsive.contentMaxWidth,
+            maxWidth: isDiscover ? double.infinity : Responsive.contentMaxWidth,
           ),
           child: _TabSwap(index: currentIndex, pages: pages),
         ),
       ),
       bottomNavigationBar: keyboardOpen
           ? null
-          : Theme(
-              data: currentIndex == 3
-                  ? AppPalette.discoverTheme(Theme.of(context))
-                  : Theme.of(context),
-              child: AppBottomNav(
-                items: items,
-                currentIndex: currentIndex,
-                onChanged: onChanged,
-              ),
+          : LiquidGlassBottomNavBar(
+              items: items,
+              currentIndex: currentIndex,
+              onChanged: onChanged,
+              // Discover's native map can sit outside Flutter's backdrop.
+              blurEnabled: !isDiscover,
             ),
     );
   }

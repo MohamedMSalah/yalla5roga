@@ -13,6 +13,7 @@ abstract class OutingChatLocalDataSource {
     List<ChatMessage> messages,
   );
   Future<void> clear();
+  Future<void> clearAccount(String uid);
 }
 
 class OutingChatLocalDataSourceImpl implements OutingChatLocalDataSource {
@@ -122,6 +123,16 @@ class OutingChatLocalDataSourceImpl implements OutingChatLocalDataSource {
     }
     _schedulePersist();
     return getMessages(outingId);
+  }
+
+  @override
+  Future<void> clearAccount(String uid) async {
+    if (_uid == uid) {
+      await clear();
+      return;
+    }
+    await _prefs.remove('${AppConstants.outingChatMessagesKey}:$_origin:$uid');
+    await _prefs.remove(AppConstants.outingChatMessagesKey);
   }
 
   @override

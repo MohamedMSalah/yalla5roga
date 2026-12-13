@@ -1,5 +1,8 @@
 import { isolatedDatabase } from "./support/isolated-database.js";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 import { randomInt, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { test } from "node:test";
@@ -15,6 +18,13 @@ import { recordAccountDeletion } from "../src/datasources/users/account-deletion
 import { accountDeletionKey, deletedAccountPlaceholder } from "../src/services/users/account-deletion-access.js";
 import { MediaService } from "../src/services/media/media.service.js";
 import { GroupDatasource } from "../src/datasources/groups/group.datasource.js";
+import { SignupUseCase } from "../src/usecases/auth/signup.usecase.js";
+import { LoginUseCase } from "../src/usecases/auth/login.usecase.js";
+import { PasswordRecoveryUseCase, recoveryDigest } from "../src/usecases/auth/password-recovery.usecase.js";
+import { CreateOutingUseCase } from "../src/usecases/outings/create-outing.usecase.js";
+import { CastVoteUseCase, CreateVoteOptionUseCase } from "../src/usecases/outings/voting.usecase.js";
+import { closeVotingByDeadline } from "../src/services/outings/vote-resolution.js";
+import { endVotingRound, futureSchedule, manualCandidate } from "./support/outing-v2-fixtures.js";
 import { hashPassword } from "../src/services/auth/password.js";
 
 const { default: app } = await import("../src/app.js");
@@ -24,6 +34,10 @@ test("account deletion preserves shared history, transfers groups, and retries i
 }, async t => {
   const uid = `deletion-${randomUUID()}`;
   const other = `survivor-${randomUUID()}`;
+  const nextUid = `new-${randomUUID()}`;
+  const concurrentUid = `concurrent-${randomUUID()}`;
+  const originalPassword = "synthetic-account-password";
+  const newPassword = "new-synthetic-account-password";
   const phone = `+2010${randomInt(10000000, 99999999)}`;
   const otherPhone = `+2011${randomInt(10000000, 99999999)}`;
   const firebase = initializeApp({ projectId: "demo-yalla-delete" });
@@ -33,13 +47,28 @@ test("account deletion preserves shared history, transfers groups, and retries i
     exp: Math.floor(Date.now() / 1000) + 60,
     firebase: { sign_in_provider: "custom" },
   }));
+  const signup = new SignupUseCase(
+    undefined,
+    { verifyProof: async uid => ({ uid, phone }) },
+    undefined,
+    async uid => ({ uid, idToken: "test", refreshToken: "test", customToken: "test", expiresIn: "3600" }),
+  );
+  const register = (identity: string) => signup.execute({
+    name: "Fresh account", password: newPassword, phone, phoneVerificationToken: identity,
+  });
+  const recovery = new PasswordRecoveryUseCase(undefined, undefined, {
+    verifiedPhone: async () => phone,
+    verifyRecoveryProof: async () => ({ uid, phone, authTime: Math.floor(Date.now() / 1000) }),
+  });
   const groups: string[] = [];
   const outings: string[] = [];
   try {
     await prisma.users.createMany({ data: [
-      { id: uid, name: "Fixture deleted", phone, password_hash: await hashPassword("synthetic-account-password") },
+      { id: uid, name: "Fixture deleted", phone, password_hash: await hashPassword(originalPassword), location_onboarding_completed: true },
       { id: other, name: "Fixture retained", phone: otherPhone },
     ] });
+    const original = await prisma.users.findUniqueOrThrow({ where: { id: uid } });
+    const grant = await recovery.start(phone);
     const groupRepository = new GroupDatasource();
     const [shared, solo, empty] = await Promise.all(["Shared", "History", "Empty"].map(name =>
       groupRepository.create({ name, created_by: uid })));
@@ -64,7 +93,7 @@ test("account deletion preserves shared history, transfers groups, and retries i
       data: { outing_id: sharedOuting.id, sender_id: uid, text: "Remove my message", client_message_id: randomUUID() },
     });
     const retainedMessage = await prisma.chat_messages.create({
-      data: { outing_id: sharedOuting.id, sender_id: other, text: "Keep my message", client_message_id: randomUUID() },
+      data: { outing_id: sharedOuting.id, sender_id: other, text: `Keep my message <@${uid}|Fixture%20deleted>`, client_message_id: randomUUID() },
     });
     const archivedMessage = await prisma.chat_messages.create({
       data: { outing_id: historyOuting.id, sender_id: uid, text: "Remove archived message", client_message_id: randomUUID() },
@@ -81,11 +110,34 @@ test("account deletion preserves shared history, transfers groups, and retries i
       { outing_id: sharedOuting.id, user_id: uid, status: "going" },
       { outing_id: sharedOuting.id, user_id: other, status: "maybe" },
     ] });
+    const makeBallot = async (description: string) => {
+      const voting = await new CreateOutingUseCase().execute({
+        title: description, created_by: other, group_id: shared.id,
+        scheduled_at: futureSchedule(), vote_deadline_hours: 6,
+      });
+      outings.push(voting.id);
+      const options = new CreateVoteOptionUseCase();
+      const option = await options.execute(other, {
+        outing_id: voting.id, ...manualCandidate, label: "Candidate",
+      });
+      await options.execute(other, { outing_id: voting.id, ...manualCandidate, label: "Alternative" });
+      await new CastVoteUseCase().execute(voting.id, uid, option.id);
+      return { outingId: voting.id, optionId: option.id };
+    };
+    const open = await makeBallot("Open ballot test");
+    const closed = await makeBallot("Closed ballot test");
+    await endVotingRound(prisma, closed.outingId);
+    assert.ok(await closeVotingByDeadline(closed.outingId));
+
     const invitation = await prisma.group_invitations.create({
       data: {
         group_id: shared.id, invited_by_user_id: other, invited_phone: phone, invitee_user_id: uid, status: "accepted",
         expires_at: new Date(Date.now() + 3600_000),
       },
+    });
+    const unclaimedInvite = await prisma.group_invitations.create({
+      data: { group_id: solo.id, invited_by_user_id: uid, invited_phone: phone,
+        status: "pending", expires_at: new Date(Date.now() + 3600_000) },
     });
     const retainedInvite = await prisma.group_invitations.create({
       data: {
@@ -109,17 +161,25 @@ test("account deletion preserves shared history, transfers groups, and retries i
     await withApi(app, async (base, server) => {
       const io = attachRealtime(server);
       const client = connect(base, { transports: ["websocket"], reconnection: false, auth: { token: "owner" } });
-      const http = (path: string, token: string, method = "DELETE") =>
-        fetch(base + path, { method, headers: { Authorization: `Bearer ${token}` } });
+      const http = (path: string, token: string, method = "DELETE", currentPassword?: string) =>
+        fetch(base + path, {
+          method,
+          headers: { Authorization: `Bearer ${token}`, ...(currentPassword ? { "Content-Type": "application/json" } : {}) },
+          ...(currentPassword ? { body: JSON.stringify({ currentPassword }) } : {}),
+        });
       try {
         await once(client, "connect");
         assert.equal((await http(`/api/users/${uid}`, "other")).status, 403);
+        assert.equal((await http("/api/users/cuser", "owner")).status, 403);
+        assert.equal((await http("/api/users/cuser", "owner", "DELETE", "wrong-password")).status, 403);
+        assert.equal((await prisma.users.findUniqueOrThrow({ where: { id: uid } })).status, "active");
         const disconnected = once(client, "disconnect");
-        const response = await http("/api/users/cuser", "owner");
+        const response = await http("/api/users/cuser", "owner", "DELETE", originalPassword);
         assert.equal(response.status, 202);
         const spec = await (await fetch(base + "/api-docs/openapi.json")).json() as OpenApi;
         responseAssertion(spec, spec.paths["/api/users/cuser"]!.delete!, 202, "application/json", await response.json());
         await disconnected;
+        assert.equal((await http("/api/users/cuser", "owner")).status, 202);
         assert.equal((await http("/api/users/cuser", "owner", "GET")).status, 401);
         assert.equal((await http("/api/users/cuser", "other", "GET")).status, 200);
         const retainedOuting = await http(`/api/outings/${sharedOuting.id}`, "other", "GET");
@@ -133,11 +193,24 @@ test("account deletion preserves shared history, transfers groups, and retries i
       }
     });
 
-    const { accountKey } = await recordAccountDeletion(uid);
+    const { accountKey } = await recordAccountDeletion(uid, { phone });
+    assert.equal(accountKey, accountDeletionKey(uid));
     const identity = await prisma.users.findUniqueOrThrow({ where: { id: uid } });
     assert.equal(identity.status, "deletion_pending");
-    assert.notEqual(identity.phone, phone);
+    assert.equal(identity.phone, phone);
+    assert.equal(identity.deleted_at, null);
+    assert.equal(identity.name, "Deleted account");
     assert.equal(identity.password_hash, null);
+    assert.equal(identity.location_onboarding_completed, false);
+    await assert.rejects(register(nextUid), { statusCode: 409, code: "ACCOUNT_DELETION_IN_PROGRESS" });
+    await assert.rejects(new LoginUseCase().execute({ phone, password: originalPassword }), { statusCode: 401 });
+    await assert.rejects(recovery.verify(grant.requestToken, "old-proof"), { statusCode: 401 });
+    assert.equal(await prisma.password_recoveries.findUnique({ where: { request_hash: recoveryDigest(grant.requestToken) } }), null);
+    await assert.rejects(prisma.group_invitations.create({
+      data: { group_id: shared.id, invited_by_user_id: other, invited_phone: phone,
+        expires_at: new Date(Date.now() + 3600_000), status: "pending" },
+    }));
+    assert.equal(await prisma.group_invitations.findUnique({ where: { id: unclaimedInvite.id } }), null);
     await assert.rejects(prisma.users.create({ data: { id: uid, name: "Replay", phone } }));
     assert.equal((await groupRepository.findMember(shared.id, other))?.role, "owner");
     assert.equal((await prisma.groups.findUniqueOrThrow({ where: { id: solo.id } })).owner_id, uid);
@@ -150,7 +223,11 @@ test("account deletion preserves shared history, transfers groups, and retries i
     const erasedArchive = await prisma.chat_messages.findUniqueOrThrow({ where: { id: archivedMessage.id } });
     assert.equal(erasedArchive.text, null);
     assert.ok(erasedArchive.deleted_at);
-    assert.equal((await prisma.chat_messages.findUniqueOrThrow({ where: { id: retainedMessage.id } })).text, "Keep my message");
+    assert.equal((await prisma.chat_messages.findUniqueOrThrow({ where: { id: retainedMessage.id } })).text,
+      "Keep my message Deleted account");
+    assert.equal(await prisma.outing_votes.count({ where: { outing_id: open.outingId, user_id: uid } }), 0);
+    assert.equal(await prisma.outing_votes.count({ where: { outing_id: closed.outingId, user_id: uid } }), 1);
+    await assert.rejects(new CastVoteUseCase().execute(open.outingId, uid, open.optionId));
     const redactedInbox = await prisma.notifications.findUniqueOrThrow({ where: { id: sharedInbox.id } });
     assert.equal(redactedInbox.body, "Message removed");
     assert.equal(JSON.stringify(redactedInbox.data).includes(uid), false);
@@ -192,20 +269,125 @@ test("account deletion preserves shared history, transfers groups, and retries i
     const pending = await prisma.account_deletions.findUniqueOrThrow({ where: { account_key: accountKey } });
     assert.equal(pending.firebase_uid, null);
     assert.equal(pending.completed_at, null);
+    await assert.rejects(register(nextUid), { statusCode: 409, code: "ACCOUNT_DELETION_IN_PROGRESS" });
+    // Start a new Node process with only the persisted journal and test
+    // connection. Firebase must not run again and the R2 task must resume.
     await retryNow();
-    await processAccountDeletions({
-      disable: removeIdentity.disable, delete: async () => assert.fail("Firebase cleanup already completed"),
-    }, media);
-    assert.equal(purge.mock.callCount(), 2);
+    await promisify(execFile)(process.execPath, ["--import", "tsx", "--input-type=module", "-e", `
+      import assert from "node:assert/strict";
+      import { prisma } from "./src/config/database.ts";
+      import { loadDeletedAccounts, processAccountDeletions } from "./src/jobs/account-deletion.job.ts";
+      await loadDeletedAccounts();
+      await processAccountDeletions({
+        disable: async () => assert.fail("Already disabled"),
+        delete: async () => assert.fail("Already removed"),
+      }, {
+        purgeObject: async object => {
+          assert.equal(object.bucket, "mock-bucket");
+          assert.match(object.object_key, /^profiles[/]fixture[/]/);
+        },
+      });
+      await prisma.$disconnect();
+    `], { cwd: fileURLToPath(new URL("..", import.meta.url)), timeout: 15_000 });
+    assert.equal(purge.mock.callCount(), 1);
     assert.equal(await prisma.account_deletion_media.count({ where: { account_key: accountKey } }), 0);
-    assert.ok((await prisma.account_deletions.findUniqueOrThrow({ where: { account_key: accountKey } })).completed_at);
+    const completed = await prisma.account_deletions.findUniqueOrThrow({ where: { account_key: accountKey } });
+    const erased = await prisma.users.findUniqueOrThrow({ where: { id: uid } });
+    assert.equal(erased.id, original.id);
+    assert.deepEqual(erased.created_at, original.created_at);
+    assert.equal(erased.status, "deleted");
+    assert.deepEqual(erased.deleted_at, completed.completed_at);
+    assert.equal(erased.phone, null);
+    await assert.rejects(prisma.users.update({ where: { id: uid }, data: { status: "active", phone, deleted_at: null } }));
+    await assert.rejects(prisma.users.delete({ where: { id: uid } }));
+    await assert.rejects(register(uid), { statusCode: 401 });
+
+    const attempts = await Promise.allSettled([register(nextUid), register(concurrentUid)]);
+    const successes = attempts.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
+    assert.equal(successes.length, 1);
+    const failed = attempts.find(result => result.status === "rejected");
+    assert.equal(failed?.reason.code, "PHONE_ALREADY_REGISTERED");
+    const fresh = successes[0]!.user!;
+    assert.notEqual(fresh.id, uid);
+    assert.equal(fresh.phone, phone);
+    assert.equal(fresh.location_onboarding_completed, false);
+    assert.equal(await prisma.users.count({ where: { phone, status: "active" } }), 1);
+    assert.equal(await prisma.users.count({ where: { id: uid, phone: null } }), 1);
+    assert.equal(await prisma.group_members.count({ where: { user_id: fresh.id } }), 0);
+    assert.equal(await prisma.groups.count({ where: { owner_id: fresh.id } }), 0);
+    assert.equal(await prisma.group_invitations.count({ where: { invitee_user_id: fresh.id } }), 0);
+    assert.equal(await prisma.outing_participants.count({ where: { user_id: fresh.id } }), 0);
+    assert.equal(await prisma.chat_messages.count({ where: { sender_id: fresh.id } }), 0);
+    assert.equal(await prisma.outing_votes.count({ where: { user_id: fresh.id } }), 0);
+    assert.equal(await prisma.saved_locations.count({ where: { user_id: fresh.id } }), 0);
+    assert.equal(await prisma.notifications.count({ where: { user_id: fresh.id } }), 0);
+    await assert.rejects(
+      prisma.users.create({ data: { id: randomUUID(), name: "Conflicting active account", phone } }),
+      { code: "P2002" },
+    );
+    await assert.rejects(new LoginUseCase().execute({ phone, password: originalPassword }), { statusCode: 401 });
+    await assert.rejects(recovery.verify(grant.requestToken, "old-proof"), { statusCode: 401 });
   } finally {
     await prisma.notification_events.deleteMany({ where: { recipient_user_id: uid } });
     await prisma.outings.deleteMany({ where: { id: { in: outings } } });
     await prisma.groups.deleteMany({ where: { id: { in: groups } } });
-    await prisma.users.deleteMany({ where: { id: { in: [uid, other] } } });
-    await prisma.account_deletions.deleteMany({ where: { account_key: accountDeletionKey(uid) } });
+    await prisma.users.deleteMany({ where: { id: { in: [other, nextUid, concurrentUid] } } });
+    // Keep the erased row and its journal on this disposable database.
     await deleteApp(firebase);
+    await prisma.$disconnect();
+  }
+});
+
+test("phone-only erasure retains an unreferenced row and reports a reserved phone to signed OTP callers", {
+  skip: !isolatedDatabase, timeout: 20_000,
+}, async t => {
+  const uid = `phone-only-${randomUUID()}`;
+  const phone = `+2012${randomInt(10000000, 99999999)}`;
+  const accountKey = accountDeletionKey(uid);
+  const appIdentity = initializeApp({ projectId: "demo-yalla-delete" });
+  const auth = getAuth(appIdentity);
+  let disabled = false;
+  t.mock.method(auth, "verifyIdToken", async (token: string, checkRevoked?: boolean) => {
+    if (disabled && checkRevoked) {
+      throw Object.assign(new Error("Mock disabled Firebase identity"), { code: "auth/user-disabled" });
+    }
+    const now = Math.floor(Date.now() / 1000);
+    return {
+      uid, phone_number: phone, exp: now + 300, auth_time: token === "stale" ? now - 601 : now,
+      firebase: { sign_in_provider: token === "bearer" ? "custom" : "phone" },
+    };
+  });
+  t.mock.method(auth, "getUser", async () => ({ uid, phoneNumber: phone, disabled }));
+  const identity = { disable: async () => { disabled = true; }, delete: async () => {} };
+  const media = { purgeObject: async () => assert.fail("No media belongs to this account") };
+  try {
+    await prisma.users.create({ data: { id: uid, phone, name: "Phone-only fixture" } });
+    await withApi(app, async base => {
+      const remove = (token: string) => fetch(base + "/api/users/cuser", {
+        method: "DELETE", headers: { Authorization: "Bearer bearer", "Content-Type": "application/json" },
+        body: JSON.stringify({ phoneVerificationToken: token }),
+      });
+      assert.equal((await remove("stale")).status, 403);
+      assert.equal((await remove("otp")).status, 202);
+      await processAccountDeletions(identity, media);
+      assert.equal(disabled, true);
+      const signUp = await fetch(base + "/api/auth/signup", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone, name: "Phone-only fixture", password: "NewPass1!", phoneVerificationToken: "otp" }),
+      });
+      assert.equal(signUp.status, 409);
+      assert.equal((await signUp.json()).code, "ACCOUNT_DELETION_IN_PROGRESS");
+      assert.equal((await remove("otp")).status, 202);
+    });
+    await prisma.account_deletions.update({ where: { account_key: accountKey }, data: { requested_at: new Date(0) } });
+    await processAccountDeletions(identity, media);
+    const row = await prisma.users.findUniqueOrThrow({ where: { id: uid } });
+    assert.equal(row.status, "deleted");
+    assert.equal(row.phone, null);
+    assert.ok(row.deleted_at);
+    assert.ok(await prisma.users.count({ where: { status: "deleted", phone: null } }) >= 2);
+  } finally {
+    await deleteApp(appIdentity);
     await prisma.$disconnect();
   }
 });

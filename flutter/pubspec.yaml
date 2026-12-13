@@ -66,6 +66,7 @@ flutter:
   assets:
     - assets/logos/
     - assets/branding/
+    - assets/splash_routing.gif
     - assets/covers/
     - assets/home/
     - assets/groups/

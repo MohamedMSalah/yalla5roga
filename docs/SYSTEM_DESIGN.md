@@ -32,20 +32,20 @@ sequenceDiagram
   participant Worker as Account deletion job
   participant Firebase as Firebase Auth
   participant R2 as Cloudflare R2
-  Client->>API: Delete own account
-  API->>DB: Atomically redact history, remove personal profile fields, record cleanup
+  Client->>API: Delete own account with password or fresh phone proof
+  API->>DB: Mark deletion pending, scrub private data, reserve phone and journal cleanup
   DB-->>API: Committed
   API->>API: Deny old UID and disconnect sockets
   API-->>Client: 202 accepted
-  Worker->>Firebase: Disable identity
+  Worker->>Firebase: Disable identity and revoke refresh tokens
   Worker->>R2: Remove queued objects after upload expiry
   Worker->>Firebase: Delete identity after custom-token expiry
-  Worker->>DB: Clear provider handles and record completion
+  Worker->>DB: Mark deleted and clear phone after both providers complete
 ```
 
-Shared groups pass to the oldest remaining active member. A sole-owner group with outings is retained under a credential-free historical identity. A sole-owner group with no outings is removed. Active outings created by the account are cancelled. Historical outings, message IDs, timestamps and other members' content remain readable under their existing authorization rules. If a historical foreign key requires the internal UID, V2 retains a scrubbed, inaccessible account row and uses deleted-account attribution in the response. Unreferenced account rows are removed. The departing user's message text and copied inbox previews are removed. Incoming invitations and pending invitations sent by the account are removed. Other invitees' decided history and published catalog assets are retained.
+Shared groups pass to the oldest remaining active member. A sole-owner group with outings or decided invitations retains its historical owner reference. The service removes empty groups with no history. The service cancels active outings created by the account and standalone events that lose their last guest. Historical outings, closed ballots and chat message IDs retain their foreign keys. The account row stays in PostgreSQL with its original ID and creation time. History displays deleted-account attribution for erased senders and outing creators. The service redacts the departing user's messages and structured mentions and removes associated phone invitations and private notification copies.
 
-Private object deletion waits for upload capabilities to expire. Firebase is disabled first and deleted after a 65-minute hold for outstanding custom tokens. A transient provider failure leaves that step pending with a five-minute retry delay. After both providers finish, the journal retains the UID digest and timestamps to prevent replay. Provider messages already delivered, third-party URLs, backups and participants' independent copies follow their own retention. [Staging verification](development/PRODUCTION_DEPLOYMENT.md#firebase-deletion-and-media-sign-off)
+Private object deletion waits for upload capabilities to expire. Firebase is disabled first and deleted after a 65-minute hold for outstanding custom tokens. A transient provider failure leaves that step pending with a five-minute retry delay. After both providers finish, one database transaction records completion, clears the phone and stamps the erased row. The journal retains the UID digest and progress timestamps. Another registration for that phone uses a new Firebase UID. Provider messages already delivered, third-party URLs, backups and participants' independent copies follow their own retention. [Staging verification](development/PRODUCTION_DEPLOYMENT.md#firebase-deletion-and-media-sign-off)
 
 | Metadata | Value |
 |----------|-------|

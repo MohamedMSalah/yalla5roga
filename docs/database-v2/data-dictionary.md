@@ -6,19 +6,20 @@ The schema has 94 application tables. The generated Prisma client treats PostGIS
 
 ## users
 
-Primary key `id`. Other unique keys `phone`.
+Primary key `id`. The unique `phone` index reserves populated phones across statuses. The active status requires an E.164 phone. The deleted status requires a null phone and a scrubbed profile.
 
 | Column | PostgreSQL type | Required | Database default or generation |
 | --- | --- | --- | --- |
 | `id` | `VARCHAR(128)` | Yes | — |
 | `name` | `VARCHAR(100)` | Yes | — |
-| `phone` | `VARCHAR(16)` | Yes | — |
+| `phone` | `VARCHAR(16)` | Active accounts | — |
 | `password_hash` | `VARCHAR(255)` | No | — |
 | `profile_media_id` | `UUID` | No | — |
 | `default_country_id` | `UUID` | No | — |
 | `preferred_language` | `VARCHAR(35)` | Yes | `'en'` |
 | `default_transport_mode` | `transportation_mode` | No | — |
 | `status` | `users_status` | Yes | `active` |
+| `deleted_at` | `TIMESTAMPTZ` | Deleted accounts | — |
 | `created_at` | `TIMESTAMPTZ` | Yes | `now()` |
 | `updated_at` | `TIMESTAMPTZ` | Yes | `now()` |
 
@@ -1514,6 +1515,7 @@ Primary key `account_key`.
 | --- | --- | --- | --- |
 | `account_key` | `CHAR(64)` | Yes | — |
 | `firebase_uid` | `VARCHAR(128)` | No | — |
+| `user_id` | `VARCHAR(128)` | No | — |
 | `status` | `account_deletions_status` | Yes | — |
 | `requested_at` | `TIMESTAMPTZ` | Yes | — |
 | `firebase_disabled_at` | `TIMESTAMPTZ` | No | — |
@@ -1571,7 +1573,7 @@ Indexes `generation_id, revision, id`.
 | PostgreSQL enum | Values |
 | --- | --- |
 | `transportation_mode` | `CAR`, `MOTORCYCLE`, `METRO`, `WALKING`, `BICYCLE`, `MOTOR_SCOOTER`, `TAXI` |
-| `users_status` | `active`, `disabled`, `deletion_pending` |
+| `users_status` | `active`, `disabled`, `deletion_pending`, `deleted` |
 | `user_fcm_tokens_platform` | `android`, `ios`, `web` |
 | `geography_status` | `pending`, `verified`, `inactive` |
 | `areas_area_type` | `district`, `neighborhood`, `locality`, `settlement`, `other` |

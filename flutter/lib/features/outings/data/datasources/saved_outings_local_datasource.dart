@@ -14,6 +14,7 @@ abstract class SavedOutingsLocalDataSource {
   Future<List<OutingDraft>> removeDraft(String id);
   Future<List<OutingDraft>> removeDrafts(Iterable<String> ids);
   Future<bool> isSaved(String id);
+  Future<void> clearAccount(String userId);
 }
 
 class SavedOutingsLocalDataSourceImpl implements SavedOutingsLocalDataSource {
@@ -31,6 +32,17 @@ class SavedOutingsLocalDataSourceImpl implements SavedOutingsLocalDataSource {
   String get _draftKey => userId == null
       ? AppConstants.outingDraftsKey
       : '${AppConstants.outingDraftsKey}:$origin:${userId!() ?? "signed-out"}';
+  @override
+  Future<void> clearAccount(String userId) async {
+    _drafts = [];
+    _saved = [];
+    await Future.wait([
+      _prefs.remove('${AppConstants.outingDraftsKey}:$origin:$userId'),
+      _prefs.remove(AppConstants.outingDraftsKey),
+      _prefs.remove(AppConstants.savedOutingsKey),
+    ]);
+  }
+
   var _saved = <SavedOuting>[];
   var _drafts = <OutingDraft>[];
 

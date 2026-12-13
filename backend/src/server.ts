@@ -23,6 +23,7 @@ import { bindChatEmitter } from "./realtime/chat-emitter.js";
 import { startDatabaseChangeListener } from "./realtime/database-change-listener.js";
 import { enabled, environment } from "./monitoring/config.js";
 import { dependencyState, privateMonitoringAvailable, recordDatabaseReady, setDependency } from "./monitoring/health.js";
+import { recordInfrastructureStartup } from "./monitoring/infrastructure-health.js";
 import { errorCode, logger } from "./monitoring/logger.js";
 import { startMetrics, stopMetrics } from "./monitoring/metrics.js";
 import { MeetupSessionRepository } from "./repositories/meetups/meetup-session.repository.js";
@@ -237,6 +238,7 @@ async function start() {
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   setDependency("server", "ready");
+  recordInfrastructureStartup(performance.now() - started);
 
   const wildcard = address.address === "0.0.0.0" || address.address === "::";
   const ipv4 = Object.values(os.networkInterfaces()).flatMap(entries => entries ?? [])

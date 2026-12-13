@@ -2,6 +2,16 @@ import { z } from "zod";
 import { tryNormalizePhoneNumber } from "../../services/phone/normalize-phone.js";
 import { mediaImageUrlSchema } from "../media/image-url.validator.js";
 
+export const deleteAccountBodySchema = z.preprocess(
+  value => value ?? {},
+  z.object({
+    currentPassword: z.string().min(6).max(128).optional(),
+    phoneVerificationToken: z.string().min(1).max(10000).optional(),
+  }).strict().refine(value => !(value.currentPassword && value.phoneVerificationToken), {
+    message: "Provide one form of reauthentication",
+  }),
+);
+
 const optionalPhoneField = z
   .string()
   .trim()

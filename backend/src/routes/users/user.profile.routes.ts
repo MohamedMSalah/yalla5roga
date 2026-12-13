@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { UserController } from "../../controllers/users/user.controller.js";
+import { deletionAuthMiddleware } from "../../middleware/auth.middleware.js";
 import { validate } from "../../middleware/validate.middleware.js";
 import {
+  deleteAccountBodySchema,
   updateUserBodySchema,
   userIdParamsSchema,
 } from "../../validators/users/user.validator.js";
@@ -58,8 +60,10 @@ import {
  *   delete:
  *     tags: [Users]
  *     summary: Delete the authenticated user
- *     description: Removes the caller's profile and queues Firebase and object cleanup.
+ *     description: Requires the current password or a fresh Firebase phone proof for the caller. Accepts permanent deletion and queues provider cleanup. An accepted request can be repeated safely.
  *     operationId: deleteCurrentUser
+ *     requestBody:
+ *       $ref: "#/components/requestBodies/DeleteAccount"
  *     responses:
  *       "202":
  *         description: Account deletion accepted
@@ -77,8 +81,12 @@ import {
  *                     status: { type: string, enum: [accepted] }
  *       "401":
  *         $ref: "#/components/responses/Unauthorized"
- *       "404":
- *         $ref: "#/components/responses/NotFound"
+ *       "400":
+ *         $ref: "#/components/responses/BadRequest"
+ *       "403":
+ *         $ref: "#/components/responses/Forbidden"
+ *       "429":
+ *         description: Too many reauthentication attempts
  *       "500":
  *         $ref: "#/components/responses/InternalServerError"
  * /api/users:
@@ -158,6 +166,8 @@ import {
  *     summary: Delete a user by id
  *     description: Allowed only when the path id matches the authenticated Firebase UID.
  *     operationId: deleteUser
+ *     requestBody:
+ *       $ref: "#/components/requestBodies/DeleteAccount"
  *     parameters:
  *       - $ref: "#/components/parameters/UserId"
  *     responses:
@@ -195,16 +205,23 @@ router.patch(
   validate({ body: updateUserBodySchema }),
   controller.updateCuser,
 );
-router.delete("/cuser", controller.deleteCuser);
 router.get("/", controller.list);
 router.get(
   "/:id",
   validate({ params: userIdParamsSchema }),
   controller.getById,
 );
-router.delete(
+export const userDeletionRoutes = Router();
+userDeletionRoutes.delete(
+  "/cuser",
+  deletionAuthMiddleware,
+  validate({ body: deleteAccountBodySchema }),
+  controller.deleteCuser,
+);
+userDeletionRoutes.delete(
   "/:id",
-  validate({ params: userIdParamsSchema }),
+  deletionAuthMiddleware,
+  validate({ params: userIdParamsSchema, body: deleteAccountBodySchema }),
   controller.deleteById,
 );
 

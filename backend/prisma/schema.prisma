@@ -10,7 +10,7 @@ datasource db {
 model users {
   id                                         String                         @id @db.VarChar(128)
   name                                       String                         @db.VarChar(100)
-  phone                                      String                         @unique @db.VarChar(16)
+  phone                                      String?                        @unique @db.VarChar(16)
   password_hash                              String?                        @db.VarChar(255)
   profile_media_id                           String?                        @db.Uuid
   default_country_id                         String?                        @db.Uuid
@@ -18,6 +18,7 @@ model users {
   default_transport_mode                     transportation_mode?
   location_onboarding_completed              Boolean                        @default(false)
   status                                     users_status                   @default(active)
+  deleted_at                                 DateTime?                      @db.Timestamptz(6)
   created_at                                 DateTime                       @default(now()) @db.Timestamptz(6)
   updated_at                                 DateTime                       @default(now()) @db.Timestamptz(6)
   media_assets_ref                           media_assets?                  @relation("users_profile_media_id_media_assets", fields: [profile_media_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "users_profile_media_id_fkey")
@@ -50,6 +51,7 @@ model users {
   meetup_location_requests_via_requested_by  meetup_location_requests[]     @relation("meetup_location_requests_requested_by_users")
   meetup_discovery_searches_via_requester_id meetup_discovery_searches[]    @relation("meetup_discovery_searches_requester_id_users")
   notifications_via_user_id                  notifications[]                @relation("notifications_user_id_users")
+  account_deletion                           account_deletions?
   notification_sync_head                    notification_sync_heads?
   notification_sync_changes                 notification_sync_changes[]
   notification_events_via_recipient_user_id  notification_events[]          @relation("notification_events_recipient_user_id_users")
@@ -1674,6 +1676,8 @@ model departure_reminders {
 model account_deletions {
   account_key                            String                   @id @db.Char(64)
   firebase_uid                           String?                  @db.VarChar(128)
+  user_id                                String?                  @unique @db.VarChar(128)
+  users_ref                              users?                   @relation(fields: [user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
   status                                 account_deletions_status
   requested_at                           DateTime                 @db.Timestamptz(6)
   firebase_disabled_at                   DateTime?                @db.Timestamptz(6)
@@ -1733,6 +1737,7 @@ enum users_status {
   active
   disabled
   deletion_pending
+  deleted
 }
 
 enum user_fcm_tokens_platform {

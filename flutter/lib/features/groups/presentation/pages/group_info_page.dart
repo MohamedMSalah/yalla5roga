@@ -155,6 +155,7 @@ class _GroupInfoPageState extends State<GroupInfoPage>
     return GroupPageBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
+        extendBody: group != null,
         bottomNavigationBar: group == null
             ? null
             : ShellRouteNavigation(section: 1, l10n: l10n),

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { prisma } from "../src/config/database.js";
 import {
-  MeetupCandidateFilterService, type MeetupCandidate,
+  MeetupCandidateFilterService, type GeographicCandidate, type MeetupCandidate,
 } from "../src/services/meetups/meetup-candidate-filter.service.js";
 import { MeetupCandidateRankingService } from "../src/services/meetups/meetup-candidate-ranking.service.js";
 import { isOpenAt } from "../src/services/meetups/meetup-opening-hours.js";
@@ -18,10 +18,14 @@ function subsets<T>(values: readonly T[]) {
   return values.reduce<T[][]>((result, value) => [...result, ...result.map(items => [...items, value])], [[]]);
 }
 
-function candidate(placeId: string, bayesianRating: number | null = null, amount?: number): MeetupCandidate {
-  return { placeId, bayesianRating, categoryId: "test", budgetLevel: "UNKNOWN", averageRating: null,
-    point: { latitude: 30, longitude: 31 },
-    comparablePrice: amount === undefined ? null : { categoryId: "test", amount, currency: "EGP", basis: "ADMISSION" } };
+function candidate(
+  placeId: string, bayesianRating: number, budgetLevel: MeetupCandidate["budgetLevel"], distance = 3000,
+): GeographicCandidate {
+  return {
+    candidate: { placeId, bayesianRating, budgetLevel, categoryId: "test", averageRating: null,
+      point: { latitude: 30, longitude: 31 }, comparablePrice: null },
+    distancesMeters: [distance, distance],
+  };
 }
 
 test("city, budget, rating and place-priority selections validate without travel inputs", () => {
@@ -43,21 +47,17 @@ test("city, budget, rating and place-priority selections validate without travel
   }
 });
 
-test("catalog ranking uses Bayesian ratings, comparable prices and stable sample order", () => {
+test("geographic ranking uses optional Bayesian rating and budget priorities with stable ties", () => {
   const ranker = new MeetupCandidateRankingService();
-  const candidates = [candidate("b", 4.8, 100), candidate("c", 4.2), candidate("a", 4.2, 200)];
+  const candidates = [candidate("b", 4.8, "MODERATE"), candidate("c", 4.2, "AFFORDABLE"),
+    candidate("a", 4.2, "UNKNOWN"), candidate("d", 4.9, "AFFORDABLE", 15000)];
   const defaults = defaultMeetupPreferences();
   const rank = (...additionalPriorities: OptimizationPriority[]) =>
-    ranker.rank(candidates, { ...defaults, additionalPriorities }).map(place => place.placeId);
-  assert.deepEqual(rank(), ["b", "c", "a"]);
-  assert.deepEqual(rank("TOP_RATED"), ["b", "c", "a"]);
-  assert.deepEqual(rank("BUDGET_FRIENDLY"), ["b", "c", "a"]);
-  const nonComparable = { ...candidates[0]!, comparablePrice: {
-    ...candidates[0]!.comparablePrice!, basis: "PER_PERSON" as const,
-  } };
-  assert.deepEqual(ranker.rank([nonComparable, candidates[2]!], {
-    ...defaults, additionalPriorities: ["BUDGET_FRIENDLY"],
-  }).map(place => place.placeId), ["b", "a"]);
+    ranker.rank(candidates, { ...defaults, additionalPriorities }, candidates.length)
+      .map(({ candidate }) => candidate.placeId);
+  assert.deepEqual(rank(), ["a", "b", "c", "d"]);
+  assert.deepEqual(rank("TOP_RATED"), ["b", "a", "c", "d"]);
+  assert.deepEqual(rank("BUDGET_FRIENDLY"), ["c", "b", "a", "d"]);
 });
 
 test("opening-hours checks use Cairo time, overnight carryover and strict proof", () => {
@@ -128,8 +128,9 @@ test("real catalog filtering uses actual ratings, relative levels, hours and evi
     assert.equal(filtered[0]?.averageRating, 4.7);
     const rated = await lookup({ ...defaults, minimumRating: 4.5, additionalPriorities: ["TOP_RATED"] });
     assert.deepEqual(rated.map(place => place.placeId).sort(), [budget, unknown, other].sort());
-    assert.ok((rated.find(place => place.placeId === budget)?.bayesianRating ?? 0) >
-      (rated.find(place => place.placeId === unknown)?.bayesianRating ?? 0));
+    assert.equal(rated.find(place => place.placeId === budget)?.averageRating, 4.7);
+    assert.equal(rated.find(place => place.placeId === unknown)?.averageRating, 5);
+    assert.ok(rated.every(place => place.bayesianRating === null));
     throw rollback;
   }), rollback);
 });

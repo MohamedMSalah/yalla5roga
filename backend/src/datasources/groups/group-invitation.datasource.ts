@@ -5,7 +5,7 @@ import {
   persistGroupInvitation,
   persistInvitationDecision,
 } from "../../services/notifications/group-notifier.js";
-import { ForbiddenError, NotFoundError } from "../../utils/errors.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors.js";
 import { enrollGroupMemberInOutings } from "../../services/outings/outing-participants.js";
 import { MeetupEventPublisher } from "../../services/meetups/meetup-event-publisher.js";
 import {
@@ -99,6 +99,12 @@ export class GroupInvitationDatasource {
           },
         });
         if (!inviter) throw new ForbiddenError("Only group members can invite");
+        const [recipient] = await tx.$queryRaw<Array<{ status: string }>>`
+          SELECT status FROM users WHERE phone=${input.invited_phone} FOR SHARE
+        `;
+        if (recipient?.status === "deletion_pending") {
+          throw new ConflictError("This phone is temporarily unavailable for invites", "INVITATION_RECIPIENT_UNAVAILABLE");
+        }
         const expired = await tx.group_invitations.updateManyAndReturn({
           where: { group_id: input.group_id, invited_phone: input.invited_phone, status: "pending", expires_at: { lte: now } },
           data: { status: "expired", resolved_at: now },

@@ -17,8 +17,8 @@ export class UserRepository implements IUserRepository {
     return this.datasource.findByPhone(phone);
   }
 
-  findPhoneOwnerId(phone: string): Promise<string | null> {
-    return this.datasource.findPhoneOwnerId(phone);
+  findPhoneOwner(phone: string) {
+    return this.datasource.findPhoneOwner(phone);
   }
 
   hasRegisteredIdentity(id: string): Promise<boolean> {
@@ -53,7 +53,4 @@ export class UserRepository implements IUserRepository {
     return this.datasource.upsert(data);
   }
 
-  delete(id: string): Promise<User> {
-    return this.datasource.delete(id);
-  }
 }

@@ -12,9 +12,14 @@ class UserModel extends User {
     super.createdAt,
     super.hasPassword,
     super.phoneVerified,
+    super.locationOnboardingCompleted,
+    super.isLegacyLocationSetupSession,
   });
 
-  factory UserModel.fromJson(Map<String, dynamic> json) {
+  factory UserModel.fromJson(
+    Map<String, dynamic> json, {
+    bool fromCache = false,
+  }) {
     return UserModel(
       id: apiString(json['id']) ?? '',
       name: apiString(json['name']) ?? '',
@@ -25,12 +30,14 @@ class UserModel extends User {
           apiString(json['image_url']) ??
           apiString(json['imageUrl']) ??
           apiString(json['avatar']),
-      createdAt: _parseDate(
-        json['created_at'] ?? json['createdAt'],
-      ),
+      createdAt: _parseDate(json['created_at'] ?? json['createdAt']),
       hasPassword: apiBool(
         json['has_password'] ?? json['hasPassword'] ?? false,
       ),
+      locationOnboardingCompleted:
+          json['location_onboarding_completed'] as bool?,
+      isLegacyLocationSetupSession:
+          fromCache && !json.containsKey('location_onboarding_completed'),
       phoneVerified: apiBool(
         json['phone_verified'] ?? json['phoneVerified'] ?? false,
       ),
@@ -47,6 +54,8 @@ class UserModel extends User {
       'created_at': createdAt?.toIso8601String(),
       'has_password': hasPassword,
       'phone_verified': phoneVerified,
+      if (!isLegacyLocationSetupSession || locationOnboardingCompleted != null)
+        'location_onboarding_completed': locationOnboardingCompleted,
     };
   }
 
@@ -61,6 +70,8 @@ class UserModel extends User {
       createdAt: user.createdAt,
       hasPassword: user.hasPassword,
       phoneVerified: user.phoneVerified,
+      locationOnboardingCompleted: user.locationOnboardingCompleted,
+      isLegacyLocationSetupSession: user.isLegacyLocationSetupSession,
     );
   }
 

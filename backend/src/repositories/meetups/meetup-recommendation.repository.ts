@@ -83,20 +83,19 @@ export class MeetupRecommendationRepository {
     placeId: string; explanationCodes: string[]; catalogExhausted?: boolean;
     metrics: MeetupGeographicMetrics; publishedPoint: MeetupLocationPoint;
   }>) {
-    const recommendations = [];
-    for (const [index, row] of rows.entries()) {
-      recommendations.push(await tx.meetup_recommendations.create({
-        data: {
-          calculation_id: calculation.id, place_id: row.placeId, rank: index + 1, explanation_codes: row.explanationCodes,
-          average_duration_seconds: 0, minimum_duration_seconds: 0, maximum_duration_seconds: 0,
-          total_duration_seconds: 0n, total_distance_meters: 0, duration_spread_seconds: 0,
-          fairness_score: row.metrics.fairnessScore, match_score: row.metrics.matchScore, bayesian_rating: row.metrics.bayesianRating,
-          ranking_details: { catalogExhausted: row.catalogExhausted ?? false, geographicMetrics: row.metrics,
-            publishedPoint: row.publishedPoint },
-        },
-      }));
-    }
-    return recommendations;
+    if (!rows.length) return [];
+    const recommendations = await tx.meetup_recommendations.createManyAndReturn({
+      data: rows.map((row, index) => ({
+        calculation_id: calculation.id, place_id: row.placeId, rank: index + 1, explanation_codes: row.explanationCodes,
+        average_duration_seconds: 0, minimum_duration_seconds: 0, maximum_duration_seconds: 0,
+        total_duration_seconds: 0n, total_distance_meters: 0, duration_spread_seconds: 0,
+        fairness_score: row.metrics.fairnessScore, match_score: row.metrics.matchScore, bayesian_rating: row.metrics.bayesianRating,
+        ranking_details: { catalogExhausted: row.catalogExhausted ?? false, geographicMetrics: row.metrics,
+          publishedPoint: row.publishedPoint },
+      })),
+    });
+    // Discovery publishes these rows in ranking order. Bulk inserts do not guarantee that order.
+    return recommendations.sort((left, right) => left.rank - right.rank);
   }
 
   async discovered(tx: Prisma.TransactionClient, sessionId: string, inputVersion: number) {

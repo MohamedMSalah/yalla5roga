@@ -1,5 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -9,9 +10,8 @@ import 'package:yalla_5roga/core/constants/app_constants.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/localization/locale_provider.dart';
 import 'package:yalla_5roga/core/theme/theme_provider.dart';
-import 'package:yalla_5roga/core/widgets/app_switch.dart';
+import 'package:yalla_5roga/core/widgets/animated_icon_switch.dart';
 import 'package:yalla_5roga/core/widgets/cairo_skyline_header.dart';
-import 'package:yalla_5roga/core/widgets/language_choice.dart';
 import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/groups/domain/repositories/groups_repository.dart';
@@ -20,14 +20,15 @@ import 'package:yalla_5roga/features/invitations/domain/repositories/invitations
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/features/notifications/domain/entities/notification_item.dart';
+import 'package:yalla_5roga/features/notifications/domain/repositories/notification_preferences_repository.dart';
 import 'package:yalla_5roga/features/notifications/domain/repositories/notifications_repository.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
+import 'package:yalla_5roga/features/notifications/presentation/widgets/notification_master_switch.dart';
 import 'package:yalla_5roga/features/outings/domain/repositories/outings_repository.dart';
 import 'package:yalla_5roga/features/outings/domain/repositories/saved_outings_repository.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/saved_outings_provider.dart';
 import 'package:yalla_5roga/features/setting/presentation/pages/settings_page.dart';
-import 'package:yalla_5roga/features/setting/presentation/widgets/settings_tile.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
 
 class _Auth extends Fake implements AuthRepository {}
@@ -36,11 +37,25 @@ class _Groups extends Fake implements GroupsRepository {}
 
 class _Invitations extends Fake implements InvitationsRepository {}
 
-class _Notifications extends Fake implements NotificationsRepository {
+class _Notifications extends Fake
+    implements NotificationsRepository, NotificationPreferencesRepository {
+  Map<String, bool> preferences = {'pushEnabled': false};
+
   @override
   Future<Either<Failure, NotificationsFeed>> getNotifications({
     bool forceRefresh = false,
-  }) async => const Right(NotificationsFeed(unreadCount: 0, items: []));
+  }) async => Right(
+    NotificationsFeed(
+      unreadCount: 0,
+      items: const [],
+      preferences: preferences,
+    ),
+  );
+
+  @override
+  Future<Either<Failure, Map<String, bool>>> updatePreferences(
+    Map<String, bool> patch,
+  ) async => Right(preferences = {...preferences, ...patch});
 }
 
 class _Outings extends Fake implements OutingsRepository {}
@@ -122,6 +137,13 @@ void main() {
       addTearDown(Get.reset);
       final shell = ShellProvider();
       addTearDown(shell.dispose);
+      final notificationRepository = _Notifications();
+      const permissions = MethodChannel(
+        'flutter.baseflow.com/permissions/methods',
+      );
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(permissions, (_) async => 1);
+      addTearDown(() => messenger.setMockMethodCallHandler(permissions, null));
 
       await tester.pumpWidget(
         MultiProvider(
@@ -146,7 +168,7 @@ void main() {
             ),
             ChangeNotifierProvider(
               create: (_) =>
-                  NotificationsProvider(repository: _Notifications()),
+                  NotificationsProvider(repository: notificationRepository),
             ),
           ],
           child: Consumer2<ThemeProvider, LocaleProvider>(
@@ -173,45 +195,84 @@ void main() {
       await tester.pumpAndSettle();
 
       final settings = find.byType(SettingsPage);
-      const english = L10n(Locale('en'));
+      final themeSwitch = find.byWidgetPredicate(
+        (widget) =>
+            widget is AnimatedIconSwitch &&
+            widget.activeIcon == Icons.dark_mode_rounded,
+      );
+      final languageSwitch = find.byWidgetPredicate(
+        (widget) => widget is AnimatedIconSwitch && widget.activeLabel == 'ع',
+      );
+      final notificationSwitch = find.descendant(
+        of: find.byType(NotificationMasterSwitch),
+        matching: find.byType(AnimatedIconSwitch),
+      );
+      Finder glyph(Finder control, Finder matching) =>
+          find.descendant(of: control, matching: matching);
+
       expect(find.byType(CairoSkylineHeader), findsOneWidget);
       expect(
         find.text('Manage your account and app preferences'),
         findsNothing,
       );
       expect(Theme.of(tester.element(settings)).brightness, Brightness.light);
+      expect(
+        glyph(themeSwitch, find.byIcon(Icons.wb_sunny_rounded)),
+        findsOneWidget,
+      );
+      expect(glyph(languageSwitch, find.text('EN')), findsOneWidget);
+      expect(
+        glyph(notificationSwitch, find.byIcon(Icons.notifications_off_rounded)),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(notificationSwitch);
+      await tester.tap(notificationSwitch);
+      await tester.pumpAndSettle();
+      expect(notificationRepository.preferences['pushEnabled'], isTrue);
+      expect(
+        glyph(
+          notificationSwitch,
+          find.byIcon(Icons.notifications_active_rounded),
+        ),
+        findsOneWidget,
+      );
 
       platform.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
       // The product defaults to light even when the device is dark.
       expect(Theme.of(tester.element(settings)).brightness, Brightness.light);
 
-      final themeSwitch = find.descendant(
-        of: find.ancestor(
-          of: find.text(english.appTheme),
-          matching: find.byType(SettingsTile),
-        ),
-        matching: find.byType(AppSwitch),
-      );
       await tester.ensureVisible(themeSwitch);
       await tester.tap(themeSwitch);
       await tester.pumpAndSettle();
       expect(Theme.of(tester.element(settings)).brightness, Brightness.dark);
       expect(prefs.getString(AppConstants.themeKey), 'dark');
+      expect(
+        glyph(themeSwitch, find.byIcon(Icons.dark_mode_rounded)),
+        findsOneWidget,
+      );
       await tester.tap(themeSwitch);
       await tester.pumpAndSettle();
       expect(Theme.of(tester.element(settings)).brightness, Brightness.light);
       expect(prefs.getString(AppConstants.themeKey), 'light');
 
-      final languageToggle = find.byType(LanguageChoice);
-      await tester.ensureVisible(languageToggle);
-      await tester.tap(languageToggle);
+      await tester.ensureVisible(languageSwitch);
+      final englishThumb = tester.getCenter(
+        glyph(languageSwitch, find.text('EN')),
+      );
+      final englishTrack = tester.getCenter(languageSwitch);
+      expect(englishThumb.dx, lessThan(englishTrack.dx));
+      await tester.tap(languageSwitch);
       await tester.pumpAndSettle();
       expect(Directionality.of(tester.element(settings)), TextDirection.rtl);
       expect(prefs.getString(AppConstants.localeKey), 'ar');
+      final arabicThumb = tester.getCenter(
+        glyph(languageSwitch, find.text('ع')),
+      );
+      expect(arabicThumb.dx, greaterThan(tester.getCenter(languageSwitch).dx));
 
-      await tester.ensureVisible(languageToggle);
-      await tester.tap(languageToggle);
+      await tester.ensureVisible(languageSwitch);
+      await tester.tap(languageSwitch);
       await tester.pumpAndSettle();
       expect(Directionality.of(tester.element(settings)), TextDirection.ltr);
       expect(prefs.getString(AppConstants.localeKey), 'en');

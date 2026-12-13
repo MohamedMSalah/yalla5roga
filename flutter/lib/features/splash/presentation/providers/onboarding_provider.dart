@@ -7,11 +7,10 @@ class OnboardingProvider extends ChangeNotifier {
   final SharedPreferences preferences;
   int step = 0;
   bool busy = false;
-  void next() {
-    if (step < 2) {
-      step++;
-      notifyListeners();
-    }
+  void select(int index) {
+    if (step == index) return;
+    step = index;
+    notifyListeners();
   }
 
   Future<bool> complete() async {

@@ -57,7 +57,7 @@ class AuthLocalDataSourceImpl implements AuthLocalDataSource {
       };
       final containsCredential = credentialKeys.any(profile.containsKey);
       profile.removeWhere((key, _) => credentialKeys.contains(key));
-      final user = UserModel.fromJson(profile);
+      final user = UserModel.fromJson(profile, fromCache: true);
       if (containsCredential) await cacheUser(user);
       return user;
     } on CacheException {

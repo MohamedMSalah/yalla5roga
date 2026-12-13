@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
-import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 
 import '../../domain/entities/default_starting_location.dart';
 import '../providers/saved_locations_provider.dart';
@@ -23,8 +22,7 @@ class SelectStartingLocationPage extends StatefulWidget {
 class _SelectStartingLocationPageState
     extends State<SelectStartingLocationPage> {
   late final int _session;
-  LocationSelectionMethod? _selection;
-  bool _loadingBookmarks = false;
+  bool _showPersonal = false;
   bool _openingForm = false;
 
   @override
@@ -57,14 +55,7 @@ class _SelectStartingLocationPageState
       }
       return;
     }
-    setState(() => _selection = method);
-    if (method == LocationSelectionMethod.bookmark) await _loadBookmarks();
-  }
-
-  Future<void> _loadBookmarks() async {
-    setState(() => _loadingBookmarks = true);
-    await context.read<DiscoverProvider>().loadSavedPlaces(force: true);
-    if (mounted) setState(() => _loadingBookmarks = false);
+    setState(() => _showPersonal = true);
   }
 
   Future<void> _setDefault(StartingLocationSource source, String id) async {
@@ -84,13 +75,11 @@ class _SelectStartingLocationPageState
         child: provider.matchesSession(_session)
             ? StartingLocationSourceContent(
                 provider: provider,
-                selection: _selection,
+                showPersonal: _showPersonal,
                 openingForm: _openingForm,
-                loadingBookmarks: _loadingBookmarks,
                 onChoose: _choose,
-                onChangeSource: () => setState(() => _selection = null),
+                onChangeSource: () => setState(() => _showPersonal = false),
                 onSetDefault: _setDefault,
-                onRetryBookmarks: _loadBookmarks,
               )
             : AppEmptyState(message: l.dataLoadFailed),
       ),

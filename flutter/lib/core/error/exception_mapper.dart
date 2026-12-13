@@ -111,7 +111,7 @@ abstract final class ExceptionMapper {
     return switch (status) {
       401 => AuthException(
         message,
-        ErrorCodes.unauthorized,
+        _responseCode(err) ?? ErrorCodes.unauthorized,
         status,
         method,
         endpoint,
@@ -119,7 +119,7 @@ abstract final class ExceptionMapper {
       ),
       403 => ServerException(
         message,
-        ErrorCodes.forbidden,
+        _responseCode(err) ?? ErrorCodes.forbidden,
         status,
         method,
         endpoint,

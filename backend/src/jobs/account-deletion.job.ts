@@ -5,10 +5,16 @@ import { errorCode, logger } from "../monitoring/logger.js";
 import { MediaService } from "../services/media/media.service.js";
 import { rememberDeletedAccounts } from "../services/users/account-deletion-access.js";
 
+// A custom token can be exchanged for an hour. Keep the old Firebase UID
+// disabled throughout that interval, with five minutes for clock skew.
 const customTokenLifetimeMs = 65 * 60_000;
 const retryMs = 5 * 60_000;
 const firebaseIdentity = {
-  disable: (uid: string) => getFirebaseAuth().updateUser(uid, { disabled: true }),
+  disable: async (uid: string) => {
+    const auth = getFirebaseAuth();
+    await auth.updateUser(uid, { disabled: true });
+    await auth.revokeRefreshTokens(uid);
+  },
   delete: (uid: string) => getFirebaseAuth().deleteUser(uid),
 };
 
@@ -102,11 +108,24 @@ export async function processAccountDeletions(
       });
       continue;
     }
-    const complete = await prisma.account_deletions.updateMany({
-      where: { ...owned, firebase_uid: null, account_deletion_media_via_account_key: { none: {} } },
-      data: { status: "completed", completed_at: now, retry_after: null, last_error_code: null },
+    const completed = await prisma.$transaction(async tx => {
+      const finishedAt = new Date();
+      const complete = await tx.account_deletions.updateMany({
+        where: { ...owned, database_deleted_at: { not: null }, firebase_uid: null,
+          firebase_deleted_at: { not: null }, media_deleted_at: { not: null },
+          account_deletion_media_via_account_key: { none: {} } },
+        data: { status: "completed", completed_at: finishedAt, retry_after: null, last_error_code: null },
+      });
+      if (!complete.count) return false;
+      if (job.user_id) {
+        await tx.users.update({
+          where: { id: job.user_id, status: "deletion_pending" },
+          data: { status: "deleted", phone: null, deleted_at: finishedAt },
+        });
+      }
+      return true;
     });
-    if (!complete.count) {
+    if (!completed) {
       await prisma.account_deletions.updateMany({
         where: owned, data: { status: "partial", retry_after: null, last_error_code: null },
       });

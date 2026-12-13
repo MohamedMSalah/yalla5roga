@@ -11,6 +11,7 @@ class SavedLocationEditorActions extends StatelessWidget {
     required this.failure,
     required this.showFailure,
     required this.isEditing,
+    this.completingSetup = false,
     required this.saving,
     required this.onSave,
     required this.onDelete,
@@ -21,6 +22,7 @@ class SavedLocationEditorActions extends StatelessWidget {
   final Failure? failure;
   final bool showFailure;
   final bool isEditing;
+  final bool completingSetup;
   final bool saving;
   final VoidCallback? onSave;
   final VoidCallback? onDelete;
@@ -43,7 +45,11 @@ class SavedLocationEditorActions extends StatelessWidget {
           ),
         const SizedBox(height: 16),
         SavedLocationsAction(
-          label: isEditing ? l.saveChanges : l.savedLocationSave,
+          label: completingSetup
+              ? l.savedLocationSaveAndContinue
+              : isEditing
+              ? l.saveChanges
+              : l.savedLocationSave,
           icon: Icons.check_rounded,
           loading: saving,
           onPressed: onSave,

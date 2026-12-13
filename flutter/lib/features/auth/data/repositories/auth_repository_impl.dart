@@ -144,6 +144,11 @@ mixin _AuthFirebaseMixin on AuthRepository {
       cached = await local.getCachedUser();
     } catch (_) {}
 
+    if (firebaseAuth.currentUser?.uid != firebaseUser.uid) {
+      throw const AuthException('Account changed');
+    }
+    if (cached?.id != firebaseUser.uid) cached = null;
+
     String? resolvedImage = imageUrl ?? firebaseUser.photoURL;
     if ((resolvedImage == null || resolvedImage.isEmpty) &&
         cached?.imageUrl?.trim().isNotEmpty == true) {
@@ -162,6 +167,9 @@ mixin _AuthFirebaseMixin on AuthRepository {
       createdAt: createdAt ?? cached?.createdAt,
       hasPassword: hasPassword ?? cached?.hasPassword ?? false,
       phoneVerified: phoneVerified,
+      locationOnboardingCompleted: cached?.locationOnboardingCompleted,
+      isLegacyLocationSetupSession:
+          cached?.isLegacyLocationSetupSession ?? false,
     );
     await local.cacheUser(user);
     return user;
@@ -177,7 +185,14 @@ mixin _AuthFirebaseMixin on AuthRepository {
       cached = await local.getCachedUser();
     } catch (_) {}
 
-    final firebasePhone = firebaseAuth.currentUser?.phoneNumber?.trim() ?? '';
+    final firebaseUser = firebaseAuth.currentUser;
+    if (firebaseUser == null ||
+        (profile.id.isNotEmpty && profile.id != firebaseUser.uid)) {
+      throw const AuthException('Account changed');
+    }
+    if (cached?.id != firebaseUser.uid) cached = null;
+
+    final firebasePhone = firebaseUser.phoneNumber?.trim() ?? '';
     final profilePhone = profile.phone.isNotEmpty
         ? profile.phone
         : (fallbackPhone ?? cached?.phone ?? '');
@@ -187,9 +202,7 @@ mixin _AuthFirebaseMixin on AuthRepository {
             Validators.normalizePhone(profilePhone);
 
     final merged = UserModel(
-      id: profile.id.isNotEmpty
-          ? profile.id
-          : (firebaseAuth.currentUser?.uid ?? cached?.id ?? ''),
+      id: firebaseUser.uid,
       name: profile.name.isNotEmpty ? profile.name : (cached?.name ?? 'User'),
       phone: profilePhone,
       email: profile.email ?? cached?.email,
@@ -198,6 +211,12 @@ mixin _AuthFirebaseMixin on AuthRepository {
       createdAt: profile.createdAt ?? cached?.createdAt,
       hasPassword: profile.hasPassword || (cached?.hasPassword ?? false),
       phoneVerified: verified,
+      locationOnboardingCompleted:
+          profile.locationOnboardingCompleted ??
+          cached?.locationOnboardingCompleted,
+      isLegacyLocationSetupSession:
+          profile.locationOnboardingCompleted == null &&
+          (cached?.isLegacyLocationSetupSession ?? false),
     );
     await local.cacheUser(merged);
     return merged;
@@ -265,8 +284,22 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
   });
 
   @override
-  Future<Either<Failure, void>> deleteAccount() =>
-      _recovery(remote.deleteAccount);
+  Future<Either<Failure, void>> deleteAccount({
+    String? currentPassword,
+    String? verificationId,
+    String? smsCode,
+  }) => _recovery(() async {
+    final phoneProof = verificationId == null || smsCode == null
+        ? null
+        : await firebaseAuth.recoveryPhoneProof(
+            verificationId: verificationId,
+            smsCode: smsCode,
+          );
+    await remote.deleteAccount(
+      currentPassword: currentPassword,
+      phoneVerificationToken: phoneProof,
+    );
+  });
 
   final _accountSyncs = RequestDeduper();
   final AuthRemoteDataSource remote;
@@ -313,9 +346,18 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
         ),
         fallbackName: name,
         fallbackPhone: phone,
+        isRegistration: true,
       );
     } on AuthException catch (error) {
-      return Left(AuthFailure(error.message, error.code));
+      return Left(
+        AuthFailure(
+          error.message,
+          error.code == AuthErrorCodes.userDisabled
+              ? 'signup-phone-unavailable'
+              : error.code,
+          error.statusCode,
+        ),
+      );
     } on AppException catch (error) {
       return Left(
         error is NetworkException
@@ -331,6 +373,7 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
     Future<AuthSessionModel> Function() createSession, {
     String? fallbackName,
     String? fallbackPhone,
+    bool isRegistration = false,
   }) async {
     if (!await networkInfo.isConnected) {
       return const Left(NetworkFailure());
@@ -362,6 +405,9 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
           imageUrl: profile?.imageUrl ?? firebaseUser?.photoURL,
           createdAt: profile?.createdAt,
           hasPassword: profile?.hasPassword ?? true,
+          locationOnboardingCompleted:
+              profile?.locationOnboardingCompleted ??
+              (isRegistration ? false : null),
           phoneVerified: (firebaseUser?.phoneNumber ?? '').trim().isNotEmpty,
         ),
         token: token,
@@ -369,15 +415,11 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
       );
       return Right(merged);
     } on AuthException catch (error) {
-      return Left(AuthFailure(error.message, error.code));
+      return Left(ExceptionMapper.toFailure(error));
     } on CacheException catch (error) {
       return Left(CacheFailure(error.message));
     } on AppException catch (error) {
-      return Left(
-        error is NetworkException
-            ? NetworkFailure(error.message, error.code, error.statusCode)
-            : ServerFailure(error.message),
-      );
+      return Left(ExceptionMapper.toFailure(error));
     } catch (_) {
       return const Left(AuthFailure('Authentication failed'));
     }
@@ -576,11 +618,7 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
           }
         } catch (_) {}
       }
-      return Left(
-        error is NetworkException
-            ? NetworkFailure(error.message, error.code, error.statusCode)
-            : ServerFailure(error.message),
-      );
+      return Left(ExceptionMapper.toFailure(error));
     } catch (_) {
       return const Left(ServerFailure('Could not sync profile'));
     }

@@ -13,11 +13,13 @@ class InviteDeepLinkNavigator {
     PendingGroupInvite invite, {
     required GroupsProvider groups,
     ShellProvider? shell,
+    required bool Function() canNavigate,
   }) async {
     try {
       shell?.openGroups();
       await groups.refresh();
       await groups.ensureGroupLoaded(invite.groupId);
+      if (!canNavigate()) return;
       // Open the InvitationsPage so the user can Accept or Decline
       Get.to(() => const InvitationsPage());
     } catch (error, stack) {

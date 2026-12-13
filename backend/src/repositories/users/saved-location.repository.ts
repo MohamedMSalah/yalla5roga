@@ -34,7 +34,6 @@ function withDefault({
 }
 
 function effectivePoint(
-  source: EffectiveStartingLocation["source"],
   reference_id: string,
   point: Point,
   approximate_area: string | null,
@@ -52,7 +51,7 @@ function effectivePoint(
     return null;
   }
   return {
-    source,
+    source: "saved_location",
     reference_id,
     name,
     latitude,
@@ -68,17 +67,10 @@ function effectivePoint(
 
 type Sources = NonNullable<Awaited<ReturnType<SavedLocationDataSource["getDefault"]>>>;
 
-function projectDefault({ saved_location, saved_place }: Pick<Sources, "saved_location" | "saved_place">) {
-  if (saved_location) {
-    const { id, approximate_area, location_type, place_id, preferred_transport_mode, privacy_mode } = saved_location;
-    return effectivePoint("saved_location", id, saved_location, approximate_area, location_type, place_id, preferred_transport_mode, privacy_mode);
-  }
-  if (saved_place) {
-    const { places_ref, place_id, preferred_transport_mode } = saved_place;
-    const area = places_ref.areas_ref;
-    return effectivePoint("saved_place", place_id, places_ref, area.name_en.trim() || area.name_ar.trim() || null, "custom", place_id, preferred_transport_mode, "approximate");
-  }
-  return null;
+function projectDefault(savedLocation: Sources["saved_locations_ref"]) {
+  if (!savedLocation) return null;
+  const { id, approximate_area, location_type, place_id, preferred_transport_mode, privacy_mode } = savedLocation;
+  return effectivePoint(id, savedLocation, approximate_area, location_type, place_id, preferred_transport_mode, privacy_mode);
 }
 
 export class SavedLocationRepository implements ISavedLocationRepository {
@@ -104,9 +96,9 @@ export class SavedLocationRepository implements ISavedLocationRepository {
     const locations = await this.list(userId, tx);
     const selected = locations.find(location => location.is_default);
     const defaultLocation = selected
-      ? effectivePoint("saved_location", selected.id, selected, selected.approximate_area, selected.location_type,
+      ? effectivePoint(selected.id, selected, selected.approximate_area, selected.location_type,
         selected.place_id, selected.preferred_transportation_mode, selected.privacy_mode)
-      : locations.length === 0 ? await this.getDefault(userId, tx) : null;
+      : null;
     return { locations, defaultLocation };
   }
 
@@ -128,31 +120,20 @@ export class SavedLocationRepository implements ISavedLocationRepository {
 
   async getDefault(userId: string, tx?: Prisma.TransactionClient) {
     const row = await this.source.getDefault(userId, tx);
-    return row ? projectDefault(row) : null;
+    return projectDefault(row?.saved_locations_ref ?? null);
   }
 
   setDefault(userId: string, { source, referenceId }: StartingLocationSelection) {
+    if (source !== "saved_location") {
+      throw new ConflictError("Choose a personal saved location as the default");
+    }
     return this.source.transaction(async (tx) => {
       await this.source.lockOwner(tx, userId);
-      const personal = source === "saved_location";
-      const saved_location = personal
-        ? await this.source.getPersonalPoint(tx, userId, referenceId)
-        : null;
-      const saved_place = personal
-        ? null
-        : await this.source.getBookmarkPoint(tx, userId, referenceId);
-      if (!saved_location && !saved_place) throw new NotFoundError("Saved location source");
-      if (saved_place?.discoverable === false) throw new ValidationError("Saved place is not available for a starting location");
-      if (!personal && await this.source.hasPersonalLocation(tx, userId)) {
-        throw new ConflictError("Choose a personal saved location as the default");
-      }
-      const effective = projectDefault({ saved_location, saved_place });
-      if (!effective) throw new ValidationError("Saved place has no valid coordinates");
-
-      await this.source.upsertDefault(tx, userId, {
-        saved_location_id: personal ? referenceId : null,
-        saved_place_id: personal ? null : referenceId,
-      });
+      const location = await this.source.getPersonalPoint(tx, userId, referenceId);
+      if (!location) throw new NotFoundError("Saved location");
+      const effective = projectDefault(location);
+      if (!effective) throw new ValidationError("Saved location has no valid coordinates");
+      await this.source.upsertDefault(tx, userId, referenceId);
       return effective;
     });
   }

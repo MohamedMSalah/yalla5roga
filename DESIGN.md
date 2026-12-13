@@ -18,6 +18,8 @@ The existing shell retains Home/Groups/Outings/Discover/Settings indexes and mou
 
 Future feature work composes small widgets under that feature's presentation/widgets directory. Components used by more than one feature belong in core/widgets. Keep networking, model decisions, lifecycle rules and mutation behavior out of shared rendering code. Phase 1 does not refactor or redesign all legacy feature screens.
 
+Settings and notification preferences use `AnimatedIconSwitch` with a 56dp pill track, a 48dp-high touch target and state glyphs inside the moving thumb. Position, color and glyph transitions share the 200ms standard motion token and honor reduced motion. Switches mirror with the page direction. The language switch keeps English on the left and Arabic on the right so the thumb still moves when the page changes direction.
+
 Verification is static only for this phase. Phone/wide/foldable, light/dark, English/Arabic, keyboard and large-text rendering require later visual validation; no visual sign-off is claimed.
 
 

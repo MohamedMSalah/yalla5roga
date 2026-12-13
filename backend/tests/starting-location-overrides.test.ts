@@ -36,6 +36,71 @@ test("served Swagger documents all six authenticated override operations", async
   });
 });
 
+test("Smart Meetup resolves a saved default or a consensual temporary point without leaking exact coordinates",
+  { skip: !isolatedDatabase, timeout: 30_000 }, async t => {
+  const owner = "default-owner-" + randomUUID();
+  const member = "default-member-" + randomUUID();
+  const group = randomUUID();
+  const firebase = initializeApp({ projectId: "demo-yalla-default-meetup" });
+  t.mock.method(getAuth(firebase), "verifyIdToken", async (token: string) => ({
+    uid: token === "owner" ? owner : member,
+    firebase: { sign_in_provider: "custom" },
+  }));
+  const point = { latitude: 30.021495, longitude: 31.213566 };
+  try {
+    await prisma.users.createMany({ data: [owner, member].map((id, i) => ({
+      id, name: "Fixture", phone: `+201${i}${randomInt(10000000, 99999999)}`,
+      default_transport_mode: "CAR",
+    })) });
+    await createFixtureGroups([{ id: group, name: "Fixture", owner, members: [member] }]);
+    await prisma.saved_locations.create({ data: {
+      ...point, user_id: member, name: "Fixture home", location_type: "home",
+      preferred_transport_mode: "METRO", privacy_mode: "approximate",
+    } });
+    await withApi(app, async url => {
+      async function call(method: string, path: string, who: string, body?: object) {
+        const response = await fetch(url + path, {
+          method, headers: { authorization: "Bearer " + who, "content-type": "application/json" },
+          body: body && JSON.stringify(body),
+        });
+        const json = await response.json();
+        assert.ok(response.ok, `${method} ${path}: ${JSON.stringify(json)}`);
+        return json.data;
+      }
+      const policy = { consent_policy_version: locationUsagePolicyVersion };
+      await call("PUT", consent, "owner", policy);
+      await call("PUT", consent, "member", policy);
+      const groupSession = await call("POST", opening.replace("{groupId}", group), "owner");
+      const ownLocation = starting.replace("{sessionId}", groupSession.id);
+      const selected = await call("GET", ownLocation, "member");
+      assert.equal(selected.status, "READY");
+      assert.equal(selected.location.temporary, false);
+      assert.equal(selected.override, null);
+      assert.equal(selected.transportation.mode, "METRO");
+
+      const missing = await call("GET", ownLocation, "owner");
+      assert.equal(missing.status, "STARTING_LOCATION_REQUIRED");
+      assert.equal(missing.location, null);
+      const manual = await call("PUT", ownLocation, "owner", {
+        location_source: "MANUAL_POINT", latitude: 30.2, longitude: 31.2,
+        consent_policy_version: missing.consent_policy_version,
+      });
+      assert.equal(manual.location.temporary, true);
+      assert.equal(manual.transportation.mode, "CAR");
+
+      const roster = await call("GET", meetup.replace("{sessionId}", groupSession.id), "owner");
+      const peer = roster.readiness.participants.find((entry: { is_self: boolean }) => !entry.is_self);
+      assert.equal(peer.visibility, "APPROXIMATE");
+      assert.notEqual(peer.starting_point.latitude, point.latitude);
+      assert.notEqual(peer.starting_point.longitude, point.longitude);
+    });
+  } finally {
+    await prisma.groups.deleteMany({ where: { id: group } });
+    await clearFixtureAccounts([owner, member]);
+    await deleteApp(firebase);
+  }
+});
+
 test("overrides enforce context, owner, consent, input versions and cleanup through the served API",
   { skip: !isolatedDatabase, timeout: 60_000 }, async t => {
   const ids = { owner: "override-" + randomUUID(), member: "override-" + randomUUID() };
@@ -127,7 +192,7 @@ test("overrides enforce context, owner, consent, input versions and cleanup thro
       assert.deepEqual(await call("PUT", starting, session, "member", 200, manual), groupOverride);
       const ready = await call("GET", meetup, session, "owner");
       assert.ok(ready.input_version >= groupOverride.input_version);
-      assert.equal(ready.calculation_status, "ROUTING_UNAVAILABLE");
+      assert.equal(ready.calculation_status, "QUEUED");
       assert.equal(ready.readiness.usable, 1);
       const readyMember = ready.readiness.participants.find(
         (participant: { display_name: string }) => participant.display_name === "member",

@@ -12,11 +12,12 @@ import { promisify } from "node:util";
 import { Client } from "pg";
 
 const groupActivityMigration = "20261205000000_group_activity_views";
+const geographicSearchMigration = "20261210030000_smart_meetup_geographic_search";
 const prismaCli = createRequire(import.meta.url).resolve("prisma/build/index.js");
 const prismaDir = fileURLToPath(new URL("../prisma/", import.meta.url));
 const run = promisify(execFile);
 
-test("Database V2 readiness requires a completed group activity migration", {
+test("Database V2 readiness requires completed group-activity and geographic-search migrations", {
   skip: !isolatedDatabase,
   timeout: 120_000,
 }, async (t) => {
@@ -85,6 +86,17 @@ test("Database V2 readiness requires a completed group activity migration", {
         WHERE migration_name = ${groupActivityMigration}
       `;
       await assert.rejects(assertDatabaseV2, pending);
+    });
+    await t.test("rejects when the geographic recommendation trigger migration is missing", async () => {
+      await prisma.$executeRaw`
+        UPDATE _prisma_migrations SET rolled_back_at = NULL
+        WHERE migration_name = ${groupActivityMigration}
+      `;
+      await prisma.$executeRaw`
+        UPDATE _prisma_migrations SET finished_at = NULL
+        WHERE migration_name = ${geographicSearchMigration}
+      `;
+      await assert.rejects(assertDatabaseV2, new RegExp(geographicSearchMigration));
     });
   } finally {
     process.env.DATABASE_URL = originalUrl;

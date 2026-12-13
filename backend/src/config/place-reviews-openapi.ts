@@ -20,13 +20,17 @@ export function extendPlaceReviewsOpenApi(spec: Spec) {
   const review = ref("PlaceReview");
   const fields = {
     id: uuid, placeId: uuid, rating, reviewText: text, createdAt: date, updatedAt: date,
-    isMine: { type: "boolean" }, reviewer: object({ name: { type: "string" } }),
+    isMine: { type: "boolean" },
+    reviewer: object({ name: { type: "string" }, avatarUrl: { type: "string", nullable: true } }),
+    images: { type: "array", items: object({ mediaId: uuid, url: { type: "string" } }) },
   };
   const nullableReview = { ...object(fields), nullable: true,
     properties: { ...fields, moderationStatus: visibility } };
   const cursor = { type: "string", nullable: true, maxLength: 160 };
   const page = (items: Schema) => object({ items: { type: "array", items }, nextCursor: cursor });
-  const ratingBody = object({ rating, reviewText: text }, ["rating"]);
+  const ratingBody = object({ rating, reviewText: text,
+    imageIds: { type: "array", items: uuid, maxItems: 4, uniqueItems: true },
+  }, ["rating"]);
   const mutation = object({ review: nullableReview, statistics });
   const report = object({ id: uuid, status: reportStatus });
 
@@ -73,12 +77,23 @@ export function extendPlaceReviewsOpenApi(spec: Spec) {
   const item = branch + "/reviews/{reviewId}";
   const place = ["placeId"];
   const target = ["placeId", "reviewId"];
+  const listReviews = operation("getPlaceReviews", "Get visible branch reviews", place, page(review), { paginated: true });
   Object.assign(spec.paths, {
     [branch + "/ratings"]: {
       get: operation("getPlaceRatingStatistics", "Get branch rating statistics", place, statistics, { public: true }),
     },
     [branch + "/reviews"]: {
-      get: operation("getPlaceReviews", "Get visible written branch reviews", place, page(review), { paginated: true }),
+      get: {
+        ...listReviews,
+        description: "A verified Firebase session filters out authors blocked by the caller.",
+        security: [{}, { bearerAuth: [] }],
+        parameters: [
+          ...listReviews.parameters,
+          { name: "sort", in: "query", schema: { type: "string", enum: ["recent", "highest", "lowest"], default: "recent" } },
+          { name: "rating", in: "query", schema: rating },
+          { name: "withPhotos", in: "query", schema: { type: "boolean" } },
+        ],
+      },
     },
     [branch + "/my-rating"]: {
       get: operation("getMyPlaceRating", "Get your branch rating", place, nullableReview),

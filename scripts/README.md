@@ -4,6 +4,7 @@ Database V2 is deployed on Neon. Start with the [database architecture](../docs/
 
 Run these from the repository root.
 
+- `pnpm docker:yalla5roga:*` manages the unified Docker API and routing container. See the [Docker command reference](../docs/development/RUN_LOCAL_AND_PRODUCTION.md#unified-docker-stack).
 - `production-config-audit.mjs`: checks the ignored production profile without printing values. `--inventory` records variable names and source references; `--remote-readonly` checks Neon and Firebase without starting jobs; `--configure-defaults` fills only empty application-managed secrets and supported defaults. See `docs/audit/PRODUCTION_SERVICE_CONFIGURATION.md`.
 
 - `audit-project-structure.py`: read-only local source imports, screen inventory,
