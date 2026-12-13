@@ -15,6 +15,9 @@ class CustomButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.iconAtEnd = false,
+    this.minimumHeight,
+    this.gradientShadowColor,
     this.color,
     this.foregroundColor,
     this.variant = AppButtonVariant.filled,
@@ -26,6 +29,9 @@ class CustomButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+  final bool iconAtEnd;
+  final double? minimumHeight;
+  final Color? gradientShadowColor;
   final Color? color;
   final Color? foregroundColor;
   final AppButtonVariant variant;
@@ -107,8 +113,15 @@ class CustomButton extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
               children: [
-                if (icon != null) ...[Icon(icon, size: _iconSize), 8.gapW],
+                if (icon != null && !iconAtEnd) ...[
+                  Icon(icon, size: _iconSize),
+                  8.gapW,
+                ],
                 Flexible(child: Text(label, textAlign: TextAlign.center)),
+                if (icon != null && iconAtEnd) ...[
+                  8.gapW,
+                  Icon(icon, size: _iconSize),
+                ],
               ],
             ),
     );
@@ -119,7 +132,10 @@ class CustomButton extends StatelessWidget {
       minimumSize: WidgetStatePropertyAll(
         Size(
           expand ? double.infinity : AppSizes.touchTarget,
-          _height.clamp(AppSizes.touchTarget, double.infinity),
+          (minimumHeight ?? _height).clamp(
+            AppSizes.touchTarget,
+            double.infinity,
+          ),
         ),
       ),
       padding: WidgetStatePropertyAll(_padding),
@@ -173,6 +189,9 @@ class CustomButton extends StatelessWidget {
               gradient: AppPalette.actionGradient,
               borderRadius: BorderRadius.circular(_radius),
               border: Border.all(color: Colors.white.withValues(alpha: .16)),
+              boxShadow: gradientShadowColor == null
+                  ? null
+                  : AppShadows.card(gradientShadowColor!),
             ),
             child: button,
           )

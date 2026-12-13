@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
 class CustomTextField extends StatelessWidget {
@@ -19,6 +20,8 @@ class CustomTextField extends StatelessWidget {
     this.onChanged,
     this.textInputAction,
     this.textDirection,
+    this.mirrorDecoration = false,
+    this.compact = false,
     this.autovalidateMode,
     this.maxLines = 1,
     this.minLines,
@@ -38,6 +41,8 @@ class CustomTextField extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final TextInputAction? textInputAction;
   final TextDirection? textDirection;
+  final bool mirrorDecoration;
+  final bool compact;
   final AutovalidateMode? autovalidateMode;
   final int? maxLines;
   final int? minLines;
@@ -45,20 +50,26 @@ class CustomTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final radius = compact ? AppRadii.control : Responsive.radiusMd;
+    final fontSize = compact ? AppTypography.body : Responsive.fontBody;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: TextStyle(
-            fontSize: Responsive.fontSm,
-            fontWeight: FontWeight.w800,
-            color: palette.textSecondary,
+            fontSize: compact ? AppTypography.caption + 1 : Responsive.fontSm,
+            height: compact ? 1.2 : null,
+            fontWeight: compact ? FontWeight.w700 : FontWeight.w800,
+            color: compact ? palette.textPrimary : palette.textSecondary,
           ),
         ),
-        Responsive.spaceSm.gapH,
+        if (compact)
+          const SizedBox(height: AppSpacing.xs)
+        else
+          Responsive.spaceSm.gapH,
         _maybeDirectional(
-          textDirection,
+          mirrorDecoration ? null : textDirection,
           Semantics(
             label: label,
             child: TextFormField(
@@ -74,7 +85,7 @@ class CustomTextField extends StatelessWidget {
               maxLines: obscureText ? 1 : maxLines,
               minLines: obscureText ? 1 : minLines,
               style: TextStyle(
-                fontSize: Responsive.fontBody,
+                fontSize: fontSize,
                 fontWeight: FontWeight.w600,
                 color: palette.textPrimary,
               ),
@@ -82,8 +93,8 @@ class CustomTextField extends StatelessWidget {
                 hintText: hint,
                 hintStyle: TextStyle(
                   color: palette.hint,
-                  fontWeight: FontWeight.w500,
-                  fontSize: Responsive.fontBody,
+                  fontWeight: compact ? FontWeight.w400 : FontWeight.w500,
+                  fontSize: fontSize,
                 ),
                 filled: true,
                 fillColor: palette.inputFill,
@@ -95,7 +106,9 @@ class CustomTextField extends StatelessWidget {
                         : Icon(
                             prefixIcon,
                             size: 18.w,
-                            color: palette.textMuted,
+                            color: compact
+                                ? palette.textSecondary
+                                : palette.textMuted,
                           )),
                 suffixIcon: onToggleObscure == null
                     ? suffix
@@ -109,27 +122,32 @@ class CustomTextField extends StatelessWidget {
                               ? Icons.visibility_outlined
                               : Icons.visibility_off_outlined,
                           size: 18.w,
-                          color: palette.textMuted,
+                          color: compact
+                              ? palette.textSecondary
+                              : palette.textMuted,
                         ),
                       ),
-                contentPadding: Responsive.padding(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
+                isDense: compact ? true : null,
+                constraints: compact
+                    ? const BoxConstraints(minHeight: AppSizes.button)
+                    : null,
+                contentPadding: compact
+                    ? const EdgeInsets.symmetric(horizontal: 12, vertical: 15)
+                    : Responsive.padding(horizontal: 16, vertical: 14),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(Responsive.radiusMd),
+                  borderRadius: BorderRadius.circular(radius),
                   borderSide: BorderSide(color: palette.border),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(Responsive.radiusMd),
+                  borderRadius: BorderRadius.circular(radius),
                   borderSide: BorderSide(color: palette.brand, width: 1.4.w),
                 ),
                 errorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(Responsive.radiusMd),
+                  borderRadius: BorderRadius.circular(radius),
                   borderSide: BorderSide(color: palette.danger),
                 ),
                 focusedErrorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(Responsive.radiusMd),
+                  borderRadius: BorderRadius.circular(radius),
                   borderSide: BorderSide(color: palette.danger),
                 ),
               ),
