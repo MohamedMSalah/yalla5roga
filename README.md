@@ -21,6 +21,7 @@ Friends and families can plan where to go without coordinating invitations, venu
 
 | Feature | What it does |
 | --- | --- |
+| [Account setup](docs/USER_SCENARIOS.md#142-account-and-authentication) | Sign in with a phone number and password, or verify your phone by SMS when creating an account. New accounts save a private default starting location before entering Home. |
 | [Groups](docs/USER_SCENARIOS.md#144-invitation-and-membership) | Create groups, invite people by phone, and manage membership. |
 | [Outings and special events](docs/USER_SCENARIOS.md#143-outing-creation) | Draft a plan, choose venues, and coordinate around a group or standalone occasion. |
 | [Voting, RSVP and check-in](docs/USER_SCENARIOS.md#145-place-voting) | Vote on venue options, record attendance intentions, and verify eligible arrivals using foreground GPS with permission. |

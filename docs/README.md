@@ -15,6 +15,7 @@ Use the [project overview](../README.md) for a tour and the [local development g
 
 | Reference | Covers |
 | --- | --- |
+| [Account setup](USER_SCENARIOS.md#142-account-and-authentication) · [Account security](AUTHENTICATION_AND_AUTHORIZATION.md) | Sign-in, sign-up, first starting location, recovery, and account deletion |
 | [Groups](USER_SCENARIOS.md#144-invitation-and-membership) · [Outings](USER_SCENARIOS.md#143-outing-creation) | Membership, invitations, drafts, and events |
 | [Voting](USER_SCENARIOS.md#145-place-voting) · [Attendance](USER_SCENARIOS.md#146-attendance) · [Business rules](BUSINESS_LOGIC.md) | Ballots, deadlines, confirmation, RSVP, and GPS arrival |
 | [Outing chat](USER_SCENARIOS.md#148-outing-chat) · [Notifications](NOTIFICATIONS.md) | Permissions, realtime updates, offline sends, inbox, and push |
