@@ -101,11 +101,19 @@ function isFirebaseAuthError(error: unknown): boolean {
 export function createAuthMiddleware(
   verifyToken: FirebaseTokenVerifier = verifyAppSession,
 ) {
+  // Each verifier owns its own request cache. A deletion proof cannot
+  // satisfy the normal verifier, even within the same request.
+  const verified = new WeakMap<Request, ReturnType<typeof toAuthUser>>();
   return async function authMiddleware(
     req: Request,
     _res: Response,
     next: NextFunction,
   ) {
+    const existing = verified.get(req);
+    if (existing) {
+      req.user = existing;
+      return next();
+    }
     const header = req.headers.authorization;
     const token = extractBearerToken(header);
 
@@ -114,7 +122,9 @@ export function createAuthMiddleware(
         if (!token) throw new UnauthorizedError("Missing Bearer token");
         return verifyToken(token);
       });
-      req.user = toAuthUser(decoded);
+      const identity = toAuthUser(decoded);
+      req.user = identity;
+      verified.set(req, identity);
       next();
     } catch (error) {
       if (error instanceof UnauthorizedError) {

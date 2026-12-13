@@ -1,5 +1,7 @@
 # Yalla 5roga — Backend Architecture
 
+The API boundary now applies staged App Check and an explicit session policy before business routing. Each resource still validates membership, role, lifecycle and response fields. See the [policy inventory](audit/SECURITY_AUTHORIZATION_MATRIX.md).
+
 > **V2 status.** The backend maps existing API DTOs to V2 normalized storage. Startup checks the applied migration chain before listening. Local contract and integration verification use disposable PostgreSQL/PostGIS and synthetic provider boundaries. [Database V2 architecture](DATABASE_ARCHITECTURE.md) · [Application cutover](database-v2/application-impact-report.md).
 
 The single process loads account deletion digests before listening and runs the restart-safe deletion worker alongside existing jobs. Successful migration and account deletion reads seed database health without a redundant startup `SELECT 1`; the readiness route resumes timed probes after its cache TTL. Transient connection retries reset the Prisma pool. Express requires explicit production resource targets. Socket.IO independently rechecks Firebase revocation during established connections. [Deployment and readiness](development/PRODUCTION_DEPLOYMENT.md) · [Performance audit](audit/PRISMA_NEON_PERFORMANCE_2026-12-05.md)

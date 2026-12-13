@@ -1,3 +1,5 @@
+import { sessionGate } from "./middleware/route-policy.js";
+import { appCheck } from "./middleware/app-check.js";
 import express from "express";
 import cors from "cors";
 import { serve, setup, type JsonObject } from "swagger-ui-express";
@@ -20,7 +22,9 @@ app.disable("x-powered-by");
 const trustedProxies = trustedProxyAddresses();
 if (trustedProxies.length) app.set("trust proxy", trustedProxies);
 app.use(requestMonitoring(() => routeInventory));
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
+  res.set("X-Frame-Options", "DENY");
+  if (req.secure && process.env.NODE_ENV === "production") res.set("Strict-Transport-Security", "max-age=31536000");
   res.set({ "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" });
   next();
 });
@@ -29,16 +33,19 @@ app.use(
   cors({
     origin: corsOrigin,
     credentials: true,
-    allowedHeaders: ["Authorization", "Content-Type", "Accept", "If-Match", "Idempotency-Key",
+    allowedHeaders: ["X-Firebase-AppCheck", "Authorization", "Content-Type", "Accept", "If-Match", "Idempotency-Key",
       "X-Request-ID", "X-Correlation-ID", "X-Client-Source", "X-Request-Trigger"],
     exposedHeaders: ["X-Request-ID", "X-Correlation-ID", "Server-Timing", "X-Cache-Status", "X-Route-Template"],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   }),
 );
-app.use("/api", apiRateLimit);
+app.use("/api", (_req, res, next) => {
+  res.set({ "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" });
+  next();
+}, apiRateLimit, appCheck, sessionGate(() => routeInventory));
 app.use("/monitoring/mobile", apiRateLimit);
 installMobileTelemetry(app, () => routeInventory);
-app.use(express.json());
+app.use(express.json({ limit: "100kb", inflate: false }));
 app.use(observeRequestIdentity);
 
 /**

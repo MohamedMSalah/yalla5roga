@@ -99,6 +99,7 @@ import {
  *         application/json:
  *           schema:
  *             type: object
+ *             additionalProperties: false
  *             required: [currentPassword, newPassword]
  *             properties:
  *               currentPassword: { type: string, minLength: 6, maxLength: 128 }
@@ -130,6 +131,7 @@ import {
  *         application/json:
  *           schema:
  *             type: object
+ *             additionalProperties: false
  *             required: [password]
  *             properties:
  *               password: { type: string, minLength: 6, maxLength: 128 }

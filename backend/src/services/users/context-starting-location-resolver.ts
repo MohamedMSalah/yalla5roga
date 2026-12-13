@@ -119,14 +119,14 @@ export class ContextStartingLocationResolver {
       const locationAuthorized = routingAuthorized || Boolean(!owner.excluded && location &&
         override?.consent_policy_version === startingLocationContextConsentVersion &&
         (override.location_source === "DEFAULT" || temporary));
-      const sharedArea = visibility === "HIDDEN"
+      const sharedArea = !locationAuthorized || visibility === "HIDDEN"
         ? { status: "HIDDEN" as const, district: null }
         : this.privacy.sharedArea(null, location?.district ?? null);
       const district = temporary ? null : sharedArea.district;
       return [owner.userId, {
         status, location, transportation, routingAuthorized, locationAuthorized, override: primary ?? override ?? null, temporary: Boolean(temporary),
         district, visibility,
-        visiblePoint: this.privacy.visiblePoint(visibility, location?.point ?? null),
+        visiblePoint: locationAuthorized ? this.privacy.visiblePoint(visibility, location?.point ?? null) : null,
         dependency: [!temporary && this.privacy.hasValidConsent(owner.privacy) ? owner.privacy.location_usage_consent_at : null, owner.excluded,
           override?.id, override?.expires_at, override?.consent_policy_version,
           ...(!locationOnly ? [override?.updated_at, primary?.id, primary?.updated_at] : []),

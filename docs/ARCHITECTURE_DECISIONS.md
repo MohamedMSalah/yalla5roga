@@ -245,3 +245,9 @@ A private endpoint uses Valhalla after the caller opens a place. It rechecks cur
 PostgreSQL records inbox changes in the same transaction as the notification write and assigns consecutive cursors within each account. The existing PostgreSQL listener and authenticated Socket.IO user rooms deliver committed changes. The PostgreSQL journal supports incremental recovery after reconnects or service restarts. It retains routing metadata for synchronization and omits historical notification bodies.
 
 The existing account-scoped SQLite database stores the inbox, tombstones and the pending read queue. The application session owns synchronization, and Provider updates the badge and visible cards after SQLite commits. This extends ADR-014's offline command policy to inbox read receipts and mark-all-read. The existing outbox and FCM worker continue to own native delivery. [Inbox synchronization](NOTIFICATIONS.md#persistent-inbox-synchronization).
+
+## ADR-030 — Private storage and API session policies (2026-12-14)
+
+**Status** — implemented locally with rollout gates. The mobile app keeps Firebase sessions with the SDK, stores its database passphrase in platform-backed storage and migrates private snapshots and queued actions to SQLCipher. The API checks a method-specific session policy and monitors App Check proofs. Business authorization remains at each resource and transaction boundary. Standalone saved-location operations set a transaction-local actor. Database policy activation requires a separate reviewed migration after full-schema rehearsal.
+
+See [security evidence and limits](audit/SECURITY_HARDENING_2026_12.md) and [operation policies](audit/SECURITY_AUTHORIZATION_MATRIX.md).

@@ -181,7 +181,9 @@ void main() {
       expect(fresh.email, isNull);
       expect(fresh.imageUrl, isNull);
       expect(fresh.hasPassword, isFalse);
-      expect(fresh.locationOnboardingCompleted, isNull);
+      // Fresh registration requires setup even when the deleted profile completed it.
+      expect(fresh.locationOnboardingCompleted, isFalse);
+      expect(fresh.isLegacyLocationSetupSession, isFalse);
       expect((await local.getCachedUser()).id, 'new-id');
     },
   );

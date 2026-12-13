@@ -17,12 +17,13 @@ export function validate(schemas: RequestSchemas) {
 
       if (schemas.query) {
         const parsed = schemas.query.parse(req.query);
-        Object.assign(req.query, parsed);
+        // Express 5 exposes query through a getter. Retain only validated fields.
+        Object.defineProperty(req, "query", { configurable: true, enumerable: true, value: parsed });
       }
 
       if (schemas.params) {
         const parsed = schemas.params.parse(req.params);
-        Object.assign(req.params, parsed);
+        req.params = parsed as Request["params"];
       }
 
       next();

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { readClientBuild } from "./flutter-config.mjs";
 import { rootPath } from "./environment.mjs";
@@ -24,6 +24,11 @@ try {
   const flutterArgs = command === "run" ? ["run", "-d", deviceId, "--debug"] :
     ["build", "apk", "--release",
       ...(arm64Only ? ["--target-platform", "android-arm64"] : ["--split-per-abi"])];
+  if (mode === "production") {
+    const symbols = join(homedir(), ".yalla5roga-symbols", "android", String(Date.now()));
+    flutterArgs.push("--obfuscate", `--split-debug-info=${symbols}`);
+    console.log("Store this build's symbols in the private release vault:", symbols);
+  }
   flutterArgs.push("--flavor", mode, `--dart-define-from-file=${defines}`);
   const env = { ...process.env };
   for (const key of excluded) delete env[key];

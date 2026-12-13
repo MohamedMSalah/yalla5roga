@@ -79,7 +79,7 @@ export const syncUserBodySchema = z.preprocess(
 );
 
 export const updateUserBodySchema = z
-  .object({
+  .strictObject({
     name: z.string().trim().min(1).max(30).optional(),
     phoneNumber: optionalUpdatePhoneField,
     phone: optionalUpdatePhoneField,

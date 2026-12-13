@@ -127,7 +127,7 @@ export class SavedLocationRepository implements ISavedLocationRepository {
     if (source !== "saved_location") {
       throw new ConflictError("Choose a personal saved location as the default");
     }
-    return this.source.transaction(async (tx) => {
+    return this.source.transaction(userId, async (tx) => {
       await this.source.lockOwner(tx, userId);
       const location = await this.source.getPersonalPoint(tx, userId, referenceId);
       if (!location) throw new NotFoundError("Saved location");

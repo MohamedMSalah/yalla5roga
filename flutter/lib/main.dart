@@ -1,3 +1,4 @@
+import 'package:yalla_5roga/core/security/app_attestation.dart';
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -123,6 +124,7 @@ class _BootstrapGateState extends State<_BootstrapGate> {
           options: DefaultFirebaseOptions.currentPlatform,
         ).timeout(_firebaseTimeout);
       }
+      await AppAttestation.activate();
       StartupTrace.mark('firebase_ready');
       _crashReporting ??= _startCrashReporting();
       if (!_backgroundHandlerInstalled) {

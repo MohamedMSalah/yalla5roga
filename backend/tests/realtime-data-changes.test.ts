@@ -1,3 +1,4 @@
+import { prisma } from "../src/config/database.js";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -57,7 +58,12 @@ test("two signed-in users receive scoped changes; removed users lose chat delive
   const delivered = once(clients[0]!, "outing:message");
   let leaked = false;
   clients[1]!.on("outing:message", () => { leaked = true; });
-  await emitOutingMessage("outing", message, ["alice"]);
+  // The commit-time audience still includes Bob. Membership has changed
+  // before delivery. Exercise the real publication filter with a synthetic DB.
+  const query = prisma.$queryRaw;
+  prisma.$queryRaw = (async () => [{ user_id: "alice" }]) as typeof query;
+  t.after(() => { prisma.$queryRaw = query; });
+  await emitOutingMessage("outing", message, ["alice", "bob"]);
   assert.equal((await delivered)[0].id, "message");
   // A follow-up broadcast on the same connections is a delivery barrier.
   const barrier = once(clients[1]!, "data:changed");

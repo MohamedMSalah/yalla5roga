@@ -54,8 +54,12 @@ export async function emitOutingMessage(
   const payload = serializeChatMessage(message);
   try {
     const sockets = await io.in(outingChatRoom(outingId)).fetchSockets();
+    if (!sockets.length) return;
+    const { outingRealtimeUsers } = await import("./data-changes.js");
+    const current = new Set(await outingRealtimeUsers(outingId, false));
     for (const socket of sockets) {
-      if (authorized.has(socket.data.uid)) socket.emit("outing:message", payload);
+      if (!current.has(socket.data.uid)) await socket.leave(outingChatRoom(outingId));
+      else if (authorized.has(socket.data.uid)) socket.emit("outing:message", payload);
     }
   } catch (error) {
     logger.warn({ errorCode: errorCode(error) }, "Chat event delivery failed");

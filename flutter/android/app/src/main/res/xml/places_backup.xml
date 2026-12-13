@@ -1,4 +1,6 @@
 <full-backup-content>
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="file" path="datastore" />
     <exclude domain="database" path="device_places" />
     <exclude domain="database" path="device_personal_locations" />
 </full-backup-content>

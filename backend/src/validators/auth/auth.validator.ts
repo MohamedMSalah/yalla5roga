@@ -13,22 +13,22 @@ const newPasswordSchema = passwordSchema.refine(
   "Password must be at most 72 UTF-8 bytes",
 );
 
-export const loginBodySchema = z.object({
+export const loginBodySchema = z.strictObject({
   phone: phoneSchema,
   password: z.string().min(6).max(128),
 });
 
-export const changePasswordBodySchema = z.object({
+export const changePasswordBodySchema = z.strictObject({
   currentPassword: z.string().min(6).max(128),
   newPassword: newPasswordSchema,
 });
 
-export const verifyPasswordBodySchema = z.object({
+export const verifyPasswordBodySchema = z.strictObject({
   password: z.string().min(6).max(128),
 });
 
 export const signupBodySchema = z
-  .object({
+  .strictObject({
     name: z.string().trim().min(1).max(30),
     password: newPasswordSchema,
     phoneVerificationToken: z.string().trim().min(1).max(10000),

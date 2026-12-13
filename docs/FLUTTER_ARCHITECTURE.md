@@ -1,5 +1,7 @@
 # Flutter architecture
 
+Startup now composes encrypted private preferences and a shared SQLCipher database before repositories use offline state. Only theme, locale and onboarding remain in the main UI preferences store. The separate notification service encrypts cached display and reply payloads. See [migration and device acceptance](audit/SECURITY_HARDENING_2026_12.md#mobile-trust-boundary).
+
 The Flutter client uses the versioned Express API for application data, Firebase for identity and messaging, and MapLibre for map rendering. Android and iOS have Firebase startup configuration. Web and desktop builds require additional Firebase platform wiring.
 
 Database V2 backend verification and the Flutter compatibility release have separate acceptance criteria. The cutover and client verification reports record the deployed migration, isolated test and native device evidence. [Database V2 cutover](database-v2/application-impact-report.md) · [Flutter verification](audit/FLUTTER_DATABASE_V2_VERIFICATION.md)

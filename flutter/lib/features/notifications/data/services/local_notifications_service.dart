@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Locale, WidgetsBinding;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yalla_5roga/core/cache/private_notification_store.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/constants/app_constants.dart';
@@ -45,7 +46,7 @@ class LocalNotificationsService {
   final bool Function(String)? isViewingMeetup;
   final String Function()? language;
   final _plugin = FlutterLocalNotificationsPlugin();
-  final _store = SharedPreferencesAsync();
+  final _store = PrivateNotificationStore();
   final _presenting = <(String, String)>{};
   final _pendingRemovals = <String, Set<String>>{};
   var _initialized = false;

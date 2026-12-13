@@ -526,7 +526,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
           },
         },
         LoginRequest: {
-          type: "object",
+          type: "object", additionalProperties: false,
           required: ["phone", "password"],
           properties: {
             phone: phone,
@@ -534,7 +534,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
           },
         },
         SignupRequest: {
-          type: "object",
+          type: "object", additionalProperties: false,
           required: ["name", "password", "phoneVerificationToken"],
           anyOf: [{ required: ["phone"] }, { required: ["phoneNumber"] }],
           properties: {
@@ -652,7 +652,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
           ],
         },
         UpdateUserRequest: {
-          type: "object",
+          type: "object", additionalProperties: false,
           properties: {
             name: { type: "string", minLength: 1, maxLength: 30 },
             image_url: {
@@ -1992,7 +1992,7 @@ extendMeetupOpenApi(swaggerSpec as Parameters<typeof extendMeetupOpenApi>[0]);
 extendRoutePreviewOpenApi(swaggerSpec as Parameters<typeof extendRoutePreviewOpenApi>[0]);
 extendLocationTravelNotificationOpenApi(swaggerSpec as Parameters<typeof extendLocationTravelNotificationOpenApi>[0]);
 
-const generated = swaggerSpec as { paths?: Record<string, Record<string, { responses?: Record<string, unknown> }>> };
+const generated = swaggerSpec as { paths?: Record<string, Record<string, { parameters?: unknown[]; responses?: Record<string, unknown> }>> };
 
 const probeResponse = (description: string, status: string) => ({
   description,
@@ -2014,7 +2014,13 @@ for (const [route, item] of Object.entries(generated.paths ?? {})) {
   if (!route.startsWith("/api/")) continue;
   for (const [method, operation] of Object.entries(item)) {
     if (!["get", "post", "put", "patch", "delete"].includes(method)) continue;
+    operation.parameters ??= [];
+    operation.parameters.push({
+      name: "X-Firebase-AppCheck", in: "header", required: process.env.APP_CHECK_MODE === "enforce",
+      schema: { type: "string" }, description: "Firebase App Check proof. Required during enforcement in addition to any user authentication.",
+    });
     operation.responses ??= {};
+    operation.responses["401"] ??= { description: "Invalid session or required app verification missing or invalid" };
     if (method !== "get" && method !== "delete") {
       operation.responses["413"] ??= { description: "Request body exceeds the configured limit" };
       operation.responses["415"] ??= { description: "Unsupported request body encoding" };

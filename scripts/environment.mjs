@@ -5,7 +5,7 @@ import { parseEnv } from "node:util";
 export const root = new URL("../", import.meta.url);
 const modes = new Set(["device", "production"]);
 export const routingSetting = /^(?:VALHALLA_|ROUTING_)/;
-const protectedDeviceSetting = /^(?:APP_ENV$|API_BASE_URL$|DATABASE_URL$|DIRECT_URL$|FIREBASE_|R2_|EXPECTED_|WHATSAPP_|CATALOG_|PLACES_|GEOCODING_|SHARED_PRODUCTION_SERVICES$|MONITORING_TOKEN$|GRAFANA_|TRUST_PROXY$|CORS_ORIGINS$|DEPLOYMENT_ENV$)/;
+const protectedDeviceSetting = /^(?:APP_ENV$|API_BASE_URL$|DATABASE_URL$|DIRECT_URL$|APP_CHECK_|FIREBASE_|R2_|EXPECTED_|WHATSAPP_|CATALOG_|PLACES_|GEOCODING_|SHARED_PRODUCTION_SERVICES$|MONITORING_TOKEN$|GRAFANA_|TRUST_PROXY$|CORS_ORIGINS$|DEPLOYMENT_ENV$)/;
 
 export function readEnvironment(mode, { optional = false, directory = root } = {}) {
   if (!modes.has(mode)) throw new Error("Select device or production.");

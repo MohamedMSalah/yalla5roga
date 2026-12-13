@@ -1,0 +1,75 @@
+name: Security checks
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+  schedule:
+    - cron: '31 4 * * 1'
+permissions:
+  contents: read
+jobs:
+  secrets:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan commits with Gitleaks
+        shell: pwsh
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'gitleaks.zip'
+          $bin = Join-Path $env:RUNNER_TEMP 'gitleaks'
+          Invoke-WebRequest 'https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_windows_x64.zip' -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '54FE94F644B832DD08E8C3A5915EFB3BFA862386D59FB27CA0792CB687A83573') { throw 'Scanner checksum mismatch' }
+          Expand-Archive $zip $bin
+          $range = '--all'
+          if ($env:EVENT -in 'push','pull_request' -and $env:BASE -match '^[0-9a-f]{40}$' -and $env:BASE -notmatch '^0+$') {
+            git cat-file -e "$env:BASE^{commit}"
+            if ($LASTEXITCODE -eq 0) { $range = "$env:BASE..HEAD" }
+          }
+          & "$bin/gitleaks.exe" git --redact=100 --no-banner "--log-opts=$range --diff-merges=first-parent" .
+          exit $LASTEXITCODE
+  dependencies:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with:
+          version: 12.6.0
+      - run: pnpm audit --prod --audit-level=high
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm exec prisma generate
+        env:
+          DATABASE_URL: postgresql://localhost:1/yalla_test
+          DIRECT_URL: postgresql://localhost:1/yalla_test
+      - run: pnpm typecheck
+      - run: pnpm exec tsx --test --import ./tests/support/isolated-database.ts tests/security-controls.test.ts tests/resource-authz.test.ts tests/auth.middleware.test.ts tests/meetup-location-visibility.test.ts tests/realtime-data-changes.test.ts
+  images:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [runtime, migration, yalla5roga-unified]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: docker build --target ${{ matrix.target }} -t local/security:check .
+      - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
+        with:
+          image-ref: local/security:check
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'

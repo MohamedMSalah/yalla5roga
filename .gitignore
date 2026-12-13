@@ -11,6 +11,18 @@
 /flutter/android/.kotlin/
 
 *.pem
+*.key
+*.mobileprovision
+*.symbols
+*.dSYM/
+*.dSYM.zip
+*.mapping.txt
+*.dump
+*.pgpass
+.gitleaks-report*
+*.sqlcipher
+*.db-wal
+*.db-shm
 *.p8
 *.p12
 *.pfx

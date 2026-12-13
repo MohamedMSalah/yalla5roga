@@ -1,5 +1,7 @@
 # Yalla 5roga database architecture
 
+Saved-location operations use a transaction-local identity on standalone operations. The guarded [RLS rehearsal](../database/security/rls-rehearsal.sql) is outside the deployment chain. See [live role evidence and cutover requirements](audit/SECURITY_HARDENING_2026_12.md#neon-and-rls).
+
 Database V2 is the persistence contract for this checkout. The repository contains 94 Prisma models, the `20261202000000_database_v2_initial` baseline, and forward migrations. The baseline verification recorded two restored accounts and a rebuilt provider catalog on Neon PostgreSQL 18.7 with PostGIS 3.6.4. See the dated [baseline verification](database-v2/verification-report.md) and [account preservation evidence](database-v2/user-preservation-report.md).
 
 The separately developed `codex/geographical-restructuring` checkout has its own schema and migration chain built around `geographical_entities`. Use the schema and migrations from the checkout you are running. The two implementations have distinct area foreign keys and migration histories.

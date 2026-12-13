@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { withUserTransaction } from "../../config/user-transaction.js";
 import { prisma } from "../../config/database.js";
 import type {
   SavedLocationGroupPermission,
@@ -66,7 +67,7 @@ export class SavedLocationDataSource {
       preferred_transport_mode: preferred_transportation_mode,
       user_id: userId,
     };
-    return this.transaction(async (tx) => {
+    return this.transaction(userId, async (tx) => {
       await this.lockOwner(tx, userId);
       let id: string;
       let inserted = true;
@@ -92,19 +93,20 @@ export class SavedLocationDataSource {
     });
   }
 
-  list(userId: string, db: Prisma.TransactionClient = this.db) {
-    return db.saved_locations.findMany({
+  list(userId: string, db?: Prisma.TransactionClient) {
+    const read = (tx: Prisma.TransactionClient) => tx.saved_locations.findMany({
       where: { user_id: userId },
       orderBy: [{ created_at: "desc" }, { id: "asc" }],
       select: locationFields,
     });
+    return db ? read(db) : this.transaction(userId, read);
   }
 
   get(userId: string, id: string) {
-    return this.db.saved_locations.findUnique({
+    return this.transaction(userId, tx => tx.saved_locations.findUnique({
       where: { user_id_id: { user_id: userId, id } },
       select: locationFields,
-    });
+    }));
   }
 
   update(
@@ -122,9 +124,9 @@ export class SavedLocationDataSource {
       last_client_edit_id: edit?.id ?? null,
     };
     if (!setAsDefault && !edit && group_permissions === undefined) {
-      return this.db.saved_locations.update({ where, data, select: locationFields });
+      return this.transaction(userId, tx => tx.saved_locations.update({ where, data, select: locationFields }));
     }
-    return this.transaction(async (tx) => {
+    return this.transaction(userId, async (tx) => {
       await this.lockOwner(tx, userId);
       if (edit) {
         const result = await tx.saved_locations.updateMany({
@@ -157,7 +159,7 @@ export class SavedLocationDataSource {
   }
 
   delete(userId: string, id: string) {
-    return this.transaction(async (tx) => {
+    return this.transaction(userId, async (tx) => {
       await this.lockOwner(tx, userId);
       const selection = await tx.default_starting_locations.findUnique({
         where: { user_id: userId }, select: { saved_location_id: true },
@@ -176,11 +178,12 @@ export class SavedLocationDataSource {
     });
   }
 
-  getDefault(userId: string, db: Prisma.TransactionClient = this.db) {
-    return db.default_starting_locations.findUnique({
+  getDefault(userId: string, db?: Prisma.TransactionClient) {
+    const read = (tx: Prisma.TransactionClient) => tx.default_starting_locations.findUnique({
       where: { user_id: userId },
       select: { saved_locations_ref: { select: personalPointFields } },
     });
+    return db ? read(db) : this.transaction(userId, read);
   }
 
   private async replaceGroupPermissions(
@@ -213,8 +216,8 @@ export class SavedLocationDataSource {
     }
   }
 
-  transaction<T>(execute: (tx: Prisma.TransactionClient) => Promise<T>) {
-    return this.db.$transaction(execute);
+  transaction<T>(userId: string, execute: (tx: Prisma.TransactionClient) => Promise<T>) {
+    return withUserTransaction(this.db, userId, execute);
   }
 
   async lockOwner(tx: Prisma.TransactionClient, userId: string) {
@@ -246,7 +249,7 @@ export class SavedLocationDataSource {
   }
 
   clearDefault(userId: string) {
-    return this.transaction(async tx => {
+    return this.transaction(userId, async tx => {
       await this.lockOwner(tx, userId);
       if (await this.hasPersonalLocation(tx, userId)) {
         throw new ConflictError("Choose another saved location as the default");

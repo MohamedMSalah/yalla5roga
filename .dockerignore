@@ -23,4 +23,13 @@
 **/.env*
 **/*.pem
 **/*.key
+**/*.p12
+**/*.p8
+**/*.pfx
+**/*.keystore
+**/*.jks
+**/*.dump
+**/*firebase-adminsdk*.json
+**/*serviceAccount*.json
+**/*.log
 **/*service-account*.json

@@ -1,3 +1,5 @@
+import 'package:yalla_5roga/core/security/app_attestation.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -189,13 +191,16 @@ class OutingChatSocketClient {
             // Auth callback runs on every (re)connect â€” never trust client userId.
             .setAuthFn((callback) {
               tokenProvider()
-                  .then((fresh) {
+                  .then((fresh) async {
+                    final proof = await AppAttestation.proof();
                     if (_disposed || session != _session) return;
-                    callback({'token': fresh ?? token});
+                    callback({'token': fresh ?? token, 'appCheck': ?proof});
                   })
                   .catchError((Object error) {
                     if (_disposed || session != _session) return;
-                    debugPrint('[OutingChatSocket] auth token error: $error');
+                    if (kDebugMode) {
+                      debugPrint('[OutingChatSocket] auth unavailable');
+                    }
                     callback({'token': token});
                   });
             })
@@ -706,7 +711,7 @@ class OutingChatSocketClient {
       socket.clearListeners();
       socket.dispose();
     } catch (error) {
-      debugPrint('[OutingChatSocket] dispose error: $error');
+      if (kDebugMode) debugPrint('[OutingChatSocket] dispose error');
     }
   }
 

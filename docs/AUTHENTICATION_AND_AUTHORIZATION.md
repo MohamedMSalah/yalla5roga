@@ -1,5 +1,7 @@
 # Yalla 5roga — Authentication and Authorization
 
+[Session and resource matrix](audit/SECURITY_AUTHORIZATION_MATRIX.md) · [App Check and account lifecycle](audit/SECURITY_HARDENING_2026_12.md#server-and-data-flow)
+
 The backend uses Firebase for identity and the Database V2 account, membership and participant records for application access. Firebase UID remains the stable key in `users.id`. [Database architecture](DATABASE_ARCHITECTURE.md)
 
 The V2 profile directory and login use active accounts. OTP identity repair checks all registrations and deletion journals before moving a phone credential, so a disabled or retired identity cannot be treated as an unused identity. The isolated integration suite exercises account provisioning, recovery, revocation, and account erasure with synthetic Firebase responses. Hosted Firebase acceptance still requires an approved staging environment.

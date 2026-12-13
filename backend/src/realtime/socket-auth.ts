@@ -1,3 +1,4 @@
+import { attest } from "../middleware/app-check.js";
 import type { Socket } from "socket.io";
 import { extractBearerToken, verifyAppSession } from "../middleware/auth.middleware.js";
 
@@ -36,6 +37,8 @@ export async function authenticateSocket(
       return;
     }
 
+    const proof = await attest(socket.handshake.auth?.appCheck ?? socket.handshake.headers["x-firebase-appcheck"], "socket");
+    if (!proof.allowed) return next(new Error("UNAUTHORIZED"));
     const decoded = await verifyAppSession(token, true);
     if (!decoded.uid) {
       next(new Error("UNAUTHORIZED"));
@@ -43,7 +46,7 @@ export async function authenticateSocket(
     }
 
     socket.data.uid = decoded.uid;
-    const expiresIn = decoded.exp === undefined ? Infinity : decoded.exp * 1000 - Date.now();
+    const expiresIn = Math.min(proof.expires, decoded.exp === undefined ? Infinity : decoded.exp * 1000) - Date.now();
     if (expiresIn <= 0 || socket.conn.readyState !== "open") {
       next(new Error("UNAUTHORIZED"));
       return;
