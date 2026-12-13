@@ -26,13 +26,16 @@ Each scenario uses: Actor, Preconditions, Starting State, User Actions, Expected
 
 ### AUTH-01 New registration (phone/password with OTP)
 
-- Enter name, phone and password, then verify the phone with Firebase OTP.
+- Choose **Sign up** from the sign-in footer. Enter your name, phone number, password and password confirmation. A profile photo is optional.
+- Review the in-app Terms of Service and Privacy Policy, then select the consent checkbox before requesting the Firebase SMS code. Enter the code to verify your phone.
 - Flutter sends the Firebase phone ID token to `POST /api/auth/signup`. The backend validates the proof, provisions the Neon profile with the same UID, claims matching invitations and returns a Firebase session.
+- After registration, confirm a private default starting location before opening Home. Choose a point manually or use the device location with permission.
 - Invalid proof returns 401. An already-bound phone or UID returns 409.
 
 ### AUTH-02 Existing login (phone/password)
 
 - Submit the phone and password to `POST /api/auth/login`. The backend verifies the Neon hash and returns a Firebase session without an OTP prompt.
+- Use **Forgot password?** to open recovery or **Sign up** in the footer to create an account. The sign-up footer links back to **Sign in**.
 
 ### AUTH-03 Verify a phone change
 
@@ -40,7 +43,7 @@ Each scenario uses: Actor, Preconditions, Starting State, User Actions, Expected
 
 ### AUTH-04 Session restore / logout
 
-- **Actions:** `AuthProvider.restoreSession()`; logout clears the Firebase session and account-scoped UI state, then opens the original login form as the only route.
+- **Actions:** `AuthProvider.restoreSession()` restores the session. Signing out clears the Firebase session and account-scoped UI state, then returns to **Sign in** and clears the navigation stack.
 - **Status:** Implemented  
 
 ### AUTH-05 Invalid/expired token
@@ -51,7 +54,7 @@ Each scenario uses: Actor, Preconditions, Starting State, User Actions, Expected
 
 ### AUTH-06 Unauthenticated deep link
 
-- **Actions:** Open invite → splash/auth → after success restore pending destination (`InviteDeepLinkProvider`).  
+- **Actions:** Open the invite and sign in or create an account. The app opens the pending invite once the authenticated shell is ready, after first-location setup when required (`InviteDeepLinkProvider`).
 - **Must not:** auto-create membership before accept.  
 - **Status:** Partial (group flow stronger than outing)  
 

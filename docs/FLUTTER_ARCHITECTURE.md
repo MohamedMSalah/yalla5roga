@@ -37,6 +37,8 @@ Home and Settings use the shared `AppPageBackground` gradient and `CairoSkylineH
 
 The welcome walkthrough runs in a local `PageView` with English and Arabic copy, the existing palette and logo, and one active illustration ticker. Decorative maps are painted on a canvas. System reduced motion stops the ticker and makes the Next action jump to the next page.
 
+`AuthPage` composes the sign-in and sign-up views through `AuthPageLayout` and switches modes from `AuthFooter`. `AuthForm` handles credentials, phone verification and the handoff to location setup. Sign-up consent opens the same `LegalInfoPage` destinations used in Settings. The form scrolls the SMS code field into view after a successful request and follows the app's reduced-motion setting.
+
 Every authenticated entry mounts the account-scoped location gate. Phone verification stays inside registration. A confirmed owner profile or the SQLite completion cache can open the shell immediately. A profile restored from an older app can open the offline shell if it has no pending setup marker. Fresh registrations cache a pending setup flag when the signup response omits the field. Other unknown sessions check location preferences and offer retry and sign-out if the check is unavailable. Accounts awaiting setup use the existing editor with manual selection, optional GPS, and a stable create UUID. The editor waits for server success and keeps its default switch locked. The shell makes invite, place, and push navigation eligible after setup. The public catalog continues initialization independently.
 
 ## Feature entry points
