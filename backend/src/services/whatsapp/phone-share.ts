@@ -6,7 +6,7 @@ export async function requestPhoneShare(user:string, text:string, timestamp?:str
   const code=/Y5R-([\w-]{32})/.exec(text)?.[1];
   const age=Date.now()-Number(timestamp)*1000;
   if(!code || !Number.isFinite(age) || age < -60000 || age>300000 ||
-     !/^[A-Za-z0-9._-]{3,128}$/.test(user))return;
+     !/^[A-Z]{2}\.[A-Za-z0-9]{1,128}$/.test(user))return;
   const ar=text===message(code,true);
   if(!ar && text!==message(code,false))return;
   try{reverse()}catch{return}
@@ -22,7 +22,13 @@ export async function requestPhoneShare(user:string, text:string, timestamp?:str
   metric("phone_required");
   const {WHATSAPP_CONTACT_REQUESTS_ENABLED:enabled,WHATSAPP_ACCESS_TOKEN:token,
     WHATSAPP_GRAPH_API_VERSION:version,WHATSAPP_PHONE_NUMBER_ID:destination}=process.env;
-  if(enabled!=="true" || !token || !/^v\d+\.0$/.test(version??""))return;
+  const recordUnavailable=()=>prisma.whatsapp_events.createMany({
+    data:[{event_hash:digest("phone-request-unavailable",row.id)}],skipDuplicates:true,
+  });
+  if(enabled!=="true" || !token || !/^v\d+\.0$/.test(version??"")){
+    await recordUnavailable();
+    return;
+  }
   const body=ar?"لو بدأت التأكيد بنفسك، شارك رقم واتساب هنا، ثم ارجع ليلا خروجة وأرسل رسالة التأكيد مرة تانية.":
     "Only if you started verification, share your WhatsApp number here. Then return to Yalla 5roga and send the verification message again.";
   try {
@@ -33,12 +39,21 @@ export async function requestPhoneShare(user:string, text:string, timestamp?:str
         type:"interactive",interactive:{type:"request_contact_info",body:{text:body},
           action:{name:"request_contact_info"}}})
     });
-    if(result.ok){
-      await result.body?.cancel();
+    const response=await result.json().catch(()=>null) as {
+      messages?:{id?:unknown}[];
+      error?:{code?:number};
+    }|null;
+    const messageId=response?.messages?.[0]?.id;
+    if(result.ok && typeof messageId==="string" && messageId.length>0){
+      await prisma.whatsapp_events.createMany({
+        data:[{event_hash:digest("phone-request-accepted",row.id)}],skipDuplicates:true,
+      });
       metric("contact_requested");
-    }else{
-      const response=await result.json().catch(()=>null) as {error?:{code?:number}}|null;
-      metric(response?.error?.code===10?"contact_permission_denied":"contact_request_failed");
+      return;
     }
-  }catch{metric("contact_request_failed")}
+    metric(response?.error?.code===10?"contact_permission_denied":"contact_request_failed");
+  }catch{
+    metric("contact_request_failed");
+  }
+  await recordUnavailable();
 }

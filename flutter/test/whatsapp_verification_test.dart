@@ -11,6 +11,7 @@ import 'package:yalla_5roga/features/auth/presentation/widgets/whatsapp_verifica
 class _Api extends Fake implements AuthRepository {
   final calls = <String>[];
   String state = 'PENDING';
+  String phoneShareRequest = 'UNAVAILABLE';
   @override
   Future<Map<String, dynamic>> whatsapp(
     String action,
@@ -18,7 +19,11 @@ class _Api extends Fake implements AuthRepository {
   ) async {
     calls.add(action);
     expect(body, {'id': 'fixture', 'credential': 'private'});
-    return {'state': state, 'phoneRequired': state == 'PENDING'};
+    return {
+      'state': state,
+      'phoneRequired': state == 'PENDING',
+      'phoneShareRequest': phoneShareRequest,
+    };
   }
 }
 
@@ -62,19 +67,28 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(api.calls, ['/status']);
-      expect(find.text('Open WhatsApp Again'), findsOneWidget);
+      expect(find.text('Open Yalla 5roga chat'), findsOneWidget);
+      expect(find.text('Resend verification message'), findsOneWidget);
+      expect(find.text('Start a new request'), findsOneWidget);
       expect(find.textContaining('WhatsApp hid your number'), findsOneWidget);
       expect(find.textContaining('private'), findsNothing);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump(const Duration(seconds: 10));
       expect(api.calls, ['/status']);
-      api.state = 'VERIFIED';
+      api.phoneShareRequest = 'ACCEPTED';
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump();
+      expect(api.calls, ['/status', '/status']);
+      expect(find.textContaining('tap Share Contact Info'), findsOneWidget);
+      expect(find.text('Start a new request'), findsNothing);
+      api.state = 'VERIFIED';
+      await tester.tap(find.text('Check Verification'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       expect(proof, 'fixture.private');
-      expect(api.calls, ['/status', '/status']);
+      expect(api.calls, ['/status', '/status', '/status']);
       expect(
         await const FlutterSecureStorage().read(key: 'wa.pending.signup'),
         isNull,

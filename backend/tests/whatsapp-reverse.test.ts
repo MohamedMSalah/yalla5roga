@@ -86,7 +86,7 @@ test("WhatsApp Swagger HTTP and Postgres single-use proof",{skip:!isolatedDataba
  assert.equal(reply.body.interactive.type,"request_contact_info");
  assert.ok(!JSON.stringify(reply).includes(phone.slice(1)));
  assert.ok(!JSON.stringify(reply).includes("Y5R-"));
- assert.deepEqual(await post("checkWhatsApp",key),{state:"PENDING",phoneRequired:true});
+ assert.deepEqual(await post("checkWhatsApp",key),{state:"PENDING",phoneRequired:true,phoneShareRequest:"UNAVAILABLE"});
  await assert.rejects(consume(token,"signup",null));
  await post("receiveWhatsApp",event(undefined,undefined,"invalid"));
  await post("checkWhatsApp",{...key,credential:"x".repeat(43)},401);
@@ -96,7 +96,37 @@ test("WhatsApp Swagger HTTP and Postgres single-use proof",{skip:!isolatedDataba
  const results=await Promise.allSettled([consume(token,"signup",null,phone),consume(token,"signup",null,phone)]);
  assert.equal(results.filter(r=>r.status==="fulfilled").length,1);
  await post("receiveWhatsApp",event());assert.equal(await status(),"CONSUMED");
- const b=await start("ar");assert.ok(new URL(b.link).searchParams.get("text")!.startsWith("مرحبًا"));
+ const b=await start("ar");
+ const arabicText=new URL(b.link).searchParams.get("text")!;
+ assert.ok(arabicText.startsWith("مرحبًا"));
+ const bKey={id:b.id,credential:b.credential};
+ const longScopedId="EG."+"a".repeat(128);
+ const bEvent=event(undefined,undefined,arabicText);
+ const bValue=bEvent.entry[0].changes[0].value;
+ Object.assign(bValue.contacts[0],{wa_id:undefined,user_id:longScopedId});
+ Object.assign(bValue.messages[0],{from:undefined,from_user_id:longScopedId});
+ Object.assign(process.env,{WHATSAPP_CONTACT_REQUESTS_ENABLED:"true",WHATSAPP_GRAPH_API_VERSION:"v27.0",WHATSAPP_ACCESS_TOKEN:secret()});
+ globalThis.fetch=async(url,options)=>{
+   if(String(url).startsWith(base+"/"))return originalFetch(url,options);
+   return Response.json({messages:[{id:"wamid.fixture"}]});
+ };
+ try{
+   await post("receiveWhatsApp",bEvent);
+ }finally{
+   globalThis.fetch=originalFetch;
+   delete process.env.WHATSAPP_CONTACT_REQUESTS_ENABLED;
+   delete process.env.WHATSAPP_ACCESS_TOKEN;
+   delete process.env.WHATSAPP_GRAPH_API_VERSION;
+ }
+ assert.deepEqual(await post("checkWhatsApp",bKey),{state:"PENDING",phoneRequired:true,phoneShareRequest:"ACCEPTED"});
+ const shared=event(undefined,undefined,arabicText);
+ const sharedValue=shared.entry[0].changes[0].value;
+ Object.assign(sharedValue.contacts[0],{user_id:longScopedId});
+ Object.assign(sharedValue.messages[0],{type:"contacts",from_user_id:longScopedId,
+   contacts:[{origin:"contact_request",phones:[{phone,wa_id:phone.slice(1)}]}]});
+ await post("receiveWhatsApp",shared);
+ assert.equal((await post("checkWhatsApp",bKey)).state,"PENDING");
+ await assert.rejects(consume(b.id+"."+b.credential,"signup",null));
  await post("cancelWhatsApp",{id:b.id,credential:b.credential});
  await post("receiveWhatsApp",event(undefined,undefined,new URL(b.link).searchParams.get("text")!));
  await assert.rejects(consume(b.id+"."+b.credential,"signup",null));

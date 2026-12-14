@@ -4,7 +4,7 @@ const post=(operationId:string,summary:string,properties:Record<string,unknown>,
   post:{tags:["Authentication"],operationId,summary,security:[],requestBody:json({type:"object",required,properties}),
     responses:{[operationId==="startWhatsApp"?"201":"200"]:{description:operationId==="startWhatsApp"?
       "data contains id, credential (confidential), expiresAt and link. Send only the link to WhatsApp.":
-      "data.state is PENDING, VERIFIED, EXPIRED, CANCELLED, FAILED or CONSUMED. When data.phoneRequired is true, share your number in WhatsApp and resend the original challenge. Submit id.credential as phoneVerificationToken to signup, recovery/verify, users/sync or account deletion."},
+      "data.state is PENDING, VERIFIED, EXPIRED, CANCELLED, FAILED or CONSUMED. When data.phoneRequired is true, data.phoneShareRequest is PENDING, ACCEPTED or UNAVAILABLE. Use Share Contact Info in WhatsApp when available, then resend the original challenge. Submit id.credential as phoneVerificationToken to signup, recovery/verify, users/sync or account deletion."},
       "400":{description:"Invalid request"},"401":{description:"Invalid proof or session"},"503":{description:"Provider disabled"}}}
 });
 const proof={id:{...text,format:"uuid"},credential:{...text,format:"password",minLength:43,maxLength:43}};

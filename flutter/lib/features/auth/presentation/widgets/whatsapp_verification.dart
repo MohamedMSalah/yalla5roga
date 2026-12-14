@@ -98,6 +98,7 @@ class _WaitingState extends State<_Waiting> with WidgetsBindingObserver {
   Timer? poll, tick;
   int delay = 1;
   bool phoneRequired = false;
+  String? phoneShareRequest;
   bool active = true,
       loading = true,
       checking = false,
@@ -152,6 +153,7 @@ class _WaitingState extends State<_Waiting> with WidgetsBindingObserver {
     setState(() {
       loading = true;
       phoneRequired = false;
+      phoneShareRequest = null;
       failed = false;
       expired = false;
       offline = false;
@@ -222,7 +224,7 @@ class _WaitingState extends State<_Waiting> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> open() async {
+  Future<void> open({bool includeMessage = true}) async {
     try {
       final url = Uri.parse(pending!['link']);
       if (url.origin != 'https://wa.me' ||
@@ -231,12 +233,32 @@ class _WaitingState extends State<_Waiting> with WidgetsBindingObserver {
         throw const FormatException();
       }
       final ok = await launchUrl(
-        url,
+        includeMessage ? url : Uri.https(url.host, url.path),
         mode: LaunchMode.externalNonBrowserApplication,
       );
       if (mounted) setState(() => unavailable = !ok);
     } catch (_) {
       if (mounted) setState(() => unavailable = true);
+    }
+  }
+
+  String phoneShareInstructions() {
+    switch (phoneShareRequest) {
+      case 'PENDING':
+        return t(
+          'WhatsApp hid your number. Wait for the sharing prompt in the Yalla 5roga chat.',
+          'واتساب أخفى رقمك. استنى طلب مشاركة الرقم في محادثة يلا خروجة.',
+        );
+      case 'ACCEPTED':
+        return t(
+          'In the Yalla 5roga chat, tap Share Contact Info to send your own WhatsApp number. Return here and resend the verification message.',
+          'في محادثة يلا خروجة، اضغط مشاركة معلومات الاتصال لإرسال رقم واتساب بتاعك. ارجع هنا وأعد إرسال رسالة التأكيد.',
+        );
+      default:
+        return t(
+          'WhatsApp hid your number. If Share Contact Info appears in the chat, use it to share your own number, then resend the verification message. If the prompt is missing, start a new request.',
+          'واتساب أخفى رقمك. لو ظهر زر مشاركة معلومات الاتصال في المحادثة، شارك رقمك وبعدها أعد إرسال رسالة التأكيد. لو الزر مش ظاهر، ابدأ طلب جديد.',
+        );
     }
   }
 
@@ -268,6 +290,8 @@ class _WaitingState extends State<_Waiting> with WidgetsBindingObserver {
       if (!mounted || done || expired || !active) return;
       offline = false;
       phoneRequired = result['phoneRequired'] == true;
+      final request = result['phoneShareRequest'];
+      phoneShareRequest = request is String ? request : null;
       if (result['state'] == 'VERIFIED') {
         if (widget.auth.user?.id != owner) {
           setState(() => failed = true);
@@ -387,10 +411,7 @@ class _WaitingState extends State<_Waiting> with WidgetsBindingObserver {
                     else ...[
                       Text(
                         phoneRequired
-                            ? t(
-                                'WhatsApp hid your number. Share your own number in the Yalla 5roga chat, then reopen WhatsApp below and send the same message again. Never forward it.',
-                                'واتساب أخفى رقمك. شارك رقمك في محادثة يلا خروجة، وبعدها افتح واتساب من الزر تحت وابعت نفس الرسالة تاني. ما تحوّلهاش لحد.',
-                              )
+                            ? phoneShareInstructions()
                             : t(
                                 'Send the prefilled message, then return here. Never forward it.',
                                 'ابعت الرسالة الجاهزة وارجع هنا. ما تشاركهاش مع أي حد.',
@@ -411,11 +432,36 @@ class _WaitingState extends State<_Waiting> with WidgetsBindingObserver {
                       if (offline)
                         Text(t('Reconnecting…', 'جارٍ إعادة الاتصال…')),
                       FilledButton(
-                        onPressed: open,
+                        onPressed: () => open(includeMessage: !phoneRequired),
                         child: Text(
-                          t('Open WhatsApp Again', 'افتح واتساب مرة أخرى'),
+                          phoneRequired
+                              ? t(
+                                  'Open Yalla 5roga chat',
+                                  'افتح محادثة يلا خروجة',
+                                )
+                              : t(
+                                  'Open WhatsApp Again',
+                                  'افتح واتساب مرة أخرى',
+                                ),
                         ),
                       ),
+                      if (phoneRequired)
+                        TextButton(
+                          onPressed: () => open(),
+                          child: Text(
+                            t(
+                              'Resend verification message',
+                              'إعادة إرسال رسالة التأكيد',
+                            ),
+                          ),
+                        ),
+                      if (phoneRequired && phoneShareRequest == 'UNAVAILABLE')
+                        TextButton(
+                          onPressed: () => cancel(true),
+                          child: Text(
+                            t('Start a new request', 'ابدأ طلب جديد'),
+                          ),
+                        ),
                       TextButton(
                         onPressed: check,
                         child: Text(t('Check Verification', 'تحقق الآن')),
