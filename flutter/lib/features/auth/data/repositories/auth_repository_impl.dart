@@ -29,73 +29,6 @@ mixin _AuthFirebaseMixin on AuthRepository {
   bool get hasFirebaseSession => firebaseAuth.currentUser != null;
 
   @override
-  Future<Either<Failure, PhoneVerification>> sendOtp({
-    required String phone,
-    int? forceResendingToken,
-    bool updateCurrentUser = false,
-  }) async {
-    try {
-      final result = await firebaseAuth.sendOtp(
-        phone: phone,
-        forceResendingToken: forceResendingToken,
-        updateCurrentUser: updateCurrentUser,
-      );
-      if (result.autoVerified) {
-        final user = firebaseAuth.currentUser;
-        if (user != null) {
-          await user.reload();
-          await _cacheFirebaseUser(
-            firebaseAuth.currentUser ?? user,
-            fallbackPhone: phone,
-          );
-        }
-      }
-      return Right(result);
-    } on AuthException catch (error) {
-      return Left(AuthFailure(error.message, error.code));
-    } catch (_) {
-      return const Left(AuthFailure('Phone verification failed'));
-    }
-  }
-
-  @override
-  Future<Either<Failure, User>> verifyOtpAndCache({
-    required String verificationId,
-    required String smsCode,
-    required String phone,
-    String? name,
-  }) async {
-    try {
-      final credential = await firebaseAuth.verifyOtp(
-        verificationId: verificationId,
-        smsCode: smsCode,
-      );
-      final firebaseUser = credential.user;
-      if (firebaseUser == null) {
-        return const Left(AuthFailure('Verification failed'));
-      }
-
-      if (name != null && name.trim().isNotEmpty) {
-        await firebaseUser.updateDisplayName(name.trim());
-      }
-
-      return Right(
-        await _cacheFirebaseUser(
-          firebaseUser,
-          fallbackPhone: phone,
-          name: name,
-        ),
-      );
-    } on AuthException catch (error) {
-      return Left(AuthFailure(error.message, error.code));
-    } on CacheException catch (error) {
-      return Left(CacheFailure(error.message));
-    } catch (_) {
-      return const Left(AuthFailure('Invalid verification code'));
-    }
-  }
-
-  @override
   Future<Either<Failure, String?>> idToken({bool forceRefresh = false}) async {
     try {
       return Right(await firebaseAuth.idToken(forceRefresh: forceRefresh));
@@ -256,16 +189,11 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
   @override
   Future<Either<Failure, String>> verifyPasswordRecovery({
     required String requestToken,
-    required String verificationId,
-    required String smsCode,
+    required String phoneProof,
   }) => _recovery(() async {
-    final proof = await firebaseAuth.recoveryPhoneProof(
-      verificationId: verificationId,
-      smsCode: smsCode,
-    );
     final data = await remote.recovery(ApiConstants.recoveryVerify, {
       'requestToken': requestToken,
-      'phoneVerificationToken': proof,
+      'phoneVerificationToken': phoneProof,
     });
     return data['resetToken'] as String;
   });
@@ -286,15 +214,8 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
   @override
   Future<Either<Failure, void>> deleteAccount({
     String? currentPassword,
-    String? verificationId,
-    String? smsCode,
+    String? phoneProof,
   }) => _recovery(() async {
-    final phoneProof = verificationId == null || smsCode == null
-        ? null
-        : await firebaseAuth.recoveryPhoneProof(
-            verificationId: verificationId,
-            smsCode: smsCode,
-          );
     await remote.deleteAccount(
       currentPassword: currentPassword,
       phoneVerificationToken: phoneProof,
@@ -325,18 +246,12 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
     required String name,
     required String password,
     required String phone,
-    required String verificationId,
-    required String smsCode,
+    required String phoneProof,
   }) async {
     if (!await networkInfo.isConnected) {
       return const Left(NetworkFailure());
     }
     try {
-      // OTP stays on Firebase; password account is created on the backend.
-      final phoneProof = await firebaseAuth.verifyPhoneOtpThenSignOut(
-        verificationId: verificationId,
-        smsCode: smsCode,
-      );
       return await _emailPasswordSession(
         () => remote.signup(
           name: name,
@@ -570,6 +485,7 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
   );
 
   Future<Either<Failure, User>> _syncProfileToBackend({
+    String? phoneProof,
     String? name,
     String? phone,
     String? imageUrl,
@@ -582,7 +498,6 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
       if (uid == null) return const Left(AuthFailure());
       // Refresh claims only for a verified-phone change.
       var token = await firebaseAuth.idToken(forceRefresh: phone != null);
-      final phoneProof = firebaseAuth.pendingPhoneVerificationToken;
       final model = name == null && phone == null && imageUrl == null
           ? await remote.syncUser()
           : phone != null
@@ -595,7 +510,6 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
         return const Left(AuthFailure());
       }
       if (phone != null) {
-        firebaseAuth.clearPhoneVerificationToken();
         if (phoneProof != null) {
           await firebaseAuth.currentUser?.reload();
           token = await firebaseAuth.idToken(forceRefresh: true);
@@ -605,19 +519,6 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
     } on CacheException catch (error) {
       return Left(CacheFailure(error.message));
     } on AppException catch (error) {
-      if (phone != null && firebaseAuth.pendingPhoneVerificationToken != null) {
-        // The backend may have bound the phone before its response was lost.
-        // A retry then uses the canonical identity's claims instead of stale proof.
-        try {
-          await firebaseAuth.currentUser?.reload();
-          if (Validators.normalizePhone(
-                firebaseAuth.currentUser?.phoneNumber ?? '',
-              ) ==
-              Validators.normalizePhone(phone)) {
-            firebaseAuth.clearPhoneVerificationToken();
-          }
-        } catch (_) {}
-      }
       return Left(ExceptionMapper.toFailure(error));
     } catch (_) {
       return const Left(ServerFailure('Could not sync profile'));
@@ -670,26 +571,17 @@ class AuthRepositoryImpl extends AuthRepository with _AuthFirebaseMixin {
 
   @override
   Future<Either<Failure, User>> updatePhoneNumber({
-    required String verificationId,
-    required String smsCode,
+    required String phoneProof,
     required String phone,
   }) async {
-    try {
-      final firebaseUser = await firebaseAuth.updatePhoneNumber(
-        verificationId: verificationId,
-        smsCode: smsCode,
-      );
-      return Right(
-        await _cacheFirebaseUser(firebaseUser, fallbackPhone: phone),
-      );
-    } on AuthException catch (error) {
-      return Left(AuthFailure(error.message, error.code));
-    } on CacheException catch (error) {
-      return Left(CacheFailure(error.message));
-    } catch (_) {
-      return const Left(AuthFailure('Could not update phone number'));
-    }
+    return _syncProfileToBackend(phone: phone, phoneProof: phoneProof);
   }
+
+  @override
+  Future<Map<String, dynamic>> whatsapp(
+    String action,
+    Map<String, dynamic> body,
+  ) => remote.recovery('/api/auth/whatsapp$action', body);
 
   @override
   Future<Either<Failure, void>> logout() async {

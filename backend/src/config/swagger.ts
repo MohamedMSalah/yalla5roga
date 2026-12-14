@@ -133,10 +133,10 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
         "In Swagger UI: click Authorize, paste the ID token only, then Execute. Swagger adds the `Bearer` prefix — do not paste `Bearer ` yourself.",
         "Neon PostgreSQL is the only application data store (profiles, passwords, groups, outings, etc.).",
         "Phone/password credentials are stored in Neon (`users.password_hash`). Canonical clients call `POST /api/auth/signup` and `POST /api/auth/login`, which return `idToken` + `customToken`.",
-        "Firebase Auth is identity-only: a UID, verified phone credential and ID tokens. Signup verifies phoneVerificationToken and retains its OTP UID. Application profiles and passwords stay in Neon.",
-        "POST /api/users/sync links verified-phone pending invitations without accepting them. An optional recent phoneVerificationToken can repair an unused legacy OTP identity without merging registered accounts.",
+        "Firebase Auth is identity-only: a UID, phone binding and custom sessions. Signup verifies phoneVerificationToken and provisions a Firebase UID. Application profiles and passwords stay in Neon.",
+        "POST /api/users/sync links verified-phone pending invitations without accepting them. A change challenge preserves the current UID.",
         "Mobile clients can also use Flutter `currentUser.getIdToken(true)`. ID tokens expire after one hour.",
-        "Authorize with a Firebase phone OTP ID token or the ID token returned by signup or login. Sync a new phone identity before accessing account resources.",
+        "Authorize with the ID token returned by signup or login. Sync a new phone identity before accessing account resources.",
         "`GET /api/users/cuser` returns 404 until a Neon profile row exists.",
         "",
         "Successful responses use `{ success: true, data }`.",
@@ -157,7 +157,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
       {
         name: "Authentication",
         description:
-          "Phone/password against Neon with Firebase OTP proof at signup",
+          "Phone/password against Neon with reverse WhatsApp proof at signup",
       },
       {
         name: "Users",
@@ -235,6 +235,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
     security: [{ bearerAuth: [] }],
     components: {
       securitySchemes: {
+        monitoringToken: { type: "http", scheme: "bearer", description:"Private monitoring credential" },
         bearerAuth: {
           type: "http",
           scheme: "bearer",
@@ -549,11 +550,11 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             },
             phoneVerificationToken: {
               type: "string", minLength: 1, maxLength: 10000,
-              description: "Firebase ID token from a phone OTP sign-in within ten minutes, matching the signup phone.",
+              description: "Verified WhatsApp signup challenge as id.credential.",
             },
           },
           description:
-            "Provide phone or phoneNumber plus phoneVerificationToken. Signup retains the verified OTP UID and links pending invitation identities without accepting them.",
+            "Provide phone or phoneNumber plus phoneVerificationToken. Signup creates the identity and links pending invitation identities without accepting them.",
         },
         AuthSession: {
           type: "object",
@@ -590,7 +591,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
           properties: {
             phoneVerificationToken: {
               type: "string", minLength: 1, maxLength: 10000,
-              description: "Optional recent Firebase phone OTP ID token to repair an unused OTP identity. Caller remains the Bearer UID. Registered identities are never merged.",
+              description: "Optional verified WhatsApp change challenge as id.credential. Caller remains the Bearer UID. Registered identities are never merged.",
             },
             name: {
               type: "string",
@@ -2001,7 +2002,8 @@ const probeResponse = (description: string, status: string) => ({
     properties: { success: { type: "boolean" }, status: { type: "string", example: status } },
   } } },
 });
-Object.assign(generated.paths ?? {}, {
+import {whatsAppPaths} from "./whatsapp-openapi.js";
+Object.assign(generated.paths ?? {}, whatsAppPaths, {
   "/health/live": { get: { tags: ["System"], operationId: "getLiveness", security: [],
     summary: "Check process liveness", responses: { "200": probeResponse("API process is listening", "live") } } },
   "/health/ready": { get: { tags: ["System"], operationId: "getReadiness", security: [],

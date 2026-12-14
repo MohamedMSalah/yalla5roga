@@ -39,7 +39,7 @@ export class DeleteUserUseCase {
       proof = { passwordHash: user.password_hash };
     } else if (input.phoneVerificationToken) {
       try {
-        const verified = await this.phones.verifyProof(input.phoneVerificationToken);
+        const verified = await this.phones.verifyProof(input.phoneVerificationToken,{purpose:"delete",actor:uid});
         if (verified.uid !== uid || verified.phone !== user.phone) throw reauthRequired();
         proof = { phone: verified.phone };
       } catch (error) {

@@ -55,7 +55,7 @@ jobs:
           DATABASE_URL: postgresql://localhost:1/yalla_test
           DIRECT_URL: postgresql://localhost:1/yalla_test
       - run: pnpm typecheck
-      - run: pnpm exec tsx --test --import ./tests/support/isolated-database.ts tests/security-controls.test.ts tests/resource-authz.test.ts tests/auth.middleware.test.ts tests/meetup-location-visibility.test.ts tests/realtime-data-changes.test.ts
+      - run: pnpm exec tsx --test --import ./tests/support/isolated-database.ts tests/whatsapp-reverse.test.ts tests/security-controls.test.ts tests/resource-authz.test.ts tests/auth.middleware.test.ts tests/meetup-location-visibility.test.ts tests/realtime-data-changes.test.ts
   images:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

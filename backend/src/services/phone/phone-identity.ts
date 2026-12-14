@@ -2,76 +2,44 @@ import { prisma } from "../../config/database.js";
 import { getFirebaseAuth } from "../../config/firebase.js";
 import { tryNormalizePhoneNumber } from "./normalize-phone.js";
 import { UnauthorizedError } from "../../utils/errors.js";
-import type { Auth, DecodedIdToken } from "firebase-admin/auth";
-import { deletionInProgress, isDeletedAccount } from "../users/account-deletion-access.js";
+import type {Auth} from "firebase-admin/auth";
+import {consume} from "../whatsapp/verification.js";
+import {deletionInProgress,phoneAlreadyRegistered} from "../users/account-deletion-access.js";
 
-export type PhoneProof = { uid: string; phone: string };
-
+export type PhoneProof={uid:string;phone:string};
+type Options={signup:true;phone:string}|{purpose:"change"|"delete";actor:string};
 export class FirebasePhoneIdentity {
-  constructor(
-    private readonly auth: () => Pick<Auth, "verifyIdToken" | "getUser" | "updateUser"> = getFirebaseAuth,
-    private readonly now = Date.now,
-  ) {}
-
-  async verifyProof(token: string, options?: { signup: boolean }): Promise<PhoneProof> {
-    try {
-      const { uid, phone } = await this.verifyRecoveryProof(token);
-      return { uid, phone };
-    } catch (error) {
-      if (options?.signup) {
-        // Report a reserved phone to a caller holding a recent, signed
-        // same-UID phone token, even if Firebase has disabled that UID.
-        // This path can only produce a conflict; proof always requires revocation checks.
-        const decoded = await this.auth().verifyIdToken(token, false).catch(() => null);
-        const phone = decoded && this.recentPhone(decoded);
-        if (decoded && phone && await prisma.users.findUnique({
-          where: { id: decoded.uid, phone, status: "deletion_pending" }, select: { id: true },
-        })) throw deletionInProgress();
-      }
-      throw error;
+  constructor(private readonly auth:()=>Pick<Auth,"getUser"|"getUserByPhoneNumber"|"createUser"|"updateUser">=getFirebaseAuth){}
+  async verifyProof(token:string,options:Options):Promise<PhoneProof>{
+    if(!("signup" in options)){
+      const {phone}=await consume(token,options.purpose,options.actor);
+      return {phone,uid:options.actor};
     }
+    const {phone}=await consume(token,"signup",null,options.phone);
+    const owner=await prisma.users.findUnique({where:{phone},select:{id:true,status:true}});
+    if(owner?.status==="deletion_pending")throw deletionInProgress();
+    if(owner)throw phoneAlreadyRegistered();
+    const auth=this.auth();
+    const existing=await auth.getUserByPhoneNumber(phone).catch((e:unknown)=>{
+      if((e as {code?:string}).code==="auth/user-not-found")return null;
+      throw e;
+    });
+    if(existing)throw phoneAlreadyRegistered();
+    const {uid}=await auth.createUser({phoneNumber:phone});
+    return {uid,phone};
   }
-
-  private recentPhone(decoded: DecodedIdToken): string | null {
-    const age = this.now() / 1000 - decoded.auth_time;
-    return decoded.firebase.sign_in_provider === "phone" && Number.isFinite(age) && age >= -60 && age <= 600
-      ? tryNormalizePhoneNumber(decoded.phone_number ?? "") : null;
+  async verifyRecoveryProof(token:string){
+    const proof=await consume(token,"recovery",null);
+    const user=await this.auth().getUserByPhoneNumber(proof.phone);
+    if(user.disabled)throw new UnauthorizedError();
+    return {...proof,uid:user.uid};
   }
-
-  async verifyRecoveryProof(token: string): Promise<PhoneProof & { authTime: number }> {
-    try {
-      const decoded = await this.auth().verifyIdToken(token, true);
-      const phone = this.recentPhone(decoded);
-      if (!phone || isDeletedAccount(decoded.uid)) {
-        throw new Error("A recent phone sign-in is required");
-      }
-      // A token for a phone removed from an identity is no longer proof.
-      if ((await this.verifiedPhone(decoded.uid)) !== phone) {
-        throw new Error("Phone identity changed");
-      }
-      return { uid: decoded.uid, phone, authTime: decoded.auth_time };
-    } catch {
-      throw new UnauthorizedError("Verify your phone number again");
-    }
+  async verifiedPhone(uid:string){
+    const user=await this.auth().getUser(uid);
+    return user.disabled?null:tryNormalizePhoneNumber(user.phoneNumber??"");
   }
-
-  async verifiedPhone(uid: string): Promise<string | null> {
-    const user = await this.auth().getUser(uid);
-    return user.disabled ? null : tryNormalizePhoneNumber(user.phoneNumber ?? "");
-  }
-
-  /** Caller must establish that the proof UID has no other Neon account. */
-  async bindPhone(userId: string, proof: PhoneProof): Promise<void> {
-    if (userId === proof.uid) return;
-    const auth = this.auth();
-    // Preserve the canonical UID and all its PostgreSQL relationships. Only
-    // move the phone credential from the unused signup-OTP identity.
-    await auth.updateUser(proof.uid, { phoneNumber: null });
-    try {
-      await auth.updateUser(userId, { phoneNumber: proof.phone });
-    } catch (error) {
-      await auth.updateUser(proof.uid, { phoneNumber: proof.phone });
-      throw error;
-    }
+  async bindPhone(uid:string,proof:PhoneProof){
+    if(uid!==proof.uid)throw new UnauthorizedError();
+    await this.auth().updateUser(uid,{phoneNumber:proof.phone});
   }
 }

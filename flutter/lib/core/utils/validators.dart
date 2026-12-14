@@ -127,20 +127,4 @@ class Validators {
     }
     return null;
   }
-
-  static const otpLength = 6;
-
-  static String? otp(String? value, L10n l10n) {
-    final requiredError = required(value, l10n);
-    if (requiredError != null) return requiredError;
-    final code = DigitUtils.westernDigitsOnly(value!);
-    if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-      return l10n.invalidOtp;
-    }
-    return null;
-  }
-
-  /// OTP payload for the API (Western digits only).
-  static String normalizeOtp(String value) =>
-      DigitUtils.westernDigitsOnly(value);
 }

@@ -33,10 +33,10 @@ export class PasswordRecoveryUseCase {
     await this.store.limit(recoveryDigest(`phone-hour:${phone}`), 5, 3600, now);
     await this.store.limit(recoveryDigest(`phone-cooldown:${phone}`), 1, 60, now);
     const user = await this.users.findByPhone(phone);
-    if (!user?.password_hash) throw unavailable();
-    // Do not bootstrap Firebase identities or trust an unverified profile phone.
-    if (await this.phones.verifiedPhone(user.id) !== phone) throw unavailable();
     const requestToken = secret();
+    if (!user?.password_hash || await this.phones.verifiedPhone(user.id) !== phone) {
+      return { requestToken, expiresIn: 600, resendAfter: 60 };
+    }
     await this.store.create({ request_hash: recoveryDigest(requestToken), user_id: user.id,
       password_version: credentialVersion(phone, user.password_hash), created_at: now,
       expires_at: new Date(now.getTime() + 600_000), proof_hash: null, reset_hash: null, consumed_at: null });
@@ -49,17 +49,17 @@ export class PasswordRecoveryUseCase {
     await this.store.limit(recoveryDigest(`verify:${requestHash}`), 5, 600, now);
     const row = await this.store.find(requestHash);
     this.assertActive(row, now);
-    if (row.proof_hash) throw new UnauthorizedError("Phone proof already used. Request a new code");
-    // Firebase validates signature, audience, expiration, revocation and phone provider.
+    if (row.proof_hash) throw new UnauthorizedError("Phone proof already used. Start again");
+    // Consume only a verified recovery challenge.
     const proof = await this.phones.verifyRecoveryProof(phoneVerificationToken);
     if (proof.uid !== row.user_id ||
         proof.authTime < Math.floor(row.created_at.getTime() / 1000) ||
         proof.authTime > Math.floor(now.getTime() / 1000) ||
         now.getTime() / 1000 - proof.authTime > 300) {
-      throw new UnauthorizedError("Verify this recovery phone with a new code");
+      throw new UnauthorizedError("Verify this recovery phone with WhatsApp");
     }
     const user = await this.assertAccount(row);
-    if (proof.phone !== user.phone) throw new UnauthorizedError("Verify this recovery phone with a new code");
+    if (proof.phone !== user.phone) throw new UnauthorizedError("Verify this recovery phone with WhatsApp");
     const resetToken = secret();
     // Bind replay protection to the phone sign-in, not to a refreshable ID token.
     const proofHash = recoveryDigest(`${proof.uid}:${proof.authTime}`);

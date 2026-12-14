@@ -338,7 +338,7 @@ test("account deletion preserves shared history, transfers groups, and retries i
   }
 });
 
-test("phone-only erasure retains an unreferenced row and reports a reserved phone to signed OTP callers", {
+test("phone-only erasure consumes a WhatsApp proof and protects a reserved phone", {
   skip: !isolatedDatabase, timeout: 20_000,
 }, async t => {
   const uid = `phone-only-${randomUUID()}`;
@@ -362,22 +362,33 @@ test("phone-only erasure retains an unreferenced row and reports a reserved phon
   const media = { purgeObject: async () => assert.fail("No media belongs to this account") };
   try {
     await prisma.users.create({ data: { id: uid, phone, name: "Phone-only fixture" } });
+    const {digest}=await import("../src/services/whatsapp/verification.js");
+    Object.assign(process.env,{WHATSAPP_ENABLED:"true",WHATSAPP_BUSINESS_ACCOUNT_ID:"1001",WHATSAPP_PHONE_NUMBER_ID:"2002",
+      WHATSAPP_REVERSE_VERIFICATION_ENABLED:"true",PHONE_VERIFICATION_PROVIDER:"whatsapp_reverse",WHATSAPP_BUSINESS_PHONE_NUMBER:"+201094096834",
+      WHATSAPP_VERIFICATION_SECRET:randomUUID(),WHATSAPP_WEBHOOK_VERIFY_TOKEN:randomUUID(),WHATSAPP_APP_SECRET:randomUUID()});
+    const verified=async(purpose:string)=>{
+      const id=randomUUID(),token=id+"."+randomUUID().replaceAll("-","")+"12345678901";
+      await prisma.whatsapp_challenges.create({data:{id,phone,actor:purpose==="delete"?uid:null,purpose,
+        code_hash:digest("code",id),session_hash:digest("session-proof",token),expires_at:new Date(Date.now()+60000),verified_at:new Date(),state:"VERIFIED"}});
+      return token;
+    };
+    const proof=await verified("delete");
     await withApi(app, async base => {
       const remove = (token: string) => fetch(base + "/api/users/cuser", {
         method: "DELETE", headers: { Authorization: "Bearer bearer", "Content-Type": "application/json" },
         body: JSON.stringify({ phoneVerificationToken: token }),
       });
       assert.equal((await remove("stale")).status, 403);
-      assert.equal((await remove("otp")).status, 202);
+      assert.equal((await remove(proof)).status, 202);
       await processAccountDeletions(identity, media);
       assert.equal(disabled, true);
       const signUp = await fetch(base + "/api/auth/signup", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, name: "Phone-only fixture", password: "NewPass1!", phoneVerificationToken: "otp" }),
+        body: JSON.stringify({ phone, name: "Phone-only fixture", password: "NewPass1!", phoneVerificationToken: await verified("signup") }),
       });
       assert.equal(signUp.status, 409);
       assert.equal((await signUp.json()).code, "ACCOUNT_DELETION_IN_PROGRESS");
-      assert.equal((await remove("otp")).status, 202);
+      assert.equal((await remove(proof)).status, 202);
     });
     await prisma.account_deletions.update({ where: { account_key: accountKey }, data: { requested_at: new Date(0) } });
     await processAccountDeletions(identity, media);

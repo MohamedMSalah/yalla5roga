@@ -36,7 +36,7 @@ class ApiConstants {
   // Relative paths under the API host. Include `/api` so API_BASE_URL stays
   // host-only (e.g. http://10.0.2.2:3000). Contract: docs/system-design/openapi-contract-freeze.md
 
-  // Auth — email/password via backend (Neon); Google/Apple/OTP via Firebase,
+  // Auth — phone/password via backend (Neon), WhatsApp verification,
   // then Bearer Firebase ID token on all other APIs.
   /// Canonical provisioning after Google / Apple / phone Firebase sign-in.
   static const String syncUser = '/api/users/sync';

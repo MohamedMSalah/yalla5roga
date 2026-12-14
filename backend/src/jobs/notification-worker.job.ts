@@ -1,3 +1,4 @@
+import { cleanupWhatsApp } from "../services/whatsapp/verification.js";
 import { scheduleJob } from "../monitoring/jobs.js";
 import { getNotificationConfig } from "../config/notifications.js";
 import { NotificationDispatcher } from "../services/notifications/dispatch-notification.js";
@@ -23,6 +24,7 @@ export function startNotificationWorker(
 
 export function startNotificationRetentionJob() {
   return scheduleJob("notification_retention", 60 * 60_000, async () => {
+    await cleanupWhatsApp();
     await prisma.$queryRaw`SELECT v2_purge_invalid_fcm_tokens()`;
   });
 }

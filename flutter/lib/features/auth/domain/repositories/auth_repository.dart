@@ -1,20 +1,17 @@
 import 'package:dartz/dartz.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
-import 'package:yalla_5roga/features/auth/domain/entities/phone_verification.dart';
 import 'package:yalla_5roga/features/auth/domain/entities/user.dart';
 
 abstract class AuthRepository {
   Future<Either<Failure, void>> deleteAccount({
     String? currentPassword,
-    String? verificationId,
-    String? smsCode,
+    String? phoneProof,
   });
 
   Future<Either<Failure, String>> startPasswordRecovery(String phone);
   Future<Either<Failure, String>> verifyPasswordRecovery({
     required String requestToken,
-    required String verificationId,
-    required String smsCode,
+    required String phoneProof,
   });
   Future<Either<Failure, void>> resetRecoveredPassword({
     required String resetToken,
@@ -27,13 +24,12 @@ abstract class AuthRepository {
     required String password,
   });
 
-  /// Creates an account after the phone OTP has been verified.
+  /// Creates an account after the WhatsApp challenge has been verified.
   Future<Either<Failure, User>> register({
     required String name,
     required String password,
     required String phone,
-    required String verificationId,
-    required String smsCode,
+    required String phoneProof,
   });
 
   Future<Either<Failure, User>> getCachedUser();
@@ -65,8 +61,7 @@ abstract class AuthRepository {
   });
 
   Future<Either<Failure, User>> updatePhoneNumber({
-    required String verificationId,
-    required String smsCode,
+    required String phoneProof,
     required String phone,
   });
 
@@ -80,19 +75,10 @@ abstract class AuthRepository {
 
   bool get hasFirebaseSession;
 
-  Future<Either<Failure, PhoneVerification>> sendOtp({
-    required String phone,
-    int? forceResendingToken,
-    bool updateCurrentUser = false,
-  });
-
-  /// Verifies SMS OTP, optionally updates display name, caches [User], returns it.
-  Future<Either<Failure, User>> verifyOtpAndCache({
-    required String verificationId,
-    required String smsCode,
-    required String phone,
-    String? name,
-  });
+  Future<Map<String, dynamic>> whatsapp(
+    String action,
+    Map<String, dynamic> body,
+  );
 
   Future<Either<Failure, String?>> idToken({bool forceRefresh = false});
 

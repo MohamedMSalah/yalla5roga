@@ -1422,12 +1422,8 @@ class L10n {
 
   String get recoverPassword => _t('Recover password', 'استعادة كلمة المرور');
   String get recoveryPhoneHelp => _t(
-    'Enter your registered phone number to receive a verification code.',
-    'أدخل رقم هاتفك المسجل لاستلام رمز التحقق.',
-  );
-  String get recoveryCodeHelp => _t(
-    'Enter the SMS code sent to your phone. Codes can expire; request a new one if needed.',
-    'أدخل رمز التحقق المرسل إلى هاتفك. إذا انتهت صلاحية الرمز، اطلب رمزًا جديدًا.',
+    'Enter your registered phone number and verify it with WhatsApp.',
+    'أدخل رقم هاتفك المسجل وأكّده عبر واتساب.',
   );
   String get recoveryPasswordHelp => _t(
     'Choose a new password, then sign in again. If a request times out, try signing in before restarting recovery.',
@@ -1462,7 +1458,7 @@ class L10n {
 
   String _t(String en, String ar) => _ar ? ar : en;
 
-  /// Locale digit display: Arabic-Indic when locale is Arabic (phones, OTP, counts).
+  /// Locale digit display: Arabic-Indic when locale is Arabic (phones, counts).
   /// API payloads must use [DigitUtils.toWestern] / Validators.normalize* instead.
   String digits(String input) {
     if (!_ar) return input;
@@ -1832,17 +1828,6 @@ class L10n {
     'Apple Sign In is not available on this device',
     'تسجيل الدخول بـ Apple غير متاح على هذا الجهاز',
   );
-  String get otp => _t('OTP code', 'رمز التحقق');
-  String get otpHint => digits(_t('6-digit code', 'رمز من 6 أرقام'));
-  String get invalidOtp => digits(
-    _t(
-      'Enter the 6-digit code sent to your phone',
-      'أدخل الرمز المكوّن من 6 أرقام المرسل إلى هاتفك',
-    ),
-  );
-  String otpSent(String phone) => _t('Code sent.', 'تم إرسال الرمز.');
-  String get resendOtp => _t('Resend code', 'إعادة إرسال الرمز');
-  String get sendOtp => _t('Send OTP', 'إرسال رمز التحقق');
   String get requiredField => _t('This field is required', 'هذا الحقل مطلوب');
   String get invalidPhone =>
       _t('Enter a valid Egyptian phone number', 'أدخل رقم هاتف مصري صالح');
@@ -2101,36 +2086,18 @@ class L10n {
   String get workingHours => _t('Working hours', 'مواعيد العمل');
   String get closed => _t('Closed', 'مغلق');
   String get planOutingHere => _t('Plan an outing here', 'خطط خروجة هنا');
-  String get otpSendFailed =>
-      _t('Could not send verification code', 'تعذّر إرسال رمز التحقق');
-  String get otpIncorrect =>
-      _t('Incorrect code. Try again.', 'الرمز غير صحيح. حاول مجددًا.');
-  String get otpExpired => _t(
-    'Code expired. Request a new one.',
-    'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.',
-  );
-  String get otpTooManyRequests => _t(
+  String get authTooManyRequests => _t(
     'Too many attempts. Please try again later.',
     'محاولات كثيرة جداً. حاول لاحقاً.',
   );
-  String get otpQuotaExceeded => _t(
-    'SMS limit reached. Please try again later.',
-    'تم الوصول لحد الرسائل. حاول لاحقاً.',
-  );
-  String get otpVerificationFailed => _t(
+  String get authVerificationFailed => _t(
     'Phone verification failed. Please try again.',
     'فشل التحقق من الهاتف. حاول مرة أخرى.',
   );
-  String get otpTimedOut => _t(
-    'Timed out waiting for the verification code.',
-    'انتهت مهلة انتظار رمز التحقق.',
-  );
-  String get otpAppNotConfigured => _t(
+  String get authAppNotConfigured => _t(
     'We couldn’t verify this device. Please try again later.',
     'تعذّر التحقق من هذا الجهاز. حاول لاحقاً.',
   );
-  String get otpMissingSession =>
-      _t('Request a verification code first.', 'اطلب رمز التحقق أولاً.');
 
   /// Maps Firebase / local auth error codes to localized copy.
   String phoneAuthError(String? code, {String? fallback}) =>
@@ -2146,21 +2113,17 @@ class L10n {
         'Invalid phone number.',
         'رقم الهاتف غير صالح.',
       ),
-      'invalid-verification-code' => otpIncorrect,
-      'session-expired' || 'invalid-verification-id' => otpExpired,
       'unauthorized' => errorSessionExpired,
-      'too-many-requests' => otpTooManyRequests,
-      'quota-exceeded' => otpQuotaExceeded,
+      'too-many-requests' => authTooManyRequests,
       'network-request-failed' ||
       'network' => _t('No internet connection.', 'لا يوجد اتصال بالإنترنت.'),
       'timeout' => errorTimeout,
       'verification-timeout' => errorTimeout,
-      'missing-verification' => otpMissingSession,
       'app-not-authorized' ||
       'captcha-check-failed' ||
       'missing-client-identifier' ||
-      'invalid-app-credential' => otpAppNotConfigured,
-      'verification-failed' => otpVerificationFailed,
+      'invalid-app-credential' => authAppNotConfigured,
+      'verification-failed' => authVerificationFailed,
       'invalid-email' => invalidEmail,
       'email-already-in-use' => emailAlreadyInUse,
       'credential-already-in-use' ||
@@ -3246,10 +3209,6 @@ class L10n {
   String get memberSince => _t('Member since', 'عضو منذ');
   String get verified => _t('Verified', 'موثّق');
   String get verifyPhoneNumber => _t('Verify phone number', 'تأكيد رقم الهاتف');
-  String get phoneVerificationSmsHint => _t(
-    'We’ll send a verification code by SMS.',
-    'سنرسل رمز التحقق في رسالة نصية.',
-  );
   String get verifyPhoneChip => _t('Verify phone', 'وثّق الرقم');
   String get deleteOuting => _t('Delete outing', 'حذف الخروجة');
   String get deleteOutingTitle => _t('Delete this outing?', 'حذف هذه الخروجة؟');
@@ -3362,8 +3321,6 @@ class L10n {
     'This phone can’t be used to register right now. If you recently deleted an account, try again later.',
     'لا يمكن التسجيل بهذا الرقم الآن. إذا حذفت حسابًا مؤخرًا، حاول مرة أخرى لاحقًا.',
   );
-  String get deletionSmsCode =>
-      _t('SMS verification code', 'رمز التحقق المرسل بالرسائل النصية');
   String get aboutDeveloper => _t('About Developer', 'عن المطوّر');
   String get developerName => _t('Mohamed Mohamed Salah', 'محمد محمد صلاح');
   String get developerRole => _t('CREATOR & DEVELOPER', 'صاحب الفكرة والمطوّر');

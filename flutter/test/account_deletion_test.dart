@@ -36,8 +36,7 @@ class _Repository extends Fake implements AuthRepository {
   @override
   Future<Either<Failure, void>> deleteAccount({
     String? currentPassword,
-    String? verificationId,
-    String? smsCode,
+    String? phoneProof,
   }) async {
     expect(currentPassword, 'test-password');
     calls.add('delete');
@@ -68,12 +67,6 @@ class _FirebaseCredential extends Fake implements fb.UserCredential {}
 class _FirebaseService extends Fake implements FirebaseAuthService {
   @override
   fb.User get currentUser => _NewFirebaseUser();
-
-  @override
-  Future<String> verifyPhoneOtpThenSignOut({
-    required String verificationId,
-    required String smsCode,
-  }) async => 'verified-new-uid';
 
   @override
   Future<fb.UserCredential> signInWithCustomToken(String token) async =>
@@ -169,8 +162,7 @@ void main() {
         name: 'Fresh account',
         password: 'test-password',
         phone: _phone,
-        verificationId: 'new-session',
-        smsCode: '123456',
+        phoneProof: 'new-session',
       );
       final fresh = result.fold(
         (failure) => throw StateError(failure.message),
@@ -205,7 +197,6 @@ void main() {
     expect(auth.user, isNull);
     expect(auth.isAuthenticated, isFalse);
     expect(repository.hasFirebaseSession, isFalse);
-    expect(auth.otpSent, isFalse);
     expect(auth.isLogin, isTrue);
 
     repository.cached = const User(

@@ -1,33 +1,22 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.dart';
 
 class PasswordRecoveryProvider extends ChangeNotifier {
-  PasswordRecoveryProvider(this.repository, {DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  PasswordRecoveryProvider(this.repository);
   final AuthRepository repository;
-  final DateTime Function() _now;
   bool busy = false;
   bool _disposed = false;
   Failure? failure;
   String phone = '';
   String? _requestToken;
-  String? _resetToken;
-  String? _verificationId;
-  int? _resendToken;
-  DateTime? _resendAt;
-  Timer? _ticker;
-  bool get codeSent => _verificationId != null;
-  bool get verified => _resetToken != null;
-  int get resendSeconds => _resendAt == null
-      ? 0
-      : ((_resendAt!.difference(_now()).inMilliseconds / 1000).ceil()).clamp(
-          0,
-          60,
-        );
+  String? get pendingRequest => _requestToken;
+  void restoreRequest(String token) {
+    if (!_disposed && !verified && !busy) _requestToken = token;
+  }
 
+  String? _resetToken;
+  bool get verified => _resetToken != null;
   void _notify() {
     if (!_disposed) notifyListeners();
   }
@@ -46,49 +35,22 @@ class PasswordRecoveryProvider extends ChangeNotifier {
   }
 
   Future<bool> send(String normalizedPhone) => _run(() async {
-    if (resendSeconds > 0) return false;
-    // Start the local cooldown before network work, including ambiguous timeouts.
-    _resendAt = _now().add(const Duration(seconds: 60));
-    _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
-      if (resendSeconds == 0) {
-        _ticker?.cancel();
-        _ticker = null;
-      }
-      _notify();
-    });
     final start = await repository.startPasswordRecovery(normalizedPhone);
     final token = start.fold((f) {
       failure = f;
       return null;
     }, (value) => value);
     if (token == null || _disposed) return false;
-    final sent = await repository.sendOtp(
-      phone: normalizedPhone,
-      forceResendingToken: normalizedPhone == phone ? _resendToken : null,
-    );
-    return sent.fold(
-      (f) {
-        failure = f;
-        return false;
-      },
-      (value) {
-        if (_disposed) return false;
-        phone = normalizedPhone;
-        _requestToken = token;
-        _resetToken = null;
-        _verificationId = value.verificationId;
-        _resendToken = value.resendToken;
-        return true;
-      },
-    );
+    phone = normalizedPhone;
+    _requestToken = token;
+    return true;
   });
 
-  Future<bool> verify(String code) => _run(() async {
-    if (_requestToken == null || _verificationId == null) return false;
+  Future<bool> verify(String proof) => _run(() async {
+    if (_requestToken == null) return false;
     final result = await repository.verifyPasswordRecovery(
       requestToken: _requestToken!,
-      verificationId: _verificationId!,
-      smsCode: code,
+      phoneProof: proof,
     );
     return result.fold(
       (f) {
@@ -100,7 +62,6 @@ class PasswordRecoveryProvider extends ChangeNotifier {
         if (_disposed) return false;
         _resetToken = token;
         _requestToken = null;
-        _verificationId = null;
         return true;
       },
     );
@@ -129,18 +90,14 @@ class PasswordRecoveryProvider extends ChangeNotifier {
   void restart() {
     _requestToken = null;
     _resetToken = null;
-    _verificationId = null;
-    _resendToken = null;
     _notify();
   }
 
   @override
   void dispose() {
     _disposed = true;
-    _ticker?.cancel();
     _requestToken = null;
     _resetToken = null;
-    _verificationId = null;
     super.dispose();
   }
 }

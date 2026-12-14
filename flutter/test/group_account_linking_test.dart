@@ -43,22 +43,12 @@ class _User extends Fake implements fb.User {
 }
 
 class _Firebase extends FirebaseAuthService {
-  _Firebase({this.proof}) : super(auth: _FirebaseAuth());
-  String? proof;
-  @override
-  String? get pendingPhoneVerificationToken => proof;
-  @override
-  void clearPhoneVerificationToken() => proof = null;
+  _Firebase() : super(auth: _FirebaseAuth());
   @override
   fb.User? get currentUser => _User();
   @override
   Future<String?> idToken({bool forceRefresh = false}) async =>
       'canonical-token';
-  @override
-  Future<String> verifyPhoneOtpThenSignOut({
-    required String verificationId,
-    required String smsCode,
-  }) async => 'verified-otp-proof';
   @override
   Future<fb.UserCredential> signInWithCustomToken(String customToken) async =>
       _Credential();
@@ -157,7 +147,7 @@ void main() {
     },
   );
 
-  test('registration passes Firebase OTP proof to the signup API', () async {
+  test('registration passes WhatsApp proof to the signup API', () async {
     final dio = Dio();
     addTearDown(dio.close);
     final requests = <RequestOptions>[];
@@ -181,14 +171,13 @@ void main() {
       name: 'B',
       password: 'secret123',
       phone: '01001234567',
-      verificationId: 'otp',
-      smsCode: '123456',
+      phoneProof: 'verified-wa-proof',
     );
     expect(result.isRight(), isTrue);
     expect(requests.single.path, '/api/auth/signup');
     expect(
       (requests.single.data as Map)['phoneVerificationToken'],
-      'verified-otp-proof',
+      'verified-wa-proof',
     );
     result.fold((failure) => fail(failure.message), (user) {
       expect(user.id, 'B');
@@ -288,37 +277,34 @@ void main() {
     },
   );
 
-  test(
-    'legacy OTP proof sync preserves the canonical account and clears proof',
-    () async {
-      final dio = Dio();
-      addTearDown(dio.close);
-      final firebase = _Firebase(proof: 'legacy-otp-proof');
-      final requests = <RequestOptions>[];
-      dio.interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (request, handler) {
-            requests.add(request);
-            resolve(request, handler, profile);
-          },
-        ),
-      );
-      final repository = await authRepository(dio, firebase: firebase);
-      final result = await repository.syncProfileToBackend(
-        phone: '+201001234567',
-      );
-      expect(requests.single.path, '/api/users/sync');
-      expect(
-        (requests.single.data as Map)['phoneVerificationToken'],
-        'legacy-otp-proof',
-      );
-      result.fold((failure) => fail(failure.message), (user) {
-        expect(user.id, 'B');
-        expect(user.phoneVerified, isTrue);
-      });
-      expect(firebase.proof, isNull);
-    },
-  );
+  test('WhatsApp change proof preserves the canonical account', () async {
+    final dio = Dio();
+    addTearDown(dio.close);
+    final firebase = _Firebase();
+    final requests = <RequestOptions>[];
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          requests.add(request);
+          resolve(request, handler, profile);
+        },
+      ),
+    );
+    final repository = await authRepository(dio, firebase: firebase);
+    final result = await repository.updatePhoneNumber(
+      phoneProof: 'change-proof',
+      phone: '+201001234567',
+    );
+    expect(requests.single.path, '/api/users/sync');
+    expect(
+      (requests.single.data as Map)['phoneVerificationToken'],
+      'change-proof',
+    );
+    result.fold((failure) => fail(failure.message), (user) {
+      expect(user.id, 'B');
+      expect(user.phoneVerified, isTrue);
+    });
+  });
 
   test('logout clears the visible list and ignores a response from the previous account', () async {
     final dio = Dio();

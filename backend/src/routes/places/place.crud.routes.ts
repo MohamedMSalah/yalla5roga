@@ -5,7 +5,6 @@ import { requirePlaceCurator } from "../../middleware/place-curator.middleware.j
 import { validate } from "../../middleware/validate.middleware.js";
 import {
   createPlaceBodySchema,
-  listPlacesQuerySchema,
   nearbyPlacesQuerySchema,
   placeIdParamsSchema,
   updatePlaceBodySchema,
@@ -413,7 +412,7 @@ router.get(
 );
 router.get(
   "/",
-  validate({ query: listPlacesQuerySchema }),
+  // CatalogController validates the original query once, including featured and search.
   controller.list,
 );
 router.post(

@@ -31,7 +31,7 @@ export class UpdateUserUseCase {
     }
 
     if (data.phone !== undefined) {
-      throw new ValidationError("Phone changes require Firebase verification and POST /api/users/sync");
+      throw new ValidationError("Phone changes require WhatsApp verification and POST /api/users/sync");
     }
 
     if (Object.keys(patch).length === 0) {

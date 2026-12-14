@@ -1,0 +1,17 @@
+# Dedicated callback host. Supply a controlled hostname and the private API upstream.
+# Do not enable access logs or query capture on this host.
+{$WHATSAPP_CALLBACK_HOST} {
+    @callback {
+        path /webhooks/whatsapp
+        method GET POST
+    }
+    handle @callback {
+        request_body {
+            max_size 128KB
+        }
+        reverse_proxy {$YALLA_PRIVATE_API}
+    }
+    handle {
+        respond 404
+    }
+}

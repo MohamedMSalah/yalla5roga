@@ -34,7 +34,7 @@ export class SignupUseCase {
       throw new ValidationError("name is required");
     }
 
-    const proof = await this.phones.verifyProof(input.phoneVerificationToken, { signup: true });
+    const proof = await this.phones.verifyProof(input.phoneVerificationToken, { signup: true, phone });
     if (proof.phone !== phone) {
       throw new UnauthorizedError("Verified phone does not match the signup phone");
     }
