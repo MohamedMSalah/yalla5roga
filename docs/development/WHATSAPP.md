@@ -2,7 +2,29 @@
 
 ## Release state
 
-The production number is +201094096834. Its WhatsApp Manager profile shows Yalla 5roga and the app logo. The public business page is [Yalla 5roga](https://yalla-5roga.web.app/). The number is connected. Live inbound verification, display-name approval and the customer chat appearance still need confirmation. Keep general rollout disabled.
+The production number is +201094096834. Its WhatsApp Manager profile shows Yalla 5roga and the app logo. The public business page is [Yalla 5roga](https://yalla-5roga.web.app/). The number is connected. The Meta app is published with the [privacy policy](https://yalla-5roga.web.app/privacy.html). Keep general rollout disabled pending a permanent endpoint, a reliable phone-sharing flow and full account-flow testing.
+
+## Galaxy A56 live result on 15 December 2026
+
+The isolated Android pilot completed real sender verification. Meta delivered a signed message containing only a business-scoped user ID (BSUID). The previous handler skipped it because it lacked both messages[].from and contacts[].wa_id. The updated status returned phoneRequired and the phone showed sharing guidance. The BSUID alone never authorized the challenge.
+
+The phone asset had Messages permission, and the linked Messaging account had only template access. A direct interactive contact request returned Meta error 10 with that combination. After a temporary, explicitly approved full grant on the Messaging account, a separately issued request to the authorized test phone succeeded. WhatsApp displayed Share Contact Info. The signed contact response included the sender phone, but the contact card itself did not complete verification. Resending the original challenge produced a matching sender, contact, destination, full message and valid signature. The database recorded one attempt and transitioned from VERIFIED to CONSUMED. The app displayed Verified once · Replay blocked. No production user or Firebase session was created.
+
+The temporary grant was restored to partial template access, all temporary subscriptions and tunnels were removed, and the pilot APK and USB mapping were removed. The app remains published. The correct production account for subscription and webhook matching is the linked Messaging account. Verify its phone_numbers and subscribed_apps edges, the app messages field and the phone webhook_configuration independently. A successful callback handshake alone does not establish live delivery.
+
+### Hidden sender numbers
+
+For a fresh signed challenge with a matching business-scoped ID and no phone, the service records a keyed marker per challenge. The private status endpoint reports phoneRequired while pending. The optional WHATSAPP_CONTACT_REQUESTS_ENABLED flag defaults to false. When enabled with an authorized Graph token it attempts one interactive request_contact_info response to the scoped sender. Monitor phone_required, contact_requested, contact_permission_denied and contact_request_failed. Never use the app-entered phone as an automatic fallback recipient. Do not accept phone values from contact cards, text or client assertions.
+
+The automatic BSUID-addressed request was tested with a mock and has not been demonstrated live. The successful manual retry used the authorized recipient's phone. Before public rollout, test a fresh hidden-number sender with a sustainable messaging permission, durable HTTPS callback and secure token rotation. Require an explicit share followed by a signed text resend containing the matching sender phone. Verify production-equivalent Firebase and API sessions separately.
+
+## Galaxy A56 pilot on 14 December 2026
+
+The separate Android build used the Flutter verification widget with a USB connection to an isolated database. WhatsApp displayed the business phone number and Business Account label. The chat photo was not visually verified. Three messages showed Delivered, including a retry and a fresh challenge. The first request was cancelled. The fresh request remained pending at the database check with zero accepted inbound events. No Firebase user was created. Live consumption and replay rejection still need confirmation.
+
+In Meta production setup, check both Configure Webhooks → messages and Register your WhatsApp phone number → Subscribe webhooks for the correct messaging account. The latter was initially off. After enabling it, the switch persisted across reload. Meta verified the callback by GET. POST requests returned 403 during the dashboard sample test. Status alone cannot identify which events Meta attempted to deliver.
+
+On the next pilot use a stable HTTPS callback. Record only timing, response status and aggregate rejection reasons for signature, account, destination, sender and message checks. Compare with Meta delivery diagnostics. Never log callback bodies, query strings, headers, phone numbers or challenge values. Restore the previous subscription state before retiring any temporary endpoint.
 
 ## Data flow
 

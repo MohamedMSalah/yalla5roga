@@ -1,3 +1,4 @@
+import {requestPhoneShare} from "./phone-share.js";
 import {createHmac} from "node:crypto";
 import {z} from "zod";
 import {prisma} from "../../config/database.js";
@@ -35,6 +36,11 @@ export async function receive(raw:Buffer) {
   }
   for(const batch of batches){
     for(const item of batch.messages){
+      if(item.type==="text" && !item.from && item.from_user_id &&
+        batch.contacts?.some(c=>!c.wa_id && c.user_id===item.from_user_id)){
+        await requestPhoneShare(item.from_user_id,item.text?.body?.trim()??"",item.timestamp);
+        continue;
+      }
       if(item.type!=="text" || !item.from || !/^[1-9]\d{6,14}$/.test(item.from))continue;
       const phone=tryNormalizePhoneNumber("+"+item.from);
       if(!phone || phone!=="+"+item.from || !batch.contacts?.some(c=>c.wa_id===item.from &&
