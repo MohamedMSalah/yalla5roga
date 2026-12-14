@@ -1,3 +1,4 @@
+import 'package:yalla_5roga/features/auth/presentation/widgets/whatsapp_verification.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -22,28 +23,18 @@ Future<void> confirmDeleteAccount(BuildContext context) async {
   );
   if (!confirmed || !context.mounted || auth.user?.id != user.id) return;
 
-  String? verificationId;
-  if (!user.hasPassword) {
-    final result = await auth.repository.sendOtp(phone: user.phone);
-    if (!context.mounted || auth.user?.id != user.id) return;
-    verificationId = result.fold((failure) {
-      AppSnackBar.showError(l10n.phoneAuthError(failure.code));
-      return null;
-    }, (verification) => verification.verificationId);
-    if (verificationId == null || verificationId.isEmpty) return;
-  }
-
-  final credential = await showDialog<String>(
-    context: context,
-    builder: (_) => _DeletionCredentialDialog(password: user.hasPassword),
-  );
+  final credential = user.hasPassword
+      ? await showDialog<String>(
+          context: context,
+          builder: (_) => const _DeletionCredentialDialog(),
+        )
+      : await verifyWhatsApp(context, user.phone, 'delete');
   if (credential == null || !context.mounted || auth.user?.id != user.id) {
     return;
   }
   final accepted = await auth.deleteAccount(
     currentPassword: user.hasPassword ? credential : null,
-    verificationId: verificationId,
-    smsCode: user.hasPassword ? null : credential,
+    phoneProof: user.hasPassword ? null : credential,
   );
   if (accepted && context.mounted) {
     await signOutToLogin(context, alreadySignedOut: true);
@@ -52,10 +43,7 @@ Future<void> confirmDeleteAccount(BuildContext context) async {
 }
 
 class _DeletionCredentialDialog extends StatefulWidget {
-  const _DeletionCredentialDialog({required this.password});
-
-  final bool password;
-
+  const _DeletionCredentialDialog();
   @override
   State<_DeletionCredentialDialog> createState() =>
       _DeletionCredentialDialogState();
@@ -83,26 +71,15 @@ class _DeletionCredentialDialogState extends State<_DeletionCredentialDialog> {
       content: TextField(
         controller: _credential,
         autofocus: true,
-        obscureText: widget.password,
+        obscureText: true,
         autocorrect: false,
         enableSuggestions: false,
-        keyboardType: widget.password
-            ? TextInputType.visiblePassword
-            : TextInputType.number,
-        autofillHints: widget.password
-            ? const [AutofillHints.password]
-            : const [AutofillHints.oneTimeCode],
-        inputFormatters: [
-          if (!widget.password) FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(widget.password ? 128 : 6),
-        ],
-        decoration: InputDecoration(
-          labelText: widget.password
-              ? l10n.currentPassword
-              : l10n.deletionSmsCode,
-        ),
+        keyboardType: TextInputType.visiblePassword,
+        autofillHints: const [AutofillHints.password],
+        inputFormatters: [LengthLimitingTextInputFormatter(128)],
+        decoration: InputDecoration(labelText: l10n.currentPassword),
         onChanged: (value) => setState(() {
-          _valid = widget.password ? value.length >= 6 : value.length == 6;
+          _valid = value.length >= 6;
         }),
         onSubmitted: (_) => submit(),
       ),

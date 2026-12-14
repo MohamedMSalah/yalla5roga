@@ -29,12 +29,7 @@ class AuthProvider extends ChangeNotifier {
   String? _errorMessage;
   String? _errorCode;
   bool _isLogin = true;
-  bool _otpSent = false;
-  bool _phoneAutoVerified = false;
   bool _agreeTerms = false;
-  String? _verificationId;
-  int? _resendToken;
-  String? _pendingPhone;
   bool _restoredAccountNeedsSync = false;
   Future<bool>? _accountSynchronization;
 
@@ -44,15 +39,12 @@ class AuthProvider extends ChangeNotifier {
   String? get errorCode => _errorCode;
   bool get isAuthenticated => _user != null;
   bool get isLogin => _isLogin;
-  bool get otpSent => _otpSent;
-  bool get phoneAutoVerified => _phoneAutoVerified;
   bool get agreeTerms => _agreeTerms;
-  String? get pendingPhone => _pendingPhone;
 
   void setLogin(bool value) {
-    if (_isLogin == value && !_otpSent) return;
+    if (_isLogin == value) return;
     _isLogin = value;
-    resetOtp();
+    notifyListeners();
   }
 
   void setAgreeTerms(bool value) {
@@ -61,22 +53,8 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void resetOtp() {
-    _otpSent = false;
-    _phoneAutoVerified = false;
-    _verificationId = null;
-    _pendingPhone = null;
-    _resendToken = null;
-    notifyListeners();
-  }
-
   void resetAuthForm({bool toLogin = true}) {
     if (toLogin) _isLogin = true;
-    _otpSent = false;
-    _phoneAutoVerified = false;
-    _verificationId = null;
-    _resendToken = null;
-    _pendingPhone = null;
     _agreeTerms = false;
     _errorMessage = null;
     _errorCode = null;
@@ -100,8 +78,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<bool> deleteAccount({
     String? currentPassword,
-    String? verificationId,
-    String? smsCode,
+    String? phoneProof,
   }) async {
     final userId = _user?.id;
     if (_isLoading || userId == null) return false;
@@ -110,8 +87,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       final result = await repository.deleteAccount(
         currentPassword: currentPassword,
-        verificationId: verificationId,
-        smsCode: smsCode,
+        phoneProof: phoneProof,
       );
       return await result.fold<Future<bool>>(
         (failure) async {
@@ -181,91 +157,6 @@ class AuthProvider extends ChangeNotifier {
     );
   }
 
-  Future<bool> sendOtp(String phone, {bool updateCurrentUser = false}) async {
-    if (_isLoading) return false;
-
-    final e164 = Validators.normalizePhone(phone);
-    if (!Validators.isValidEgyptianPhone(e164)) {
-      _errorCode = AuthErrorCodes.invalidPhone;
-      _errorMessage = 'Enter a valid Egyptian phone number';
-      notifyListeners();
-      return false;
-    }
-
-    _isLoading = true;
-    _errorMessage = null;
-    _errorCode = null;
-    notifyListeners();
-
-    try {
-      final samePhone = _pendingPhone == e164;
-      final result = await repository.sendOtp(
-        phone: e164,
-        forceResendingToken: samePhone ? _resendToken : null,
-        updateCurrentUser: updateCurrentUser,
-      );
-
-      final sent = result.fold(
-        (failure) {
-          _errorCode =
-              failure.code ??
-              (failure is AuthFailure
-                  ? AuthErrorCodes.verificationFailed
-                  : 'unexpected');
-          _errorMessage = failure.message;
-          _reportFailure(failure, context: 'sendOtp');
-          notifyListeners();
-          return false;
-        },
-        (verification) {
-          if (verification.autoVerified) {
-            _phoneAutoVerified = true;
-            _otpSent = true;
-            _verificationId = null;
-            _pendingPhone = e164;
-            notifyListeners();
-            return true;
-          }
-          if (verification.verificationId.isEmpty) {
-            _errorCode = AuthErrorCodes.verificationFailed;
-            _errorMessage = 'Phone verification failed';
-            _reportFailure(
-              const AuthFailure('Phone verification failed'),
-              context: 'sendOtp',
-            );
-            notifyListeners();
-            return false;
-          }
-          _verificationId = verification.verificationId;
-          _resendToken =
-              verification.resendToken ?? (samePhone ? _resendToken : null);
-          _pendingPhone = e164;
-          _otpSent = true;
-          _phoneAutoVerified = false;
-          notifyListeners();
-          return true;
-        },
-      );
-      if (sent && _phoneAutoVerified) {
-        final cached = await repository.getCachedUser();
-        cached.fold((_) {}, (user) {
-          _user = user;
-          notifyListeners();
-        });
-      }
-      return sent;
-    } catch (_) {
-      _errorCode = 'unexpected';
-      _errorMessage = 'Something went wrong. Please try again.';
-      return false;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<bool> resendOtp(String phone) => sendOtp(phone);
-
   Future<bool> login({required String phone, required String password}) {
     unawaited(
       AnalyticsService.instance.loginStarted(isLogin: true, method: 'email'),
@@ -283,20 +174,9 @@ class AuthProvider extends ChangeNotifier {
     required String name,
     required String password,
     required String phone,
-    required String smsCode,
+    required String phoneProof,
   }) async {
     final e164 = Validators.normalizePhone(phone);
-    final verificationId = _verificationId;
-    final pendingPhone = _pendingPhone;
-    if (verificationId == null ||
-        pendingPhone == null ||
-        pendingPhone != e164) {
-      _errorCode = AuthErrorCodes.missingVerification;
-      _errorMessage = 'Request a verification code first';
-      notifyListeners();
-      return false;
-    }
-
     unawaited(
       AnalyticsService.instance.loginStarted(isLogin: false, method: 'phone'),
     );
@@ -306,36 +186,10 @@ class AuthProvider extends ChangeNotifier {
         () => repository.register(
           name: name.trim(),
           password: password,
-          phone: pendingPhone,
-          verificationId: verificationId,
-          smsCode: smsCode,
+          phone: e164,
+          phoneProof: phoneProof,
         ),
         context: 'register',
-      ),
-    );
-  }
-
-  /// Kept for phone-only verify flows (legacy / deep links). Prefer [register].
-  Future<bool> verifyOtp({required String smsCode, String? name}) async {
-    final verificationId = _verificationId;
-    final phone = _pendingPhone;
-    if (verificationId == null || phone == null) {
-      _errorCode = AuthErrorCodes.missingVerification;
-      _errorMessage = 'Request a verification code first';
-      notifyListeners();
-      return false;
-    }
-
-    return PerformanceService.instance.trace(
-      'login_verify_otp',
-      () => _run(
-        () => repository.verifyOtpAndCache(
-          verificationId: verificationId,
-          smsCode: smsCode,
-          phone: phone,
-          name: name,
-        ),
-        context: 'verifyOtp',
       ),
     );
   }
@@ -372,7 +226,7 @@ class AuthProvider extends ChangeNotifier {
     String? name,
   }) async {
     if (_user == null) return false;
-    // Phone changes must go through OTP + updatePhoneNumber.
+    // Phone changes must go through a verified WhatsApp change challenge.
     if (phone != null && phone.trim().isNotEmpty) {
       final updated = _user!.copyWith(
         phone: phone,
@@ -540,49 +394,11 @@ class AuthProvider extends ChangeNotifier {
 
   Future<bool> changePhoneNumber({
     required String phone,
-    required String smsCode,
-  }) async {
-    final verificationId = _verificationId;
-    if (verificationId == null) {
-      _errorCode = AuthErrorCodes.missingVerification;
-      _errorMessage = 'Request a verification code first';
-      notifyListeners();
-      return false;
-    }
-
-    _isLoading = true;
-    _errorMessage = null;
-    _errorCode = null;
-    notifyListeners();
-
-    final e164 = Validators.normalizePhone(phone);
-    final result = await repository.updatePhoneNumber(
-      verificationId: verificationId,
-      smsCode: smsCode,
-      phone: e164,
-    );
-    return result.fold(
-      (failure) {
-        _isLoading = false;
-        _errorMessage = failure.message;
-        _errorCode = failure is AuthFailure ? failure.code : null;
-        _reportFailure(failure, context: 'changePhoneNumber');
-        notifyListeners();
-        return false;
-      },
-      (user) {
-        _user = user;
-        _otpSent = false;
-        _phoneAutoVerified = false;
-        _verificationId = null;
-        _resendToken = null;
-        _pendingPhone = null;
-        _isLoading = false;
-        notifyListeners();
-        return true;
-      },
-    );
-  }
+    required String phoneProof,
+  }) => _run(
+    () => repository.updatePhoneNumber(phone: phone, phoneProof: phoneProof),
+    context: 'changePhoneNumber',
+  );
 
   Future<void> logout() async {
     _restoredAccountNeedsSync = false;
@@ -643,10 +459,6 @@ class AuthProvider extends ChangeNotifier {
         },
         (user) {
           _user = user;
-          _otpSent = false;
-          _verificationId = null;
-          _resendToken = null;
-          _pendingPhone = null;
           notifyListeners();
           return true;
         },
@@ -658,7 +470,7 @@ class AuthProvider extends ChangeNotifier {
       }
       return success;
     } catch (error, stack) {
-      debugPrint('[AuthProvider] unexpected: $error');
+      debugPrint('[AuthProvider] unexpected: ${error.runtimeType}');
       unawaited(
         CrashlyticsService.instance.recordError(
           error,

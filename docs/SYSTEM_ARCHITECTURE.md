@@ -139,12 +139,14 @@ sequenceDiagram
   participant Neon as Neon
 
   alt Phone/password signup
-    U->>F: name, phone, password, OTP
-    F->>FB: phone OTP sign-in
-    FB-->>F: verified UID and ID token
-    F->>API: POST /api/auth/signup with phoneVerificationToken
-    API->>FB: verify recent phone proof
-    API->>Neon: create or enroll user under OTP UID and link pending groups
+    U->>F: name, phone and password
+    F->>API: create WhatsApp signup challenge
+    API-->>F: direct link and private completion credential
+    U->>API: send prefilled text via signed Meta webhook
+    F->>API: poll status then submit signup with phoneVerificationToken
+    API->>Neon: atomically consume matching proof
+    API->>FB: provision identity for verified phone
+    API->>Neon: create user and link pending groups
     API->>FB: custom token exchange
   else Phone/password login
     U->>F: phone and password
@@ -158,11 +160,8 @@ sequenceDiagram
   F->>FB: signInWithCustomToken
   Note over F,API: Cached shell renders first, deferred users/sync precedes online group revalidation
   F->>API: subsequent calls with Bearer ID token
-  API->>API: verify a Firebase phone or custom-session ID token
-  opt First OTP profile sync
-    API->>FB: check the current phone against the token claim
-    API->>Neon: provision profile and link pending groups
-  end
+  API->>API: require a custom-session ID token and active profile
+  Note over F,API: A phone change requires a separate account-bound WhatsApp proof
 ```
 
 ## 5. Main data flow (outing + vote)
@@ -250,7 +249,7 @@ The diagram now explicitly shows one shared client transport. `AppSyncProvider`,
 
 ## Recovery communication — 2026-11-11
 
-Password recovery uses the existing Flutter → auth repository → Dio → Express controller/use case → Prisma/Neon path. Firebase Phone Authentication supplies OTP proof in a secondary client Auth instance; Admin SDK validation binds it to the canonical existing UID. Neon retains the existing bcrypt authority plus hashed short-lived recovery state and shared limits. No new service, identity provider or password store is introduced. See [workflow](SYSTEM_DESIGN.md#password-recovery-workflow--2026-11-11) and [verification report](audit/PASSWORD_RECOVERY_REPORT.md).
+Password recovery exchanges a single-use WhatsApp proof for a short-lived reset authorization bound to the existing account. Passwords remain in Neon. See [reverse verification and rollout](development/WHATSAPP.md).
 
 ## Realtime journal and HTTP protection — 2026-11-13
 

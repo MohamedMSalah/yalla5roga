@@ -127,6 +127,7 @@ class AuthInterceptor extends Interceptor {
     final dio = _dio;
     if (err.requestOptions.extra[publicReadKey] == true ||
         err.requestOptions.extra['skip_request_telemetry'] == true ||
+        err.requestOptions.path.contains('/auth/whatsapp') ||
         err.requestOptions.path.contains('/auth/recovery/') ||
         err.requestOptions.path.endsWith('/auth/login') ||
         err.requestOptions.path.endsWith('/auth/signup') ||

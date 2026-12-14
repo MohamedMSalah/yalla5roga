@@ -51,8 +51,7 @@ import {
  *     summary: Sign up with name, phone number, and password
  *     description: >
  *       Canonical phone/password signup. Stores name, phone, and
- *       `password_hash` in Neon. The API verifies a recent Firebase phone OTP
- *       ID token, requires its phone to match the request, and keeps its UID.
+ *       `password_hash` in Neon. The API consumes a verified WhatsApp signup challenge (id.credential).
  *       The result includes an application session via Firebase custom tokens.
  *     operationId: signupWithPhonePassword
  *     security: []
@@ -259,7 +258,7 @@ export default createAuthRouter();
  *   post:
  *     tags: [Authentication]
  *     operationId: verifyPasswordRecovery
- *     summary: Exchange fresh Firebase phone proof for single-use reset authorization
+ *     summary: Exchange a verified WhatsApp recovery challenge (id.credential) for single-use reset authorization
  *     security: []
  *     requestBody:
  *       required: true

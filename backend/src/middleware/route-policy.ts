@@ -5,6 +5,9 @@ import { authMiddleware, deletionAuthMiddleware, provisioningAuthMiddleware } fr
 // decisions remain with the existing transaction-aware resource services.
 export const operations = {
   "entry": [
+    "POST /api/auth/whatsapp",
+    "POST /api/auth/whatsapp/status",
+    "POST /api/auth/whatsapp/cancel",
     "POST /api/auth/login",
     "POST /api/auth/signup",
     "POST /api/auth/recovery/start",

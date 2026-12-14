@@ -1,3 +1,5 @@
+import 'package:yalla_5roga/features/auth/presentation/widgets/whatsapp_verification.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -11,7 +13,6 @@ import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/app_step_progress.dart';
 import 'package:yalla_5roga/core/widgets/custom_button.dart';
 import 'package:yalla_5roga/core/widgets/custom_textfield.dart';
-import 'package:yalla_5roga/core/widgets/otp_input.dart';
 import 'package:yalla_5roga/core/widgets/phone_text_field.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/password_recovery_provider.dart';
@@ -25,7 +26,6 @@ class PasswordRecoveryForm extends StatefulWidget {
 class _PasswordRecoveryFormState extends State<PasswordRecoveryForm> {
   final _form = GlobalKey<FormState>();
   final _phone = TextEditingController();
-  final _code = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   final _visible = [false, false];
@@ -33,7 +33,6 @@ class _PasswordRecoveryFormState extends State<PasswordRecoveryForm> {
   @override
   void dispose() {
     _phone.dispose();
-    _code.dispose();
     _password.dispose();
     _confirm.dispose();
     super.dispose();
@@ -53,22 +52,6 @@ class _PasswordRecoveryFormState extends State<PasswordRecoveryForm> {
     AppSnackBar.showError(message);
   }
 
-  Future<void> _send({bool resend = false}) async {
-    if (!resend && !_form.currentState!.validate()) return;
-    final recovery = context.read<PasswordRecoveryProvider>();
-    _code.clear();
-    final phone = resend
-        ? recovery.phone
-        : Validators.normalizePhone(_phone.text);
-    final ok = await recovery.send(phone);
-    if (!mounted) return;
-    if (ok) {
-      AppSnackBar.show(context.l10n.otpSent(context.l10n.digits(phone)));
-    } else {
-      _error(recovery, starting: true);
-    }
-  }
-
   Future<void> _submit() async {
     final recovery = context.read<PasswordRecoveryProvider>();
     if (recovery.busy || !_form.currentState!.validate()) return;
@@ -84,16 +67,30 @@ class _PasswordRecoveryFormState extends State<PasswordRecoveryForm> {
       } else {
         _error(recovery);
       }
-    } else if (recovery.codeSent) {
-      final ok = await recovery.verify(Validators.normalizeOtp(_code.text));
+    } else {
+      final phone = Validators.normalizePhone(_phone.text);
+      final cached = await pendingRecoveryToken(
+        phone,
+        context.read<AuthProvider>().user?.id,
+      );
+      if (!mounted) return;
+      if (cached != null) recovery.restoreRequest(cached);
+      final ok = cached != null || await recovery.send(phone);
       if (!mounted) return;
       if (!ok) {
-        _error(recovery);
-      } else {
-        _code.clear();
+        _error(recovery, starting: true);
+        return;
       }
-    } else {
-      await _send();
+      final proof = await verifyWhatsApp(
+        context,
+        phone,
+        'recovery',
+        recoveryToken: recovery.pendingRequest,
+        restoreRecovery: recovery.restoreRequest,
+      );
+      if (proof == null || !mounted) return;
+      final verified = await recovery.verify(proof);
+      if (mounted && !verified) _error(recovery);
     }
   }
 
@@ -116,25 +113,14 @@ class _PasswordRecoveryFormState extends State<PasswordRecoveryForm> {
                 padding: Responsive.pagePadding(),
                 children: [
                   AppStepProgress(
-                    step: recovery.verified
-                        ? 2
-                        : recovery.codeSent
-                        ? 1
-                        : 0,
-                    total: 3,
-                    label:
-                        '${l10n.n(recovery.verified
-                            ? 3
-                            : recovery.codeSent
-                            ? 2
-                            : 1)} / ${l10n.n(3)}',
+                    step: recovery.verified ? 1 : 0,
+                    total: 2,
+                    label: recovery.verified ? '2 / 2' : '1 / 2',
                   ),
                   Responsive.spaceLg.gapH,
                   Text(
                     recovery.verified
                         ? l10n.recoveryPasswordHelp
-                        : recovery.codeSent
-                        ? l10n.recoveryCodeHelp
                         : l10n.recoveryPhoneHelp,
                     style: context.texts.bodyLarge,
                   ),
@@ -169,62 +155,18 @@ class _PasswordRecoveryFormState extends State<PasswordRecoveryForm> {
                               ? null
                               : l10n.passwordsDoNotMatch),
                     ),
-                  ] else if (recovery.codeSent) ...[
-                    Text(
-                      l10n.digits(recovery.phone),
-                      textDirection: TextDirection.ltr,
-                    ),
-                    Responsive.spaceMd.gapH,
-                    OtpInput(
-                      controller: _code,
-                      label: l10n.otp,
-                      length: Validators.otpLength,
-                      validator: (value) => Validators.otp(value, l10n),
-                      onCompleted: (_) {
-                        if (!recovery.busy) _submit();
-                      },
-                    ),
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
-                      onPressed: recovery.busy || recovery.resendSeconds > 0
-                          ? null
-                          : () => _send(resend: true),
-                      child: Text(
-                        recovery.resendSeconds > 0
-                            ? l10n.recoveryResendIn(recovery.resendSeconds)
-                            : l10n.resendOtp,
-                      ),
-                    ),
                   ] else
                     PhoneTextField(controller: _phone),
                   Responsive.spaceLg.gapH,
-                  CustomButton(
-                    label: recovery.verified
-                        ? l10n.resetPassword
-                        : recovery.codeSent
-                        ? l10n.verifyPhoneNumber
-                        : l10n.sendOtp,
-                    isLoading: recovery.busy,
-                    onPressed:
-                        recovery.busy ||
-                            (!recovery.verified &&
-                                !recovery.codeSent &&
-                                recovery.resendSeconds > 0)
-                        ? null
-                        : _submit,
-                  ),
-                  if (!recovery.codeSent &&
-                      !recovery.verified &&
-                      recovery.resendSeconds > 0)
-                    Padding(
-                      padding: EdgeInsets.only(top: Responsive.spaceMd),
-                      child: Text(
-                        l10n.recoveryResendIn(recovery.resendSeconds),
-                      ),
+                  if (!recovery.verified)
+                    WhatsAppButton(onPressed: recovery.busy ? null : _submit)
+                  else
+                    CustomButton(
+                      label: l10n.resetPassword,
+                      isLoading: recovery.busy,
+                      onPressed: recovery.busy ? null : _submit,
                     ),
-                  if (recovery.codeSent || recovery.verified)
+                  if (recovery.verified)
                     TextButton(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
@@ -232,7 +174,6 @@ class _PasswordRecoveryFormState extends State<PasswordRecoveryForm> {
                       onPressed: recovery.busy
                           ? null
                           : () {
-                              _code.clear();
                               _password.clear();
                               _confirm.clear();
                               recovery.restart();

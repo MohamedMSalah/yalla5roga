@@ -41,15 +41,17 @@ await test("password recovery HTTP/OpenAPI integration", {
     let now=Date.now();
     const records=new Map([[uid,phone],[otherUid,otherPhone]]);
     const proofs=new Map<string,DecodedIdToken>();
-    let checkedRevocation=false;
-    t.mock.method(firebase, "verifyIdToken", async (token: string, revoked: boolean) => {
-      checkedRevocation = revoked;
-      const proof = proofs.get(token);
-      if (!proof) throw Error("auth/invalid-or-expired-token");
-      return proof;
-    });
     t.mock.method(firebase, "getUser", async (id: string) => ({ uid: id, phoneNumber: records.get(id), disabled: false }));
-    const phones=new FirebasePhoneIdentity(()=>firebase,()=>now);
+    const identity=new FirebasePhoneIdentity(()=>firebase);
+    const {UnauthorizedError}=await import("../src/utils/errors.js");
+    // Inject only the proof boundary. The signed HTTP suite exercises actual challenge consumption.
+    const resolveProof=async(token:string)=>{
+      const row=proofs.get(token);
+      if(!row || row.firebase.sign_in_provider!=="custom" || !row.phone_number || records.get(row.uid)!==row.phone_number)
+        throw new UnauthorizedError();
+      return {uid:row.uid,phone:row.phone_number,authTime:row.auth_time};
+    };
+    const phones={verifiedPhone:identity.verifiedPhone.bind(identity),verifyProof:resolveProof,verifyRecoveryProof:resolveProof};
     const users=new UserRepository(), store=new PasswordRecoveryRepository();
     const recovery=new PasswordRecoveryUseCase(store,users,phones,()=>now);
     const login=new LoginUseCase(users,phones,{execute:async()=>[]},async uid=>({
@@ -81,7 +83,7 @@ await test("password recovery HTTP/OpenAPI integration", {
       const seconds = Math.floor(now / 1000);
       proofs.set(name, { uid, sub: uid, phone_number: phone, auth_time: seconds, iat: seconds, exp: seconds + 3600,
         aud: "demo-yalla-recovery", iss: "https://securetoken.google.com/demo-yalla-recovery",
-        firebase: { sign_in_provider: "phone", identities: {} }, ...patch });
+        firebase: { sign_in_provider: "custom", identities: {} }, ...patch });
       return name;
     }
     const start=()=>call("startPasswordRecovery",{phone});
@@ -92,7 +94,7 @@ await test("password recovery HTTP/OpenAPI integration", {
       {id:otherUid,name:"Other",phone:otherPhone,password_hash:await hashPassword("OtherPass1!")}]});
 
     await t.test("successful recovery preserves UID/profile; new password logs in; old password and replay fail",async()=>{
-      const g=await authorize(); assert.equal(checkedRevocation,true);
+      const g=await authorize();
       const stored=await prisma!.password_recoveries.findFirstOrThrow({ where: { user_id: uid, reset_hash: { not: null } } });
       assert.match(stored.reset_hash!,/^[a-f0-9]{64}$/);assert.notEqual(stored.reset_hash,g.resetToken);
       await reset(g.resetToken);
@@ -101,9 +103,9 @@ await test("password recovery HTTP/OpenAPI integration", {
       assert.equal(await prisma.users.count({ where: { id: { in: fixtureIds } } }),2);assert.equal((await users.findById(uid))!.name,"Original profile");
       await reset(g.resetToken,"AgainPass3!","AgainPass3!",401);
     });
-    await t.test("incorrect/expired OTP proof and custom-session proof cannot authorize",async()=>{
+    await t.test("incorrect/expired proof and legacy phone-session proof cannot authorize",async()=>{
       await clear();const c=await start();now+=2000;
-      for(const token of ["invalid-otp","expired-token",proof("old",{auth_time:Math.floor(now/1000)-601}),proof("custom",{firebase:{sign_in_provider:"custom", identities:{}}})])
+      for(const token of ["invalid-otp","expired-token",proof("old",{auth_time:Math.floor(now/1000)-601}),proof("custom",{firebase:{sign_in_provider:"phone", identities:{}}})])
         await verify(c.requestToken,token,401);
     });
     await t.test("wrong phone/UID, pre-challenge sign-in and client verification flags fail",async()=>{
@@ -112,9 +114,9 @@ await test("password recovery HTTP/OpenAPI integration", {
         await verify(c.requestToken,token,401);
       await call("verifyPasswordRecovery",{requestToken:c.requestToken,phoneVerificationToken:proof(),verified:true,phone},400);
     });
-    await t.test("unregistered and unbound legacy phones fail without creating users",async()=>{
-      await clear();await call("startPasswordRecovery",{phone:newPhone},400);
-      records.delete(uid);await call("startPasswordRecovery",{phone},400);records.set(uid,phone);
+    await t.test("unregistered and unbound legacy phones return opaque requests without creating users",async()=>{
+      await clear();await call("startPasswordRecovery",{phone:newPhone},200);
+      records.delete(uid);await call("startPasswordRecovery",{phone},200);records.set(uid,phone);
       assert.equal(await prisma.users.count({ where: { id: { in: fixtureIds } } }),2);
     });
     await t.test("weak, UTF-8 oversized and mismatched passwords leave the grant usable",async()=>{
@@ -152,7 +154,7 @@ await test("password recovery HTTP/OpenAPI integration", {
       await clear();const h=await authorize();records.set(uid,otherPhone);
       await reset(h.resetToken,"AttackPass6!","AttackPass6!",400);records.set(uid,phone);
     });
-    await t.test("existing OTP signup still retains the verified UID and permits password login",async()=>{
+    await t.test("verified signup still retains the verified UID and permits password login",async()=>{
       await clear();
       records.set(newUid,newPhone);
       const token=proof("signup-proof",{uid:newUid,phone_number:newPhone});

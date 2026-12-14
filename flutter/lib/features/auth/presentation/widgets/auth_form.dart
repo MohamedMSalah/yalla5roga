@@ -1,15 +1,14 @@
+import 'package:yalla_5roga/features/auth/presentation/widgets/whatsapp_verification.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/media/media_upload_service.dart';
-import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/validators.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/custom_button.dart';
 import 'package:yalla_5roga/core/widgets/image_source_sheet.dart';
-import 'package:yalla_5roga/core/widgets/otp_input.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/location_onboarding_gate.dart';
 
 import '../pages/password_recovery_page.dart';
@@ -30,9 +29,7 @@ class _AuthFormState extends State<AuthForm> {
   final _nameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _otpController = TextEditingController();
   final _confirmationController = TextEditingController();
-  final _otpSectionKey = GlobalKey();
   bool _submitting = false;
   String? _photoPath;
 
@@ -44,28 +41,12 @@ class _AuthFormState extends State<AuthForm> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    _phoneController.addListener(_onPhoneChanged);
-  }
-
-  @override
   void dispose() {
-    _phoneController.removeListener(_onPhoneChanged);
     _confirmationController.dispose();
     _nameController.dispose();
     _passwordController.dispose();
     _phoneController.dispose();
-    _otpController.dispose();
     super.dispose();
-  }
-
-  void _onPhoneChanged() {
-    final auth = context.read<AuthProvider>();
-    if (!auth.otpSent) return;
-    if (Validators.isValidEgyptianPhone(_phoneController.text)) return;
-    _otpController.clear();
-    auth.resetOtp();
   }
 
   String _authError(AuthProvider auth) {
@@ -76,47 +57,6 @@ class _AuthFormState extends State<AuthForm> {
           auth.errorMessage ??
           (auth.isLogin ? l10n.loginFailed : l10n.registerFailed),
     );
-  }
-
-  Future<void> _resendOtp() async {
-    final auth = context.read<AuthProvider>();
-    final phone = Validators.normalizePhone(_phoneController.text);
-    final ok = await auth.resendOtp(phone);
-    if (!mounted) return;
-    if (!ok) {
-      AppSnackBar.showError(_authError(auth));
-      return;
-    }
-    AppSnackBar.show(context.l10n.otpSent(context.l10n.digits(phone)));
-  }
-
-  Future<void> _sendOtp() async {
-    if (!_formKey.currentState!.validate()) return;
-    final auth = context.read<AuthProvider>();
-    if (!auth.agreeTerms) {
-      AppSnackBar.showError(context.l10n.termsRequired);
-      return;
-    }
-    final phone = Validators.normalizePhone(_phoneController.text);
-    _otpController.clear();
-    FocusScope.of(context).unfocus();
-    final ok = await auth.sendOtp(phone);
-    if (!mounted) return;
-    if (!ok) {
-      AppSnackBar.showError(_authError(auth));
-      return;
-    }
-    AppSnackBar.show(context.l10n.otpSent(context.l10n.digits(phone)));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final otpContext = _otpSectionKey.currentContext;
-      if (otpContext == null || !otpContext.mounted) return;
-      Scrollable.ensureVisible(
-        otpContext,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-        duration: AppMotion.of(otpContext, AppMotion.standard),
-        curve: AppMotion.enter,
-      );
-    });
   }
 
   Future<void> _submitLogin() async {
@@ -144,18 +84,24 @@ class _AuthFormState extends State<AuthForm> {
       AppSnackBar.showError(l10n.termsRequired);
       return;
     }
-    if (!auth.otpSent) {
-      AppSnackBar.showError(l10n.verifyPhoneFirst);
-      return;
-    }
 
     FocusScope.of(context).unfocus();
     setState(() => _submitting = true);
+    final proof = await verifyWhatsApp(
+      context,
+      Validators.normalizePhone(_phoneController.text),
+      'signup',
+    );
+    if (!mounted) return;
+    if (proof == null) {
+      setState(() => _submitting = false);
+      return;
+    }
     final ok = await auth.register(
       name: _nameController.text.trim(),
       password: _passwordController.text,
       phone: Validators.normalizePhone(_phoneController.text),
-      smsCode: Validators.normalizeOtp(_otpController.text),
+      phoneProof: proof,
     );
 
     if (!mounted) return;
@@ -175,13 +121,6 @@ class _AuthFormState extends State<AuthForm> {
     Get.offAll(() => const LocationOnboardingGate(newAccount: true));
   }
 
-  void _onOtpCompleted(String code) {
-    if (code.length != Validators.otpLength) return;
-    final auth = context.read<AuthProvider>();
-    if (auth.isLoading || !auth.otpSent) return;
-    _submitRegister();
-  }
-
   void _openRecovery() {
     FocusScope.of(context).unfocus();
     _passwordController.clear();
@@ -194,14 +133,7 @@ class _AuthFormState extends State<AuthForm> {
     final palette = context.palette;
     final auth = context.watch<AuthProvider>();
     final isLogin = auth.isLogin;
-    final otpSent = auth.otpSent;
     final busy = auth.isLoading || _submitting;
-
-    if (!otpSent && _otpController.text.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _otpController.clear();
-      });
-    }
 
     return Form(
       key: _formKey,
@@ -242,59 +174,26 @@ class _AuthFormState extends State<AuthForm> {
                       ? null
                       : (value) => auth.setAgreeTerms(value ?? false),
                 ),
-                AnimatedSize(
-                  duration: AppMotion.of(context, AppMotion.standard),
-                  curve: AppMotion.enter,
-                  alignment: Alignment.topCenter,
-                  child: otpSent
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            SignupPhotoPicker(
-                              path: _photoPath,
-                              onPick: busy ? null : _pickPhoto,
-                            ),
-                            const SizedBox(height: AppSpacing.compact),
-                            OtpInput(
-                              key: _otpSectionKey,
-                              controller: _otpController,
-                              label: l10n.otp,
-                              length: Validators.otpLength,
-                              validator: (value) => Validators.otp(value, l10n),
-                              onCompleted: _onOtpCompleted,
-                              action: TextButton(
-                                onPressed: busy ? null : _resendOtp,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: palette.brandStrong,
-                                  minimumSize: const Size(
-                                    AppSizes.touchTarget,
-                                    AppSizes.touchTarget,
-                                  ),
-                                ),
-                                child: Text(l10n.resendOtp),
-                              ),
-                            ),
-                          ],
-                        )
-                      : const SizedBox.shrink(),
+                SignupPhotoPicker(
+                  path: _photoPath,
+                  onPick: busy ? null : _pickPhoto,
                 ),
               ],
               SizedBox(height: isLogin ? AppSpacing.xxl : AppSpacing.xs),
-              CustomButton(
-                label: isLogin ? l10n.authSignIn : l10n.authCreateAccount,
-                icon: Icons.arrow_forward_rounded,
-                iconAtEnd: true,
-                minimumHeight: 55,
-                gradientShadowColor: palette.brandStrong.withValues(alpha: .19),
-                isLoading: busy,
-                onPressed: busy
-                    ? null
-                    : isLogin
-                    ? _submitLogin
-                    : otpSent
-                    ? _submitRegister
-                    : _sendOtp,
-              ),
+              if (!isLogin)
+                WhatsAppButton(onPressed: busy ? null : _submitRegister)
+              else
+                CustomButton(
+                  label: isLogin ? l10n.authSignIn : l10n.authCreateAccount,
+                  icon: Icons.arrow_forward_rounded,
+                  iconAtEnd: true,
+                  minimumHeight: 55,
+                  gradientShadowColor: palette.brandStrong.withValues(
+                    alpha: .19,
+                  ),
+                  isLoading: busy,
+                  onPressed: busy ? null : _submitLogin,
+                ),
             ],
           ),
         ),

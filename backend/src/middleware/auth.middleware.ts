@@ -70,7 +70,7 @@ export async function verifyAppSession(
     }
     throw error;
   });
-  if (!["custom", "phone"].includes(decoded.firebase.sign_in_provider)) {
+  if (!["custom"].includes(decoded.firebase.sign_in_provider)) {
     throw new UnauthorizedError("Sign in with your verified phone");
   }
   await requireSessionAccount(decoded.uid, allowUnprovisioned);
@@ -168,10 +168,10 @@ export const authMiddleware = createAuthMiddleware();
 // request after revocation. It never gets an application session.
 export const deletionAuthMiddleware = createAuthMiddleware(async token => {
   const decoded = await getFirebaseAuth().verifyIdToken(token);
-  if (["custom", "phone"].includes(decoded.firebase.sign_in_provider) && await wasDeletionRequested(decoded.uid)) {
+  if (["custom"].includes(decoded.firebase.sign_in_provider) && await wasDeletionRequested(decoded.uid)) {
     return decoded;
   }
   return verifyAppSession(token, true);
 });
-export const provisioningAuthMiddleware = createAuthMiddleware(token => verifyAppSession(token, undefined, true));
+export const provisioningAuthMiddleware = authMiddleware;
 export const optionalAuthMiddleware = createOptionalAuthMiddleware();

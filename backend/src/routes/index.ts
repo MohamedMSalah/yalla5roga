@@ -15,6 +15,8 @@ import userRoutes from "./users/index.js";
 const router = Router();
 
 // Mount order: feature indexes own static-before-dynamic registration.
+import { challengeRoutes } from "./auth/whatsapp.js";
+router.use(challengeRoutes);
 router.use(authRoutes);
 router.use(locationTravelNotificationRoutes);
 router.use(userRoutes);

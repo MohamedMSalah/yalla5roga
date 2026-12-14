@@ -1,4 +1,5 @@
-import 'dart:async';
+import 'package:yalla_5roga/features/auth/presentation/widgets/whatsapp_verification.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:dartz/dartz.dart';
@@ -16,8 +17,6 @@ import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/theme/theme_provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/custom_button.dart';
-import 'package:yalla_5roga/core/widgets/otp_input.dart';
-import 'package:yalla_5roga/features/auth/domain/entities/phone_verification.dart';
 import 'package:yalla_5roga/features/auth/domain/entities/user.dart';
 import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.dart';
 import 'package:yalla_5roga/features/auth/presentation/pages/auth_page.dart';
@@ -164,7 +163,7 @@ void main() {
       Get.back<void>();
       await tester.pumpAndSettle();
 
-      final createAccount = find.byType(CustomButton);
+      final createAccount = find.byType(WhatsAppButton);
       await tester.ensureVisible(createAccount);
       await tester.pumpAndSettle();
       expect(createAccount.hitTestable(), findsOneWidget);
@@ -198,7 +197,7 @@ void main() {
       final form = find.byType(Form);
       expect(tester.getSize(form).width, lessThanOrEqualTo(460));
       expect(tester.getCenter(form).dx, closeTo(450, 1));
-      expect(find.byType(CustomButton).hitTestable(), findsOneWidget);
+      expect(find.byType(WhatsAppButton).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -229,7 +228,7 @@ void main() {
   );
 
   testWidgets(
-    'signup consent and password checks precede the original OTP flow',
+    'signup consent and password checks precede WhatsApp verification',
     (tester) async {
       final repository = _Repository();
       final auth = AuthProvider(repository: repository);
@@ -251,47 +250,18 @@ void main() {
         isFalse,
       );
 
-      final createAccount = find.byType(CustomButton);
+      final createAccount = find.byType(WhatsAppButton);
       await _tap(tester, createAccount);
       expect(find.text(_english.passwordsDoNotMatch), findsOneWidget);
-      expect(repository.smsInput, isNull);
+      expect(repository.requested, isFalse);
       await tester.enterText(fields.at(3), 'Strong1!pass');
       await _tap(tester, createAccount);
-      expect(repository.smsInput, isNull);
+      expect(repository.requested, isFalse);
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
 
-      await _tap(tester, find.byType(Checkbox));
-      await tester.ensureVisible(createAccount);
-      await tester.tap(createAccount);
-      await tester.pump();
-      expect(tester.widget<CustomButton>(createAccount).isLoading, isTrue);
-      expect(repository.smsInput, '+201001234567');
-      repository.smsResponse.complete(
-        const Right(PhoneVerification(verificationId: 'test-sms-session')),
-      );
-      await tester.pumpAndSettle();
-
-      final otp = find.byType(OtpInput);
-      expect(otp, findsOneWidget);
-      expect(auth.otpSent, isTrue);
-      final code = find.descendant(
-        of: otp,
-        matching: find.byType(TextFormField),
-      );
-      await tester.enterText(code, '123456');
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
-      expect(repository.signupInput, (
-        'Test Planner',
-        '+201001234567',
-        'Strong1!pass',
-        'test-sms-session',
-        '123456',
-      ));
+      expect(find.text('Verify with WhatsApp'), findsOneWidget);
+      expect(find.byType(TextFormField), findsNWidgets(4));
       expect(tester.takeException(), isNull);
     },
   );
@@ -368,9 +338,6 @@ Future<ThemeProvider> _showAuth(
 
 class _Repository extends Fake implements AuthRepository {
   (String, String)? loginInput;
-  String? smsInput;
-  (String, String, String, String, String)? signupInput;
-  final smsResponse = Completer<Either<Failure, PhoneVerification>>();
 
   @override
   Future<Either<Failure, User>> login({
@@ -381,25 +348,13 @@ class _Repository extends Fake implements AuthRepository {
     return const Left(AuthFailure('Test credentials', 'wrong-password'));
   }
 
+  bool requested = false;
   @override
-  Future<Either<Failure, PhoneVerification>> sendOtp({
-    required String phone,
-    int? forceResendingToken,
-    bool updateCurrentUser = false,
-  }) {
-    smsInput = phone;
-    return smsResponse.future;
-  }
-
-  @override
-  Future<Either<Failure, User>> register({
-    required String name,
-    required String password,
-    required String phone,
-    required String verificationId,
-    required String smsCode,
-  }) async {
-    signupInput = (name, phone, password, verificationId, smsCode);
-    return const Left(AuthFailure('Test code', 'invalid-verification-code'));
+  Future<Map<String, dynamic>> whatsapp(
+    String action,
+    Map<String, dynamic> body,
+  ) async {
+    requested = true;
+    return {};
   }
 }

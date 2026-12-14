@@ -11,16 +11,9 @@ import { syncUserBodySchema } from "../../validators/users/user.validator.js";
  *     tags: [Users]
  *     summary: Sync a Firebase user into the database (canonical provisioning)
  *     description: >
- *       Use a Firebase phone OTP or phone/password session ID token as Bearer.
- *       The token UID identifies the Neon profile. A verified Firebase phone
- *       may update the stored number and claim invitations. Existing display
- *       fields are edited through PATCH /api/users/cuser. A verified phone
- *       already stored for a different user returns 409.
- *       Optional phoneVerificationToken is a recent phone OTP ID token. It can
- *       rebind a phone credential from an unused OTP UID to the Bearer UID;
- *       another registered identity is never merged. Claims invitations in
- *       the same sync request after verification. An OTP-authenticated caller can
- *       create a profile here and later enroll a password through POST /api/auth/signup.
+ *       Use a Firebase custom session. To change the phone, provide the verified
+ *       change challenge as phoneVerificationToken (id.credential). The bearer
+ *       UID is retained. Pending invitations are linked without accepting them.
  *     operationId: syncUser
  *     requestBody:
  *       $ref: "#/components/requestBodies/SyncUser"

@@ -1,3 +1,4 @@
+import { installWhatsApp } from "./routes/auth/whatsapp.js";
 import { sessionGate } from "./middleware/route-policy.js";
 import { appCheck } from "./middleware/app-check.js";
 import express from "express";
@@ -45,6 +46,7 @@ app.use("/api", (_req, res, next) => {
 }, apiRateLimit, appCheck, sessionGate(() => routeInventory));
 app.use("/monitoring/mobile", apiRateLimit);
 installMobileTelemetry(app, () => routeInventory);
+installWhatsApp(app);
 app.use(express.json({ limit: "100kb", inflate: false }));
 app.use(observeRequestIdentity);
 

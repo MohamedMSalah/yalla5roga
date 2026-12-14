@@ -60,7 +60,7 @@ import {
  *   delete:
  *     tags: [Users]
  *     summary: Delete the authenticated user
- *     description: Requires the current password or a fresh Firebase phone proof for the caller. Accepts permanent deletion and queues provider cleanup. An accepted request can be repeated safely.
+ *     description: Requires the current password or a verified, account-bound WhatsApp deletion proof. Accepts permanent deletion and queues provider cleanup. An accepted request can be repeated safely.
  *     operationId: deleteCurrentUser
  *     requestBody:
  *       $ref: "#/components/requestBodies/DeleteAccount"

@@ -48,12 +48,18 @@ export class SyncUserUseCase {
       ? tryNormalizePhoneNumber(input.verifiedPhone)
       : null;
     const existing = await this.users.findById(input.id);
+    // Production accepts only custom sessions. Firebase profile edits cannot authorize
+    // a new phone binding or provision an application account through sync.
+    if(input.signInProvider==="custom"){
+      if(!existing)throw new UnauthorizedError("Account unavailable");
+      if(verifiedPhone!==existing.phone)verifiedPhone=null;
+    }
     if (!existing && await this.users.hasRegisteredIdentity(input.id)) {
       throw new UnauthorizedError("Account unavailable");
     }
 
     if (input.phoneVerificationToken) {
-      const proof = await this.phones.verifyProof(input.phoneVerificationToken);
+      const proof = await this.phones.verifyProof(input.phoneVerificationToken,{purpose:"change",actor:input.id});
       await this.assertPhoneAvailable(proof.phone, input.id);
       // Credential repair is for an existing active account. A fresh
       // profile must use the canonical Firebase UID from its phone proof.
@@ -67,7 +73,7 @@ export class SyncUserUseCase {
     }
 
     if (!existing && !verifiedPhone) {
-      throw new UnauthorizedError("Firebase phone verification is required");
+      throw new UnauthorizedError("WhatsApp phone verification is required");
     }
 
     const user = existing

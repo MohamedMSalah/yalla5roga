@@ -1,18 +1,3 @@
-/// Result of phone OTP dispatch (SMS or test-number path).
-class PhoneVerification {
-  const PhoneVerification({
-    required this.verificationId,
-    this.resendToken,
-    this.autoVerified = false,
-  });
-
-  final String verificationId;
-  final int? resendToken;
-
-  /// Instant verification already applied the number to the signed-in user.
-  final bool autoVerified;
-}
-
 /// Stable error codes surfaced to [AuthProvider] / UI (match Firebase where possible).
 abstract final class AuthErrorCodes {
   static const invalidPhone = 'invalid-phone-number';
@@ -49,5 +34,5 @@ abstract final class AuthErrorCodes {
 
 /// Backward-compatible aliases used by the Firebase datasource.
 typedef PhoneAuthErrorCodes = AuthErrorCodes;
-typedef FirebasePhoneVerification = PhoneVerification;
+
 typedef FirebasePhoneAuthCodes = AuthErrorCodes;
