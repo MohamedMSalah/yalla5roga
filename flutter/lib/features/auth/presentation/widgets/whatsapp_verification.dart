@@ -97,6 +97,7 @@ class _WaitingState extends State<_Waiting> with WidgetsBindingObserver {
   Map<String, dynamic>? pending;
   Timer? poll, tick;
   int delay = 1;
+  bool phoneRequired = false;
   bool active = true,
       loading = true,
       checking = false,
@@ -150,6 +151,7 @@ class _WaitingState extends State<_Waiting> with WidgetsBindingObserver {
   Future<void> start() async {
     setState(() {
       loading = true;
+      phoneRequired = false;
       failed = false;
       expired = false;
       offline = false;
@@ -265,6 +267,7 @@ class _WaitingState extends State<_Waiting> with WidgetsBindingObserver {
       final result = await widget.auth.repository.whatsapp('/status', proof);
       if (!mounted || done || expired || !active) return;
       offline = false;
+      phoneRequired = result['phoneRequired'] == true;
       if (result['state'] == 'VERIFIED') {
         if (widget.auth.user?.id != owner) {
           setState(() => failed = true);
@@ -383,10 +386,15 @@ class _WaitingState extends State<_Waiting> with WidgetsBindingObserver {
                       )
                     else ...[
                       Text(
-                        t(
-                          'Send the prefilled message, then return here. Never forward it.',
-                          'ابعت الرسالة الجاهزة وارجع هنا. ما تشاركهاش مع أي حد.',
-                        ),
+                        phoneRequired
+                            ? t(
+                                'WhatsApp hid your number. Share your own number in the Yalla 5roga chat, then reopen WhatsApp below and send the same message again. Never forward it.',
+                                'واتساب أخفى رقمك. شارك رقمك في محادثة يلا خروجة، وبعدها افتح واتساب من الزر تحت وابعت نفس الرسالة تاني. ما تحوّلهاش لحد.',
+                              )
+                            : t(
+                                'Send the prefilled message, then return here. Never forward it.',
+                                'ابعت الرسالة الجاهزة وارجع هنا. ما تشاركهاش مع أي حد.',
+                              ),
                         textAlign: TextAlign.center,
                       ),
                       Text(

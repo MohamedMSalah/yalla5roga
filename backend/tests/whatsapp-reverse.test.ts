@@ -52,6 +52,42 @@ test("WhatsApp Swagger HTTP and Postgres single-use proof",{skip:!isolatedDataba
  await post("receiveWhatsApp",event(undefined,"invalid"),403);
  await post("receiveWhatsApp",event("201100123456"));
  await post("receiveWhatsApp",event("EG.1234"));
+ const hidden=event();
+ const hiddenValue=hidden.entry[0].changes[0].value;
+ const scoped="EG.12345678901234567890";
+ Object.assign(hiddenValue.messages[0],{from:undefined,from_user_id:scoped});
+ Object.assign(hiddenValue.contacts[0],{wa_id:undefined,user_id:"EG.other"});
+ await post("receiveWhatsApp",hidden);
+ assert.deepEqual(await post("checkWhatsApp",key),{state:"PENDING"});
+ Object.assign(hiddenValue.contacts[0],{user_id:scoped});
+ const share={...hiddenValue.messages[0],type:"contacts",contacts:[{phones:[{phone}]}]};
+ await post("receiveWhatsApp",{...hidden,entry:[{id:"1001",changes:[{field:"messages",value:{...hiddenValue,messages:[share]}}]}]});
+ assert.deepEqual(await post("checkWhatsApp",key),{state:"PENDING"});
+ const originalFetch=globalThis.fetch;
+ const requests:unknown[]=[];
+ Object.assign(process.env,{WHATSAPP_CONTACT_REQUESTS_ENABLED:"true",WHATSAPP_GRAPH_API_VERSION:"v27.0",WHATSAPP_ACCESS_TOKEN:secret()});
+ globalThis.fetch=async(url,options)=>{
+   if(String(url).startsWith(base+"/"))return originalFetch(url,options);
+   requests.push({url:String(url),body:JSON.parse(String(options?.body))});
+   return Response.json({error:{code:10}},{status:403});
+ };
+ try{
+   await Promise.all([post("receiveWhatsApp",hidden),post("receiveWhatsApp",hidden)]);
+ }finally{
+   globalThis.fetch=originalFetch;
+   delete process.env.WHATSAPP_CONTACT_REQUESTS_ENABLED;
+   delete process.env.WHATSAPP_ACCESS_TOKEN;
+   delete process.env.WHATSAPP_GRAPH_API_VERSION;
+ }
+ assert.equal(requests.length,1);
+ const reply=requests[0] as {url:string,body:{recipient:string,interactive:{type:string}}};
+ assert.equal(reply.url,"https://graph.facebook.com/v27.0/2002/messages");
+ assert.equal(reply.body.recipient,scoped);
+ assert.equal(reply.body.interactive.type,"request_contact_info");
+ assert.ok(!JSON.stringify(reply).includes(phone.slice(1)));
+ assert.ok(!JSON.stringify(reply).includes("Y5R-"));
+ assert.deepEqual(await post("checkWhatsApp",key),{state:"PENDING",phoneRequired:true});
+ await assert.rejects(consume(token,"signup",null));
  await post("receiveWhatsApp",event(undefined,undefined,"invalid"));
  await post("checkWhatsApp",{...key,credential:"x".repeat(43)},401);
  assert.equal(await status(),"PENDING");await assert.rejects(consume(token,"signup",null));

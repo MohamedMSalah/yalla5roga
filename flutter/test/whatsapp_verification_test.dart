@@ -18,7 +18,7 @@ class _Api extends Fake implements AuthRepository {
   ) async {
     calls.add(action);
     expect(body, {'id': 'fixture', 'credential': 'private'});
-    return {'state': state};
+    return {'state': state, 'phoneRequired': state == 'PENDING'};
   }
 }
 
@@ -63,6 +63,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(api.calls, ['/status']);
       expect(find.text('Open WhatsApp Again'), findsOneWidget);
+      expect(find.textContaining('WhatsApp hid your number'), findsOneWidget);
       expect(find.textContaining('private'), findsNothing);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump(const Duration(seconds: 10));

@@ -63,6 +63,9 @@ export async function check(token:string,cancel=false){
     const result=await prisma.whatsapp_challenges.updateMany({where:{id:row.id,state:{in:["PENDING","VERIFIED"]}},data:{state:"CANCELLED"}});
     if(!result.count)throw denied();
   }
+  if(!cancel && row.state==="PENDING" && await prisma.whatsapp_events.findUnique({
+    where:{event_hash:digest("phone-required",row.id)},select:{event_hash:true}
+  }))return {state:"PENDING",phoneRequired:true};
   return {state:cancel?"CANCELLED":row.state};
 }
 export async function consume(token:string,purpose:string,actor:string|null,phone?:string){
