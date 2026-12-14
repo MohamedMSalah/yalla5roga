@@ -14,7 +14,7 @@ The temporary grant was restored to partial template access, all temporary subsc
 
 ### Hidden sender numbers
 
-For a fresh signed challenge with a matching business-scoped ID and no phone, the service records a keyed marker per challenge. The private status endpoint reports phoneRequired while pending. The optional WHATSAPP_CONTACT_REQUESTS_ENABLED flag defaults to false. When enabled with an authorized Graph token it attempts one interactive request_contact_info response to the scoped sender. Monitor phone_required, contact_requested, contact_permission_denied and contact_request_failed. Never use the app-entered phone as an automatic fallback recipient. Do not accept phone values from contact cards, text or client assertions.
+For a fresh signed challenge with a matching business-scoped ID and no phone, the service records a keyed marker per challenge. The private status endpoint reports phoneRequired and phoneShareRequest while the challenge is pending. A Meta-accepted request opens the chat without a draft so the user can tap Share Contact Info. The separate resend action restores the exact verification draft. If Meta cannot accept the prompt, the app explains the failure and lets the user start a new challenge. The optional WHATSAPP_CONTACT_REQUESTS_ENABLED flag defaults to false. When enabled with an authorized Graph token it attempts one interactive request_contact_info response to the scoped sender. Monitor phone_required, contact_requested, contact_permission_denied and contact_request_failed. Never use the app-entered phone as an automatic fallback recipient. Do not accept phone values from contact cards, text or client assertions.
 
 The automatic BSUID-addressed request was tested with a mock and has not been demonstrated live. The successful manual retry used the authorized recipient's phone. Before public rollout, test a fresh hidden-number sender with a sustainable messaging permission, durable HTTPS callback and secure token rotation. Require an explicit share followed by a signed text resend containing the matching sender phone. Verify production-equivalent Firebase and API sessions separately.
 
@@ -49,6 +49,10 @@ On the next pilot use a stable HTTPS callback. Record only timing, response stat
 ## Security and support
 
 Possession of a WhatsApp account can be compromised by forwarding a challenge, phishing, device compromise or a recycled number. Remind customers to send only challenges they started. Escalate suspected takeover and number reassignment for independent account review. A valid webhook proves Meta sent the event. The sender and private completion credential must also match. Neither the display name nor an incoming code alone is proof of application identity.
+
+## WhatsApp display name and username
+
+Meta returned AVAILABLE_WITHOUT_REVIEW for Yalla 5roga at the TIER_250 messaging limit on 15 December 2026. WhatsApp Manager rejected the request for @yalla5roga because the account was ineligible. Meta's [display name documentation](https://developers.facebook.com/documentation/business-messaging/whatsapp/display-names#display-name-verification) says review starts automatically after the messaging limit increases. Meta's [chat display rules](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids#chat-window-display-priority) keep the registered number visible in the business profile.
 
 ## Business verification worksheet
 

@@ -63,9 +63,26 @@ export async function check(token:string,cancel=false){
     const result=await prisma.whatsapp_challenges.updateMany({where:{id:row.id,state:{in:["PENDING","VERIFIED"]}},data:{state:"CANCELLED"}});
     if(!result.count)throw denied();
   }
-  if(!cancel && row.state==="PENDING" && await prisma.whatsapp_events.findUnique({
-    where:{event_hash:digest("phone-required",row.id)},select:{event_hash:true}
-  }))return {state:"PENDING",phoneRequired:true};
+  if(!cancel && row.state==="PENDING"){
+    const detected=digest("phone-required",row.id);
+    const accepted=digest("phone-request-accepted",row.id);
+    const unavailable=digest("phone-request-unavailable",row.id);
+    const events=await prisma.whatsapp_events.findMany({
+      where:{event_hash:{in:[detected,accepted,unavailable]}},
+      select:{event_hash:true,received_at:true},
+    });
+    const hidden=events.find(event=>event.event_hash===detected);
+    if(hidden){
+      const acceptedByMeta = events.some(event => event.event_hash === accepted);
+      const timedOut = Date.now() - hidden.received_at.getTime() > 10000;
+      const requestUnavailable = timedOut ||
+        events.some(event => event.event_hash === unavailable);
+      let phoneShareRequest: "PENDING" | "ACCEPTED" | "UNAVAILABLE" = "PENDING";
+      if (acceptedByMeta) phoneShareRequest = "ACCEPTED";
+      else if (requestUnavailable) phoneShareRequest = "UNAVAILABLE";
+      return {state:"PENDING",phoneRequired:true,phoneShareRequest};
+    }
+  }
   return {state:cancel?"CANCELLED":row.state};
 }
 export async function consume(token:string,purpose:string,actor:string|null,phone?:string){
