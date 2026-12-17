@@ -1,0 +1,89 @@
+{
+  "asOf": "2026-12-18",
+  "isolated": true,
+  "publicDeployment": false,
+  "baselineTests": {
+    "backendInitial": {
+      "pass": 562,
+      "fail": 4,
+      "skip": 7
+    },
+    "backendClean": {
+      "pass": 564,
+      "fail": 0,
+      "skip": 9
+    },
+    "otherwiseSkippedPassedSeparately": 8,
+    "flutterHost": {
+      "pass": 467,
+      "skip": 4,
+      "fail": 0
+    },
+    "flutterRetentionOptIn": {
+      "pass": 6
+    },
+    "python": {
+      "pass": 24,
+      "fail": 0
+    },
+    "typescript": "passed",
+    "dartInfo": 56,
+    "physicalDevices": false,
+    "emulators": false,
+    "liveValhalla": false
+  },
+  "final": {
+    "migrations": 26,
+    "pending": 0,
+    "restore": {
+      "file": "backend/.places-data/egypt27/cities/cities-27034.dump",
+      "bytes": 396591949,
+      "sha256": "60F26FB9FF5022C9ACF3D430C69D5CD0D40BD927AC605FE7837C7F5AC73F5E67",
+      "restoredDatabase": "yalla_test_egypt27_cities_final_restore",
+      "canonical": 27034,
+      "discoverable": 25978,
+      "brandLinks": 1034,
+      "observations": 310353,
+      "sortedIdMd5": "c0a0947ddbf84c18ca77975f5f0a03fa"
+    },
+    "replayNewIds": 0,
+    "initialUnpacedHttp": 429,
+    "pacedVenueChecks": 203,
+    "swaggerCompact": true,
+    "historyUnauthenticated": 401,
+    "overLimitNearby": 400,
+    "repeatCellHits": 27,
+    "repeatCellRequests": 30,
+    "aiSkillsChecked": 42,
+    "adapters": 30
+  },
+  "mobile": {
+    "source": "metro/nearby.log",
+    "cacheTargetBytes": 100000000,
+    "actual1000": 659456,
+    "actual1792": 1069056,
+    "actual1792ImportMs": 101,
+    "synthetic5003": 4718592,
+    "simulatedRegions": 27,
+    "persistentGrowthFromMapBytes": 0,
+    "mapEstimateBytes": 14938450,
+    "mapEntries": 50,
+    "localSearchUs": [
+      1226,
+      1876,
+      1884
+    ],
+    "installedSizeBytes": null
+  },
+  "scale": {
+    "sampledDbProcess": {
+      "samples": 36,
+      "cpuSecondsStart": 32.5625,
+      "cpuSecondsEndApprox": 64.45,
+      "peakWorkingSetBytes": 86900736,
+      "peakPrivateBytes": 102166528
+    },
+    "samplesPerQuery": 20,
+    "syntheticTemporaryRelationsOnly": true
+  }
+}

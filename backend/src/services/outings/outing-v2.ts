@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { outing_participants, outing_voting_rounds, Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 import { entityImageSelect, entityImageUrl } from "../media/entity-image.js";
@@ -100,15 +100,15 @@ export function optionView(row: Prisma.outing_vote_optionsGetPayload<{ include: 
   };
 }
 
-export async function placeSnapshot(tx: Prisma.TransactionClient, id: string) {
-  const venue = await tx.places.findUnique({
-    where: { id },
-    select: {
-      id: true, name: true, address: true, latitude: true, longitude: true, category_id: true,
-      areas_ref: { select: { name_en: true } },
-      place_images_via_place_id: approvedVenueImages,
-    },
-  });
+const venueSnapshotSelect = {
+  id: true, name: true, address: true, latitude: true, longitude: true, category_id: true,
+  areas_ref: { select: { name_en: true } },
+  place_images_via_place_id: approvedVenueImages,
+} satisfies Prisma.placesSelect;
+
+type VenueSnapshotRow = Prisma.placesGetPayload<{ select: typeof venueSnapshotSelect }>;
+
+function venueSnapshot(venue: VenueSnapshotRow | null | undefined) {
   if (!venue) throw new NotFoundError("Place");
   return {
     selected_place_id: venue.id, location_name: venue.name, location_address: venue.address,
@@ -118,24 +118,54 @@ export async function placeSnapshot(tx: Prisma.TransactionClient, id: string) {
   };
 }
 
-export async function createOption(tx: Prisma.TransactionClient, input: CreateVoteOptionInput) {
-  const venue = input.place_id ? await placeSnapshot(tx, input.place_id) : null;
+export async function placeSnapshot(tx: Prisma.TransactionClient, id: string) {
+  return venueSnapshot(await tx.places.findUnique({ where: { id }, select: venueSnapshotSelect }));
+}
+
+function optionData(input: CreateVoteOptionInput, venue: ReturnType<typeof venueSnapshot> | null) {
   const latitude = venue ? venue.location_latitude : input.latitude ?? null;
   const longitude = venue ? venue.location_longitude : input.longitude ?? null;
   if ((latitude === null) !== (longitude === null)) throw new ValidationError("Provide both coordinates for a location");
   if (latitude === null) throw new ValidationError("A voting candidate needs a catalog venue or coordinates");
+  return {
+    outing_id: input.outing_id,
+    place_id: venue?.selected_place_id,
+    snapshot_name: venue ? venue.location_name : input.label,
+    snapshot_area: venue ? venue.location_area_name : input.area,
+    snapshot_address: venue ? venue.location_address : input.address,
+    category_id: venue ? venue.location_category_id : input.category_id || null,
+    latitude, longitude, cover_media_id: venue?.cover_media_id, sort_order: input.sort_order,
+  } satisfies Prisma.outing_vote_optionsCreateManyInput;
+}
+
+export async function createOption(tx: Prisma.TransactionClient, input: CreateVoteOptionInput) {
+  const venue = input.place_id ? await placeSnapshot(tx, input.place_id) : null;
   return optionView(await tx.outing_vote_options.create({
-    data: {
-      outing_id: input.outing_id,
-      place_id: venue?.selected_place_id,
-      snapshot_name: venue ? venue.location_name : input.label,
-      snapshot_area: venue ? venue.location_area_name : input.area,
-      snapshot_address: venue ? venue.location_address : input.address,
-      category_id: venue ? venue.location_category_id : input.category_id || null,
-      latitude, longitude, cover_media_id: venue?.cover_media_id, sort_order: input.sort_order,
-    },
-    include: optionRelations,
+    data: optionData(input, venue), include: optionRelations,
   }));
+}
+
+export async function createRoundOptions(
+  tx: Prisma.TransactionClient,
+  outingId: string,
+  roundNumber: number,
+  options: Omit<CreateVoteOptionInput, "outing_id">[],
+): Promise<string[]> {
+  if (!options.length) return [];
+  const placeIds = [...new Set(options.flatMap(({ place_id }) => place_id ? [place_id.toLowerCase()] : []))];
+  const venues = placeIds.length ? await tx.places.findMany({
+    where: { id: { in: placeIds } }, select: venueSnapshotSelect,
+  }) : [];
+  const venuesById = new Map(venues.map(venue => [venue.id, venue]));
+  const rows = options.map(input => {
+    const venue = input.place_id ? venueSnapshot(venuesById.get(input.place_id.toLowerCase())) : null;
+    return { id: randomUUID(), ...optionData({ ...input, outing_id: outingId }, venue) };
+  });
+  await tx.outing_vote_options.createMany({ data: rows });
+  await tx.outing_voting_round_options.createMany({
+    data: rows.map(({ id }) => ({ outing_id: outingId, round_number: roundNumber, option_id: id })),
+  });
+  return rows.map(({ id }) => id);
 }
 
 export async function activeVotingRound(tx: Prisma.TransactionClient, outing: Outing, expectedRound?: number) {

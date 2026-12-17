@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { OutingDatasource } from "../../datasources/outings/outing.datasource.js";
 import type {
   AddGuestInput,
@@ -23,8 +24,8 @@ export class OutingRepository implements IOutingRepository {
   findByGroupId(groupId: string, userId?: string) {
     return this.datasource.findByGroupId(groupId, userId);
   }
-  findByUserId(userId: string) {
-    return this.datasource.findByUserId(userId);
+  findByUserId(userId: string, db?: Prisma.TransactionClient) {
+    return this.datasource.findByUserId(userId, db);
   }
   create(data: CreateOutingInput) {
     return this.datasource.create(data);

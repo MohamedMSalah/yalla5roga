@@ -1,3 +1,4 @@
+import { report } from "../monitoring/issues.js";
 import { ZodError } from "zod";
 import { Prisma } from "@prisma/client";
 import type { NextFunction, Request, Response } from "express";
@@ -16,6 +17,7 @@ export function errorMiddleware(
   if (err instanceof ZodError) return res.status(400).json({ success: false, message: "Invalid request header" });
 
   if (err instanceof AppError) {
+    if (err.statusCode >= 500) report(err,"http","app_error",err.statusCode);
     return res.status(err.statusCode).json({
       success: false,
       message: err.message,
@@ -50,6 +52,7 @@ export function errorMiddleware(
     }
   }
 
+  report(err, "http", "unhandled", 500);
   return res.status(500).json({
     success: false,
     message: "Internal server error",

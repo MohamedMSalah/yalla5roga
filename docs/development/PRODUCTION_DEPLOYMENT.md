@@ -4,7 +4,7 @@ Before promotion complete the [security release gates and rollback rehearsal](..
 
 Use a long-lived Linux service or container with one Node process. The current Socket.IO adapter, replay window, rate limits and job orchestration are process-local. Select a host that supports WebSocket upgrades and HTTP long polling on the same listener. This runbook uses Node 24 and the pnpm version pinned in `backend/package.json`.
 
-For a portable Docker release with Caddy, private Valhalla, and optional monitoring, use the [Docker release instructions](../../deploy/docker/README.md). Its application and migration images have separate targets. Use the staging acceptance criteria below before opening production ingress.
+For a portable Docker release with Caddy, private Valhalla, and optional monitoring, restore the private Docker deployment directory from the operator backup and follow its `deploy/docker/README.md`. Its application and migration images have separate targets. Use the staging acceptance criteria below before opening production ingress.
 
 ## Configure and build
 
@@ -12,7 +12,7 @@ Before building a release candidate, verify its Git tree excludes database expor
 
 1. Use isolated V2 databases and separate test service credentials for development and staging. Follow the [environment reference](ENVIRONMENT_CONFIGURATION.md). Verify expected targets and native registration before deployment. Destructive rehearsals require a separately authorized disposable test target and must never use the shared live services.
 2. Configure a dedicated Neon connection budget. The current Prisma client normalizes Neon pooler URLs to a direct connection and maintains a process-local pool. Set `connection_limit` and `pool_timeout` explicitly for your tier and instance count. Keep a separate migration role and credential. The place catalog listener also opens its own dedicated direct connection.
-3. Configure `R2_BUCKET_NAME` as the private bucket with `r2.dev`, custom domains and anonymous gateways disabled. To serve public place imagery anonymously, configure `R2_PUBLIC_BUCKET_NAME` and `R2_PUBLIC_BASE_URL` on a separate catalog-only bucket. Restrict the R2 service credential to these buckets and give that credential object access only. Audit existing keys, stored image URLs, bucket policies and CDN caches before rollout. Copy verified catalog objects to the catalog bucket before switching any retained public image origin. Preserve referenced paths or update their catalog metadata. Purge any formerly cached private responses.
+3. Configure `R2_BUCKET_NAME` as the private bucket with `r2.dev`, custom domains and anonymous gateways disabled. To serve public place imagery anonymously, configure `R2_PUBLIC_BUCKET_NAME` and `R2_PUBLIC_BASE_URL` on a separate public image bucket. Restrict the R2 service credential to these buckets and give that credential object access only. Audit existing keys, stored image URLs, bucket policies and CDN caches before rollout. Copy verified images to the public image bucket before switching any retained public image origin. Preserve referenced paths or update their catalog metadata. Purge any formerly cached private responses.
 4. Configure the host's HTTPS ingress and redirect HTTP there. Restrict direct access to the Node listener. Configure `TRUST_PROXY` with the actual ingress IPs or CIDRs and have the ingress overwrite forwarded client identity headers. `CORS_ORIGINS` contains allowed HTTPS browser origins. Keep health and monitoring credentials separate from Firebase credentials.
 
 ```sh
@@ -93,9 +93,9 @@ pnpm build:apk:device
 pnpm build:apk:production
 ```
 
-## Catalog worker acceptance
+## Places API acceptance
 
-The automatic catalog publisher is opt-in. Verify dedicated R2 targets before setting CATALOG_AUTO_PUBLISH_ENABLED and PLACES_CATALOG_SNAPSHOTS_ENABLED in the approved environment. The protected dependency endpoint reports the most recently verified manifest revision and the worker status. Leave production scheduling disabled until hosted manifest delivery, updates, rollback and device acceptance pass. R2 development distribution and production CDN acceptance have separate gates. [Integration audit](../audit/FULL_APPLICATION_INTEGRATION_AND_SERVICE_VERIFICATION.md)
+Follow the [compatibility plan](../deployment/PLACES_API_CUTOVER.md). The catalogue publisher and manifest probe have been retired. Retain R2 for private and public media. Confirm the protected health report and test the compact API without a manifest.
 
 ## Group Card activity rollout
 

@@ -1,4 +1,4 @@
-import { prisma } from "../config/database.js";
+import { prisma, readDatabaseReadiness } from "../config/database.js";
 import { getFirebaseAuth } from "../config/firebase.js";
 import { scheduleJob } from "../monitoring/jobs.js";
 import { errorCode, logger } from "../monitoring/logger.js";
@@ -19,8 +19,7 @@ const firebaseIdentity = {
 };
 
 export async function loadDeletedAccounts(): Promise<void> {
-  const rows = await prisma.account_deletions.findMany({ select: { account_key: true } });
-  rememberDeletedAccounts(rows.map(({ account_key }) => account_key));
+  rememberDeletedAccounts(await readDatabaseReadiness(true));
 }
 
 export async function processAccountDeletions(

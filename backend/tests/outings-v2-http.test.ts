@@ -26,11 +26,11 @@ async function contractClient(base: string) {
   assert.equal(response.status,200);
   const spec: OpenApi = await response.json();
   return async (method: Method, template: string, params: Record<string,string>, status: number,
-    token?: string, body?: unknown, headers?: Record<string,string>) => {
+    token?: string, body?: unknown, headers?: Record<string,string>, query?: string) => {
     const operation = spec.paths[template]?.[method];
     assert.ok(operation,`Swagger operation ${method} ${template}`);
     const path = template.replace(/\{(\w+)\}/g, (_, key: string) => params[key] ?? "");
-    const response = await fetch(base+path,{
+    const response = await fetch(base + path + (query ? `?${query}` : ""), {
       method: method.toUpperCase(),
       headers: {
         ...headers, ...(token && { Authorization: `Bearer ${token}` }),
@@ -42,7 +42,7 @@ async function contractClient(base: string) {
     const payload = record.parse(await response.json());
     assert.equal(response.status,status,`${method} ${template}: ${JSON.stringify(payload)}`);
     responseAssertion(spec,operation,status,"application/json",payload);
-    return payload.data;
+    return query ? payload : payload.data;
   };
 }
 
@@ -103,6 +103,17 @@ test("V2 outing HTTP and realtime contracts use scoped roster, independent RSVP/
       const optionIds = voteOptions.map(option => uuid.parse(option.id));
       const attendance = recordList.parse(await check("get",`${root}/{id}/attendance`,params,200,"member"));
       assert.deepEqual(attendance.map(row => [row.user_id,row.status]).sort(), [[owner.id,"going"],[member.id,"no_response"]].sort());
+      const readFeed = (token: string) => check("get", `${root}/cuser`, {}, 200, token, undefined, undefined, "include_voting=true");
+      const memberFeed = record.parse(record.parse(await readFeed("member")).voting_details);
+      const voting = record.parse(record.parse(memberFeed[id]).voting);
+      assert.deepEqual(recordList.parse(voting.options).map(row => row.id), optionIds);
+      assert.equal(voting.eligible_voter_count, 2);
+      assert.deepEqual(record.parse(memberFeed[id]).attendance, attendance);
+      const guestFeed = record.parse(record.parse(await readFeed("guest")).voting_details);
+      assert.equal(record.parse(guestFeed[id]).attendance, null);
+      const outsiderFeed = record.parse(await readFeed("outsider"));
+      assert.deepEqual(outsiderFeed.data, []);
+      assert.deepEqual(outsiderFeed.voting_details, {});
       await check("put",`${root}/{id}/attendance`,params,403,"guest",{ status:"maybe" });
       await check("put",`${root}/{id}/attendance`,params,200,"member",{ status:"maybe" });
       await check("get",`${root}/{outingId}/messages`,params,403,"guest");
@@ -172,6 +183,12 @@ test("V2 outing HTTP and realtime contracts use scoped roster, independent RSVP/
       const tie = record.parse(await check("get",`${root}/{id}/voting-state`,200,"owner"));
       assert.equal(tie.voting_state,"tie_pending");
       assert.equal(tie.voted_count,1);
+      const memberFeed = record.parse(await contract("get", `${root}/cuser`, {}, 200, "member", undefined, undefined, "include_voting=true"));
+      const feedTie = record.parse(record.parse(record.parse(memberFeed.voting_details)[id]).voting);
+      assert.equal(feedTie.voting_state, tie.voting_state);
+      assert.deepEqual(feedTie.tiedOptionIds, tie.tiedOptionIds);
+      assert.deepEqual(z.array(uuid).parse(feedTie.my_option_ids).sort(), [first, second].sort());
+      assert.equal(feedTie.can_resolve_tie, false);
       await check("post",`${root}/{id}/tie-break`,403,"member",{round_number:1});
       const revote = record.parse(await check("post",`${root}/{id}/voting/revote`,200,"owner",{deadline:new Date(Date.now()+3_600_000).toISOString(),round_number:1}));
       assert.equal(record.parse(revote.current_round).round_number,2);

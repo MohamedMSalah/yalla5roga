@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { parseEnv } from "node:util";
@@ -7,7 +7,8 @@ import { checkDeviceIsolation, readEnvironment, rootPath } from "./environment.m
 import { inspectServices, printStatus } from "./docker-yalla5roga-status.mjs";
 
 const cwd = rootPath(".");
-const composePath = rootPath("deploy/docker/compose.yalla5roga.yaml");
+const privateCompose = rootPath("deploy/docker/compose.yalla5roga.yaml");
+const composePath = existsSync(privateCompose) ? privateCompose : rootPath("deploy/compose.device.yaml");
 const project = "yalla5roga-unified";
 const app = "yalla5roga";
 const service = "app";
@@ -63,7 +64,7 @@ function preflight() {
     try {
       device = parseEnv(readFileSync(resolve(dirname(composePath), configuredPath), "utf8"));
     } catch {
-      throw new Error("Cannot read YALLA_DOCKER_ENV_FILE. Use an absolute path or a path relative to deploy/docker.");
+      throw new Error("Cannot read YALLA_DOCKER_ENV_FILE. Use an absolute path or a path relative to the active Compose file.");
     }
   } else {
     device = readEnvironment("device");

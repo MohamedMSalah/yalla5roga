@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:geolocator/geolocator.dart' show Geolocator, ServiceStatus;
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -67,6 +68,7 @@ class _DiscoverPageState extends State<_AccountDiscover>
   bool _routeVisible = false;
   bool _foreground = true;
   bool _active = false;
+  StreamSubscription<ServiceStatus>? _services;
   bool _retained = false;
   DiscoverBasemap _basemap = DiscoverBasemap.automatic;
 
@@ -118,15 +120,27 @@ class _DiscoverPageState extends State<_AccountDiscover>
       if (pending?.brandId case final brandId?) {
         unawaited(_catalog.update(PlaceFilters(brandId: brandId)));
       }
-      if (_catalog.userLocation == null) {
-        unawaited(
-          _catalog.locate(
-            requestPermission: false,
-            recenter: place == null && !_catalog.hasSavedCamera,
-          ),
-        );
-      }
+      unawaited(
+        _catalog.refreshLocationAccess(
+          recenter: place == null && !_catalog.hasSavedCamera,
+        ),
+      );
+      _services = Geolocator.getServiceStatusStream().listen(
+        (status) {
+          if (!mounted || !_active) return;
+          if (status == ServiceStatus.disabled) {
+            _catalog.locationDisabled();
+          } else {
+            unawaited(_catalog.refreshLocationAccess());
+          }
+        },
+        onError: (Object _) {
+          // Resume and tab activation also recheck access.
+        },
+      );
     } else if (!active && _active) {
+      unawaited(_services?.cancel());
+      _services = null;
       _catalog.deactivate();
     }
     _active = active;
@@ -143,6 +157,7 @@ class _DiscoverPageState extends State<_AccountDiscover>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_services?.cancel());
     if (_retained) _sync?.releaseRealtime(this);
     _catalog.dispose();
     super.dispose();

@@ -1,0 +1,20 @@
+# Catalogue redistribution review
+
+**Public distribution remains on hold.** This engineering review records upstream terms. It does not clear a combined database or substitute for a review of the final artifact and notices. See [source register](PLACES_SOURCE_INVENTORY.md).
+
+| License | Required handling before release |
+| --- | --- |
+| [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and [OSM attribution](https://www.openstreetmap.org/copyright) | Credit © OpenStreetMap contributors, link to the terms and retain notices. Commercial use is possible. Evaluate public use, derivative-database share-alike, machine-readable data offer and downstream rights. OSM-derived boundary assignments also matter. Do not assume a join is a collective database. See [OSMF guidance](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline). |
+| [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Include applicable license and NOTICE, preserve required credits, identify modifications and avoid implied endorsement. [Foursquare notices](https://opensource.foursquare.com/places-notice-txt/) apply where required, including via upstream providers. |
+| [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/) | Commercial reuse and modification permitted under its terms. Provide the agreement with shared data and retain provenance, including upstream restrictions outside the grant. |
+| [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | No attribution condition under the dedication. Preserve source identity, third-party caveats and evidence of access. A spider cannot grant missing rights to upstream map content. |
+| [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/) | Preserve creator, title, version and source links, license, modifications and notices. Keep GeoNames and OCHA ROMENA/HDX–CAPMAS evidence separate. District labels and spatial joins are evaluation results only. |
+| [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Track authors, revision, adaptation, license and compatible share-alike handling. No Wikivoyage text or Heliopolis records entered the catalogue. Do not combine adapted material by default. |
+
+## Controls and open obligations
+
+Provider manifests pin acquisition scope, release, SHA-256, boundary versions and terms. Source-separated Parquet and raw IDs allow reconstruction. Per-place sources retain provider, external object type and ID, source release, license, credit and upstream evidence. Keep the upstream list intact for each [Overture record](https://docs.overturemaps.org/attribution/). Do not treat all Overture features as Apache-only. Preserve the original [OSM attribution](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines) and provider credits where users discover data.
+
+The backend already serves GET /api/places/licenses and keeps license files under backend/licenses. Regional-enabled exports add a credit string to the checksummed archive header, including the transport's first SQLite row. The Settings page adds OSM and Overture references. These summaries are not the complete licenses. Assemble a release-specific offline notices bundle, check inclusion of every applicable upstream notice and verify access from both discovery surfaces before distribution. Review whether a separate ODbL download and separable upstream layers are needed. Exclude user accounts, favorites, ratings, reviews, contact data from contributors, audit evidence and moderation history from any open data offer.
+
+Image rights are distinct from place facts. Keep only permitted URLs and provider credit in the detailed projection. The smaller regional projection omits cover, gallery and brand logo URLs. No image binaries were acquired. The partner intake flags image references for origin and rights review without requesting arbitrary URLs. Do not promote unsigned permissions, private links or copied binary assets. The 42 source-rights flags remain in their own queue. No outside rating, review or popularity score is accepted as catalogue evidence.

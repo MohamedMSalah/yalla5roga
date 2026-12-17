@@ -12,6 +12,8 @@ export const categories = [
     "coffee",
     "food",
   ],
+  ["bookstores", "Bookstores", "متاجر الكتب", "shopping", "storefront", "activity"],
+  ["juice_shops", "Juice shops", "محلات العصائر", "food_drinks", "local_cafe", "food"],
   ["bakeries", "Bakeries", "مخابز", "food_drinks", "bakery_dining", "food"],
   [
     "dessert_shops",
@@ -243,6 +245,11 @@ export const vibes = [
 export type Tags = Record<string, string>;
 export function classify(tags: Tags): string | null {
   const t = tags;
+  if (t.amenity === "food_court") return "restaurants";
+  if (t.amenity === "tea_room" || t.amenity === "juice_shop") return "cafes";
+  if (t.leisure === "sports_club" || t.leisure === "skate_park") return "sports_centers";
+  if (t.leisure === "playground") return "parks";
+  if (t.amenity === "dive_centre") return "adventure_activities";
   if (t.leisure === "horse_riding" || (t.sport === "equestrian" && t.leisure === "sports_centre"))
     return "horse_riding";
   if (t.natural === "beach" || t.leisure === "beach_resort") return "beaches";
@@ -265,6 +272,9 @@ export function classify(tags: Tags): string | null {
     return "sports_centers";
   if (t.leisure === "indoor_play") return "kids_entertainment";
   if (t.leisure === "adventure_park") return "adventure_activities";
+  if (t.shop === "books") return "bookstores";
+  if (t.historic === "city_gate") return "historical_attractions";
+  if (t.leisure === "sports_hall") return "sports_centers";
   if (t.shop === "coffee") return "coffee_shops"; // retail coffee, distinct from amenity=cafe
   const mappings: Record<string, Record<string, string>> = {
     amenity: {

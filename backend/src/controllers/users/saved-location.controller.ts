@@ -1,3 +1,4 @@
+import { span } from "../../monitoring/tracing.js";
 import type { Request, RequestHandler, Response } from "express";
 import { publishCurrentUserLocationChange } from "../../realtime/data-changes.js";
 import type { ISavedLocationRepository } from "../../repositories/users/i-saved-location.repository.js";
@@ -23,7 +24,8 @@ export function ownerResponse(
     res.set("Cache-Control", "private, no-store");
     try {
       if (!req.user?.uid) throw new UnauthorizedError();
-      const data = await action(req.user.uid, req, res);
+      const uid = req.user.uid;
+      const data = await span("controller", "ownerResponse", () => span("usecase","execute", () => action(uid, req, res)));
       if (!res.destroyed) res.status(status).json({ success: true, data: data ?? null });
     } catch (error) {
       next(error);

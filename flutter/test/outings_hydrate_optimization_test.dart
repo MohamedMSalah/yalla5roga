@@ -95,21 +95,25 @@ void main() {
       voteEndsAt: endsAt,
     );
     var round = 1;
+    Map<String, dynamic> voteState() => {
+      'outing': outing,
+      'current_round': {'round_number': round},
+      'options': [
+        if (round == 1) {'id': 'option-a', 'label': 'A'},
+        {'id': 'option-b', 'label': 'B'},
+      ],
+    };
     final adapter = _MockAdapter({
       'GET ${ApiConstants.outingsCuser}': () => {
         'data': [outing],
+        'voting_details': {
+          outingId: {'voting': voteState(), 'attendance': []},
+        },
       },
       'GET ${ApiConstants.outing(outingId)}': () => {'data': outing},
       'GET ${ApiConstants.outingAttendance(outingId)}': () => {'data': []},
       'GET ${ApiConstants.outingVotingState(outingId)}': () => {
-        'data': {
-          'outing': outing,
-          'current_round': {'round_number': round},
-          'options': [
-            if (round == 1) {'id': 'option-a', 'label': 'A'},
-            {'id': 'option-b', 'label': 'B'},
-          ],
-        },
+        'data': voteState(),
       },
       'PUT ${ApiConstants.outingVotes(outingId)}': () => {'data': {}},
     });
@@ -260,8 +264,9 @@ void main() {
     },
   );
 
-  test('load hydrates only voting outings and skips past/draft', () async {
-    const votingId = 'vote-1';
+  test('load hydrates multiple voting outings from one feed request', () async {
+    const votingId = '11111111-1111-4111-8111-111111111111';
+    const pendingId = '22222222-2222-4222-8222-222222222222';
     const pastId = 'past-1';
     const draftId = 'draft-1';
     final endsAt = DateTime.now()
@@ -273,56 +278,66 @@ void main() {
         'success': true,
         'data': [
           _outingJson(id: votingId, status: 'voting', voteEndsAt: endsAt),
+          _outingJson(id: pendingId, status: 'voting', voteEndsAt: endsAt),
           _outingJson(id: pastId, status: 'past'),
           _outingJson(id: draftId, status: 'draft'),
         ],
-      },
-      'GET ${ApiConstants.outingVotingState(votingId)}': () => {
-        'success': true,
-        'data': {
-          'outing': _outingJson(
-            id: votingId,
-            status: 'voting',
-            voteEndsAt: endsAt,
-          ),
-          'my_option_id': 'opt-1',
-          'options': [
-            {
-              'id': 'opt-1',
-              'place_id': 'p1',
-              'label': 'Place A',
-              'vote_count': 1,
+        'voting_details': {
+          votingId: {
+            'voting': {
+              'my_option_ids': ['opt-1'],
+              'options': [
+                {
+                  'id': 'opt-1',
+                  'place_id': 'p1',
+                  'label': 'Place A',
+                  'vote_count': 1,
+                },
+              ],
             },
-          ],
-        },
-      },
-      'GET ${ApiConstants.outingAttendance(votingId)}': () => {
-        'success': true,
-        'data': {
-          'items': [
-            {'user_id': 'u1', 'status': 'going'},
-          ],
+            'attendance': [
+              {'user_id': 'u1', 'status': 'going'},
+            ],
+          },
+          pendingId: {
+            'voting': {'options': []},
+            'attendance': null,
+          },
         },
       },
     });
 
-    final ds = OutingsRemoteDataSource(_clientFor(adapter));
+    SharedPreferences.setMockInitialValues({});
+    final store = OfflineSnapshots(
+      await SharedPreferences.getInstance(),
+      () => 'viewer',
+      'http://test',
+    );
+    final client = _clientFor(adapter, snapshots: store);
+    final ds = OutingsRemoteDataSource(client);
     final snapshot = await ds.load();
 
-    expect(snapshot.outings.length, 3);
+    expect(snapshot.outings.length, 4);
     expect(snapshot.votesByOuting[votingId]?.cuserOptionId, 'opt-1');
     expect(snapshot.votesByOuting[votingId]?.options.single.votes, 1);
+    expect(
+      snapshot.attendanceByOuting[votingId]?['u1'],
+      AttendanceStatus.going,
+    );
+    expect(snapshot.votesByOuting.containsKey(pendingId), isTrue);
+    expect(snapshot.attendanceByOuting.containsKey(pendingId), isFalse);
     expect(snapshot.votesByOuting.containsKey(pastId), isFalse);
     expect(snapshot.attendanceByOuting.containsKey(draftId), isFalse);
 
-    expect(adapter.calls.where((c) => c.contains(pastId)), isEmpty);
-    expect(adapter.calls.where((c) => c.contains(draftId)), isEmpty);
-    expect(
-      adapter.calls.where(
-        (call) => call == 'GET ${ApiConstants.outingVotingState(votingId)}',
-      ),
-      hasLength(1),
-    );
+    expect(adapter.calls, ['GET ${ApiConstants.outingsCuser}']);
+    expect(adapter.requests.single.queryParameters, {'include_voting': 'true'});
+    await Future<void>.delayed(Duration.zero);
+    final reopened = OutingsRemoteDataSource(client);
+    final offline = await OfflineSnapshots.preview(reopened.load);
+    expect(offline.votesByOuting[votingId]?.cuserOptionId, 'opt-1');
+    expect(offline.attendanceByOuting[votingId]?['u1'], AttendanceStatus.going);
+    expect(offline.attendanceByOuting.containsKey(pendingId), isFalse);
+    expect(adapter.calls, ['GET ${ApiConstants.outingsCuser}']);
   });
 
   test('selectVote reloads one outing instead of full cuser fan-out', () async {
@@ -330,47 +345,42 @@ void main() {
     final endsAt = DateTime.now()
         .add(const Duration(hours: 1))
         .toIso8601String();
+    final outing = _outingJson(
+      id: outingId,
+      status: 'voting',
+      voteEndsAt: endsAt,
+    );
+    final voting = {
+      'options': [
+        {'id': 'opt-1', 'place_id': 'p1', 'label': 'A'},
+        {'id': 'opt-2', 'place_id': 'p2', 'label': 'B'},
+      ],
+    };
 
     final adapter = _MockAdapter({
       'GET ${ApiConstants.outingsCuser}': () => {
         'success': true,
         'data': [
-          _outingJson(id: outingId, status: 'voting', voteEndsAt: endsAt),
+          outing,
           _outingJson(id: 'other', status: 'voting', voteEndsAt: endsAt),
         ],
+        'voting_details': {
+          outingId: {'voting': voting, 'attendance': []},
+          'other': {
+            'voting': {
+              'options': [
+                {'id': 'opt-x', 'place_id': 'px', 'label': 'X'},
+              ],
+            },
+            'attendance': [],
+          },
+        },
       },
       'GET ${ApiConstants.outingVotingState(outingId)}': () => {
         'success': true,
-        'data': {
-          'outing': _outingJson(
-            id: outingId,
-            status: 'voting',
-            voteEndsAt: endsAt,
-          ),
-          'options': [
-            {'id': 'opt-1', 'place_id': 'p1', 'label': 'A'},
-            {'id': 'opt-2', 'place_id': 'p2', 'label': 'B'},
-          ],
-        },
-      },
-      'GET ${ApiConstants.outingVotingState('other')}': () => {
-        'success': true,
-        'data': {
-          'outing': _outingJson(
-            id: 'other',
-            status: 'voting',
-            voteEndsAt: endsAt,
-          ),
-          'options': [
-            {'id': 'opt-x', 'place_id': 'px', 'label': 'X'},
-          ],
-        },
+        'data': {...voting, 'outing': outing},
       },
       'GET ${ApiConstants.outingAttendance(outingId)}': () => {
-        'success': true,
-        'data': {'items': <Map<String, dynamic>>[]},
-      },
-      'GET ${ApiConstants.outingAttendance('other')}': () => {
         'success': true,
         'data': {'items': <Map<String, dynamic>>[]},
       },
@@ -382,14 +392,13 @@ void main() {
 
     final ds = OutingsRemoteDataSource(_clientFor(adapter));
     await ds.load();
-    final before = adapter.calls.length;
+    expect(adapter.calls, ['GET ${ApiConstants.outingsCuser}']);
     adapter.calls.clear();
 
     final snapshot = await ds.selectVote(outingId, 0);
     expect(snapshot.outings.any((o) => o.id == outingId), isTrue);
     expect(adapter.calls.contains('GET ${ApiConstants.outingsCuser}'), isFalse);
     expect(adapter.calls.any((c) => c.contains('/other/')), isFalse);
-    expect(adapter.calls.length, lessThan(before));
     expect(
       adapter.calls.contains('POST ${ApiConstants.outingVotes(outingId)}'),
       isTrue,

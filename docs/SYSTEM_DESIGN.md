@@ -582,10 +582,7 @@ The My Locations overlay reads the owner list and effective default independentl
 
 DiscoverMapProvider uses the existing repository and SQLite database. Buffered, debounced viewport reads produce bounded cluster members and bottom cards. Global search retains explicitly selected geography and distance filters. Clearing search restores map browsing with the other filters. Late results from superseded queries cannot replace current content. Card selection focuses the physical place by its stable ID. The bottom panel shows the results and catalog status. [Discover design and verification](development/DISCOVER_LOCAL_CATALOG.md)
 
-Application startup begins public catalog recovery alongside authentication. The repository makes the committed SQLite revision available, checks the published head and serializes full and incremental installation. First-install status reaches Discover and native notifications through one progress stream. MapLibre opens independently and caches eligible resources requested by visible map screens. [Catalog lifecycle and failure recovery](development/DISCOVER_LOCAL_CATALOG.md#synchronization-and-storage)
-
-The version endpoint provides the compact revision and CDN manifest URL. The client verifies and applies available contiguous deltas, uses the full archive for recovery, and uses the API feed to catch up beyond the CDN revision. Ordinary use of installed coverage does not fetch Places data. Basemap tiles and images have independent caches and network behavior.
-
+Startup, meaningful motion, manual refresh and reconnects reconcile bounded nearby data with the [compact places API](API_CONTRACTS.md#offline-place-catalog). The map and nationwide search use temporary memory. SQLite retains current nearby data and user-linked history.
 
 ## Startup permissions and sole-owner leave — 2026-11-14
 

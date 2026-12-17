@@ -1,4 +1,5 @@
 import 'package:yalla_5roga/core/security/app_attestation.dart';
+
 import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:yalla_5roga/app.dart';
 import 'package:yalla_5roga/core/config/app_config.dart';
 import 'package:yalla_5roga/core/di/app_dependencies.dart';
+import 'package:yalla_5roga/core/di/startup_task.dart';
 import 'package:yalla_5roga/core/monitoring/analytics_service.dart';
 import 'package:yalla_5roga/core/monitoring/crashlytics_service.dart';
 import 'package:yalla_5roga/core/monitoring/performance_service.dart';
@@ -27,8 +29,8 @@ const _bootstrapTimeout = Duration(seconds: 30);
 void main() {
   StartupTrace.start();
   StartupTrace.mark('main');
-  WidgetsFlutterBinding.ensureInitialized();
   runZonedGuarded(() {
+    WidgetsFlutterBinding.ensureInitialized();
     _installErrorHandlers();
     // Render a branded startup screen before Firebase, preferences or the
     // network stack run. Configuration and plugin failures then surface as a
@@ -39,7 +41,9 @@ void main() {
 
 void _installErrorHandlers() {
   FlutterError.onError = (details) {
-    FlutterError.presentError(details);
+    if (kDebugMode) {
+      debugPrint('[FlutterError] ${details.exception.runtimeType}');
+    }
     unawaited(CrashlyticsService.instance.recordFlutterFatalError(details));
   };
 
@@ -83,6 +87,9 @@ class _BootstrapGate extends StatefulWidget {
 
 class _BootstrapGateState extends State<_BootstrapGate> {
   final _splashComplete = Completer<void>();
+  final _firebase = StartupTask<void>();
+  final _graph = StartupTask<AppDependencies>();
+  String _stage = 'configuration';
   AppDependencies? _dependencies;
   _StartupFailure? _failure;
   Future<void>? _crashReporting;
@@ -93,7 +100,12 @@ class _BootstrapGateState extends State<_BootstrapGate> {
   @override
   void initState() {
     super.initState();
-    unawaited(_bootstrap());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      StartupTrace.mark('splash_frame');
+      _starting = false;
+      unawaited(_bootstrap());
+    });
   }
 
   void _finishSplash() {
@@ -107,6 +119,8 @@ class _BootstrapGateState extends State<_BootstrapGate> {
   }
 
   Future<void> _bootstrap() async {
+    if (_starting || !mounted || _dependencies != null) return;
+    _starting = true;
     final attempt = ++_attempt;
     if (mounted && _failure != null) {
       setState(() {
@@ -119,22 +133,35 @@ class _BootstrapGateState extends State<_BootstrapGate> {
       if (!AppConfig.isInitialized) {
         AppConfig.initializeFromEnvironment();
       }
-      if (Firebase.apps.isEmpty) {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-        ).timeout(_firebaseTimeout);
-      }
-      await AppAttestation.activate();
+      await _firebase.run(() async {
+        _stage = 'firebase';
+        if (Firebase.apps.isEmpty) {
+          await Firebase.initializeApp(
+            options: DefaultFirebaseOptions.currentPlatform,
+          );
+        }
+      }, _firebaseTimeout);
+      unawaited(AppAttestation.activate());
       StartupTrace.mark('firebase_ready');
       _crashReporting ??= _startCrashReporting();
       if (!_backgroundHandlerInstalled) {
-        FirebaseMessaging.onBackgroundMessage(
-          firebaseMessagingBackgroundHandler,
-        );
-        _backgroundHandlerInstalled = true;
+        try {
+          FirebaseMessaging.onBackgroundMessage(
+            firebaseMessagingBackgroundHandler,
+          );
+          _backgroundHandlerInstalled = true;
+        } catch (_) {
+          StartupTrace.mark('background_messaging_unavailable');
+        }
       }
 
-      final dependencies = await AppDependencies.create().timeout(
+      final dependencies = await _graph.run(
+        () => AppDependencies.create(
+          onStage: (stage) {
+            _stage = stage;
+            StartupTrace.mark(stage);
+          },
+        ),
         _bootstrapTimeout,
       );
       if (attempt == 1) await _splashComplete.future;
@@ -170,7 +197,14 @@ class _BootstrapGateState extends State<_BootstrapGate> {
     } on TimeoutException catch (error, stack) {
       _fail(attempt, error, stack, StartupFailureKind.timeout);
     } catch (error, stack) {
-      _fail(attempt, error, stack, StartupFailureKind.unavailable);
+      _fail(
+        attempt,
+        error,
+        stack,
+        _stage == 'storage'
+            ? StartupFailureKind.storage
+            : StartupFailureKind.unavailable,
+      );
     }
   }
 
@@ -182,8 +216,15 @@ class _BootstrapGateState extends State<_BootstrapGate> {
   ) {
     if (!mounted || attempt != _attempt) return;
     StartupTrace.mark('bootstrap_failed');
+    final frames = RegExp(
+      r'#\d+\s+[\w.<> ]+ \(package:[\w/]+\.dart:\d+(?::\d+)?\)',
+    ).allMatches(stack.toString()).take(6).map((m) => m[0]).join(' | ');
+    debugPrint(
+      '[Startup] failed stage=$_stage kind=${kind.name} attempt=$attempt '
+      'type=${error.runtimeType} frames=$frames',
+    );
     if (kDebugMode) {
-      debugPrint('[Startup] bootstrap failed: ${error.runtimeType}: $error');
+      debugPrint('[Startup] bootstrap failed: ${error.runtimeType}');
     }
     setState(() {
       _failure = _StartupFailure(kind);

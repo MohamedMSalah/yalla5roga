@@ -1,0 +1,3466 @@
+{
+  "date": "2026-12-18",
+  "original": {
+    "canonical": 26853,
+    "visible": 25769,
+    "areas": 1691,
+    "brands": 98,
+    "branches": 933
+  },
+  "metro": {
+    "canonical": 26861,
+    "visible": 25813,
+    "brands": 99,
+    "branches": 974
+  },
+  "summary": {
+    "canonical": 27034,
+    "branch_links": 1034,
+    "brands": 100,
+    "areas": 1691,
+    "discoverable": 25978,
+    "public_branch_links": 1021,
+    "source_links": 27181,
+    "applied": 26,
+    "id_digest": "c0a0947ddbf84c18ca77975f5f0a03fa"
+  },
+  "target": [
+    {
+      "region": "EG-C",
+      "goal": 40000,
+      "canonical": 9407,
+      "visible": 8888,
+      "metro_visible": 8789,
+      "original_visible": 8761,
+      "added": 102,
+      "hidden": 5,
+      "restored": 2,
+      "categories": 39,
+      "brands": 87,
+      "branches": 604,
+      "dual_boundary": 8592,
+      "named_ar": 639,
+      "named_en": 675,
+      "addressed": 7512,
+      "paired_drafts": 8888,
+      "public_descriptions": 108,
+      "explicit_open_dual": 2,
+      "verified_timestamp": 727,
+      "unknown_operation": 8886,
+      "minimum": 28000,
+      "minimum_gap": 19112,
+      "visible_pct": 22.22,
+      "dual_boundary_pct": 21.48
+    },
+    {
+      "region": "EG-GZ",
+      "goal": 25000,
+      "canonical": 3878,
+      "visible": 3705,
+      "metro_visible": 3662,
+      "original_visible": 3649,
+      "added": 47,
+      "hidden": 4,
+      "restored": 0,
+      "categories": 35,
+      "brands": 56,
+      "branches": 190,
+      "dual_boundary": 3705,
+      "named_ar": 307,
+      "named_en": 341,
+      "addressed": 3090,
+      "paired_drafts": 3705,
+      "public_descriptions": 49,
+      "explicit_open_dual": 4,
+      "verified_timestamp": 278,
+      "unknown_operation": 3701,
+      "minimum": 17500,
+      "minimum_gap": 13795,
+      "visible_pct": 14.82,
+      "dual_boundary_pct": 14.82
+    },
+    {
+      "region": "EG-ALX",
+      "goal": 20000,
+      "canonical": 3164,
+      "visible": 3043,
+      "metro_visible": 3020,
+      "original_visible": 3016,
+      "added": 24,
+      "hidden": 1,
+      "restored": 0,
+      "categories": 34,
+      "brands": 35,
+      "branches": 106,
+      "dual_boundary": 3041,
+      "named_ar": 264,
+      "named_en": 259,
+      "addressed": 2480,
+      "paired_drafts": 3043,
+      "public_descriptions": 26,
+      "explicit_open_dual": 0,
+      "verified_timestamp": 212,
+      "unknown_operation": 3043,
+      "minimum": 14000,
+      "minimum_gap": 10957,
+      "visible_pct": 15.22,
+      "dual_boundary_pct": 15.21
+    }
+  ],
+  "coverage": {
+    "empty": 201,
+    "underFiveNonzero": 107,
+    "unknownCity": 354
+  },
+  "governorates": [
+    {
+      "code": "EG-ALX",
+      "canonical": 3164,
+      "visible": 3043,
+      "branches": 106,
+      "categories": 34
+    },
+    {
+      "code": "EG-ASN",
+      "canonical": 189,
+      "visible": 182,
+      "branches": 0,
+      "categories": 19
+    },
+    {
+      "code": "EG-AST",
+      "canonical": 306,
+      "visible": 306,
+      "branches": 3,
+      "categories": 18
+    },
+    {
+      "code": "EG-BA",
+      "canonical": 1341,
+      "visible": 1274,
+      "branches": 7,
+      "categories": 33
+    },
+    {
+      "code": "EG-BH",
+      "canonical": 410,
+      "visible": 400,
+      "branches": 5,
+      "categories": 19
+    },
+    {
+      "code": "EG-BNS",
+      "canonical": 177,
+      "visible": 175,
+      "branches": 2,
+      "categories": 19
+    },
+    {
+      "code": "EG-C",
+      "canonical": 9407,
+      "visible": 8888,
+      "branches": 604,
+      "categories": 39
+    },
+    {
+      "code": "EG-DK",
+      "canonical": 937,
+      "visible": 923,
+      "branches": 9,
+      "categories": 28
+    },
+    {
+      "code": "EG-DT",
+      "canonical": 498,
+      "visible": 498,
+      "branches": 6,
+      "categories": 18
+    },
+    {
+      "code": "EG-FYM",
+      "canonical": 228,
+      "visible": 228,
+      "branches": 1,
+      "categories": 17
+    },
+    {
+      "code": "EG-GH",
+      "canonical": 782,
+      "visible": 779,
+      "branches": 12,
+      "categories": 23
+    },
+    {
+      "code": "EG-GZ",
+      "canonical": 3878,
+      "visible": 3705,
+      "branches": 190,
+      "categories": 35
+    },
+    {
+      "code": "EG-IS",
+      "canonical": 387,
+      "visible": 383,
+      "branches": 2,
+      "categories": 17
+    },
+    {
+      "code": "EG-JS",
+      "canonical": 820,
+      "visible": 784,
+      "branches": 6,
+      "categories": 23
+    },
+    {
+      "code": "EG-KB",
+      "canonical": 758,
+      "visible": 755,
+      "branches": 14,
+      "categories": 23
+    },
+    {
+      "code": "EG-KFS",
+      "canonical": 306,
+      "visible": 302,
+      "branches": 1,
+      "categories": 17
+    },
+    {
+      "code": "EG-KN",
+      "canonical": 110,
+      "visible": 104,
+      "branches": 0,
+      "categories": 12
+    },
+    {
+      "code": "EG-LX",
+      "canonical": 315,
+      "visible": 291,
+      "branches": 2,
+      "categories": 16
+    },
+    {
+      "code": "EG-MN",
+      "canonical": 266,
+      "visible": 264,
+      "branches": 3,
+      "categories": 23
+    },
+    {
+      "code": "EG-MNF",
+      "canonical": 446,
+      "visible": 444,
+      "branches": 3,
+      "categories": 20
+    },
+    {
+      "code": "EG-MT",
+      "canonical": 396,
+      "visible": 384,
+      "branches": 18,
+      "categories": 23
+    },
+    {
+      "code": "EG-PTS",
+      "canonical": 500,
+      "visible": 497,
+      "branches": 9,
+      "categories": 21
+    },
+    {
+      "code": "EG-SHG",
+      "canonical": 195,
+      "visible": 194,
+      "branches": 2,
+      "categories": 12
+    },
+    {
+      "code": "EG-SHR",
+      "canonical": 709,
+      "visible": 705,
+      "branches": 7,
+      "categories": 24
+    },
+    {
+      "code": "EG-SIN",
+      "canonical": 79,
+      "visible": 71,
+      "branches": 0,
+      "categories": 10
+    },
+    {
+      "code": "EG-SUZ",
+      "canonical": 316,
+      "visible": 312,
+      "branches": 9,
+      "categories": 20
+    },
+    {
+      "code": "EG-WAD",
+      "canonical": 114,
+      "visible": 87,
+      "branches": 0,
+      "categories": 15
+    }
+  ],
+  "cities": [
+    {
+      "region": "EG-ALX",
+      "city_ref": null,
+      "name_en": null,
+      "name_ar": null,
+      "visible": 3043
+    },
+    {
+      "region": "EG-C",
+      "city_ref": "5466227",
+      "name_en": "Cairo",
+      "name_ar": "القاهرة",
+      "visible": 7924
+    },
+    {
+      "region": "EG-C",
+      "city_ref": null,
+      "name_en": null,
+      "name_ar": null,
+      "visible": 964
+    },
+    {
+      "region": "EG-GZ",
+      "city_ref": null,
+      "name_en": null,
+      "name_ar": null,
+      "visible": 3705
+    }
+  ],
+  "categories": [
+    {
+      "region": "EG-ALX",
+      "id": "adventure_activities",
+      "name_ar": "أنشطة مغامرات",
+      "name_en": "Adventure Activities",
+      "visible": 1,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "amusement_parks",
+      "name_ar": "ملاهي",
+      "name_en": "Amusement Parks",
+      "visible": 9,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "arcades",
+      "name_ar": "ألعاب أركيد",
+      "name_en": "Arcades",
+      "visible": 2,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "art_galleries",
+      "name_ar": "معارض فنية",
+      "name_en": "Art Galleries",
+      "visible": 48,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "bakeries",
+      "name_ar": "مخابز",
+      "name_en": "Bakeries",
+      "visible": 3,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "beaches",
+      "name_ar": "شواطئ",
+      "name_en": "Beaches",
+      "visible": 2,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "billiards",
+      "name_ar": "بلياردو",
+      "name_en": "Billiards",
+      "visible": 3,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "bookstores",
+      "name_ar": "متاجر الكتب",
+      "name_en": "Bookstores",
+      "visible": 20,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "bowling",
+      "name_ar": "بولينج",
+      "name_en": "Bowling",
+      "visible": 2,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "cafes",
+      "name_ar": "كافيهات",
+      "name_en": "Cafes",
+      "visible": 1012,
+      "added": 2
+    },
+    {
+      "region": "EG-ALX",
+      "id": "cinemas",
+      "name_ar": "سينمات",
+      "name_en": "Cinemas",
+      "visible": 21,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "cultural_centers",
+      "name_ar": "مراكز ثقافية",
+      "name_en": "Cultural Centers",
+      "visible": 18,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "dessert_shops",
+      "name_ar": "محلات حلويات",
+      "name_en": "Dessert Shops",
+      "visible": 154,
+      "added": 3
+    },
+    {
+      "region": "EG-ALX",
+      "id": "escape_rooms",
+      "name_ar": "غرف الهروب",
+      "name_en": "Escape Rooms",
+      "visible": 2,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "family_entertainment",
+      "name_ar": "ترفيه عائلي",
+      "name_en": "Family Entertainment",
+      "visible": 1,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "fast_food",
+      "name_ar": "وجبات سريعة",
+      "name_en": "Fast Food",
+      "visible": 242,
+      "added": 9
+    },
+    {
+      "region": "EG-ALX",
+      "id": "football_fields",
+      "name_ar": "ملاعب كرة قدم",
+      "name_en": "Football Fields",
+      "visible": 3,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "gardens",
+      "name_ar": "حدائق نباتية",
+      "name_en": "Gardens",
+      "visible": 6,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "historical_attractions",
+      "name_ar": "معالم تاريخية",
+      "name_en": "Historical Attractions",
+      "visible": 42,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "ice_cream",
+      "name_ar": "آيس كريم",
+      "name_en": "Ice Cream Shops",
+      "visible": 38,
+      "added": 1
+    },
+    {
+      "region": "EG-ALX",
+      "id": "juice_shops",
+      "name_ar": "محلات العصائر",
+      "name_en": "Juice shops",
+      "visible": 7,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "libraries",
+      "name_ar": "مكتبات عامة",
+      "name_en": "Libraries",
+      "visible": 3,
+      "added": 1
+    },
+    {
+      "region": "EG-ALX",
+      "id": "markets",
+      "name_ar": "أسواق",
+      "name_en": "Markets",
+      "visible": 1,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "museums",
+      "name_ar": "متاحف",
+      "name_en": "Museums",
+      "visible": 20,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "outdoor_attractions",
+      "name_ar": "معالم خارجية",
+      "name_en": "Outdoor Attractions",
+      "visible": 2,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "parks",
+      "name_ar": "حدائق عامة",
+      "name_en": "Parks",
+      "visible": 40,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "restaurants",
+      "name_ar": "مطاعم",
+      "name_en": "Restaurants",
+      "visible": 882,
+      "added": 7
+    },
+    {
+      "region": "EG-ALX",
+      "id": "shopping_malls",
+      "name_ar": "مولات",
+      "name_en": "Shopping Malls",
+      "visible": 29,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "sports_centers",
+      "name_ar": "مراكز رياضية",
+      "name_en": "Sports Centers",
+      "visible": 387,
+      "added": 1
+    },
+    {
+      "region": "EG-ALX",
+      "id": "swimming_pools",
+      "name_ar": "حمامات سباحة",
+      "name_en": "Swimming Pools",
+      "visible": 5,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "theaters",
+      "name_ar": "مسارح",
+      "name_en": "Theaters",
+      "visible": 15,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "tourist_attractions",
+      "name_ar": "معالم سياحية",
+      "name_en": "Tourist Attractions",
+      "visible": 18,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "water_parks",
+      "name_ar": "ألعاب مائية",
+      "name_en": "Water Parks",
+      "visible": 2,
+      "added": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "zoos",
+      "name_ar": "حدائق حيوان",
+      "name_en": "Zoos",
+      "visible": 3,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "adventure_activities",
+      "name_ar": "أنشطة مغامرات",
+      "name_en": "Adventure Activities",
+      "visible": 8,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "amusement_parks",
+      "name_ar": "ملاهي",
+      "name_en": "Amusement Parks",
+      "visible": 33,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "arcades",
+      "name_ar": "ألعاب أركيد",
+      "name_en": "Arcades",
+      "visible": 9,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "art_galleries",
+      "name_ar": "معارض فنية",
+      "name_en": "Art Galleries",
+      "visible": 113,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "bakeries",
+      "name_ar": "مخابز",
+      "name_en": "Bakeries",
+      "visible": 26,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "billiards",
+      "name_ar": "بلياردو",
+      "name_en": "Billiards",
+      "visible": 9,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "bookstores",
+      "name_ar": "متاجر الكتب",
+      "name_en": "Bookstores",
+      "visible": 67,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "bowling",
+      "name_ar": "بولينج",
+      "name_en": "Bowling",
+      "visible": 6,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "cafes",
+      "name_ar": "كافيهات",
+      "name_en": "Cafes",
+      "visible": 2116,
+      "added": 9
+    },
+    {
+      "region": "EG-C",
+      "id": "cinemas",
+      "name_ar": "سينمات",
+      "name_en": "Cinemas",
+      "visible": 61,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "cultural_centers",
+      "name_ar": "مراكز ثقافية",
+      "name_en": "Cultural Centers",
+      "visible": 51,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "dessert_shops",
+      "name_ar": "محلات حلويات",
+      "name_en": "Dessert Shops",
+      "visible": 380,
+      "added": 14
+    },
+    {
+      "region": "EG-C",
+      "id": "escape_rooms",
+      "name_ar": "غرف الهروب",
+      "name_en": "Escape Rooms",
+      "visible": 11,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "family_entertainment",
+      "name_ar": "ترفيه عائلي",
+      "name_en": "Family Entertainment",
+      "visible": 2,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "fast_food",
+      "name_ar": "وجبات سريعة",
+      "name_en": "Fast Food",
+      "visible": 829,
+      "added": 35
+    },
+    {
+      "region": "EG-C",
+      "id": "football_fields",
+      "name_ar": "ملاعب كرة قدم",
+      "name_en": "Football Fields",
+      "visible": 19,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "gardens",
+      "name_ar": "حدائق نباتية",
+      "name_en": "Gardens",
+      "visible": 27,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "historical_attractions",
+      "name_ar": "معالم تاريخية",
+      "name_en": "Historical Attractions",
+      "visible": 78,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "horse_riding",
+      "name_ar": "ركوب الخيل",
+      "name_en": "Horse Riding",
+      "visible": 7,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "ice_cream",
+      "name_ar": "آيس كريم",
+      "name_en": "Ice Cream Shops",
+      "visible": 115,
+      "added": 3
+    },
+    {
+      "region": "EG-C",
+      "id": "ice_skating",
+      "name_ar": "تزلج على الجليد",
+      "name_en": "Ice Skating",
+      "visible": 2,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "juice_shops",
+      "name_ar": "محلات العصائر",
+      "name_en": "Juice shops",
+      "visible": 19,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "karting",
+      "name_ar": "كارتينج",
+      "name_en": "Karting",
+      "visible": 1,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "kids_entertainment",
+      "name_ar": "ترفيه الأطفال",
+      "name_en": "Kids Entertainment",
+      "visible": 3,
+      "added": 1
+    },
+    {
+      "region": "EG-C",
+      "id": "libraries",
+      "name_ar": "مكتبات عامة",
+      "name_en": "Libraries",
+      "visible": 27,
+      "added": 4
+    },
+    {
+      "region": "EG-C",
+      "id": "markets",
+      "name_ar": "أسواق",
+      "name_en": "Markets",
+      "visible": 5,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "museums",
+      "name_ar": "متاحف",
+      "name_en": "Museums",
+      "visible": 83,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "outdoor_attractions",
+      "name_ar": "معالم خارجية",
+      "name_en": "Outdoor Attractions",
+      "visible": 4,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "parks",
+      "name_ar": "حدائق عامة",
+      "name_en": "Parks",
+      "visible": 173,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "picnic_areas",
+      "name_ar": "أماكن نزهات",
+      "name_en": "Picnic Areas",
+      "visible": 2,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "restaurants",
+      "name_ar": "مطاعم",
+      "name_en": "Restaurants",
+      "visible": 3328,
+      "added": 34
+    },
+    {
+      "region": "EG-C",
+      "id": "shopping_malls",
+      "name_ar": "مولات",
+      "name_en": "Shopping Malls",
+      "visible": 182,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "social_clubs",
+      "name_ar": "نوادي اجتماعية",
+      "name_en": "Social Clubs",
+      "visible": 1,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "sports_centers",
+      "name_ar": "مراكز رياضية",
+      "name_en": "Sports Centers",
+      "visible": 920,
+      "added": 2
+    },
+    {
+      "region": "EG-C",
+      "id": "swimming_pools",
+      "name_ar": "حمامات سباحة",
+      "name_en": "Swimming Pools",
+      "visible": 44,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "theaters",
+      "name_ar": "مسارح",
+      "name_en": "Theaters",
+      "visible": 48,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "tourist_attractions",
+      "name_ar": "معالم سياحية",
+      "name_en": "Tourist Attractions",
+      "visible": 74,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "water_parks",
+      "name_ar": "ألعاب مائية",
+      "name_en": "Water Parks",
+      "visible": 3,
+      "added": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "zoos",
+      "name_ar": "حدائق حيوان",
+      "name_en": "Zoos",
+      "visible": 2,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "adventure_activities",
+      "name_ar": "أنشطة مغامرات",
+      "name_en": "Adventure Activities",
+      "visible": 4,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "amusement_parks",
+      "name_ar": "ملاهي",
+      "name_en": "Amusement Parks",
+      "visible": 12,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "arcades",
+      "name_ar": "ألعاب أركيد",
+      "name_en": "Arcades",
+      "visible": 7,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "art_galleries",
+      "name_ar": "معارض فنية",
+      "name_en": "Art Galleries",
+      "visible": 32,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "bakeries",
+      "name_ar": "مخابز",
+      "name_en": "Bakeries",
+      "visible": 14,
+      "added": 2
+    },
+    {
+      "region": "EG-GZ",
+      "id": "billiards",
+      "name_ar": "بلياردو",
+      "name_en": "Billiards",
+      "visible": 6,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "bookstores",
+      "name_ar": "متاجر الكتب",
+      "name_en": "Bookstores",
+      "visible": 34,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "bowling",
+      "name_ar": "بولينج",
+      "name_en": "Bowling",
+      "visible": 2,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "cafes",
+      "name_ar": "كافيهات",
+      "name_en": "Cafes",
+      "visible": 866,
+      "added": 8
+    },
+    {
+      "region": "EG-GZ",
+      "id": "cinemas",
+      "name_ar": "سينمات",
+      "name_en": "Cinemas",
+      "visible": 20,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "cultural_centers",
+      "name_ar": "مراكز ثقافية",
+      "name_en": "Cultural Centers",
+      "visible": 12,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "dessert_shops",
+      "name_ar": "محلات حلويات",
+      "name_en": "Dessert Shops",
+      "visible": 152,
+      "added": 5
+    },
+    {
+      "region": "EG-GZ",
+      "id": "escape_rooms",
+      "name_ar": "غرف الهروب",
+      "name_en": "Escape Rooms",
+      "visible": 6,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "fast_food",
+      "name_ar": "وجبات سريعة",
+      "name_en": "Fast Food",
+      "visible": 333,
+      "added": 19
+    },
+    {
+      "region": "EG-GZ",
+      "id": "football_fields",
+      "name_ar": "ملاعب كرة قدم",
+      "name_en": "Football Fields",
+      "visible": 6,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "gardens",
+      "name_ar": "حدائق نباتية",
+      "name_en": "Gardens",
+      "visible": 4,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "historical_attractions",
+      "name_ar": "معالم تاريخية",
+      "name_en": "Historical Attractions",
+      "visible": 48,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "horse_riding",
+      "name_ar": "ركوب الخيل",
+      "name_en": "Horse Riding",
+      "visible": 20,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "ice_cream",
+      "name_ar": "آيس كريم",
+      "name_en": "Ice Cream Shops",
+      "visible": 43,
+      "added": 1
+    },
+    {
+      "region": "EG-GZ",
+      "id": "juice_shops",
+      "name_ar": "محلات العصائر",
+      "name_en": "Juice shops",
+      "visible": 7,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "kids_entertainment",
+      "name_ar": "ترفيه الأطفال",
+      "name_en": "Kids Entertainment",
+      "visible": 2,
+      "added": 1
+    },
+    {
+      "region": "EG-GZ",
+      "id": "libraries",
+      "name_ar": "مكتبات عامة",
+      "name_en": "Libraries",
+      "visible": 10,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "markets",
+      "name_ar": "أسواق",
+      "name_en": "Markets",
+      "visible": 7,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "museums",
+      "name_ar": "متاحف",
+      "name_en": "Museums",
+      "visible": 25,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "outdoor_attractions",
+      "name_ar": "معالم خارجية",
+      "name_en": "Outdoor Attractions",
+      "visible": 9,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "parks",
+      "name_ar": "حدائق عامة",
+      "name_en": "Parks",
+      "visible": 59,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "picnic_areas",
+      "name_ar": "أماكن نزهات",
+      "name_en": "Picnic Areas",
+      "visible": 1,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "restaurants",
+      "name_ar": "مطاعم",
+      "name_en": "Restaurants",
+      "visible": 1367,
+      "added": 11
+    },
+    {
+      "region": "EG-GZ",
+      "id": "shopping_malls",
+      "name_ar": "مولات",
+      "name_en": "Shopping Malls",
+      "visible": 133,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "sports_centers",
+      "name_ar": "مراكز رياضية",
+      "name_en": "Sports Centers",
+      "visible": 398,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "swimming_pools",
+      "name_ar": "حمامات سباحة",
+      "name_en": "Swimming Pools",
+      "visible": 12,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "theaters",
+      "name_ar": "مسارح",
+      "name_en": "Theaters",
+      "visible": 10,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "tourist_attractions",
+      "name_ar": "معالم سياحية",
+      "name_en": "Tourist Attractions",
+      "visible": 37,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "water_parks",
+      "name_ar": "ألعاب مائية",
+      "name_en": "Water Parks",
+      "visible": 2,
+      "added": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "zoos",
+      "name_ar": "حدائق حيوان",
+      "name_en": "Zoos",
+      "visible": 5,
+      "added": 0
+    }
+  ],
+  "brands": [
+    {
+      "region": "EG-ALX",
+      "id": "83046b50-3167-44ed-ada8-06d45e5b8b7a",
+      "name": "Balance Gym",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "e92c0bdb-bd65-41b7-8221-bfd1fac007b6",
+      "name": "Baskin-Robbins",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "ec8488d7-4805-428b-ba4f-bc86e79f065c",
+      "name": "Bazooka Fried Chicken",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "7e65cfac-865b-4e5c-95a7-56c29e87e9e7",
+      "name": "Beano's Cafe",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "fce9d36e-e596-592b-8c5d-a8c11aff4089",
+      "name": "Burger King",
+      "visible_branches": 3,
+      "added": 1,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "1f60a44d-67c2-45c3-b13d-74f3826ed640",
+      "name": "Cinnabon",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "897c095c-4db4-4d1e-a9b4-fe26970c7df0",
+      "name": "Classique Patisserie",
+      "visible_branches": 4,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "1d2e8131-5145-53ad-a3d1-0cb8b59ec6e7",
+      "name": "Cook Door",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "37a02b07-bc36-5d40-bd7a-7902d3300b9a",
+      "name": "Costa Coffee",
+      "visible_branches": 9,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "de90d940-51d4-42d1-a4f6-0af44fb9a626",
+      "name": "Crave",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "68e68220-f58a-4d84-a7d8-03351599a7e5",
+      "name": "Domino's",
+      "visible_branches": 3,
+      "added": 3,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "99151797-d479-4941-a159-5e3c59f4fd14",
+      "name": "Domino's Pizza",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "2783291b-ea77-4245-a702-e12eaec10ef9",
+      "name": "Dunkin'",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "f829bded-659b-5c97-b841-1062729dd265",
+      "name": "Dunkin'",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "e983c448-f5ba-4501-bb11-db2acc72d1b8",
+      "name": "Heart Attack",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "4c230420-81dc-5420-be64-9f2d09c69a95",
+      "name": "KFC",
+      "visible_branches": 12,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "912885f7-d577-40f5-bf2d-38fe66a660c7",
+      "name": "Koshari street - كشري ستريت",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "58438b04-e7a9-54a9-b1bc-b78a806e04ae",
+      "name": "Krispy Kreme",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "781b7c67-9d10-6998-e662-a42e51a1d66e",
+      "name": "La Poire",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "4bcbb04a-2b1d-4df3-8b63-7b8e550c8564",
+      "name": "Maharaja",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "3cfcb85d-f941-538e-9508-c43e4a9f66e2",
+      "name": "McDonald's",
+      "visible_branches": 14,
+      "added": 4,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "8eda39df-fe4a-47cd-9aec-43c4e6901b59",
+      "name": "NOLA Cupcakes",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "4a5a6891-d629-45d8-bdef-0dba747fc1fa",
+      "name": "Nutopia Egypt",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "4a95a8ee-ab0b-5128-a799-687ddb32d8a9",
+      "name": "Papa John's",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "1ee9e427-ce61-4129-88b1-59012c743f0a",
+      "name": "Papa John's Pizza",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "ba0db200-531c-4286-863b-9b74e02fe274",
+      "name": "Pick'n Go",
+      "visible_branches": 8,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "933ca136-9f36-58fc-ba06-969a572ffa8c",
+      "name": "Pizza Hut",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "62d50da6-3e27-4f33-a1dc-6dda3b1bc8b1",
+      "name": "Pizza Queen",
+      "visible_branches": 6,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "bc943fb8-c4e9-4ebd-814f-74069847fac3",
+      "name": "Smart Gym",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "47b35c9d-a527-5728-9e5b-89babb148cbf",
+      "name": "Starbucks",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "bd99e1fd-bb23-4781-9a8d-2211e4ca9f37",
+      "name": "Sultan Ayub Restaurants® | مطاعم السلطان أيوب",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "1e5a9da2-909b-4fb8-b856-b7d83e7589ea",
+      "name": "Talaat Patisserie",
+      "visible_branches": 5,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "042fc99c-dcc5-492d-9b83-5f038d343abd",
+      "name": "Willy's",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "744e7b87-8d43-44d9-86e1-c6883a1d0745",
+      "name": "سنتر شاهين",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-ALX",
+      "id": "acfe418a-8178-4869-9a44-0a2fd300a717",
+      "name": "هريسة الحلبي",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "dede5f9a-c7b7-4e97-afb0-997e8d1a0f52",
+      "name": "7amza",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "b77cbf5d-913f-416a-8ae7-fde47a68f423",
+      "name": "Arabiata",
+      "visible_branches": 6,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "2affa3f7-f858-4b5f-89be-4c20c6024d0d",
+      "name": "Aroma Lounge",
+      "visible_branches": 4,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "48377ac2-1c26-5efb-b215-1fef718e36bd",
+      "name": "Auntie Anne's",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "83046b50-3167-44ed-ada8-06d45e5b8b7a",
+      "name": "Balance Gym",
+      "visible_branches": 4,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "e92c0bdb-bd65-41b7-8221-bfd1fac007b6",
+      "name": "Baskin-Robbins",
+      "visible_branches": 6,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "ec8488d7-4805-428b-ba4f-bc86e79f065c",
+      "name": "Bazooka Fried Chicken",
+      "visible_branches": 11,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "7e65cfac-865b-4e5c-95a7-56c29e87e9e7",
+      "name": "Beano's Cafe",
+      "visible_branches": 13,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "e44cf2a3-ae7d-4c43-af1f-6a2772d0b1a4",
+      "name": "Beyti",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "5e14999f-08dc-4927-b46c-f0752518f654",
+      "name": "Blend coffee factory",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "fce9d36e-e596-592b-8c5d-a8c11aff4089",
+      "name": "Burger King",
+      "visible_branches": 19,
+      "added": 1,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "2771f230-9ad4-464f-a6ad-294420d1954d",
+      "name": "Burger King Arabia",
+      "visible_branches": 4,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "82288053-24fc-4bff-bd7c-847280eed91c",
+      "name": "Butcher's Burger",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "f8b64923-25af-5158-964f-ccd5b757f0d5",
+      "name": "Caribou Coffee",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "2817707c-3cd3-41fc-9f14-6e1b8ba078cc",
+      "name": "Casper & Gambini's",
+      "visible_branches": 4,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "26490343-9a29-5245-86f8-f760773c4db2",
+      "name": "Chili's",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "1f60a44d-67c2-45c3-b13d-74f3826ed640",
+      "name": "Cinnabon",
+      "visible_branches": 20,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "4e7d56fe-08be-476b-8439-d079ccab2dc2",
+      "name": "Coffee Lab",
+      "visible_branches": 6,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "21fbb19b-b1f3-51b7-9485-5b0d5d4061e6",
+      "name": "Coffeeshop Company",
+      "visible_branches": 16,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "57ed86c0-47e5-489a-8cbe-fe05c587ea83",
+      "name": "Cold Stone Creamery",
+      "visible_branches": 8,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "1d2e8131-5145-53ad-a3d1-0cb8b59ec6e7",
+      "name": "Cook Door",
+      "visible_branches": 21,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "37a02b07-bc36-5d40-bd7a-7902d3300b9a",
+      "name": "Costa Coffee",
+      "visible_branches": 32,
+      "added": 1,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "64b757a1-fcf3-4c81-bbdf-acf5fd15ec9d",
+      "name": "Country Hills",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "de90d940-51d4-42d1-a4f6-0af44fb9a626",
+      "name": "Crave",
+      "visible_branches": 5,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "7286dca0-c2c8-462d-9bdc-d9ac992debcf",
+      "name": "Dara's Ice Cream",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "68e68220-f58a-4d84-a7d8-03351599a7e5",
+      "name": "Domino's",
+      "visible_branches": 16,
+      "added": 14,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "99151797-d479-4941-a159-5e3c59f4fd14",
+      "name": "Domino's Pizza",
+      "visible_branches": 9,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "2783291b-ea77-4245-a702-e12eaec10ef9",
+      "name": "Dunkin'",
+      "visible_branches": 12,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "f829bded-659b-5c97-b841-1062729dd265",
+      "name": "Dunkin'",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "6f8497b3-c6c5-4e0b-b8ed-0cc67fd23a4d",
+      "name": "Eden Park",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "346142e1-0bbc-4681-b3a4-671467288010",
+      "name": "Espressolab",
+      "visible_branches": 8,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "89e2431c-5b40-40a6-9558-ff0fcb1ec9e3",
+      "name": "Fibers Club",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "2e950ce1-34e8-4416-8475-36265f90eff8",
+      "name": "Four Winters",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "89c36705-6f34-4a2a-9544-93dc8dfc1e17",
+      "name": "Fuddruckers",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "3c3790d1-ad03-42a0-afc6-85fb629ee679",
+      "name": "Goethe",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "e57dc063-c4ab-51d7-afaa-5b6845e3e1da",
+      "name": "Gold's Gym",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "5140ef10-1886-47d0-bace-3d8b034e5161",
+      "name": "Gold's Gym",
+      "visible_branches": 4,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "999b15a5-50cb-5955-b34c-d1a920fb7aaf",
+      "name": "Hardee's",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "e983c448-f5ba-4501-bb11-db2acc72d1b8",
+      "name": "Heart Attack",
+      "visible_branches": 13,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "710ed78e-8859-4af1-8708-a8647a6f00a3",
+      "name": "House of Cocoa",
+      "visible_branches": 9,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "4c230420-81dc-5420-be64-9f2d09c69a95",
+      "name": "KFC",
+      "visible_branches": 49,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "58438b04-e7a9-54a9-b1bc-b78a806e04ae",
+      "name": "Krispy Kreme",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "781b7c67-9d10-6998-e662-a42e51a1d66e",
+      "name": "La Poire",
+      "visible_branches": 17,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "4bcbb04a-2b1d-4df3-8b63-7b8e550c8564",
+      "name": "Maharaja",
+      "visible_branches": 7,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "e2898602-6d2c-4038-8de8-631bd7099813",
+      "name": "Mandarine Koueider",
+      "visible_branches": 5,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "3cfcb85d-f941-538e-9508-c43e4a9f66e2",
+      "name": "McDonald's",
+      "visible_branches": 56,
+      "added": 10,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "1fc09884-9995-4871-a06d-97057fb9bc3b",
+      "name": "Mince",
+      "visible_branches": 7,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "794691c0-83af-4886-9d18-fb24642e9584",
+      "name": "Mori Sushi Official",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "8eda39df-fe4a-47cd-9aec-43c4e6901b59",
+      "name": "NOLA Cupcakes",
+      "visible_branches": 8,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "b455a250-bb4c-4f63-9041-b52193274244",
+      "name": "Olympia Gym",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "232fda4e-c42b-4823-9524-661f356ba5c3",
+      "name": "On the Run",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "4a95a8ee-ab0b-5128-a799-687ddb32d8a9",
+      "name": "Papa John's",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "1ee9e427-ce61-4129-88b1-59012c743f0a",
+      "name": "Papa John's Pizza",
+      "visible_branches": 6,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "b56e8eb2-a222-4fa7-aa66-28f035000ec3",
+      "name": "Patchi",
+      "visible_branches": 6,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "933ca136-9f36-58fc-ba06-969a572ffa8c",
+      "name": "Pizza Hut",
+      "visible_branches": 15,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "48e7bd66-d9ec-42eb-9282-5273016e25f1",
+      "name": "Pole Fit Egypt",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "a1c6d77d-3c5d-417f-a672-ec777be295df",
+      "name": "Primo's Pizza",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "ca0859b2-2441-452c-a212-ebdb092824d3",
+      "name": "RAW Gym",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "8583b56a-4df7-4ec1-ae1a-338367292221",
+      "name": "Rayahen رياحين",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "fa79e9e1-aadb-5d93-8d92-1480e52705ec",
+      "name": "Ruby Tuesday",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "b93be987-5249-5a45-b093-47b9feb45e68",
+      "name": "Second Cup",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "82a4f7d3-c555-42e1-8da2-805a7a61fc4c",
+      "name": "Secondcupegypt",
+      "visible_branches": 4,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "f86ce6ab-3418-8aeb-afd3-120fb8af3226",
+      "name": "Simonds",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 2
+    },
+    {
+      "region": "EG-C",
+      "id": "4fa19a11-52ce-444d-a097-d7e4015ffb65",
+      "name": "Sizzler Steak House",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "bc943fb8-c4e9-4ebd-814f-74069847fac3",
+      "name": "Smart Gym",
+      "visible_branches": 5,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "ec6771bb-9fcd-4040-8772-2a8ac6676741",
+      "name": "Spectra Restaurant & Cafe",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "47b35c9d-a527-5728-9e5b-89babb148cbf",
+      "name": "Starbucks",
+      "visible_branches": 51,
+      "added": 3,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "e820064c-48f1-5f54-8171-06cfc45e9776",
+      "name": "Subway",
+      "visible_branches": 7,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "27d124d2-2e66-4d7a-bdc4-dd34af3582d3",
+      "name": "Tabali Bistro",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "82b2e963-0672-4651-b764-55e6570003c1",
+      "name": "Taiyaki",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "fe65ee43-97ed-4bc4-8e03-69be3deb5a9a",
+      "name": "Tamara Lebanese Bistro",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "6fa1f4d1-a704-43f1-8ae5-6dcc9407785e",
+      "name": "Tavola Restaurant and Lounge",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "886184d8-47f8-43c4-9f98-39e644a25008",
+      "name": "The Boxing Academy",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "f8dde8d4-494c-5e7e-a3f2-b6986540efd5",
+      "name": "The Coffee Bean & Tea Leaf",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "c00c0dfe-2318-4176-8a6b-36a98acc066c",
+      "name": "The Crepe Company",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "dc60da19-d842-4b91-85c9-9aa226167ef3",
+      "name": "Tortina",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "cb7008c6-496a-4833-94a8-f9c161e5e6a4",
+      "name": "Vodafone",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "16133f45-b9ea-4747-8580-e17476b33536",
+      "name": "Wafflicious",
+      "visible_branches": 5,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "042fc99c-dcc5-492d-9b83-5f038d343abd",
+      "name": "Willy's",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "ff0406eb-760d-4559-9161-f765947508f7",
+      "name": "Winners Tennis Academy",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "40d705c2-3154-4734-bec5-7365ff126062",
+      "name": "dipndip",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "b2041ca1-baef-4b8d-873d-b0f91aa8e6ed",
+      "name": "بلد الغريب",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "78526100-c7ff-45a5-9008-ac7d447723e5",
+      "name": "بن العثمانلي",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "13eaf1e0-6532-4eb8-a1a9-79b00e765f91",
+      "name": "سلسلة مطاعم الحاتي Elhaty Restaurants",
+      "visible_branches": 4,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "744e7b87-8d43-44d9-86e1-c6883a1d0745",
+      "name": "سنتر شاهين",
+      "visible_branches": 7,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "6b15d826-b849-4a11-879c-d18b05814f3e",
+      "name": "سيد حنفى - Sayed Hanafy",
+      "visible_branches": 6,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-C",
+      "id": "109379b7-ac04-4603-a957-4a3dfb87c870",
+      "name": "كرم الشام",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "dede5f9a-c7b7-4e97-afb0-997e8d1a0f52",
+      "name": "7amza",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "e92c0bdb-bd65-41b7-8221-bfd1fac007b6",
+      "name": "Baskin-Robbins",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "ec8488d7-4805-428b-ba4f-bc86e79f065c",
+      "name": "Bazooka Fried Chicken",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "7e65cfac-865b-4e5c-95a7-56c29e87e9e7",
+      "name": "Beano's Cafe",
+      "visible_branches": 9,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "fce9d36e-e596-592b-8c5d-a8c11aff4089",
+      "name": "Burger King",
+      "visible_branches": 9,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "82288053-24fc-4bff-bd7c-847280eed91c",
+      "name": "Butcher's Burger",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "2817707c-3cd3-41fc-9f14-6e1b8ba078cc",
+      "name": "Casper & Gambini's",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "26490343-9a29-5245-86f8-f760773c4db2",
+      "name": "Chili's",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "1f60a44d-67c2-45c3-b13d-74f3826ed640",
+      "name": "Cinnabon",
+      "visible_branches": 5,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "21fbb19b-b1f3-51b7-9485-5b0d5d4061e6",
+      "name": "Coffeeshop Company",
+      "visible_branches": 4,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "57ed86c0-47e5-489a-8cbe-fe05c587ea83",
+      "name": "Cold Stone Creamery",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "1d2e8131-5145-53ad-a3d1-0cb8b59ec6e7",
+      "name": "Cook Door",
+      "visible_branches": 5,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "37a02b07-bc36-5d40-bd7a-7902d3300b9a",
+      "name": "Costa Coffee",
+      "visible_branches": 12,
+      "added": 1,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "de90d940-51d4-42d1-a4f6-0af44fb9a626",
+      "name": "Crave",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "7286dca0-c2c8-462d-9bdc-d9ac992debcf",
+      "name": "Dara's Ice Cream",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "68e68220-f58a-4d84-a7d8-03351599a7e5",
+      "name": "Domino's",
+      "visible_branches": 7,
+      "added": 6,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "99151797-d479-4941-a159-5e3c59f4fd14",
+      "name": "Domino's Pizza",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "2783291b-ea77-4245-a702-e12eaec10ef9",
+      "name": "Dunkin'",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "346142e1-0bbc-4681-b3a4-671467288010",
+      "name": "Espressolab",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "89e2431c-5b40-40a6-9558-ff0fcb1ec9e3",
+      "name": "Fibers Club",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "2e950ce1-34e8-4416-8475-36265f90eff8",
+      "name": "Four Winters",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "89c36705-6f34-4a2a-9544-93dc8dfc1e17",
+      "name": "Fuddruckers",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "5140ef10-1886-47d0-bace-3d8b034e5161",
+      "name": "Gold's Gym",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "999b15a5-50cb-5955-b34c-d1a920fb7aaf",
+      "name": "Hardee's",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "e983c448-f5ba-4501-bb11-db2acc72d1b8",
+      "name": "Heart Attack",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "eb8d7bdc-67b2-4b07-83be-f2dd8c14cc7f",
+      "name": "IKEA",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "4c230420-81dc-5420-be64-9f2d09c69a95",
+      "name": "KFC",
+      "visible_branches": 12,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "65879aef-2c24-49a8-9d9f-cc547c30243a",
+      "name": "Khabzino خبزينو",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "781b7c67-9d10-6998-e662-a42e51a1d66e",
+      "name": "La Poire",
+      "visible_branches": 9,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "4bcbb04a-2b1d-4df3-8b63-7b8e550c8564",
+      "name": "Maharaja",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "3cfcb85d-f941-538e-9508-c43e4a9f66e2",
+      "name": "McDonald's",
+      "visible_branches": 16,
+      "added": 7,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "1fc09884-9995-4871-a06d-97057fb9bc3b",
+      "name": "Mince",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "794691c0-83af-4886-9d18-fb24642e9584",
+      "name": "Mori Sushi Official",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "8eda39df-fe4a-47cd-9aec-43c4e6901b59",
+      "name": "NOLA Cupcakes",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "232fda4e-c42b-4823-9524-661f356ba5c3",
+      "name": "On the Run",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "a6b9e442-6f97-41fb-8c1a-ea39ebb6769c",
+      "name": "POWER GYM CUERNAVACA",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "1ee9e427-ce61-4129-88b1-59012c743f0a",
+      "name": "Papa John's Pizza",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "b56e8eb2-a222-4fa7-aa66-28f035000ec3",
+      "name": "Patchi",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "0db89fa0-9b7b-5c25-afbc-74e01344b5e1",
+      "name": "Paul",
+      "visible_branches": 2,
+      "added": 2,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "933ca136-9f36-58fc-ba06-969a572ffa8c",
+      "name": "Pizza Hut",
+      "visible_branches": 8,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "48e7bd66-d9ec-42eb-9282-5273016e25f1",
+      "name": "Pole Fit Egypt",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "8583b56a-4df7-4ec1-ae1a-338367292221",
+      "name": "Rayahen رياحين",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "b93be987-5249-5a45-b093-47b9feb45e68",
+      "name": "Second Cup",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "82a4f7d3-c555-42e1-8da2-805a7a61fc4c",
+      "name": "Secondcupegypt",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "f86ce6ab-3418-8aeb-afd3-120fb8af3226",
+      "name": "Simonds",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 1
+    },
+    {
+      "region": "EG-GZ",
+      "id": "ec6771bb-9fcd-4040-8772-2a8ac6676741",
+      "name": "Spectra Restaurant & Cafe",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "47b35c9d-a527-5728-9e5b-89babb148cbf",
+      "name": "Starbucks",
+      "visible_branches": 19,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "e820064c-48f1-5f54-8171-06cfc45e9776",
+      "name": "Subway",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "82b2e963-0672-4651-b764-55e6570003c1",
+      "name": "Taiyaki",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "fe65ee43-97ed-4bc4-8e03-69be3deb5a9a",
+      "name": "Tamara Lebanese Bistro",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "dc60da19-d842-4b91-85c9-9aa226167ef3",
+      "name": "Tortina",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "16133f45-b9ea-4747-8580-e17476b33536",
+      "name": "Wafflicious",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "40d705c2-3154-4734-bec5-7365ff126062",
+      "name": "dipndip",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "b2041ca1-baef-4b8d-873d-b0f91aa8e6ed",
+      "name": "بلد الغريب",
+      "visible_branches": 2,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "744e7b87-8d43-44d9-86e1-c6883a1d0745",
+      "name": "سنتر شاهين",
+      "visible_branches": 3,
+      "added": 0,
+      "locator_checked": 0
+    },
+    {
+      "region": "EG-GZ",
+      "id": "109379b7-ac04-4603-a957-4a3dfb87c870",
+      "name": "كرم الشام",
+      "visible_branches": 1,
+      "added": 0,
+      "locator_checked": 0
+    }
+  ],
+  "malls": [
+    {
+      "name": "مول العرب",
+      "tenants": 42
+    },
+    {
+      "name": "Cairo Festival City Mall",
+      "tenants": 14
+    }
+  ],
+  "observations": [
+    {
+      "region": "EG-ALX",
+      "provider": "alltheplaces",
+      "status": "duplicate_observation",
+      "n": 6
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "alltheplaces",
+      "status": "eligible_verified",
+      "n": 8
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "alltheplaces",
+      "status": "requires_verification",
+      "n": 27
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "osm",
+      "status": "duplicate_observation",
+      "n": 1
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "osm",
+      "status": "eligible_verified",
+      "n": 489
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "osm",
+      "status": "insufficient_evidence",
+      "n": 1851
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "osm",
+      "status": "irrelevant",
+      "n": 17136
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "osm",
+      "status": "prohibited",
+      "n": 13
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "osm",
+      "status": "requires_verification",
+      "n": 226
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "overture",
+      "status": "duplicate_observation",
+      "n": 3
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "overture",
+      "status": "eligible_verified",
+      "n": 2401
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "overture",
+      "status": "insufficient_evidence",
+      "n": 14448
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "overture",
+      "status": "irrelevant",
+      "n": 15302
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "overture",
+      "status": "permanently_closed",
+      "n": 1
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "overture",
+      "status": "prohibited",
+      "n": 189
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "overture",
+      "status": "requires_verification",
+      "n": 3595
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "overture",
+      "status": "temporarily_closed",
+      "n": 3
+    },
+    {
+      "region": "EG-C",
+      "provider": "alltheplaces",
+      "status": "duplicate_observation",
+      "n": 51
+    },
+    {
+      "region": "EG-C",
+      "provider": "alltheplaces",
+      "status": "eligible_verified",
+      "n": 29
+    },
+    {
+      "region": "EG-C",
+      "provider": "alltheplaces",
+      "status": "requires_verification",
+      "n": 81
+    },
+    {
+      "region": "EG-C",
+      "provider": "osm",
+      "status": "duplicate_observation",
+      "n": 6
+    },
+    {
+      "region": "EG-C",
+      "provider": "osm",
+      "status": "eligible_verified",
+      "n": 1352
+    },
+    {
+      "region": "EG-C",
+      "provider": "osm",
+      "status": "insufficient_evidence",
+      "n": 7563
+    },
+    {
+      "region": "EG-C",
+      "provider": "osm",
+      "status": "irrelevant",
+      "n": 41068
+    },
+    {
+      "region": "EG-C",
+      "provider": "osm",
+      "status": "prohibited",
+      "n": 55
+    },
+    {
+      "region": "EG-C",
+      "provider": "osm",
+      "status": "requires_verification",
+      "n": 415
+    },
+    {
+      "region": "EG-C",
+      "provider": "overture",
+      "status": "duplicate_observation",
+      "n": 5
+    },
+    {
+      "region": "EG-C",
+      "provider": "overture",
+      "status": "eligible_verified",
+      "n": 6678
+    },
+    {
+      "region": "EG-C",
+      "provider": "overture",
+      "status": "insufficient_evidence",
+      "n": 44456
+    },
+    {
+      "region": "EG-C",
+      "provider": "overture",
+      "status": "irrelevant",
+      "n": 49876
+    },
+    {
+      "region": "EG-C",
+      "provider": "overture",
+      "status": "permanently_closed",
+      "n": 3
+    },
+    {
+      "region": "EG-C",
+      "provider": "overture",
+      "status": "prohibited",
+      "n": 567
+    },
+    {
+      "region": "EG-C",
+      "provider": "overture",
+      "status": "requires_verification",
+      "n": 8622
+    },
+    {
+      "region": "EG-C",
+      "provider": "overture",
+      "status": "temporarily_closed",
+      "n": 4
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "alltheplaces",
+      "status": "duplicate_observation",
+      "n": 19
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "alltheplaces",
+      "status": "eligible_verified",
+      "n": 16
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "alltheplaces",
+      "status": "requires_verification",
+      "n": 46
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "osm",
+      "status": "duplicate_observation",
+      "n": 3
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "osm",
+      "status": "eligible_verified",
+      "n": 572
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "osm",
+      "status": "insufficient_evidence",
+      "n": 5484
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "osm",
+      "status": "irrelevant",
+      "n": 41821
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "osm",
+      "status": "prohibited",
+      "n": 18
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "osm",
+      "status": "requires_verification",
+      "n": 355
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "overture",
+      "status": "duplicate_observation",
+      "n": 2
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "overture",
+      "status": "eligible_verified",
+      "n": 2869
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "overture",
+      "status": "insufficient_evidence",
+      "n": 17711
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "overture",
+      "status": "irrelevant",
+      "n": 20291
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "overture",
+      "status": "permanently_closed",
+      "n": 2
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "overture",
+      "status": "prohibited",
+      "n": 228
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "overture",
+      "status": "requires_verification",
+      "n": 4386
+    }
+  ],
+  "contributions": [
+    {
+      "region": "EG-ALX",
+      "provider": "alltheplaces",
+      "new_ids": 8
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "overture",
+      "new_ids": 16
+    },
+    {
+      "region": "EG-C",
+      "provider": "alltheplaces",
+      "new_ids": 29
+    },
+    {
+      "region": "EG-C",
+      "provider": "overture",
+      "new_ids": 73
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "alltheplaces",
+      "new_ids": 16
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "overture",
+      "new_ids": 31
+    }
+  ],
+  "corroboration": [
+    {
+      "basis": "brand_domain_or_qid",
+      "n": 7
+    },
+    {
+      "basis": "osm_brand_qid",
+      "n": 10
+    },
+    {
+      "basis": "same_locator",
+      "n": 1
+    }
+  ],
+  "unassigned": [
+    {
+      "region": "EG-ALX",
+      "provider": "alltheplaces",
+      "n": 8
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "osm",
+      "n": 289
+    },
+    {
+      "region": "EG-ALX",
+      "provider": "overture",
+      "n": 882
+    },
+    {
+      "region": "EG-C",
+      "provider": "alltheplaces",
+      "n": 3
+    },
+    {
+      "region": "EG-C",
+      "provider": "osm",
+      "n": 178
+    },
+    {
+      "region": "EG-C",
+      "provider": "overture",
+      "n": 797
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "alltheplaces",
+      "n": 13
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "osm",
+      "n": 6239
+    },
+    {
+      "region": "EG-GZ",
+      "provider": "overture",
+      "n": 3383
+    }
+  ],
+  "decisions": [
+    {
+      "provider": "alltheplaces",
+      "status": "duplicate_observation",
+      "reason": "match",
+      "n": 76
+    },
+    {
+      "provider": "alltheplaces",
+      "status": "eligible_verified",
+      "reason": "new",
+      "n": 53
+    },
+    {
+      "provider": "alltheplaces",
+      "status": "requires_verification",
+      "reason": "access",
+      "n": 12
+    },
+    {
+      "provider": "alltheplaces",
+      "status": "requires_verification",
+      "reason": "access_review",
+      "n": 4
+    },
+    {
+      "provider": "alltheplaces",
+      "status": "requires_verification",
+      "reason": "address_conflict",
+      "n": 2
+    },
+    {
+      "provider": "alltheplaces",
+      "status": "requires_verification",
+      "reason": "branch_collision",
+      "n": 12
+    },
+    {
+      "provider": "alltheplaces",
+      "status": "requires_verification",
+      "reason": "colocated",
+      "n": 4
+    },
+    {
+      "provider": "alltheplaces",
+      "status": "requires_verification",
+      "reason": "extended_identity",
+      "n": 22
+    },
+    {
+      "provider": "alltheplaces",
+      "status": "requires_verification",
+      "reason": "geography",
+      "n": 41
+    },
+    {
+      "provider": "alltheplaces",
+      "status": "requires_verification",
+      "reason": "identity",
+      "n": 56
+    },
+    {
+      "provider": "alltheplaces",
+      "status": "requires_verification",
+      "reason": "possible_move",
+      "n": 1
+    },
+    {
+      "provider": "osm",
+      "status": "duplicate_observation",
+      "reason": "osm_brand_qid",
+      "n": 10
+    },
+    {
+      "provider": "osm",
+      "status": "eligible_verified",
+      "reason": "linked",
+      "n": 2413
+    },
+    {
+      "provider": "osm",
+      "status": "insufficient_evidence",
+      "reason": "access",
+      "n": 623
+    },
+    {
+      "provider": "osm",
+      "status": "insufficient_evidence",
+      "reason": "linked",
+      "n": 86
+    },
+    {
+      "provider": "osm",
+      "status": "insufficient_evidence",
+      "reason": "unmapped",
+      "n": 14189
+    },
+    {
+      "provider": "osm",
+      "status": "irrelevant",
+      "reason": "infrastructure",
+      "n": 95570
+    },
+    {
+      "provider": "osm",
+      "status": "irrelevant",
+      "reason": "non_outing_type",
+      "n": 4455
+    },
+    {
+      "provider": "osm",
+      "status": "prohibited",
+      "reason": "prohibited",
+      "n": 86
+    },
+    {
+      "provider": "osm",
+      "status": "requires_verification",
+      "reason": "access",
+      "n": 6
+    },
+    {
+      "provider": "osm",
+      "status": "requires_verification",
+      "reason": "linked",
+      "n": 49
+    },
+    {
+      "provider": "osm",
+      "status": "requires_verification",
+      "reason": "prior_eligible",
+      "n": 707
+    },
+    {
+      "provider": "osm",
+      "status": "requires_verification",
+      "reason": "prior_excluded",
+      "n": 187
+    },
+    {
+      "provider": "osm",
+      "status": "requires_verification",
+      "reason": "prior_review",
+      "n": 47
+    },
+    {
+      "provider": "overture",
+      "status": "duplicate_observation",
+      "reason": "brand_domain_or_qid",
+      "n": 7
+    },
+    {
+      "provider": "overture",
+      "status": "duplicate_observation",
+      "reason": "linked",
+      "n": 2
+    },
+    {
+      "provider": "overture",
+      "status": "duplicate_observation",
+      "reason": "same_locator",
+      "n": 1
+    },
+    {
+      "provider": "overture",
+      "status": "eligible_verified",
+      "reason": "institution_review",
+      "n": 5
+    },
+    {
+      "provider": "overture",
+      "status": "eligible_verified",
+      "reason": "linked",
+      "n": 11828
+    },
+    {
+      "provider": "overture",
+      "status": "eligible_verified",
+      "reason": "pass",
+      "n": 115
+    },
+    {
+      "provider": "overture",
+      "status": "insufficient_evidence",
+      "reason": "linked",
+      "n": 204
+    },
+    {
+      "provider": "overture",
+      "status": "insufficient_evidence",
+      "reason": "nightlife_conflict",
+      "n": 129
+    },
+    {
+      "provider": "overture",
+      "status": "insufficient_evidence",
+      "reason": "unmapped",
+      "n": 76282
+    },
+    {
+      "provider": "overture",
+      "status": "irrelevant",
+      "reason": "irrelevant",
+      "n": 30524
+    },
+    {
+      "provider": "overture",
+      "status": "irrelevant",
+      "reason": "non_outing_type",
+      "n": 54945
+    },
+    {
+      "provider": "overture",
+      "status": "permanently_closed",
+      "reason": "permanently_closed",
+      "n": 6
+    },
+    {
+      "provider": "overture",
+      "status": "prohibited",
+      "reason": "prohibited",
+      "n": 984
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "access_check",
+      "n": 364
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "facility_check",
+      "n": 108
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "geography",
+      "n": 100
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "linked",
+      "n": 350
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "mixed_use",
+      "n": 87
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "name",
+      "n": 33
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "near_canonical",
+      "n": 339
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "near_observation",
+      "n": 60
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "near_peer",
+      "n": 42
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "prior_conflict",
+      "n": 193
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "prior_identity_or_geo",
+      "n": 3388
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "prior_review",
+      "n": 9748
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "secondary_screen_hold",
+      "n": 55
+    },
+    {
+      "provider": "overture",
+      "status": "requires_verification",
+      "reason": "weak",
+      "n": 1736
+    },
+    {
+      "provider": "overture",
+      "status": "temporarily_closed",
+      "reason": "temporarily_closed",
+      "n": 7
+    }
+  ],
+  "licenses": [
+    {
+      "license": "Apache-2.0,CDLA-Permissive-2.0",
+      "n": 5645
+    },
+    {
+      "license": "CC0-1.0,CDLA-Permissive-2.0",
+      "n": 888
+    },
+    {
+      "license": "CDLA-Permissive-2.0",
+      "n": 185109
+    }
+  ],
+  "prior_review": [
+    {
+      "outcome": "duplicate_observation",
+      "n": 17
+    },
+    {
+      "outcome": "eligible_verified",
+      "n": 14
+    },
+    {
+      "outcome": "insufficient_evidence",
+      "n": 15362
+    },
+    {
+      "outcome": "irrelevant",
+      "n": 214
+    },
+    {
+      "outcome": "not_reobserved",
+      "n": 33944
+    },
+    {
+      "outcome": "prohibited",
+      "n": 174
+    },
+    {
+      "outcome": "requires_verification",
+      "n": 14384
+    }
+  ],
+  "unresolved_prior": {
+    "n": 63690
+  },
+  "confidence": [
+    {
+      "geography": "administrative_only",
+      "identity_evidence": "prior_catalogue",
+      "brand_evidence": "prior_link",
+      "operational_status": "unknown",
+      "n": 23
+    },
+    {
+      "geography": "administrative_only",
+      "identity_evidence": "prior_catalogue",
+      "brand_evidence": null,
+      "operational_status": "unknown",
+      "n": 275
+    },
+    {
+      "geography": "both_layers",
+      "identity_evidence": "cross_source",
+      "brand_evidence": "locator_extract",
+      "operational_status": "unknown",
+      "n": 13
+    },
+    {
+      "geography": "both_layers",
+      "identity_evidence": "institution_review",
+      "brand_evidence": null,
+      "operational_status": "unknown",
+      "n": 5
+    },
+    {
+      "geography": "both_layers",
+      "identity_evidence": "locator_extract",
+      "brand_evidence": "locator_extract",
+      "operational_status": "unknown",
+      "n": 116
+    },
+    {
+      "geography": "both_layers",
+      "identity_evidence": "prior_catalogue",
+      "brand_evidence": "locator_checked",
+      "operational_status": "unknown",
+      "n": 3
+    },
+    {
+      "geography": "both_layers",
+      "identity_evidence": "prior_catalogue",
+      "brand_evidence": "prior_link",
+      "operational_status": "unknown",
+      "n": 745
+    },
+    {
+      "geography": "both_layers",
+      "identity_evidence": "prior_catalogue",
+      "brand_evidence": null,
+      "operational_status": "unknown",
+      "n": 14335
+    },
+    {
+      "geography": "both_layers",
+      "identity_evidence": "prior_catalogue",
+      "brand_evidence": null,
+      "operational_status": "open",
+      "n": 6
+    },
+    {
+      "geography": "both_layers",
+      "identity_evidence": "provider_and_contacts",
+      "brand_evidence": null,
+      "operational_status": "unknown",
+      "n": 115
+    }
+  ]
+}

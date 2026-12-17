@@ -1,0 +1,189 @@
+{
+  "map": [
+    {
+      "code": "EG-ALX",
+      "ms": 35.82230000000004,
+      "rows": 82,
+      "limited": false
+    },
+    {
+      "code": "EG-ASN",
+      "ms": 8.642200000000003,
+      "rows": 9,
+      "limited": false
+    },
+    {
+      "code": "EG-AST",
+      "ms": 10.326200000000199,
+      "rows": 18,
+      "limited": false
+    },
+    {
+      "code": "EG-BA",
+      "ms": 19.771999999999935,
+      "rows": 43,
+      "limited": false
+    },
+    {
+      "code": "EG-BH",
+      "ms": 9.498599999999897,
+      "rows": 13,
+      "limited": false
+    },
+    {
+      "code": "EG-BNS",
+      "ms": 11.057800000000043,
+      "rows": 1,
+      "limited": false
+    },
+    {
+      "code": "EG-C",
+      "ms": 5.322700000000168,
+      "rows": 44,
+      "limited": false
+    },
+    {
+      "code": "EG-DK",
+      "ms": 3.3212999999998374,
+      "rows": 14,
+      "limited": false
+    },
+    {
+      "code": "EG-DT",
+      "ms": 2.8684999999998126,
+      "rows": 2,
+      "limited": false
+    },
+    {
+      "code": "EG-FYM",
+      "ms": 2.463799999999992,
+      "rows": 1,
+      "limited": false
+    },
+    {
+      "code": "EG-GH",
+      "ms": 2.125099999999975,
+      "rows": 2,
+      "limited": false
+    },
+    {
+      "code": "EG-GZ",
+      "ms": 2.6131000000000313,
+      "rows": 8,
+      "limited": false
+    },
+    {
+      "code": "EG-IS",
+      "ms": 3.2321999999999207,
+      "rows": 13,
+      "limited": false
+    },
+    {
+      "code": "EG-JS",
+      "ms": 3.8676000000000386,
+      "rows": 33,
+      "limited": false
+    },
+    {
+      "code": "EG-KB",
+      "ms": 2.587300000000141,
+      "rows": 5,
+      "limited": false
+    },
+    {
+      "code": "EG-KFS",
+      "ms": 3.181600000000117,
+      "rows": 20,
+      "limited": false
+    },
+    {
+      "code": "EG-KN",
+      "ms": 2.282699999999977,
+      "rows": 1,
+      "limited": false
+    },
+    {
+      "code": "EG-LX",
+      "ms": 1.893000000000029,
+      "rows": 2,
+      "limited": false
+    },
+    {
+      "code": "EG-MN",
+      "ms": 2.34699999999998,
+      "rows": 11,
+      "limited": false
+    },
+    {
+      "code": "EG-MNF",
+      "ms": 3.6211000000000695,
+      "rows": 31,
+      "limited": false
+    },
+    {
+      "code": "EG-MT",
+      "ms": 2.082499999999982,
+      "rows": 1,
+      "limited": false
+    },
+    {
+      "code": "EG-PTS",
+      "ms": 4.559600000000046,
+      "rows": 50,
+      "limited": false
+    },
+    {
+      "code": "EG-SHG",
+      "ms": 2.108500000000049,
+      "rows": 3,
+      "limited": false
+    },
+    {
+      "code": "EG-SHR",
+      "ms": 1.9087999999999283,
+      "rows": 5,
+      "limited": false
+    },
+    {
+      "code": "EG-SIN",
+      "ms": 1.5865000000001146,
+      "rows": 2,
+      "limited": false
+    },
+    {
+      "code": "EG-SUZ",
+      "ms": 4.246800000000121,
+      "rows": 47,
+      "limited": false
+    },
+    {
+      "code": "EG-WAD",
+      "ms": 2.1769999999999072,
+      "rows": 3,
+      "limited": false
+    }
+  ],
+  "meetup": [
+    {
+      "label": "Cairo-Giza",
+      "n": 50,
+      "p50": 29.759099999999762,
+      "p95": 51.99839999999995,
+      "p99": 108.92909999999983
+    },
+    {
+      "label": "Cairo-Alexandria",
+      "n": 50,
+      "p50": 50.35579999999982,
+      "p95": 58.033800000000156,
+      "p99": 65.56550000000016
+    },
+    {
+      "label": "no shared area",
+      "n": 0,
+      "p50": 4.921399999999721,
+      "p95": 5.453500000000076,
+      "p99": 6.220900000000256
+    }
+  ]
+}

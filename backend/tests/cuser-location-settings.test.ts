@@ -156,6 +156,11 @@ test("cuser settings enforce default, ownership, membership, and reconciliation 
       assert.equal(second.is_default, false);
       await call("GET", locations + "/{locationId}", 404, "owner", undefined, first.id);
       await call("PATCH", locations + "/{locationId}", 404, "owner", { name: "forbidden" }, first.id);
+      assert.equal((await call("GET", locations + "/{locationId}", 200, "member", undefined, first.id)).name, "Downtown");
+      assert.equal((await call("PATCH", locations + "/{locationId}", 200, "member",
+        { name: "Updated" }, first.id)).name, "Updated");
+      await call("PATCH", preferences, 200, "member", { privacy: "APPROXIMATE" });
+      await call("PUT", preferences + "/transportation", 200, "member", { transportation: "CAR" });
       await call("DELETE", locations + "/{locationId}", 404, "owner", undefined, first.id);
       await call("PUT", locations + "/default", 404, "owner", { locationId: first.id });
       await Promise.all([first.id, second.id, first.id, second.id].map(locationId =>

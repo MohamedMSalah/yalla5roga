@@ -70,8 +70,8 @@ export class CreateOutingUseCase {
     const phones = [...new Set((input.guest_phones ?? []).map(normalizePhoneNumber)),
     ];
     if (phones.length > 0) {
-      if (occasion === "none" || !input.guest_phones_whatsapp_opt_in || !input.create_request_key) {
-        throw new ValidationError("Phone invitations require a special event, a request key and recipient WhatsApp opt-in",
+      if (!input.create_request_key) {
+        throw new ValidationError("Phone invitations require a request key",
         );
       }
       if (!input.scheduled_at || input.scheduled_at.getTime() <= Date.now() ||

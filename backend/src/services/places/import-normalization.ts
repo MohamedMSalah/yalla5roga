@@ -60,7 +60,7 @@ const OVERTURE_TAXONOMY = z.object({
 });
 const OVERTURE_SOURCE = z.object({ dataset: z.string().trim().min(1), license: z.string().trim().min(1).nullish() });
 
-export function normalizeSource(source: "osm" | "overture", envelope: any, boundary: any, minConfidence: number) {
+export function normalizeSource(source: "osm" | "overture", envelope: any, boundary: any, minConfidence: number, evidenceReplay = false) {
   const raw = envelope.record;
   const region = envelope.region;
   if (!isEgyptGovernorateCode(region)) throw new RecordRejected("invalid_region");
@@ -82,7 +82,12 @@ export function normalizeSource(source: "osm" | "overture", envelope: any, bound
       raw.operating_status === "temporarily_closed" ? "temporarily_closed" : raw.operating_status == null || raw.operating_status === "open" ? "active" : "unverified";
     if (raw.confidence != null && (typeof raw.confidence !== "number" || !Number.isFinite(raw.confidence) || raw.confidence < 0 || raw.confidence > 1))
       throw new RecordRejected("invalid_confidence");
-    if (status !== "permanently_closed" && (raw.confidence == null || raw.confidence < minConfidence))
+    // Only the isolated recovery pass can opt into this rule. A phone and
+    // street address are supporting signals, never independent verification.
+    const supported = evidenceReplay && (raw.confidence == null || raw.confidence >= 0.5) &&
+      Array.isArray(raw.phones) && raw.phones.some(normalizedPhone) &&
+      Array.isArray(raw.addresses) && raw.addresses.some((a: any) => a?.country === "EG" && (cleanText(a.freeform)?.length ?? 0) >= 8);
+    if (!supported && status !== "permanently_closed" && (raw.confidence == null || raw.confidence < minConfidence))
       throw new RecordRejected("low_confidence", { confidence: raw.confidence ?? null });
     const provenance = z.array(OVERTURE_SOURCE).min(1).safeParse(raw.sources);
     if (!provenance.success) throw new RecordRejected("unreviewed_source_license", { sources: raw.sources });

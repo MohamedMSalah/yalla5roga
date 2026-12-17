@@ -41,7 +41,7 @@ test("WhatsApp uses the special-event template only after recipient opt-in", asy
     eventId: "test",
     recipientPhone: "+201001234567",
     recipientUserId: "synthetic-verified-recipient",
-    payload: specialEventInvitation(outing),
+    payload: { ...specialEventInvitation(outing), whatsappOptIn: true },
   };
   const denied = await channel.send({ ...input, payload: { ...input.payload, whatsappOptIn: false } });
   assert.equal(denied.status, "failed");

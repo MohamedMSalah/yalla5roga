@@ -1,5 +1,10 @@
 /** Exact category tokens only. No substring matching (e.g. parking != park). */
 export const OVERTURE_CATEGORIES: Record<string, string> = {
+  bookstore: "bookstores", comic_books_store: "bookstores", smoothie_juice_bar: "juice_shops",
+  farmers_market: "markets", flea_market: "markets",
+  sport_or_fitness_facility: "sports_centers", sports_club: "sports_centers", yoga_studio: "sports_centers",
+  scuba_diving_center: "adventure_activities", skate_park: "sports_centers", tea_room: "cafes",
+  food_court: "restaurants", food_truck_stand: "fast_food", juice_shop: "cafes",
   restaurant: "restaurants", restaurants: "restaurants", food_truck: "fast_food", fast_food_restaurant: "fast_food",
   fast_food: "fast_food", cafe: "cafes", coffee_shop: "cafes", tea_house: "cafes", internet_cafe: "gaming_centers",
   bakery: "bakeries", dessert_shop: "dessert_shops", dessert: "dessert_shops", candy_store: "dessert_shops",

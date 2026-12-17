@@ -1,0 +1,3368 @@
+[
+  {
+    "region": "EG-ALX",
+    "category_id": "adventure_activities",
+    "source_type": "paintball",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "amusement_parks",
+    "source_type": "amusement_park",
+    "n": 7
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "amusement_parks",
+    "source_type": "tourism=theme_park",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "arcades",
+    "source_type": "leisure=amusement_arcade",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "art_galleries",
+    "source_type": "art_gallery",
+    "n": 38
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "art_galleries",
+    "source_type": "art_school",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "art_galleries",
+    "source_type": "artist_studio",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "art_galleries",
+    "source_type": "tourism=gallery",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "art_galleries",
+    "source_type": null,
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "bakeries",
+    "source_type": "bakery",
+    "n": 3
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "beaches",
+    "source_type": "natural=beach",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "billiards",
+    "source_type": "pool_billiards",
+    "n": 3
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "bookstores",
+    "source_type": "bookstore",
+    "n": 10
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "bookstores",
+    "source_type": "shop=books",
+    "n": 10
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "bowling",
+    "source_type": "bowling_alley",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "cafes",
+    "source_type": "amenity=cafe",
+    "n": 143
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "cafes",
+    "source_type": "cafe",
+    "n": 488
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "cafes",
+    "source_type": "coffee_roastery",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "cafes",
+    "source_type": "coffee_shop",
+    "n": 340
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "cafes",
+    "source_type": "restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "cafes",
+    "source_type": "tea_room",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "cafes",
+    "source_type": null,
+    "n": 4
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "cinemas",
+    "source_type": "amenity=cinema",
+    "n": 8
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "cinemas",
+    "source_type": "movie_theater",
+    "n": 11
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "cultural_centers",
+    "source_type": "amenity=arts_centre",
+    "n": 8
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "cultural_centers",
+    "source_type": "community_center",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "cultural_centers",
+    "source_type": "cultural_center",
+    "n": 6
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "dessert_shops",
+    "source_type": "candy_store",
+    "n": 31
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "dessert_shops",
+    "source_type": "chocolatier",
+    "n": 14
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "dessert_shops",
+    "source_type": "cupcake_shop",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "dessert_shops",
+    "source_type": "dessert_shop",
+    "n": 59
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "dessert_shops",
+    "source_type": "donut_shop",
+    "n": 6
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "dessert_shops",
+    "source_type": "food_and_drink",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "dessert_shops",
+    "source_type": "gelato_shop",
+    "n": 5
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "dessert_shops",
+    "source_type": "pie_shop",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "dessert_shops",
+    "source_type": "shop=confectionery",
+    "n": 7
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "dessert_shops",
+    "source_type": "shop=pastry",
+    "n": 11
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "escape_rooms",
+    "source_type": "escape_room",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "family_entertainment",
+    "source_type": "aquarium",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "fast_food",
+    "source_type": "amenity=fast_food",
+    "n": 68
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "fast_food",
+    "source_type": "fast_food_restaurant",
+    "n": 143
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "fast_food",
+    "source_type": "food_truck_stand",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "fast_food",
+    "source_type": "restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "fast_food",
+    "source_type": "sandwich_shop",
+    "n": 13
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "fast_food",
+    "source_type": null,
+    "n": 10
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "football_fields",
+    "source_type": "leisure=pitch",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "football_fields",
+    "source_type": "soccer_field",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "gardens",
+    "source_type": "leisure=garden",
+    "n": 6
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "castle",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "historic=archaeological_site",
+    "n": 5
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "historic=castle",
+    "n": 9
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "historic=city_gate",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "historic=fort",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "historic=memorial",
+    "n": 3
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "historic=monument",
+    "n": 4
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "historic=ruins",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "historic_site",
+    "n": 4
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "lighthouse",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "monument",
+    "n": 5
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "palace",
+    "n": 3
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "historical_attractions",
+    "source_type": "tourism=artwork",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "ice_cream",
+    "source_type": "amenity=ice_cream",
+    "n": 6
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "ice_cream",
+    "source_type": "ice_cream_shop",
+    "n": 29
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "juice_shops",
+    "source_type": "smoothie_juice_bar",
+    "n": 7
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "libraries",
+    "source_type": "amenity=library",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "libraries",
+    "source_type": "library",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "museums",
+    "source_type": "computer_museum",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "museums",
+    "source_type": "history_museum",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "museums",
+    "source_type": "museum",
+    "n": 8
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "museums",
+    "source_type": "tourism=museum",
+    "n": 9
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "outdoor_attractions",
+    "source_type": "tourism=viewpoint",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "parks",
+    "source_type": "leisure=park",
+    "n": 12
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "parks",
+    "source_type": "park",
+    "n": 17
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "parks",
+    "source_type": "playground",
+    "n": 8
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "african_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "amenity=restaurant",
+    "n": 110
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "american_restaurant",
+    "n": 8
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "arabian_restaurant",
+    "n": 7
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "asian_restaurant",
+    "n": 7
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "barbecue_restaurant",
+    "n": 31
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "breakfast_and_brunch_restaurant",
+    "n": 7
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "buffet_restaurant",
+    "n": 3
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "burger_restaurant",
+    "n": 9
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "butcher_shop",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "cafe",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "chicken_restaurant",
+    "n": 17
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "chinese_restaurant",
+    "n": 5
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "delicatessen",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "diner",
+    "n": 9
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "doner_kebab_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "egyptian_restaurant",
+    "n": 15
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "european_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "falafel_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "fish_and_chips_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "french_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "greek_restaurant",
+    "n": 3
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "halal_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "indian_restaurant",
+    "n": 4
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "italian_restaurant",
+    "n": 28
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "japanese_restaurant",
+    "n": 5
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "lebanese_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "mediterranean_restaurant",
+    "n": 3
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "middle_eastern_restaurant",
+    "n": 15
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "panamanian_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "pancake_house",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "pizza_restaurant",
+    "n": 63
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "restaurant",
+    "n": 342
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "salad_bar",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "scandinavian_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "seafood_restaurant",
+    "n": 76
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "soup_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "spanish_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "steakhouse",
+    "n": 3
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "sushi_restaurant",
+    "n": 8
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "syrian_restaurant",
+    "n": 18
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "thai_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "theme_restaurant",
+    "n": 4
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "restaurants",
+    "source_type": "turkish_restaurant",
+    "n": 7
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "shopping_malls",
+    "source_type": "community_and_government",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "shopping_malls",
+    "source_type": "computer_museum",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "shopping_malls",
+    "source_type": "shop=mall",
+    "n": 7
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "shopping_malls",
+    "source_type": "shopping",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "shopping_malls",
+    "source_type": "shopping_mall",
+    "n": 18
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "shopping_malls",
+    "source_type": "womens_clothing_store",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "boxing_class",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "dance_studio",
+    "n": 9
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "disc_golf_course",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "fitness_trainer",
+    "n": 7
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "gym",
+    "n": 268
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "gymnastics_center",
+    "n": 20
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "horse_riding",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "leisure=fitness_centre",
+    "n": 6
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "leisure=sports_centre",
+    "n": 10
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "leisure=sports_hall",
+    "n": 3
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "martial_arts_club",
+    "n": 14
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "pilates_studio",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "race_track",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "sport_or_fitness_facility",
+    "n": 18
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "surfing",
+    "n": 3
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "tennis_court",
+    "n": 6
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "sports_centers",
+    "source_type": "yoga_studio",
+    "n": 5
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "swimming_pools",
+    "source_type": "leisure=swimming_pool",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "swimming_pools",
+    "source_type": "swimming_pool",
+    "n": 4
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "theaters",
+    "source_type": "amenity=theatre",
+    "n": 5
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "theaters",
+    "source_type": "theatre_venue",
+    "n": 10
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "tourist_attractions",
+    "source_type": "tourism=attraction",
+    "n": 18
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "water_parks",
+    "source_type": "water_park",
+    "n": 2
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "zoos",
+    "source_type": "tourism=zoo",
+    "n": 1
+  },
+  {
+    "region": "EG-ALX",
+    "category_id": "zoos",
+    "source_type": "zoo",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "adventure_activities",
+    "source_type": "paintball",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "adventure_activities",
+    "source_type": "rock_climbing_spot",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "adventure_activities",
+    "source_type": "scuba_diving_center",
+    "n": 4
+  },
+  {
+    "region": "EG-C",
+    "category_id": "amusement_parks",
+    "source_type": "amusement_park",
+    "n": 25
+  },
+  {
+    "region": "EG-C",
+    "category_id": "amusement_parks",
+    "source_type": "arcade",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "amusement_parks",
+    "source_type": "tourism=theme_park",
+    "n": 6
+  },
+  {
+    "region": "EG-C",
+    "category_id": "arcades",
+    "source_type": "arcade",
+    "n": 8
+  },
+  {
+    "region": "EG-C",
+    "category_id": "art_galleries",
+    "source_type": "art_gallery",
+    "n": 98
+  },
+  {
+    "region": "EG-C",
+    "category_id": "art_galleries",
+    "source_type": "art_school",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "art_galleries",
+    "source_type": "arts_crafts_and_hobby_store",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "art_galleries",
+    "source_type": "event_photography_service",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "art_galleries",
+    "source_type": "flowers_and_gifts_store",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "art_galleries",
+    "source_type": "music_production",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "art_galleries",
+    "source_type": "tourism=gallery",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "bakeries",
+    "source_type": "bakery",
+    "n": 25
+  },
+  {
+    "region": "EG-C",
+    "category_id": "billiards",
+    "source_type": "pool_billiards",
+    "n": 9
+  },
+  {
+    "region": "EG-C",
+    "category_id": "bookstores",
+    "source_type": "bookstore",
+    "n": 37
+  },
+  {
+    "region": "EG-C",
+    "category_id": "bookstores",
+    "source_type": "shop=books",
+    "n": 20
+  },
+  {
+    "region": "EG-C",
+    "category_id": "bowling",
+    "source_type": "arcade",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "bowling",
+    "source_type": "bowling_alley",
+    "n": 4
+  },
+  {
+    "region": "EG-C",
+    "category_id": "bowling",
+    "source_type": "sport_league",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cafes",
+    "source_type": "amenity=cafe",
+    "n": 246
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cafes",
+    "source_type": "cafe",
+    "n": 937
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cafes",
+    "source_type": "cafeteria",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cafes",
+    "source_type": "coffee_roastery",
+    "n": 8
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cafes",
+    "source_type": "coffee_shop",
+    "n": 776
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cafes",
+    "source_type": "italian_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cafes",
+    "source_type": "restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cafes",
+    "source_type": "tea_room",
+    "n": 4
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cafes",
+    "source_type": null,
+    "n": 30
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cinemas",
+    "source_type": "amenity=cinema",
+    "n": 15
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cinemas",
+    "source_type": "clothing_store",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cinemas",
+    "source_type": "cultural_center",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cinemas",
+    "source_type": "drive_in_theater",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cinemas",
+    "source_type": "movie_theater",
+    "n": 32
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cinemas",
+    "source_type": "shopping_mall",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cultural_centers",
+    "source_type": "amenity=arts_centre",
+    "n": 7
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cultural_centers",
+    "source_type": "cultural_center",
+    "n": 40
+  },
+  {
+    "region": "EG-C",
+    "category_id": "cultural_centers",
+    "source_type": "party_and_event_planning",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "dessert_shops",
+    "source_type": "bakery",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "dessert_shops",
+    "source_type": "candy_store",
+    "n": 39
+  },
+  {
+    "region": "EG-C",
+    "category_id": "dessert_shops",
+    "source_type": "chocolatier",
+    "n": 34
+  },
+  {
+    "region": "EG-C",
+    "category_id": "dessert_shops",
+    "source_type": "cupcake_shop",
+    "n": 10
+  },
+  {
+    "region": "EG-C",
+    "category_id": "dessert_shops",
+    "source_type": "dessert_shop",
+    "n": 149
+  },
+  {
+    "region": "EG-C",
+    "category_id": "dessert_shops",
+    "source_type": "donut_shop",
+    "n": 12
+  },
+  {
+    "region": "EG-C",
+    "category_id": "dessert_shops",
+    "source_type": "ice_cream_shop",
+    "n": 5
+  },
+  {
+    "region": "EG-C",
+    "category_id": "dessert_shops",
+    "source_type": "pie_shop",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "dessert_shops",
+    "source_type": "shop=confectionery",
+    "n": 23
+  },
+  {
+    "region": "EG-C",
+    "category_id": "dessert_shops",
+    "source_type": "shop=pastry",
+    "n": 11
+  },
+  {
+    "region": "EG-C",
+    "category_id": "dessert_shops",
+    "source_type": null,
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "escape_rooms",
+    "source_type": "escape_room",
+    "n": 10
+  },
+  {
+    "region": "EG-C",
+    "category_id": "family_entertainment",
+    "source_type": "aquarium",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "fast_food",
+    "source_type": "amenity=fast_food",
+    "n": 166
+  },
+  {
+    "region": "EG-C",
+    "category_id": "fast_food",
+    "source_type": "burger_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "fast_food",
+    "source_type": "fast_food_restaurant",
+    "n": 463
+  },
+  {
+    "region": "EG-C",
+    "category_id": "fast_food",
+    "source_type": "food_truck_stand",
+    "n": 14
+  },
+  {
+    "region": "EG-C",
+    "category_id": "fast_food",
+    "source_type": "pancake_house",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "fast_food",
+    "source_type": "restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "fast_food",
+    "source_type": "sandwich_shop",
+    "n": 29
+  },
+  {
+    "region": "EG-C",
+    "category_id": "fast_food",
+    "source_type": null,
+    "n": 46
+  },
+  {
+    "region": "EG-C",
+    "category_id": "football_fields",
+    "source_type": "leisure=pitch",
+    "n": 12
+  },
+  {
+    "region": "EG-C",
+    "category_id": "football_fields",
+    "source_type": "soccer_field",
+    "n": 7
+  },
+  {
+    "region": "EG-C",
+    "category_id": "gardens",
+    "source_type": "botanical_garden",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "gardens",
+    "source_type": "leisure=garden",
+    "n": 24
+  },
+  {
+    "region": "EG-C",
+    "category_id": "historical_attractions",
+    "source_type": "castle",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "historical_attractions",
+    "source_type": "historic=archaeological_site",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "historical_attractions",
+    "source_type": "historic=castle",
+    "n": 11
+  },
+  {
+    "region": "EG-C",
+    "category_id": "historical_attractions",
+    "source_type": "historic=city_gate",
+    "n": 7
+  },
+  {
+    "region": "EG-C",
+    "category_id": "historical_attractions",
+    "source_type": "historic=memorial",
+    "n": 6
+  },
+  {
+    "region": "EG-C",
+    "category_id": "historical_attractions",
+    "source_type": "historic=monument",
+    "n": 14
+  },
+  {
+    "region": "EG-C",
+    "category_id": "historical_attractions",
+    "source_type": "historic=ruins",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "historical_attractions",
+    "source_type": "historic_site",
+    "n": 14
+  },
+  {
+    "region": "EG-C",
+    "category_id": "historical_attractions",
+    "source_type": "lighthouse",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "historical_attractions",
+    "source_type": "monument",
+    "n": 7
+  },
+  {
+    "region": "EG-C",
+    "category_id": "historical_attractions",
+    "source_type": "palace",
+    "n": 10
+  },
+  {
+    "region": "EG-C",
+    "category_id": "horse_riding",
+    "source_type": "horseback_riding_service",
+    "n": 5
+  },
+  {
+    "region": "EG-C",
+    "category_id": "horse_riding",
+    "source_type": "leisure=horse_riding",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "ice_cream",
+    "source_type": "amenity=ice_cream",
+    "n": 7
+  },
+  {
+    "region": "EG-C",
+    "category_id": "ice_cream",
+    "source_type": "dessert_shop",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "ice_cream",
+    "source_type": "frozen_yogurt_shop",
+    "n": 5
+  },
+  {
+    "region": "EG-C",
+    "category_id": "ice_cream",
+    "source_type": "ice_cream_shop",
+    "n": 90
+  },
+  {
+    "region": "EG-C",
+    "category_id": "ice_skating",
+    "source_type": "ice_skating_rink",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "juice_shops",
+    "source_type": "smoothie_juice_bar",
+    "n": 13
+  },
+  {
+    "region": "EG-C",
+    "category_id": "karting",
+    "source_type": "sport=karting",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "kids_entertainment",
+    "source_type": "indoor_playcenter",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "libraries",
+    "source_type": "amenity=library",
+    "n": 22
+  },
+  {
+    "region": "EG-C",
+    "category_id": "libraries",
+    "source_type": "library",
+    "n": 5
+  },
+  {
+    "region": "EG-C",
+    "category_id": "markets",
+    "source_type": "farmers_market",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "museums",
+    "source_type": "art_museum",
+    "n": 4
+  },
+  {
+    "region": "EG-C",
+    "category_id": "museums",
+    "source_type": "computer_museum",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "museums",
+    "source_type": "costume_museum",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "museums",
+    "source_type": "design_museum",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "museums",
+    "source_type": "history_museum",
+    "n": 12
+  },
+  {
+    "region": "EG-C",
+    "category_id": "museums",
+    "source_type": "museum",
+    "n": 26
+  },
+  {
+    "region": "EG-C",
+    "category_id": "museums",
+    "source_type": "tourism=museum",
+    "n": 32
+  },
+  {
+    "region": "EG-C",
+    "category_id": "outdoor_attractions",
+    "source_type": "tourism=viewpoint",
+    "n": 4
+  },
+  {
+    "region": "EG-C",
+    "category_id": "parks",
+    "source_type": "amusement_park",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "parks",
+    "source_type": "leisure=park",
+    "n": 74
+  },
+  {
+    "region": "EG-C",
+    "category_id": "parks",
+    "source_type": "leisure=playground",
+    "n": 5
+  },
+  {
+    "region": "EG-C",
+    "category_id": "parks",
+    "source_type": "national_park",
+    "n": 6
+  },
+  {
+    "region": "EG-C",
+    "category_id": "parks",
+    "source_type": "park",
+    "n": 67
+  },
+  {
+    "region": "EG-C",
+    "category_id": "parks",
+    "source_type": "playground",
+    "n": 14
+  },
+  {
+    "region": "EG-C",
+    "category_id": "parks",
+    "source_type": "shop=sports",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "picnic_areas",
+    "source_type": "tourism=picnic_site",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "afghani_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "african_restaurant",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "amenity=food_court",
+    "n": 6
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "amenity=restaurant",
+    "n": 356
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "american_restaurant",
+    "n": 33
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "arabian_restaurant",
+    "n": 13
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "argentine_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "asian_fusion_restaurant",
+    "n": 5
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "asian_restaurant",
+    "n": 38
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "barbecue_restaurant",
+    "n": 91
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "brazilian_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "breakfast_and_brunch_restaurant",
+    "n": 43
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "british_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "buffet_restaurant",
+    "n": 13
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "burger_restaurant",
+    "n": 68
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "cafe",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "cafeteria",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "cheesesteak_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "chicken_restaurant",
+    "n": 61
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "chicken_wings_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "chinese_restaurant",
+    "n": 26
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "clothing_store",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "coffee_shop",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "comfort_food_restaurant",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "cuban_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "diner",
+    "n": 33
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "doner_kebab_restaurant",
+    "n": 30
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "egyptian_restaurant",
+    "n": 88
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "european_restaurant",
+    "n": 5
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "falafel_restaurant",
+    "n": 7
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "fish_and_chips_restaurant",
+    "n": 12
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "food_and_drink",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "food_court",
+    "n": 4
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "french_restaurant",
+    "n": 8
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "german_restaurant",
+    "n": 4
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "greek_restaurant",
+    "n": 8
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "halal_restaurant",
+    "n": 6
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "hawaiian_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "health_food_restaurant",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "indian_restaurant",
+    "n": 17
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "indonesian_restaurant",
+    "n": 5
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "italian_restaurant",
+    "n": 85
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "japanese_restaurant",
+    "n": 15
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "korean_restaurant",
+    "n": 7
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "kosher_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "latin_american_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "lebanese_restaurant",
+    "n": 42
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "lounge",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "malaysian_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "mediterranean_restaurant",
+    "n": 10
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "mexican_restaurant",
+    "n": 6
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "middle_eastern_restaurant",
+    "n": 79
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "moroccan_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "pancake_house",
+    "n": 9
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "persian_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "pizza_delivery_service",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "pizza_restaurant",
+    "n": 184
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "ramen_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "restaurant",
+    "n": 1192
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "salad_bar",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "seafood_restaurant",
+    "n": 181
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "soup_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "south_african_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "south_indian_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "southern_american_restaurant",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "steakhouse",
+    "n": 14
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "sushi_restaurant",
+    "n": 48
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "swiss_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "syrian_restaurant",
+    "n": 47
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "tatar_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "texmex_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "thai_restaurant",
+    "n": 10
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "theme_restaurant",
+    "n": 7
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "turkish_restaurant",
+    "n": 15
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "vegetarian_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": "vietnamese_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "restaurants",
+    "source_type": null,
+    "n": 7
+  },
+  {
+    "region": "EG-C",
+    "category_id": "shopping_malls",
+    "source_type": "appliance_store",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "shopping_malls",
+    "source_type": "clothing_store",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "shopping_malls",
+    "source_type": "department_store",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "shopping_malls",
+    "source_type": "fast_food_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "shopping_malls",
+    "source_type": "hardware_home_and_garden_store",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "shopping_malls",
+    "source_type": "professional_service",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "shopping_malls",
+    "source_type": "shop=mall",
+    "n": 60
+  },
+  {
+    "region": "EG-C",
+    "category_id": "shopping_malls",
+    "source_type": "shopping",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "shopping_malls",
+    "source_type": "shopping_mall",
+    "n": 103
+  },
+  {
+    "region": "EG-C",
+    "category_id": "shopping_malls",
+    "source_type": null,
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "social_clubs",
+    "source_type": "leisure=social_club",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "batting_cage",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "boot_camp",
+    "n": 5
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "boxing_class",
+    "n": 7
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "cycling_class",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "dance_studio",
+    "n": 23
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "equestrian_facility",
+    "n": 5
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "fitness_trainer",
+    "n": 8
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "golf_course",
+    "n": 3
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "gym",
+    "n": 531
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "gymnastics_center",
+    "n": 40
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "horse_riding",
+    "n": 10
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "leisure=fitness_centre",
+    "n": 32
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "leisure=sports_centre",
+    "n": 74
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "leisure=sports_hall",
+    "n": 6
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "martial_arts_club",
+    "n": 37
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "pilates_studio",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "race_track",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "shooting_range",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "skate_park",
+    "n": 4
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "sport_league",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "sport_or_fitness_facility",
+    "n": 53
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "squash_court",
+    "n": 5
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "tennis_court",
+    "n": 13
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "tutoring_service",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "sports_centers",
+    "source_type": "yoga_studio",
+    "n": 12
+  },
+  {
+    "region": "EG-C",
+    "category_id": "swimming_pools",
+    "source_type": "leisure=swimming_pool",
+    "n": 6
+  },
+  {
+    "region": "EG-C",
+    "category_id": "swimming_pools",
+    "source_type": "swimming_pool",
+    "n": 35
+  },
+  {
+    "region": "EG-C",
+    "category_id": "theaters",
+    "source_type": "amenity=theatre",
+    "n": 15
+  },
+  {
+    "region": "EG-C",
+    "category_id": "theaters",
+    "source_type": "theatre_venue",
+    "n": 32
+  },
+  {
+    "region": "EG-C",
+    "category_id": "theaters",
+    "source_type": "theatrical_production",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "tourist_attractions",
+    "source_type": "amenity=place_of_worship",
+    "n": 2
+  },
+  {
+    "region": "EG-C",
+    "category_id": "tourist_attractions",
+    "source_type": "leisure=nature_reserve",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "tourist_attractions",
+    "source_type": "tourism=attraction",
+    "n": 71
+  },
+  {
+    "region": "EG-C",
+    "category_id": "water_parks",
+    "source_type": "leisure=water_park",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "water_parks",
+    "source_type": "water_park",
+    "n": 1
+  },
+  {
+    "region": "EG-C",
+    "category_id": "zoos",
+    "source_type": "tourism=zoo",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "adventure_activities",
+    "source_type": "rock_climbing_spot",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "adventure_activities",
+    "source_type": "scuba_diving_center",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "amusement_parks",
+    "source_type": "amusement_park",
+    "n": 9
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "amusement_parks",
+    "source_type": "tourism=theme_park",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "arcades",
+    "source_type": "arcade",
+    "n": 6
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "art_galleries",
+    "source_type": "art_gallery",
+    "n": 30
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "art_galleries",
+    "source_type": "performing_arts_venue",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "bakeries",
+    "source_type": "bakery",
+    "n": 10
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "bakeries",
+    "source_type": null,
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "billiards",
+    "source_type": "pool_billiards",
+    "n": 6
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "bookstores",
+    "source_type": "bookstore",
+    "n": 18
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "bookstores",
+    "source_type": "comic_books_store",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "bookstores",
+    "source_type": "shop=books",
+    "n": 14
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "bowling",
+    "source_type": "bowling_alley",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cafes",
+    "source_type": "amenity=cafe",
+    "n": 89
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cafes",
+    "source_type": "cafe",
+    "n": 383
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cafes",
+    "source_type": "coffee_roastery",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cafes",
+    "source_type": "coffee_shop",
+    "n": 341
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cafes",
+    "source_type": "hotel",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cafes",
+    "source_type": "tea_room",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cafes",
+    "source_type": null,
+    "n": 12
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cinemas",
+    "source_type": "amenity=cinema",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cinemas",
+    "source_type": "childrens_clothing_store",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cinemas",
+    "source_type": "drive_in_theater",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cinemas",
+    "source_type": "movie_theater",
+    "n": 14
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cultural_centers",
+    "source_type": "amenity=arts_centre",
+    "n": 4
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "cultural_centers",
+    "source_type": "cultural_center",
+    "n": 8
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "dessert_shops",
+    "source_type": "candy_store",
+    "n": 15
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "dessert_shops",
+    "source_type": "chocolatier",
+    "n": 9
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "dessert_shops",
+    "source_type": "cupcake_shop",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "dessert_shops",
+    "source_type": "dessert_shop",
+    "n": 61
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "dessert_shops",
+    "source_type": "donut_shop",
+    "n": 7
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "dessert_shops",
+    "source_type": "pie_shop",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "dessert_shops",
+    "source_type": "shop=confectionery",
+    "n": 12
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "dessert_shops",
+    "source_type": "shop=pastry",
+    "n": 10
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "escape_rooms",
+    "source_type": "escape_room",
+    "n": 6
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "fast_food",
+    "source_type": "amenity=fast_food",
+    "n": 57
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "fast_food",
+    "source_type": "burger_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "fast_food",
+    "source_type": "fast_food_restaurant",
+    "n": 198
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "fast_food",
+    "source_type": "food_truck_stand",
+    "n": 5
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "fast_food",
+    "source_type": "sandwich_shop",
+    "n": 25
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "fast_food",
+    "source_type": null,
+    "n": 21
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "football_fields",
+    "source_type": "soccer_field",
+    "n": 5
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "football_fields",
+    "source_type": "sport_or_fitness_facility",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "gardens",
+    "source_type": "botanical_garden",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "gardens",
+    "source_type": "leisure=garden",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "historical_attractions",
+    "source_type": "amenity=grave_yard",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "historical_attractions",
+    "source_type": "amenity=place_of_worship",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "historical_attractions",
+    "source_type": "castle",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "historical_attractions",
+    "source_type": "fort",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "historical_attractions",
+    "source_type": "historic=archaeological_site",
+    "n": 9
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "historical_attractions",
+    "source_type": "historic=city_gate",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "historical_attractions",
+    "source_type": "historic=memorial",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "historical_attractions",
+    "source_type": "historic=monument",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "historical_attractions",
+    "source_type": "historic=ruins",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "historical_attractions",
+    "source_type": "historic_site",
+    "n": 12
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "historical_attractions",
+    "source_type": "monument",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "historical_attractions",
+    "source_type": "tourism=attraction",
+    "n": 12
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "horse_riding",
+    "source_type": "horseback_riding_service",
+    "n": 17
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "horse_riding",
+    "source_type": "leisure=horse_riding",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "ice_cream",
+    "source_type": "amenity=ice_cream",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "ice_cream",
+    "source_type": "ice_cream_shop",
+    "n": 36
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "juice_shops",
+    "source_type": "smoothie_juice_bar",
+    "n": 6
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "kids_entertainment",
+    "source_type": "indoor_playcenter",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "libraries",
+    "source_type": "amenity=library",
+    "n": 10
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "markets",
+    "source_type": "farmers_market",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "markets",
+    "source_type": "party_and_event_planning",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "museums",
+    "source_type": "art_museum",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "museums",
+    "source_type": "civilization_museum",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "museums",
+    "source_type": "computer_museum",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "museums",
+    "source_type": "history_museum",
+    "n": 4
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "museums",
+    "source_type": "modern_art_museum",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "museums",
+    "source_type": "museum",
+    "n": 10
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "museums",
+    "source_type": "science_museum",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "museums",
+    "source_type": "tourism=museum",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "outdoor_attractions",
+    "source_type": "tourism=viewpoint",
+    "n": 9
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "parks",
+    "source_type": "arcade",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "parks",
+    "source_type": "dog_park",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "parks",
+    "source_type": "gym",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "parks",
+    "source_type": "home_developer",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "parks",
+    "source_type": "leisure=park",
+    "n": 20
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "parks",
+    "source_type": "leisure=playground",
+    "n": 4
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "parks",
+    "source_type": "music_venue",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "parks",
+    "source_type": "national_park",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "parks",
+    "source_type": "park",
+    "n": 24
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "parks",
+    "source_type": "playground",
+    "n": 5
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "picnic_areas",
+    "source_type": "tourism=picnic_site",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "african_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "amenity=food_court",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "amenity=restaurant",
+    "n": 140
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "american_restaurant",
+    "n": 8
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "appliance_store",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "arabian_restaurant",
+    "n": 13
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "armenian_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "asian_fusion_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "asian_restaurant",
+    "n": 11
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "barbecue_restaurant",
+    "n": 44
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "breakfast_and_brunch_restaurant",
+    "n": 12
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "buffet_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "burger_restaurant",
+    "n": 30
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "cafeteria",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "chicken_restaurant",
+    "n": 41
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "chicken_wings_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "chinese_restaurant",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "comfort_food_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "diner",
+    "n": 9
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "doner_kebab_restaurant",
+    "n": 4
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "egyptian_restaurant",
+    "n": 36
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "ethiopian_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "european_restaurant",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "falafel_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "fish_and_chips_restaurant",
+    "n": 5
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "french_restaurant",
+    "n": 5
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "german_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "greek_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "halal_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "health_food_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "indian_restaurant",
+    "n": 6
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "indonesian_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "italian_restaurant",
+    "n": 32
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "japanese_restaurant",
+    "n": 8
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "korean_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "latin_american_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "lebanese_restaurant",
+    "n": 13
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "mediterranean_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "mexican_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "middle_eastern_restaurant",
+    "n": 36
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "mongolian_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "moroccan_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "pancake_house",
+    "n": 4
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "pizza_delivery_service",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "pizza_restaurant",
+    "n": 95
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "restaurant",
+    "n": 561
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "salad_bar",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "seafood_restaurant",
+    "n": 82
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "soup_restaurant",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "spanish_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "steakhouse",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "sushi_restaurant",
+    "n": 14
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "syrian_restaurant",
+    "n": 24
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "theme_restaurant",
+    "n": 5
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "restaurants",
+    "source_type": "turkish_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "shopping_malls",
+    "source_type": "amusement_park",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "shopping_malls",
+    "source_type": "arabian_restaurant",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "shopping_malls",
+    "source_type": "community_and_government",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "shopping_malls",
+    "source_type": "furniture_store",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "shopping_malls",
+    "source_type": "shop=mall",
+    "n": 70
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "shopping_malls",
+    "source_type": "shopping",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "shopping_malls",
+    "source_type": "shopping_mall",
+    "n": 49
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "shopping_malls",
+    "source_type": null,
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "arcade",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "boot_camp",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "boxing_class",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "dance_studio",
+    "n": 12
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "driving_range",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "equestrian_facility",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "fitness_trainer",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "golf_course",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "gym",
+    "n": 252
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "gymnastics_center",
+    "n": 8
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "horse_riding",
+    "n": 6
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "leisure=fitness_centre",
+    "n": 10
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "leisure=sports_centre",
+    "n": 30
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "martial_arts_club",
+    "n": 11
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "party_and_event_planning",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "pilates_studio",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "race_track",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "skate_park",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "snorkeling",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "soccer_field",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "sport_league",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "sport_or_fitness_facility",
+    "n": 27
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "squash_court",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "sports_centers",
+    "source_type": "yoga_studio",
+    "n": 3
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "swimming_pools",
+    "source_type": "leisure=swimming_pool",
+    "n": 4
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "swimming_pools",
+    "source_type": "swimming_pool",
+    "n": 8
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "theaters",
+    "source_type": "amenity=theatre",
+    "n": 6
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "theaters",
+    "source_type": "theatre_venue",
+    "n": 4
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "tourist_attractions",
+    "source_type": "amenity=fountain",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "tourist_attractions",
+    "source_type": "amenity=ruins",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "tourist_attractions",
+    "source_type": "tourism=attraction",
+    "n": 35
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "water_parks",
+    "source_type": "water_park",
+    "n": 2
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "zoos",
+    "source_type": "tourism=zoo",
+    "n": 1
+  },
+  {
+    "region": "EG-GZ",
+    "category_id": "zoos",
+    "source_type": "zoo",
+    "n": 4
+  }
+]

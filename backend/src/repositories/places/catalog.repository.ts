@@ -7,7 +7,6 @@ import { ratingStatistics } from "./place-rating-statistics.repository.js";
 import { listVerifiedGeography } from "../geography/verified-geography.js";
 import { prisma } from "../../config/database.js";
 import { compactCatalogSchemaVersion } from "../../datasources/places/catalog-compact.datasource.js";
-import { publicCatalogPublication } from "../../services/places/catalog-snapshot-config.js";
 import { BayesianRatingService } from "../../services/places/bayesian-rating.service.js";
 
 export class CatalogRepository {
@@ -63,11 +62,11 @@ export class CatalogRepository {
   private async readVersion() {
     const current = await this.source.version();
     const { generation, revision } = current;
-    const published = publicCatalogPublication(generation, BigInt(revision));
     return { ...current, cursor: encodeChangeCursor({ generation, revision }),
-      compact_schema_version: compactCatalogSchemaVersion, manifest_url: published?.url ?? null,
-      published_generation: published?.generation ?? null, published_revision: published?.revision ?? null,
-      published_at: published?.publishedAt ?? null,
+      compact_schema_version: compactCatalogSchemaVersion, manifest_url: null,
+      published_generation: null, published_revision: null,
+      manifest_sha256: null,
+      published_at: null,
       rating_prior_weight: BayesianRatingService.configuredPriorWeight(),
     };
   }

@@ -5,6 +5,7 @@ import { extendRoutePreviewOpenApi } from "./route-preview-openapi.js";
 import { extendMeetupOpenApi } from "./meetup-openapi.js";
 import { extendLocationTravelNotificationOpenApi } from "./location-travel-notification-openapi.js";
 import { extendPlaceReviewsOpenApi } from "./place-reviews-openapi.js";
+import { extendContributionsOpenApi } from "./place-contributions-openapi.js";
 import { extendPlacesOpenApi } from "./places-openapi.js";
 import { notificationEventTypes } from "../types/notifications/notification-event.types.js";
 import fs from "node:fs";
@@ -845,7 +846,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
           type: "object",
           required: ["phoneNumber"],
           properties: {
-            whatsappOptIn: { type: "boolean", description: "Organizer attests that the recipient agreed to a WhatsApp invitation.",
+            whatsappOptIn: { type: "boolean", description: "Deprecated. Ignored. Only a signed inbound opt-in can authorize automated delivery.",
             },
             phoneNumber: {
               type: "string",
@@ -864,7 +865,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
               enum: ["member_added", "invited"],
             },
             invitation_id: { ...uuid, nullable: true },
-            notification_queued: { type: "boolean", description: "Phone-only group invitations return false. Eligible verified accounts receive an in-app invitation." },
+            notification_queued: { type: "boolean", description: "True when delivery is queued. This does not confirm delivery." },
             whatsapp_url: {
               type: "string",
               format: "uri",
@@ -1232,7 +1233,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             guest_phones: { type: "array", maxItems: 50, items: { type: "string" }, description: "Opted-in special-event phone recipients. Registered recipients receive a pending in-app invitation.",
             },
             guest_user_ids: { type: "array", maxItems: 50, items: firebaseUid, description: "Registered invitee IDs for pending in-app invitations created with the outing." },
-            guest_phones_whatsapp_opt_in: { type: "boolean", description: "Required recipient opt-in confirmation when guest_phones is supplied.",
+            guest_phones_whatsapp_opt_in: { type: "boolean", description: "Deprecated. Ignored. Only a signed inbound opt-in can authorize automated delivery.",
             },
             title: { type: "string", minLength: 3, maxLength: 20 },
             image_url: { type: "string", format: "uri", maxLength: 2048, deprecated: true, description: "Accepted for older clients. The server derives the cover from approved catalog venue images." },
@@ -1335,6 +1336,45 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
         },
         OutingResponse: itemResponse("Outing"),
         OutingListResponse: listResponse("Outing"),
+        CurrentUserOutingListResponse: {
+          allOf: [ref("OutingListResponse"), {
+            type: "object",
+            properties: {
+              voting_details: {
+                type: "object",
+                description: "Current-round details keyed by voting outing ID. Present when include_voting is true.",
+                additionalProperties: {
+                  type: "object",
+                  required: ["voting", "attendance"],
+                  properties: {
+                    attendance: {
+                      type: "array", nullable: true, items: ref("AttendanceRosterEntry"),
+                      description: "Null when the caller can read the outing but cannot participate.",
+                    },
+                    voting: {
+                      type: "object",
+                      required: ["current_round", "voting_state", "isClosed", "can_resolve_tie", "tiedOptionIds",
+                        "options", "my_option_ids", "voted_count", "eligible_voter_count"],
+                      properties: {
+                        current_round: { type: "object", nullable: true, properties: { round_number: { type: "integer" } } },
+                        voting_state: { type: "string", enum: ["active", "revote_active", "tie_pending", "confirmed"] },
+                        isClosed: { type: "boolean" },
+                        can_resolve_tie: { type: "boolean" },
+                        tiedOptionIds: { type: "array", items: uuid },
+                        options: { type: "array", items: { allOf: [ref("VoteOption"), {
+                          type: "object", properties: { vote_count: { type: "integer" } },
+                        }] } },
+                        my_option_ids: { type: "array", items: uuid },
+                        voted_count: { type: "integer" },
+                        eligible_voter_count: { type: "integer" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          }],
+        },
         AttendanceRequest: {
           type: "object",
           required: ["status"],
@@ -1984,6 +2024,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
 export const swaggerSpec = swaggerJsdoc(swaggerOptions);
 extendPlacesOpenApi(swaggerSpec);
 extendPlaceReviewsOpenApi(swaggerSpec as Parameters<typeof extendPlaceReviewsOpenApi>[0]);
+extendContributionsOpenApi(swaggerSpec as Parameters<typeof extendContributionsOpenApi>[0]);
 
 // Shared /api middleware applies this response to every HTTP API operation.
 extendSavedLocationsOpenApi(swaggerSpec as Parameters<typeof extendSavedLocationsOpenApi>[0]);
@@ -2029,5 +2070,16 @@ for (const [route, item] of Object.entries(generated.paths ?? {})) {
     }
     operation.responses["429"] ??= { $ref: "#/components/responses/TooManyRequests",
     };
+  }
+}
+
+for (const item of Object.values(generated.paths ?? {})) {
+  for (const operation of Object.values(item)) {
+    for (const response of Object.values(operation.responses ?? {})) {
+      if (!response || typeof response !== "object" || "$ref" in response) continue;
+      const target = response as {headers?: Record<string,unknown>};
+      target.headers ??= {};
+      target.headers["X-Request-ID"] = {description:"Server-generated support reference",schema:{type:"string",format:"uuid"}};
+    }
   }
 }

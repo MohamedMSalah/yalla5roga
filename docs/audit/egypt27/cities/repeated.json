@@ -1,0 +1,441 @@
+{
+  "data": [
+    {
+      "region": "EG-ALX",
+      "n": 890,
+      "limited": false,
+      "ms": 106.36,
+      "bytes": 456414,
+      "deltaMs": 4.24,
+      "deltaBytes": 182,
+      "cellMs": 19
+    },
+    {
+      "region": "EG-ALX",
+      "n": 890,
+      "limited": false,
+      "ms": 48.32,
+      "bytes": 456414,
+      "deltaMs": 3.95,
+      "deltaBytes": 182,
+      "cellMs": 4.12
+    },
+    {
+      "region": "EG-ALX",
+      "n": 890,
+      "limited": false,
+      "ms": 47.47,
+      "bytes": 456414,
+      "deltaMs": 5.3,
+      "deltaBytes": 182,
+      "cellMs": 4.06
+    },
+    {
+      "region": "EG-ALX",
+      "n": 890,
+      "limited": false,
+      "ms": 65.02,
+      "bytes": 456414,
+      "deltaMs": 2.72,
+      "deltaBytes": 182,
+      "cellMs": 3.48
+    },
+    {
+      "region": "EG-ALX",
+      "n": 890,
+      "limited": false,
+      "ms": 47.39,
+      "bytes": 456414,
+      "deltaMs": 3.28,
+      "deltaBytes": 182,
+      "cellMs": 3.33
+    },
+    {
+      "region": "EG-ALX",
+      "n": 890,
+      "limited": false,
+      "ms": 83.98,
+      "bytes": 456414,
+      "deltaMs": 3.21,
+      "deltaBytes": 182,
+      "cellMs": 3.41
+    },
+    {
+      "region": "EG-ALX",
+      "n": 890,
+      "limited": false,
+      "ms": 65.79,
+      "bytes": 456414,
+      "deltaMs": 2.86,
+      "deltaBytes": 182,
+      "cellMs": 4.19
+    },
+    {
+      "region": "EG-ALX",
+      "n": 890,
+      "limited": false,
+      "ms": 68.73,
+      "bytes": 456414,
+      "deltaMs": 4.71,
+      "deltaBytes": 182,
+      "cellMs": 3.25
+    },
+    {
+      "region": "EG-ALX",
+      "n": 890,
+      "limited": false,
+      "ms": 87.16,
+      "bytes": 456414,
+      "deltaMs": 5.37,
+      "deltaBytes": 182,
+      "cellMs": 4.56
+    },
+    {
+      "region": "EG-ALX",
+      "n": 890,
+      "limited": false,
+      "ms": 88.94,
+      "bytes": 456414,
+      "deltaMs": 5.59,
+      "deltaBytes": 182,
+      "cellMs": 5.69
+    },
+    {
+      "region": "EG-C",
+      "n": 2573,
+      "limited": false,
+      "ms": 215.41,
+      "bytes": 1289377,
+      "deltaMs": 2.96,
+      "deltaBytes": 182,
+      "cellMs": 19.21
+    },
+    {
+      "region": "EG-C",
+      "n": 2573,
+      "limited": false,
+      "ms": 200.91,
+      "bytes": 1289377,
+      "deltaMs": 2.68,
+      "deltaBytes": 182,
+      "cellMs": 3.95
+    },
+    {
+      "region": "EG-C",
+      "n": 2573,
+      "limited": false,
+      "ms": 173.69,
+      "bytes": 1289377,
+      "deltaMs": 3.11,
+      "deltaBytes": 182,
+      "cellMs": 5.29
+    },
+    {
+      "region": "EG-C",
+      "n": 2573,
+      "limited": false,
+      "ms": 194.45,
+      "bytes": 1289377,
+      "deltaMs": 4.3,
+      "deltaBytes": 182,
+      "cellMs": 3.77
+    },
+    {
+      "region": "EG-C",
+      "n": 2573,
+      "limited": false,
+      "ms": 192.22,
+      "bytes": 1289377,
+      "deltaMs": 3.27,
+      "deltaBytes": 182,
+      "cellMs": 5.71
+    },
+    {
+      "region": "EG-C",
+      "n": 2573,
+      "limited": false,
+      "ms": 175.61,
+      "bytes": 1289377,
+      "deltaMs": 2.83,
+      "deltaBytes": 182,
+      "cellMs": 3.81
+    },
+    {
+      "region": "EG-C",
+      "n": 2573,
+      "limited": false,
+      "ms": 202.98,
+      "bytes": 1289377,
+      "deltaMs": 2.66,
+      "deltaBytes": 182,
+      "cellMs": 4.34
+    },
+    {
+      "region": "EG-C",
+      "n": 2573,
+      "limited": false,
+      "ms": 166.14,
+      "bytes": 1289377,
+      "deltaMs": 3.18,
+      "deltaBytes": 182,
+      "cellMs": 7.05
+    },
+    {
+      "region": "EG-C",
+      "n": 2573,
+      "limited": false,
+      "ms": 188.8,
+      "bytes": 1289377,
+      "deltaMs": 2.51,
+      "deltaBytes": 182,
+      "cellMs": 3.42
+    },
+    {
+      "region": "EG-C",
+      "n": 2573,
+      "limited": false,
+      "ms": 160.33,
+      "bytes": 1289377,
+      "deltaMs": 2.33,
+      "deltaBytes": 182,
+      "cellMs": 3.57
+    },
+    {
+      "region": "EG-GZ",
+      "n": 684,
+      "limited": false,
+      "ms": 56.93,
+      "bytes": 341401,
+      "deltaMs": 3.3,
+      "deltaBytes": 182,
+      "cellMs": 15.89
+    },
+    {
+      "region": "EG-GZ",
+      "n": 684,
+      "limited": false,
+      "ms": 51.63,
+      "bytes": 341401,
+      "deltaMs": 2.18,
+      "deltaBytes": 182,
+      "cellMs": 2.5
+    },
+    {
+      "region": "EG-GZ",
+      "n": 684,
+      "limited": false,
+      "ms": 48.55,
+      "bytes": 341401,
+      "deltaMs": 2.71,
+      "deltaBytes": 182,
+      "cellMs": 2.97
+    },
+    {
+      "region": "EG-GZ",
+      "n": 684,
+      "limited": false,
+      "ms": 51.9,
+      "bytes": 341401,
+      "deltaMs": 2.53,
+      "deltaBytes": 182,
+      "cellMs": 2.31
+    },
+    {
+      "region": "EG-GZ",
+      "n": 684,
+      "limited": false,
+      "ms": 67.1,
+      "bytes": 341401,
+      "deltaMs": 2.32,
+      "deltaBytes": 182,
+      "cellMs": 2.58
+    },
+    {
+      "region": "EG-GZ",
+      "n": 684,
+      "limited": false,
+      "ms": 48.4,
+      "bytes": 341401,
+      "deltaMs": 2.73,
+      "deltaBytes": 182,
+      "cellMs": 2.44
+    },
+    {
+      "region": "EG-GZ",
+      "n": 684,
+      "limited": false,
+      "ms": 49.73,
+      "bytes": 341401,
+      "deltaMs": 3.54,
+      "deltaBytes": 182,
+      "cellMs": 2.53
+    },
+    {
+      "region": "EG-GZ",
+      "n": 684,
+      "limited": false,
+      "ms": 47.32,
+      "bytes": 341401,
+      "deltaMs": 2.34,
+      "deltaBytes": 182,
+      "cellMs": 2.46
+    },
+    {
+      "region": "EG-GZ",
+      "n": 684,
+      "limited": false,
+      "ms": 48.55,
+      "bytes": 341401,
+      "deltaMs": 2.2,
+      "deltaBytes": 182,
+      "cellMs": 2.23
+    },
+    {
+      "region": "EG-GZ",
+      "n": 684,
+      "limited": false,
+      "ms": 48.79,
+      "bytes": 341401,
+      "deltaMs": 2.62,
+      "deltaBytes": 182,
+      "cellMs": 2.35
+    }
+  ],
+  "compactMetrics": {
+    "headReads": 142,
+    "queries": 55,
+    "hits": 27,
+    "joins": 0
+  },
+  "search": [
+    {
+      "text": "مطعم",
+      "ms": 122.7,
+      "bytes": 84095,
+      "regions": 25,
+      "count": 160,
+      "limited": true
+    },
+    {
+      "text": "coffee",
+      "ms": 50.66,
+      "bytes": 81682,
+      "regions": 22,
+      "count": 160,
+      "limited": true
+    }
+  ],
+  "batches": [
+    [
+      {
+        "ms": 167.52,
+        "bytes": 84095,
+        "rows": 160
+      },
+      {
+        "ms": 168.22,
+        "bytes": 81682,
+        "rows": 160
+      },
+      {
+        "ms": 134.64,
+        "bytes": 32450,
+        "rows": 62
+      },
+      {
+        "ms": 155.64,
+        "bytes": 81518,
+        "rows": 160
+      }
+    ],
+    [
+      {
+        "ms": 115.06,
+        "bytes": 84095,
+        "rows": 160
+      },
+      {
+        "ms": 60.19,
+        "bytes": 81682,
+        "rows": 160
+      },
+      {
+        "ms": 20.57,
+        "bytes": 32450,
+        "rows": 62
+      },
+      {
+        "ms": 52.37,
+        "bytes": 81518,
+        "rows": 160
+      }
+    ],
+    [
+      {
+        "ms": 117.38,
+        "bytes": 84095,
+        "rows": 160
+      },
+      {
+        "ms": 62.69,
+        "bytes": 81682,
+        "rows": 160
+      },
+      {
+        "ms": 26.35,
+        "bytes": 32450,
+        "rows": 62
+      },
+      {
+        "ms": 43.04,
+        "bytes": 81518,
+        "rows": 160
+      }
+    ],
+    [
+      {
+        "ms": 169.61,
+        "bytes": 84095,
+        "rows": 160
+      },
+      {
+        "ms": 50.55,
+        "bytes": 81682,
+        "rows": 160
+      },
+      {
+        "ms": 20.82,
+        "bytes": 32450,
+        "rows": 62
+      },
+      {
+        "ms": 39.83,
+        "bytes": 81518,
+        "rows": 160
+      }
+    ],
+    [
+      {
+        "ms": 103.95,
+        "bytes": 84095,
+        "rows": 160
+      },
+      {
+        "ms": 50.07,
+        "bytes": 81682,
+        "rows": 160
+      },
+      {
+        "ms": 26.28,
+        "bytes": 32450,
+        "rows": 62
+      },
+      {
+        "ms": 35.66,
+        "bytes": 81518,
+        "rows": 160
+      }
+    ]
+  ],
+  "rss": 226873344
+}

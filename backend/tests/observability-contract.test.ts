@@ -32,8 +32,9 @@ test("production API operations enforce documented public and protected boundari
       "GET /": { status: 200 },
       "GET /api/routing/capabilities": { status: 200 },
       "GET /health": { status: 200, db: true },
-      "GET /api/places": { status: 200, query: "?limit=1", db: true },
+      "GET /api/places": { status: 200, query: "?limit=1&search=coffee", db: true },
       "GET /api/places/nearby": { status: 400 },
+      "POST /api/places/compact": { status: 400 },
       "GET /api/places/{id}": { status: 404, db: true },
       "GET /api/places/{id}/hours": { status: 400 },
       "GET /api/places/{id}/images": { status: 400 },
@@ -99,7 +100,7 @@ test("private metrics and telemetry reject unauthenticated callers, and labels s
     const response = await fetch(base + "/api/places/licenses?test_private_value=xyz", {
       headers: { "X-Request-ID": id, "X-Correlation-ID": correlation, "X-Client-Source": "flutter" },
     });
-    assert.equal(response.headers.get("x-request-id"), id);
+    assert.notEqual(response.headers.get("x-request-id"), id);
     assert.equal(response.headers.get("x-correlation-id"), correlation);
     assert.equal(response.headers.get("x-route-template"), "/api/places/licenses");
     await response.arrayBuffer();

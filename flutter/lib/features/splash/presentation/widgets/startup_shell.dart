@@ -11,7 +11,7 @@ import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/theme/app_theme.dart';
 import 'package:yalla_5roga/core/widgets/custom_button.dart';
 
-enum StartupFailureKind { configuration, timeout, unavailable }
+enum StartupFailureKind { configuration, timeout, storage, unavailable }
 
 class StartupShell extends StatelessWidget {
   const StartupShell({
@@ -216,6 +216,7 @@ class _StartupFailureView extends StatelessWidget {
                       StartupFailureKind.configuration =>
                         l10n.startupConfigFailedMessage,
                       StartupFailureKind.timeout => l10n.startupTimeoutMessage,
+                      StartupFailureKind.storage => l10n.startupStorageMessage,
                       StartupFailureKind.unavailable =>
                         l10n.startupFailedMessage,
                     },

@@ -21,6 +21,42 @@ void main() {
   });
   tearDown(() => db.close());
 
+  test('interrupted legacy configure preserves empty files and refuses unknown data', () async {
+    final old = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
+    addTearDown(old.close);
+    expect(await PrivateAppDatabase.importLegacy(old, db), isFalse);
+    await old.execute('CREATE TABLE android_metadata (locale TEXT)');
+    expect(await PrivateAppDatabase.importLegacy(old, db), isFalse);
+    await old.execute('CREATE TABLE unknown_cache (v TEXT)');
+    await old.insert('unknown_cache', {'v': 'pending'});
+    await expectLater(
+      PrivateAppDatabase.importLegacy(old, db),
+      throwsStateError,
+    );
+    expect((await old.query('unknown_cache')).single['v'], 'pending');
+    expect(await db.query('private_kv'), isEmpty);
+    await old.setVersion(PrivateAppDatabase.version + 1);
+    await expectLater(
+      PrivateAppDatabase.importLegacy(old, db),
+      throwsStateError,
+    );
+  });
+
+  test('a malformed saved key is never replaced even without a file', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      'private_database.v1': 'broken',
+    });
+    const storage = SecureStorage();
+    await expectLater(storage.databaseKey(exists: false), throwsStateError);
+    expect(
+      await const FlutterSecureStorage().read(key: 'private_database.v1'),
+      'broken',
+    );
+  });
+
   test(
     'key loss fails closed and a new installation retains one key',
     () async {

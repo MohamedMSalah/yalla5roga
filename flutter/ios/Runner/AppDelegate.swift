@@ -23,7 +23,6 @@ import MapLibre
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "PublicCatalogBackground") {
       catalogNotifications.attach(to: registrar.messenger())
-      CatalogBackgroundTransfer.shared.attach(to: registrar.messenger())
     }
     #if canImport(MapLibre)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MapResourceCache") {
@@ -118,18 +117,6 @@ import MapLibre
           }
         } else { result(FlutterMethodNotImplemented) }
       }
-    }
-  }
-
-  override func application(
-    _ application: UIApplication,
-    handleEventsForBackgroundURLSession identifier: String,
-    completionHandler: @escaping () -> Void
-  ) {
-    if identifier == CatalogBackgroundTransfer.identifier {
-      CatalogBackgroundTransfer.shared.reconnect(completion: completionHandler)
-    } else {
-      super.application(application, handleEventsForBackgroundURLSession: identifier, completionHandler: completionHandler)
     }
   }
 

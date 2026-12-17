@@ -15,6 +15,26 @@ export function extendPlacesOpenApi(spec: any) {
       },
     },
   });
+  spec.paths["/api/places/compact"] = {post:{
+    tags:["Places"],operationId:"compactDiscovery",security:[],
+    summary:"Read public cells, nationwide matches or a bounded nearby delta",
+    requestBody:{required:true,content:{"application/json":{schema:{type:"object",required:["mode"],
+      properties:{mode:{type:"string",enum:["cells","search","nearby"]},text:{type:"string",maxLength:100},
+      categories:{type:"array",items:{type:"string"}},governorate:{type:"string",format:"uuid"},area:{type:"string",format:"uuid"},
+      brand:{type:"string",format:"uuid"},groups:{type:"array",items:{type:"string"}},vibes:{type:"array",items:{type:"string"}},
+      bounds:{type:"array",items:{type:"number"},description:"West, south, east and north. Only applies when search text is empty."},
+      cells:{description:"Triples of level (0 through 11), longitude index and latitude index. Step is 0.01 degrees times 2 to the level.",type:"array",maxItems:12,items:{type:"array",items:{type:"integer"}}},
+      center:{type:"array",items:{type:"number"},description:"Latitude then longitude"},radius:{type:"integer",minimum:250,maximum:15000},
+      limit:{type:"integer",minimum:1,maximum:5000},cursor:{type:"string",format:"uuid"}}},
+      example:{mode:"search",text:"متحف"}}}},
+    responses:{400:{description:"Invalid compact request"},429:{description:"Request limit exceeded"},200:response({type:"object",required:["revision"],properties:{revision:{type:"string"},limited:{type:"boolean"},
+      reset:{type:"boolean"},cursor:{type:"string"},rows:{type:"array",items:{type:"object"}},removed:{type:"array",items:{type:"string"}},
+      pages:{type:"array",items:{type:"object"}}}})}
+  }};
+  spec.paths["/api/places/compact/history"]={post:{tags:["Places"],operationId:"compactHistory",
+    summary:"Read up to 1000 personal places with independent retention reasons",
+    requestBody:{content:{"application/json":{schema:{type:"object",properties:{cursor:{type:"string",format:"uuid"}}}}}},
+    responses:{200:response({type:"object",properties:{cursor:{type:"string"},reset:{type:"boolean"},limited:{type:"boolean"},rows:{type:"array",items:{type:"object",required:["id","available","saved","outing","upcoming","visited","referenced"],properties:{id:{type:"string",format:"uuid"},available:{type:"boolean"},saved:{type:"boolean"},outing:{type:"boolean"},upcoming:{type:"boolean"},visited:{type:"boolean"},referenced:{type:"boolean",description:"Owner has a review or saved location referencing this public place"}}}},removed:{type:"array",items:{type:"string"}}}}),401:{description:"Authentication required"}}}};
   spec.paths["/api/places/changes"] = { get: {
     tags: ["Places"], operationId: "listPlaceCatalogChanges", security: [],
     summary: "Read a page of public place catalog changes",
@@ -352,14 +372,15 @@ export function extendPlacesOpenApi(spec: any) {
         cursor: { type: "string", description: "Opaque checkpoint for clients that cache only a subset of the catalog. Submit it to the changes endpoint to read later revisions." },
         compact_schema_version: { type: "integer", enum: [1] },
         rating_prior_weight: { type: "integer", minimum: 1 },
-        manifest_url: { type: "string", format: "uri", nullable: true, description: "Verified public manifest for the current generation." },
+        manifest_url: { type: "string", format: "uri", nullable: true, description: "Retired compatibility field. Always null." },
+        manifest_sha256: { type: "string", pattern: "^[a-f0-9]{64}$", nullable: true },
         published_revision: { type: "string", pattern: "^[0-9]+$", nullable: true },
         published_generation: { type: "string", format: "uuid", nullable: true },
         published_at: { type: "string", format: "date-time", nullable: true },
       } },
     ),
   };
-  spec.paths["/api/places/version"].get.responses[304] = { description: "Catalog version and manifest URL match the request ETag." };
+  spec.paths["/api/places/version"].get.responses[304] = { description: "Catalog generation and revision match the request ETag." };
   spec.paths["/api/places/sync/status"] = {
     get: op(
       "getPlacesSyncStatus",

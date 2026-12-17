@@ -1,3 +1,4 @@
+import 'package:yalla_5roga/core/monitoring/crashlytics_service.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -60,7 +61,8 @@ class InviteDeepLinkProvider extends ChangeNotifier {
     _sub = _appLinks.uriLinkStream.listen(
       _onUri,
       onError: (Object error, StackTrace stack) {
-        debugPrint('[InviteDeepLink] stream error: $error\n$stack');
+        unawaited(CrashlyticsService.instance.recordError(error, stack));
+        debugPrint('[InviteDeepLink] stream error: ${error.runtimeType}');
       },
     );
 
@@ -73,7 +75,8 @@ class InviteDeepLinkProvider extends ChangeNotifier {
       final initial = await _appLinks.getInitialLink();
       if (initial != null) _onUri(initial);
     } catch (error, stack) {
-      debugPrint('[InviteDeepLink] getInitialLink failed: $error\n$stack');
+      unawaited(CrashlyticsService.instance.recordError(error, stack));
+      debugPrint('[InviteDeepLink] getInitialLink failed: ${error.runtimeType}');
     }
   }
 
@@ -143,7 +146,7 @@ class InviteDeepLinkProvider extends ChangeNotifier {
     }
     final invite = _parser.parse(uri);
     if (invite == null) {
-      debugPrint('[InviteDeepLink] ignored uri: $uri');
+      debugPrint('[InviteDeepLink] ignored invalid link');
       return;
     }
 

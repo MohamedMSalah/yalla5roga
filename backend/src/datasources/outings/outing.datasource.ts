@@ -1,3 +1,4 @@
+import {enqueueInvitation} from "../../services/whatsapp/invitations.js";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../utils/errors.js";
@@ -8,7 +9,7 @@ import { notifyOutingParticipants } from "../../services/notifications/outing-no
 import { outingAccessWhere } from "../../services/outings/outing-access.js";
 import { assertEligibleVoter } from "../../services/outings/outing-participants.js";
 import { entityImageSelect, entityImageUrl } from "../../services/media/entity-image.js";
-import { activeVotingRound, createOption, guestView, lockOuting, optionRelations, optionView,
+import { activeVotingRound, createOption, createRoundOptions, guestView, lockOuting, optionRelations, optionView,
   outingRelations, outingView, placeSnapshot, readOuting } from "../../services/outings/outing-v2.js";
 import { readDraft, draftRelations, draftView, draftWrite } from "./outing-drafts-v2.js";
 import { CatalogRepository } from "../../repositories/places/catalog.repository.js";
@@ -56,8 +57,8 @@ export class OutingDatasource {
     return rows.map(outingView);
   }
 
-  async findByUserId(userId: string): Promise<Outing[]> {
-    const rows = await prisma.outings.findMany({ where: outingAccessWhere(userId), include: outingRelations, orderBy: { created_at: "desc" } });
+  async findByUserId(userId: string, db: Tx = prisma): Promise<Outing[]> {
+    const rows = await db.outings.findMany({ where: outingAccessWhere(userId), include: outingRelations, orderBy: { created_at: "desc" } });
     return rows.map(outingView);
   }
 
@@ -103,7 +104,7 @@ export class OutingDatasource {
         where: { status: "active", id: { not: data.created_by }, OR: [
           { id: { in: guestIds } }, { phone: { in: data.guest_phones ?? [] } },
         ] },
-        select: { id: true },
+        select: { id: true, phone:true },
       });
       if (guestIds.some(uid => !invitees.some(user => user.id === uid))) throw new ValidationError("Select active registered invitees");
       if (type === "special_event" && !data.group_id && (status === "confirmed" || status === "voting") && !invitees.length) {
@@ -135,6 +136,14 @@ export class OutingDatasource {
         invited_by_user_id: data.created_by, status: "pending", invited_at: now,
         expires_at: new Date(now.getTime() + invitationLifetimeMs),
       })), skipDuplicates: true });
+      const unregistered=(data.guest_phones??[]).filter(phone=>!invitees.some(user=>user.phone===phone));
+      if(unregistered.length){
+        const existing=await tx.users.findMany({where:{phone:{in:unregistered}},select:{phone:true}});
+        const pending=await tx.outing_phone_invitations.createManyAndReturn({data:unregistered
+          .filter(phone=>!existing.some(u=>u.phone===phone)).map(phone=>({outing_id:outing.id,phone,
+            expires_at:new Date(Math.min(now.getTime()+invitationLifetimeMs,outing.scheduled_at?.getTime()??Infinity))})),skipDuplicates:true});
+        for(const invite of pending)await enqueueInvitation(tx,invite.id,type==="group"?"outing":"special_event",invite.phone);
+      }
       await tx.outing_attendance.create({ data: { outing_id: outing.id, user_id: data.created_by, status: "going" } });
 
       const deadline = data.vote_ends_at ?? (data.vote_deadline_hours ? new Date(now.getTime() + data.vote_deadline_hours * 3_600_000) : null);
@@ -142,10 +151,9 @@ export class OutingDatasource {
       if (deadline && status !== "confirmed") {
         if (deadline <= now) throw new ValidationError("Voting deadline must be in the future");
         await tx.outing_voting_rounds.create({ data: { outing_id: outing.id, round_number: 1, starts_at: now, ends_at: deadline, status: "active" } });
-        for (const [index, option] of options.entries()) {
-          const row = await createOption(tx, { ...option, outing_id: outing.id, sort_order: index });
-          await tx.outing_voting_round_options.create({ data: { outing_id: outing.id, round_number: 1, option_id: row.id } });
-        }
+        await createRoundOptions(tx, outing.id, 1, options.map((option, index) => ({
+          ...option, sort_order: index,
+        })));
         await tx.outings.update({ where: { id: outing.id }, data: { current_round_number: 1 } });
       }
       const created = await readOuting(outing.id, tx);

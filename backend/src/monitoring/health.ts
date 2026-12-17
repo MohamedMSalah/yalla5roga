@@ -4,8 +4,8 @@ import type { Application, RequestHandler } from "express";
 import { prisma } from "../config/database.js";
 import { enabled, environment, healthTtlMs, isolatedTestTarget } from "./config.js";
 import { jobHealth } from "./jobs.js";
+import { databaseStage } from "./prisma.js";
 import { collect, metricsText } from "./metrics.js";
-import { verifiedCatalogPublication } from "../services/places/catalog-publication-state.js";
 
 type State = "pending" | "configured" | "ready" | "degraded" | "disabled" | "failed" | "stopping";
 const dependencies: Record<string, State> = {};
@@ -35,7 +35,7 @@ export function databaseHealth(force = false): Promise<Probe> {
       return { available: false };
     }
   };
-  checking = probe().then(result => {
+  checking = databaseStage.run("health_probe", probe).then(result => {
     last = { ...result, checkedAt: new Date().toISOString() };
     expires = performance.now() + healthTtlMs;
     return last;
@@ -62,6 +62,8 @@ const authorize: RequestHandler = (req, res, next) => {
 
 collect("dependencies", () => ({
   db_available: Number(last.available),
+  valhalla_available: Number(dependencies.valhalla === "ready"),
+  backend_ready: Number(dependencies.server === "ready"),
   db_sample_age_seconds: last.checkedAt ? Math.max(0, (Date.now() - Date.parse(last.checkedAt)) / 1000) : -1,
   ...(last.latencyMs === undefined ? {} : { db_probe_seconds: last.latencyMs / 1000 }),
 }));
@@ -74,7 +76,7 @@ export function installHealth(app: Application) {
     const runtimeReady = dependencies.server === "ready" && dependencies.firebase === "ready" &&
       dependencies.firebase_client === "configured" && dependencies.socket === "ready" &&
       dependencies.jobs === "ready" && (environment !== "production" ||
-      dependencies.r2_private === "ready" || dependencies.catalog_manifest === "ready");
+      dependencies.r2_private === "ready");
     // Bound the HTTP wait without issuing a second query while the probe is pending.
     const dbReady = runtimeReady && await new Promise<boolean>(resolve => {
       const timeout = setTimeout(() => resolve(false), 2500);
@@ -88,7 +90,7 @@ export function installHealth(app: Application) {
   });
   app.get("/health/dependencies", authorize, (_req, res) => {
     res.json({ success: true, database: last, dependencies: { ...dependencies }, jobs: jobHealth(),
-      catalog: verifiedCatalogPublication() ?? null, isolatedTestTarget });
+      catalog: null, isolatedTestTarget });
   });
   app.get("/metrics", authorize, (_req, res) => {
     res.set("Content-Type", "text/plain; version=0.0.4; charset=utf-8").send(metricsText());

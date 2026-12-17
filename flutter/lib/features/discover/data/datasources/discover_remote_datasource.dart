@@ -1,11 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-import 'package:yalla_5roga/features/discover/data/datasources/catalog_snapshot.dart';
-import 'package:yalla_5roga/features/discover/data/datasources/ios_catalog_transfer.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/saved_places_remote_datasource.dart';
 import 'package:dio/dio.dart';
 import 'package:yalla_5roga/features/discover/data/models/suggested_place_model.dart';
@@ -17,20 +11,6 @@ import 'package:yalla_5roga/core/network/api_payload.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
-
-typedef CatalogVersion = ({
-  String version,
-  String generation,
-  String? cursor,
-  String? revision,
-  String? manifestUrl,
-  ({String? generation, String? revision})? publication,
-  int? compactSchemaVersion,
-  int? ratingPriorWeight,
-});
-
-Map<String, dynamic> _decodeCatalogManifest(Uint8List bytes) =>
-    jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
 
 abstract class DiscoverDataSource {
   Future<List<SuggestedPlace>> getNearbyPlaces({
@@ -49,7 +29,6 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
   DiscoverRemoteDataSource(this._client);
 
   final ApiClient _client;
-  ({Uri uri, String etag, Map<String, dynamic> body})? _manifestCache;
   String? get savedPlacesOwner => _client.snapshots?.userId();
 
   Future<void> invalidateCachedCatalog() async =>
@@ -71,31 +50,19 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
     }
   }
 
-  Future<CatalogVersion> catalogVersion() async {
-    final response = await _client.get<Map<String, dynamic>>(
-      '${ApiConstants.places}/version',
-      publicRead: true,
-      useSnapshots: false,
+  Future<Map<String, dynamic>> compact(
+    Map<String, dynamic> body, {
+    bool history = false,
+    Future<void>? cancelled,
+  }) async {
+    final token = CancelToken();
+    cancelled?.then((_) => token.cancel());
+    final response = await _client.post<Map<String, dynamic>>(
+      '${ApiConstants.places}/compact${history ? '/history' : ''}',
+      data: body,
+      cancelToken: token,
     );
-    final data = apiPayload(response.data);
-    final version = apiString(data['version']);
-    final generation = apiString(data['generation']);
-    if (version == null || generation == null) throw const ParseException();
-    return (
-      version: version,
-      generation: generation,
-      cursor: apiString(data['cursor']),
-      revision: apiString(data['revision']),
-      manifestUrl: apiString(data['manifest_url']),
-      publication: data.containsKey('published_revision')
-          ? (
-              generation: apiString(data['published_generation']),
-              revision: apiString(data['published_revision']),
-            )
-          : null,
-      compactSchemaVersion: data['compact_schema_version'] as int?,
-      ratingPriorWeight: data['rating_prior_weight'] as int?,
-    );
+    return apiPayload(response.data);
   }
 
   Future<List<SuggestedPlace>> savedPlaces() async {
@@ -122,130 +89,6 @@ class DiscoverRemoteDataSource implements DiscoverDataSource {
       }
     } on DioException catch (e) {
       throw _unwrap(e);
-    }
-  }
-
-  Future<Map<String, dynamic>> catalogChanges(String? cursor) async {
-    final response = await _client.get<Map<String, dynamic>>(
-      '${ApiConstants.places}/changes',
-      queryParameters: {'cursor': ?cursor, 'limit': 500},
-      publicRead: true,
-      useSnapshots: false,
-    );
-    return apiPayload(response.data);
-  }
-
-  Future<Map<String, dynamic>> compactCatalogChanges(String? cursor) async {
-    final response = await _client.get<Map<String, dynamic>>(
-      '${ApiConstants.places}/changes',
-      queryParameters: {'format': 'compact', 'cursor': ?cursor, 'limit': 500},
-      publicRead: true,
-      useSnapshots: false,
-    );
-    return apiPayload(response.data);
-  }
-
-  Future<Map<String, dynamic>> catalogManifest(Uri uri) async {
-    final entry = _manifestCache;
-    final cached = entry?.uri == uri ? entry : null;
-    final response = await catalogSnapshot(uri, 0, ifNoneMatch: cached?.etag);
-    if (response.status == 304) {
-      await response.bytes.drain<void>();
-      if (cached == null)
-        throw const FormatException('Unsolicited catalog 304');
-      return cached.body;
-    }
-    if (response.status != 200) {
-      await response.bytes.drain<void>();
-      throw const FormatException('Incomplete catalog manifest');
-    }
-    final bytes = BytesBuilder(copy: false);
-    await for (final chunk in response.bytes) {
-      if (bytes.length + chunk.length > 1024 * 1024) {
-        throw const FormatException('Catalog manifest exceeds size limit');
-      }
-      bytes.add(chunk);
-    }
-    final body = await compute(_decodeCatalogManifest, bytes.takeBytes());
-    final etag = response.etag;
-    _manifestCache = etag == null || etag.isEmpty || etag.length > 512
-        ? null
-        : (uri: uri, etag: etag, body: body);
-    return body;
-  }
-
-  Future<CatalogSnapshotResponse> catalogSnapshot(
-    Uri uri,
-    int offset, {
-    String? etag,
-    String? ifNoneMatch,
-    Future<void>? cancelled,
-    CatalogSnapshotDescriptor? artifact,
-    void Function(int)? onProgress,
-  }) async {
-    final cancelToken = CancelToken();
-    unawaited(cancelled?.then((_) => cancelToken.cancel()));
-    try {
-      if (artifact != null &&
-          !kIsWeb &&
-          defaultTargetPlatform == TargetPlatform.iOS) {
-        return await fetchIosCatalogResponse(
-          uri,
-          offset: offset,
-          etag: etag,
-          expectedBytes: artifact.byteCount,
-          sha256: artifact.sha256,
-          cancelToken: cancelToken,
-          onProgress: onProgress,
-        );
-      }
-      final response = await _client.get<ResponseBody>(
-        uri.toString(),
-        publicRead: true,
-        useSnapshots: false,
-        cancelToken: cancelToken,
-        options: Options(
-          responseType: ResponseType.stream,
-          followRedirects: false,
-          validateStatus: (status) =>
-              status == 200 ||
-              status == 206 ||
-              (offset > 0 && status == 416) ||
-              (ifNoneMatch != null && status == 304),
-          headers: {
-            'Accept-Encoding': 'identity',
-            if (offset > 0) 'Range': 'bytes=$offset-',
-            if (offset > 0 && etag != null) 'If-Range': etag,
-            if (ifNoneMatch != null) 'Cache-Control': 'no-cache',
-            'If-None-Match': ?ifNoneMatch,
-          },
-        ),
-      );
-      final body = response.data;
-      if (body == null) throw const ParseException();
-      return (
-        bytes: body.stream,
-        contentLength: int.tryParse(
-          response.headers.value('content-length') ?? '',
-        ),
-        status: response.statusCode ?? 0,
-        contentRange: response.headers.value('content-range'),
-        etag: response.headers.value('etag'),
-      );
-    } on PlatformException catch (error) {
-      if (error.code == 'catalog_storage') throw const CatalogStorageFull();
-      rethrow;
-    } on DioException catch (error) {
-      if (CancelToken.isCancel(error)) throw const CatalogTransferCancelled();
-      throw _unwrap(error);
-    }
-  }
-
-  Future<void> discardCatalogTransport(
-    CatalogSnapshotDescriptor artifact,
-  ) async {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-      await discardIosCatalogResponse(artifact);
     }
   }
 

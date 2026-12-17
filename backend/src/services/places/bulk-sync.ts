@@ -10,7 +10,7 @@ import { prisma } from "../../config/database.js";
 import { ConflictError } from "../../utils/errors.js";
 import { resolveEgyptScope, type EnrichmentSource, type ImportMode, type PrimarySource } from "../../cli/places-sync-options.js";
 import { normalizeSource, RecordRejected } from "./import-normalization.js";
-import { commitObservation, DryRunCatalog, emptyCounters, rejectedObservation, stageRejected, validatedObservation,
+import { commitObservation, DryRunCatalog, emptyCounters, rejectedObservation, stageRejections, validatedObservation,
   type ObservationDecision, type SourceObservation } from "./import-store.js";
 import { createPlaceEnrichment, supplementPlaceObservation, writePlaceEnrichment } from "./place-enrichment.js";
 import { notifyCatalogChanged } from "./catalog-notifications.js";
@@ -238,6 +238,8 @@ async function synchronizeSource(source: PrimarySource, settings: Settings) {
       await prisma.$transaction(async tx => {
         if (run) await assertLease(tx, token);
         else await tx.$executeRaw`SET TRANSACTION READ ONLY`;
+        const rejectedRows: Parameters<typeof stageRejections>[2] = [];
+        const warnings: Prisma.place_sync_logsCreateManyInput[] = [];
         for (const entry of entries) {
           check();
           next.processed++;
@@ -249,9 +251,9 @@ async function synchronizeSource(source: PrimarySource, settings: Settings) {
             decisions.push({ entry, code });
             if (run) {
               const rejected = rejectedObservation(source, envelope);
-              if (rejected && governorateId) await stageRejected(tx, run, rejected, code);
-              await tx.place_sync_logs.create({ data: { run_id: run.id, level: "warning", code,
-                external_id: rejected?.external_id, details: { line: entry.line } } });
+              if (rejected && governorateId) rejectedRows.push({ record: rejected, reason: code });
+              warnings.push({ run_id: run.id, level: "warning", code,
+                external_id: rejected?.external_id, details: { line: entry.line } });
             }
             continue;
           }
@@ -263,6 +265,7 @@ async function synchronizeSource(source: PrimarySource, settings: Settings) {
             continue;
           }
           added.add(identity);
+          if (run && rejectedRows.length) await stageRejections(tx, run, rejectedRows.splice(0));
           const decision = await commitObservation(tx, observation, { run, countryId, governorateId,
             maxDistance: settings.maxDistance, counters: next, simulation });
           const images = run && decision?.published && decision.placeId && entry.enriched &&
@@ -271,6 +274,8 @@ async function synchronizeSource(source: PrimarySource, settings: Settings) {
           decisions.push({ entry, decision, images });
         }
         if (!run) return;
+        await stageRejections(tx, run, rejectedRows);
+        if (warnings.length) await tx.place_sync_logs.createMany({ data: warnings });
         for (const [governorate_id, count] of byRegion) {
           await tx.place_sync_regions.update({ where: { run_id_governorate_id: { run_id: run.id, governorate_id } },
             data: { processed_count: { increment: count }, status: "running" } });

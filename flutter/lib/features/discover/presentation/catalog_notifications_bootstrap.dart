@@ -62,7 +62,7 @@ class _CatalogNotificationsBootstrapState
         progress.downloadedBytes != null ||
         phase.canRetry ||
         phase == CatalogInstallationPhase.paused ||
-        (phase.active && phase != CatalogInstallationPhase.manifest)) {
+        (phase.active && phase != CatalogInstallationPhase.checking)) {
       _notificationStarted = true;
     }
     if (!_notificationStarted) return;
@@ -112,11 +112,11 @@ class _CatalogNotificationsBootstrapState
           },
           ongoing: phase.active,
           keepRunning:
-              phase.active && phase != CatalogInstallationPhase.manifest,
+              phase.active && phase != CatalogInstallationPhase.checking,
           extendIosExecution:
               phase.active &&
               !phase.transferring &&
-              phase != CatalogInstallationPhase.manifest,
+              phase != CatalogInstallationPhase.checking,
           announceOnIos: announce,
           percent: percent,
         ),

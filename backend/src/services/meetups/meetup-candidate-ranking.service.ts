@@ -13,7 +13,8 @@ const distanceUtility = (meters: number) => 8000 / (8000 + meters);
 const budgetUtility = { AFFORDABLE: 1, MODERATE: 0.6, EXPENSIVE: 0.2, UNKNOWN: 0 } as const;
 
 export class MeetupCandidateRankingService {
-  rank(candidates: readonly GeographicCandidate[], preferences: MeetupPreferences, limit: number): RankedMeetupCandidate[] {
+  rank(candidates: readonly GeographicCandidate[], preferences: MeetupPreferences, limit: number,
+    travelSeconds?: ReadonlyMap<string, number[]>): RankedMeetupCandidate[] {
     const [averageWeight, maximumWeight, fairnessWeight] = weights[preferences.optimization ?? "BALANCED"];
     const ratingWeight = preferences.additionalPriorities.includes("TOP_RATED") ? 0.16 : 0;
     const budgetWeight = preferences.additionalPriorities.includes("BUDGET_FRIENDLY") ? 0.16 : 0;
@@ -25,8 +26,20 @@ export class MeetupCandidateRankingService {
       const fairnessScore = distanceUtility(distanceSpreadMeters);
       const geographicScore = averageWeight * distanceUtility(averageDistanceMeters) +
         maximumWeight * distanceUtility(maximumDistanceMeters) + fairnessWeight * fairnessScore;
-      const matchScore = (1 - ratingWeight - budgetWeight) * geographicScore +
-        ratingWeight * (candidate.bayesianRating ?? 0) / 5 + budgetWeight * budgetUtility[candidate.budgetLevel];
+      const durations = travelSeconds?.get(candidate.placeId);
+      let accessibility = geographicScore;
+      if (durations?.length === participantCount) {
+        const average = durations.reduce((sum, seconds) => sum + seconds, 0) / participantCount;
+        const longest = Math.max(...durations);
+        const utility = (seconds: number) => 1800 / (1800 + seconds);
+        const travelScore = averageWeight * utility(average) + maximumWeight * utility(longest) +
+          fairnessWeight * utility(longest - Math.min(...durations));
+        accessibility = (geographicScore + travelScore) / 2;
+      }
+      // Without first-party feedback, leave this venue's accessibility score unchanged.
+      const ratingUtility = candidate.bayesianRating == null ? accessibility : candidate.bayesianRating / 5;
+      const matchScore = (1 - ratingWeight - budgetWeight) * accessibility +
+        ratingWeight * ratingUtility + budgetWeight * budgetUtility[candidate.budgetLevel];
       return { candidate, metrics: { participantCount, averageDistanceMeters, maximumDistanceMeters,
         distanceSpreadMeters, fairnessScore, bayesianRating: candidate.bayesianRating, matchScore } };
     });

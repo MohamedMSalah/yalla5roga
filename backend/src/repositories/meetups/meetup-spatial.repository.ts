@@ -130,20 +130,28 @@ export class MeetupSpatialRepository {
         FROM extents
       ), shared AS (
         SELECT ST_MakeEnvelope(xmin,ymin,xmax,ymax,4326) AS box FROM bounds WHERE xmin<xmax AND ymin<ymax
-      ), spatial_candidates AS MATERIALIZED (
-        SELECT p.id, p.location FROM places p CROSS JOIN shared WHERE p.location && shared.box
       )${hours.clock ? Prisma.sql`, ${hours.clock}` : Prisma.empty},
-      measured AS MATERIALIZED (
-        SELECT p.id, distances.meters, distances.farthest, distances.average
-        FROM spatial_candidates spatial JOIN discoverable_places p ON p.id=spatial.id
+      -- discoverable_places already projects the indexed places.location.
+      -- Bound and authorize each candidate once, before distance aggregation.
+      spatial_candidates AS MATERIALIZED (
+        SELECT p.id, p.location
+        FROM discoverable_places p
         JOIN areas a ON a.id=p.area_id JOIN governorates g ON g.id=a.governorate_id
+        CROSS JOIN shared
         ${hours.join}
+        WHERE p.location && shared.box AND ${meetupCatalogFilters(preferences)} ${hours.predicate}
+          AND p.id <> ALL(${[...excludedIds]}::uuid[])
+      ),
+      measured AS (
+        SELECT spatial.id, distances.meters, distances.farthest, distances.average
+        FROM spatial_candidates spatial
         CROSS JOIN LATERAL (
           SELECT array_agg(meters ORDER BY ordinality) AS meters, max(meters) AS farthest, avg(meters) AS average
-          FROM (SELECT ordinality, ST_Distance(spatial.location::geography, point::geography) AS meters FROM origins) d
+          -- Keep one spheroidal measurement per pair for all three aggregates.
+          FROM (SELECT ordinality, ST_Distance(spatial.location::geography, point::geography) AS meters
+                FROM origins OFFSET 0) d
         ) distances
-        WHERE ${meetupCatalogFilters(preferences)} ${hours.predicate}
-          AND p.id <> ALL(${[...excludedIds]}::uuid[]) AND distances.farthest <= ${radiusMeters}
+        WHERE distances.farthest <= ${radiusMeters}
       ), ranked AS (
         SELECT id, meters, farthest, average FROM measured ORDER BY farthest, average, id LIMIT ${take}
       )

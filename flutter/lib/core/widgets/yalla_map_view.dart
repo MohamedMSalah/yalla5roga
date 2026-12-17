@@ -55,6 +55,7 @@ class YallaMapView extends StatefulWidget {
     this.onUserIdle,
     this.onSelectionSettled,
     this.onBoundsChanged,
+    this.onMovingBounds,
     this.onViewportChanged,
     this.onMarkerUpdate,
     this.selectionBottom = 0,
@@ -91,6 +92,7 @@ class YallaMapView extends StatefulWidget {
   final ValueChanged<LatLng>? onSelectionSettled;
   final VoidCallback? onUserMove;
   final ValueChanged<bool>? onMapTouchChanged;
+  final ValueChanged<String>? onMovingBounds;
   final ValueChanged<String>? onBoundsChanged;
   final void Function(String bounds, ml.CameraPosition position)?
   onViewportChanged;
@@ -140,7 +142,8 @@ class _YallaMapViewState extends State<YallaMapView>
   String? _mappedKey;
   (LatLng?, double?, bool)? _shownLocation;
   bool _dark = false;
-  Timer? _idle, _watchdog;
+  Timer? _idle, _watchdog, _movingTimer;
+  bool _readingBounds = false;
   Future<void> _work = Future.value();
   bool _ready = false,
       _installed = false,
@@ -764,6 +767,30 @@ class _YallaMapViewState extends State<YallaMapView>
     _cameraRevision++;
     widget.controller.camera.position = position;
     _idle?.cancel();
+    if (_pointers.isNotEmpty &&
+        widget.onMovingBounds != null &&
+        !_readingBounds &&
+        _movingTimer?.isActive != true) {
+      final epoch = _epoch;
+      _movingTimer = Timer(const Duration(milliseconds: 160), () async {
+        if (!mounted || epoch != _epoch || _pointers.isEmpty || !_active)
+          return;
+        _readingBounds = true;
+        try {
+          final box = await _native?.getVisibleRegion();
+          if (box == null || !mounted || epoch != _epoch || _pointers.isEmpty)
+            return;
+          final sw = box.southwest, ne = box.northeast;
+          widget.onMovingBounds?.call(
+            [sw.longitude, sw.latitude, ne.longitude, ne.latitude].join(','),
+          );
+        } catch (_) {
+          /* Final idle bounds will retry. */
+        } finally {
+          _readingBounds = false;
+        }
+      });
+    }
     if (_pointers.isNotEmpty && !_userMoving) {
       _userMoving = true;
       widget.onUserMove?.call();
@@ -990,6 +1017,7 @@ class _YallaMapViewState extends State<YallaMapView>
 
   @override
   void dispose() {
+    _movingTimer?.cancel();
     widget.reachability?.removeListener(_queueExploration);
     widget.pinEntrance?.removeListener(_queueEntrance);
     _resources.connection.removeListener(_networkChanged);

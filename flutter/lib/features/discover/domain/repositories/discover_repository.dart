@@ -8,6 +8,23 @@ import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/discover_viewport.dart';
 
+typedef NearbyPage = ({
+  List<SuggestedPlace> places,
+  bool limited,
+  bool offline,
+});
+
+abstract interface class NearbyDiscovery {
+  bool get nearbyEnabled;
+  bool get offlineCoverageLimited;
+  Future<void> actualPosition(double? lat, double? lng);
+  Stream<NearbyPage> nearbyPages(
+    PlaceFilters filters,
+    Future<void> cancelled,
+    String? privateOwner,
+  );
+}
+
 typedef DiscoverCardCursor = ({
   num relevance,
   num rank,
@@ -51,6 +68,28 @@ typedef RatingPlacePage = ({
   bool? rankingAvailable,
 });
 
+typedef OfflineRegion = ({
+  String id,
+  String nameEn,
+  String nameAr,
+  int downloadBytes,
+  int places,
+});
+
+typedef OfflineCatalog = ({
+  List<OfflineRegion> available,
+  List<OfflineRegion> installed,
+  bool nationwide,
+  int storageBytes,
+});
+
+abstract interface class RegionalCatalog {
+  Future<OfflineCatalog> offlineCatalog({bool refresh = false});
+  Future<void> downloadRegion(String id);
+  Future<void> removeRegion(String? id);
+  Future<bool> coversQuery(PlaceFilters filters);
+}
+
 typedef CatalogCoverage = ({
   bool complete,
   bool hasCatalog,
@@ -59,7 +98,7 @@ typedef CatalogCoverage = ({
 });
 
 enum CatalogInstallationPhase {
-  manifest,
+  checking,
   downloading,
   resumed,
   downloaded,

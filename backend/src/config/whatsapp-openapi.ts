@@ -9,14 +9,15 @@ const post=(operationId:string,summary:string,properties:Record<string,unknown>,
 });
 const proof={id:{...text,format:"uuid"},credential:{...text,format:"password",minLength:43,maxLength:43}};
 export const whatsAppPaths={
- "/monitoring/whatsapp":{get:{tags:["WhatsApp"],security:[{monitoringToken:[]}],operationId:"whatsAppDiagnostics",summary:"Private operator bearer token. Configuration does not imply connectivity.",
- responses:{"200":{description:"Redacted configuration diagnostics"},"401":{description:"Operator token required"},"404":{description:"Unavailable"}}}},
+ "/monitoring/whatsapp":{get:{tags:["WhatsApp"],security:[{monitoringToken:[]}],operationId:"whatsAppDiagnostics",summary:"Private operator bearer token. UTC reservations and estimated micros, or one invitation delivery state. Configuration does not imply connectivity.",
+ parameters:[{name:"invitationId",in:"query",schema:{type:"string",format:"uuid"}}],
+ responses:{"200":{description:"Redacted diagnostics or delivery state"},"401":{description:"Operator token required"},"404":{description:"Unavailable"}}}},
  "/api/auth/whatsapp":post("startWhatsApp","Create a challenge. Change and delete require Bearer authentication. Change requires the current password for password accounts.",
  {phone:text,purpose:{...text,enum:["signup","recovery","change","delete"]},session:{...text,minLength:32,maxLength:64},language:{...text,enum:["en","ar"]},currentPassword:{...text,format:"password"}},["phone","purpose","session"]),
  "/api/auth/whatsapp/status":post("checkWhatsApp","Check verification without consuming it",proof),
  "/api/auth/whatsapp/cancel":post("cancelWhatsApp","Invalidate a pending or verified challenge",proof),
  "/webhooks/whatsapp":{
  get:{tags:["WhatsApp"],operationId:"subscribeWhatsApp",security:[],parameters:["hub.mode","hub.verify_token","hub.challenge"].map(name=>({name,in:"query",required:true,schema:text})),responses:{"200":{description:"Plaintext challenge"},"403":{description:"Incorrect token"}}},
- post:{tags:["WhatsApp"],operationId:"receiveWhatsApp",security:[],parameters:[{name:"X-Hub-Signature-256",in:"header",required:true,schema:text}],requestBody:json({type:"object",required:["object","entry"],properties:{object:text,entry:{type:"array",items:{type:"object"}}}}),responses:{"200":{description:"Acknowledged"},"403":{description:"Incorrect signature or destination"},"400":{description:"Invalid event"}}}
+ post:{tags:["WhatsApp"],operationId:"receiveWhatsApp",security:[],parameters:[{name:"X-Hub-Signature-256",in:"header",required:true,schema:text}],requestBody:json({type:"object",required:["object","entry"],properties:{object:text,entry:{type:"array",items:{type:"object"}}}}),responses:{"200":{description:"Acknowledged"},"403":{description:"Incorrect signature or destination"},"400":{description:"Invalid event"},"503":{description:"Webhook verification is not configured"}}}
  }
 };

@@ -7,7 +7,7 @@ The backend verification scripts use Database V2. Run fixture scripts against di
 Run these from `backend/` with the selected ignored profile. They print status and timings, never credentials, device tokens or signed URLs.
 
 - `node --import ../scripts/device-environment.mjs node_modules/tsx/dist/cli.mjs scripts/fcm-validate-only-probe.ts` mints a Firebase Admin OAuth token and sends an FCM HTTP v1 `validate_only` request to the newest active device token. No notification is created or delivered, so a pass proves credentials and token acceptance only, not device delivery.
-- `node --import ../scripts/device-environment.mjs node_modules/tsx/dist/cli.mjs scripts/r2-service-verification.ts` exercises signed HEAD, PUT, GET, LIST and DELETE and the presigned upload/download path on isolated `_audit/` objects in both scoped buckets, checks anonymous public read and private denial, verifies the published manifest and every archive with HEAD, ETag `304` and Range, resumes an interrupted archive transfer, then deletes its test objects and confirms absence. The catalog checks are read-only.
+- `node --import ../scripts/device-environment.mjs node_modules/tsx/dist/cli.mjs scripts/r2-service-verification.ts` exercises signed HEAD, PUT, GET, LIST and DELETE and the presigned upload/download path on isolated `_audit/` objects in both scoped buckets, checks anonymous public image access and private denial, then removes the disposable test objects. This is a media-only check.
 
 ## Catalog V2 verification
 

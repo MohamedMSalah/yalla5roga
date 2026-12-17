@@ -38,22 +38,22 @@ function envInt(name: string, fallback: number): number {
 export function getNotificationConfig(): NotificationConfig {
   const providerRaw = env("WHATSAPP_PROVIDER", "stub").toLowerCase();
   const provider: WhatsAppProvider =
-    providerRaw === "meta" ? "meta" : "stub";
+    providerRaw === "meta" && process.env.WHATSAPP_ENABLED==="true" && process.env.WHATSAPP_INVITATIONS_ENABLED==="true" ? "meta" : "stub";
 
   return {
     deepLinkBaseUrl: env(
       "INVITE_DEEP_LINK_BASE",
-      env("APP_DOWNLOAD_URL", "https://yalla5roga.com"),
+      env("APP_DOWNLOAD_URL", "https://yalla-5roga.web.app"),
     ).replace(/\/$/, ""),
     appScheme: env("FLUTTER_APP_SCHEME", "yalla5roga"),
     whatsapp: {
       provider,
       accessToken: env("WHATSAPP_ACCESS_TOKEN"),
       phoneNumberId: env("WHATSAPP_PHONE_NUMBER_ID"),
-      apiVersion: env("WHATSAPP_API_VERSION", "v21.0"),
-      templateName: env("WHATSAPP_INVITE_TEMPLATE", "group_invite"),
+      apiVersion: env("WHATSAPP_GRAPH_API_VERSION", "v27.0"),
+      templateName: env("WHATSAPP_GROUP_INVITATION_TEMPLATE"),
       templateLanguage: env("WHATSAPP_INVITE_TEMPLATE_LANG", "en"),
-      specialEventTemplateName: env("WHATSAPP_SPECIAL_EVENT_TEMPLATE", "special_event_invite"),
+      specialEventTemplateName: env("WHATSAPP_SPECIAL_EVENT_INVITATION_TEMPLATE"),
     },
     worker: {
       intervalMs: envInt("NOTIFICATION_WORKER_INTERVAL_MS", 5_000),

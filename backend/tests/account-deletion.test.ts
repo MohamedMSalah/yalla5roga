@@ -180,6 +180,9 @@ test("account deletion preserves shared history, transfers groups, and retries i
         responseAssertion(spec, spec.paths["/api/users/cuser"]!.delete!, 202, "application/json", await response.json());
         await disconnected;
         assert.equal((await http("/api/users/cuser", "owner")).status, 202);
+        const legacyRepeat = await http(`/api/users/${uid}`, "owner");
+        assert.equal(legacyRepeat.status, 202);
+        responseAssertion(spec, spec.paths["/api/users/{id}"]!.delete!, 202, "application/json", await legacyRepeat.json());
         assert.equal((await http("/api/users/cuser", "owner", "GET")).status, 401);
         assert.equal((await http("/api/users/cuser", "other", "GET")).status, 200);
         const retainedOuting = await http(`/api/outings/${sharedOuting.id}`, "other", "GET");
@@ -278,6 +281,8 @@ test("account deletion preserves shared history, transfers groups, and retries i
       import { prisma } from "./src/config/database.ts";
       import { loadDeletedAccounts, processAccountDeletions } from "./src/jobs/account-deletion.job.ts";
       await loadDeletedAccounts();
+      const { isDeletedAccount } = await import("./src/services/users/account-deletion-access.ts");
+      assert.equal(isDeletedAccount(${JSON.stringify(uid)}), true);
       await processAccountDeletions({
         disable: async () => assert.fail("Already disabled"),
         delete: async () => assert.fail("Already removed"),

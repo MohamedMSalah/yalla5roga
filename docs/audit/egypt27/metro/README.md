@@ -1,0 +1,25 @@
+# Three-governorate checkpoint and catalogue retirement
+
+17–18 December 2026 · Local research only · [Superseded by the cities pass](../cities/README.md)
+
+## Preservation and outcome
+
+The isolated review database contained 625,581 observations, 26,853 canonical IDs, 25,769 discoverable places, 1,691 areas, 98 brands and 933 branch links. The source checkpoint and previous [review](../review/README.md) remain available. The next clone, `yalla_test_egypt27_metro`, reached 26,861 IDs, 25,813 visible, 99 brands, 974 links (961 visible), and 26,914 source links. The three governorates accounted for 15,471 visible places. This is a historical count.
+
+[Review scripts](../../../../backend/scripts/egypt27/metro/) processed 64,930 queued observations. There were 773 non-venue service exclusions, 36 reactivated existing branch records, 3 new bakeries, 9 corroborating observations and 64,109 unresolved rows. These are observation decisions. Five new places from Wikidata were Sea Cinema Arabella, Taboula, Oak Bay, Cairo Festival City Mall and Misr Public Library. A sixth match corrected the existing Grand Egyptian Museum ID from an erroneous New Valley point to Giza using OSM, Overture, Wikidata and the [museum's directions](https://gem.eg/en/faqs). Its before image remains in metro.correction. That correction predates the cities freeze. Audit the impact on geography-specific references before any release.
+
+The [Wikidata structured-data license](https://www.wikidata.org/wiki/Wikidata:Licensing) is CC0. A bounded subclass selection produced 209 claims, 148 in the target regions. It was not a nationwide item dump. See extract.py for the query and pinned inputs. [Name Suggestion Index](https://github.com/osmlab/name-suggestion-index), release 9.0.20261121, supplied 1,420 reference entries for brand checks. Preserve [its BSD notice](../../../../backend/licenses/NSI-BSD-3-Clause.md). Of the 933 old links, 131 had supporting source and brand QIDs. That does not establish that every unit operates. New links comprised 28 La Poire and 13 Cinnabon locations using provider brand and domain evidence. La Poire was added without business-owner verification. Two Cinnabon units at City Stars and Maadi City Centre were spot-checked against the [locator](https://www.cinnabon-egypt.com/store-locator/).
+
+## Restore and checks
+
+The checksum of `backend/.places-data/egypt27/metro/metro-26861.dump` (302,469,938 bytes) is SHA-256 `A5EBF53B2BBE5A7DA1CCEEFB270719A46417A9971869A3BE612F43335D9175C2`. An actual restore to `yalla_test_egypt27_metro_restore` matched counts, decisions and sorted ID digest `954af074c755c73de4e8d9c64fa5cc73`. The [loopback probes](probes.json) covered 27 regional samples and 45 changed IDs. Replay against the named isolated clone only. Do not run the earlier scripts on a later checkpoint.
+
+The [Cloudflare retirement receipt](../../../deployment/PLACES_API_CUTOVER.md) and [exact seven keys](../../PLACES_R2_INVENTORY.json) record the authorized deletion. The system no longer uses Cloudflare to deliver places. The image bucket, media credentials, private media and DNS were preserved. No publisher fallback exists. Old archive clients need an upgrade. User-level token enumeration was denied.
+
+Removed backend catalogue snapshot, publication-state, local pack and SQLite transport services, places-cache.mjs, its package command and obsolete publisher/cache tests. Removed the unused Flutter iOS transfer helper pair, stale aliases and configuration. Retained local fixture utilities places_verify_regions.py and discover_catalog_benchmark_test.dart. The automation review rejected the additional archive/removal command as out of credits. Neither utility downloads from Cloudflare. Historical documents remain evidence. Shared R2 dependencies serve image and private media paths. The catalogue listener is for database changes.
+
+## Test record for this work
+
+The first database-backed suite reused a populated fixture and reported 562 passes, four failures and seven skips. Two area assertions, a crowded meetup fixture and a timing assertion failed. On a clean migrated and seeded disposable fixture, the serial run passed 564 of 573 with nine skips and no failures. Separate opt-in retention, V2 catalogue, nationwide, contribution, geography, social smoke and row-security runs exercised eight otherwise skipped cases. The live routing test was unavailable. No routing graph was altered. TypeScript type checking succeeded. Python unittest discovery ran 24 tests successfully.
+
+Flutter host tests passed 467 with four skips. The six-test retention suite also passed with the real nearby fixture enabled. Other opt-in skips include cloud monitoring and older benchmarks. Analysis exited successfully with 56 information-level diagnostics. No emulator, physical device, installed-size measurement, real background OS scheduling or live media write test was performed. Logs are local under `backend/.places-data/egypt27/metro`. These suites predate the last research-only SQL changes. See the cities pass for the final database and API verification.

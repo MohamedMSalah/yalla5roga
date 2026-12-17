@@ -1,5 +1,8 @@
+import { report } from "./issues.js";
+import { root } from "./tracing.js";
+import { requestContext } from "./context.js";
 import type { Server, Socket } from "socket.io";
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { enabled } from "./config.js";
 import { logger } from "./logger.js";
@@ -36,8 +39,13 @@ export function watchSocketServer(io: Server) {
       socket_authenticated_accounts: new Set([...namespace.sockets.values()].map(socket => socket.data.uid)).size,
     };
   });
-  io.engine.on("connection_error", () => increment("socket_connection_failures_total"));
+  io.engine.on("connection_error", error => {
+    increment("socket_connection_failures_total");
+    socketOperation("connection", () => report(error, "socket", "connection_error"));
+  });
   namespace.on("connection", socket => {
+    socket.on("error", error => socketOperation("transport", () => report(error,"socket","transport")));
+    socket.use(([name], next) => socketOperation(event(name), next));
     const key = accountKey(socket);
     const recent = recentDisconnects.get(key);
     recentDisconnects.delete(key);
@@ -71,6 +79,23 @@ export function observeSocketAck(name: string, callback: unknown): ((payload: un
   const started = performance.now();
   return (payload) => {
     observe("socket_ack_handler_seconds", (performance.now() - started) / 1000, { event: event(name) });
+    if (payload && typeof payload === "object" && "error" in payload &&
+        ["INTERNAL_ERROR","SERVER_ERROR","UNAVAILABLE"].includes(String(payload.error))) {
+      report(new Error(),"socket",event(name));
+    }
     callback(payload);
   };
+}
+
+function socketOperation(name: string, action: () => void) {
+  root("socket." + name, undefined, (ids,end) => {
+    requestContext.run({active:true,requestId:randomUUID(),traceId:ids.traceId,spanId:ids.spanId,
+      dbMs:0,dbCalls:0,dbErrors:0,dbSlow:0,dbOperations:new Map()}, () => {
+      try { action(); } finally {
+        // Socket.IO dispatches handlers on the next tick. The span covers dispatch.
+        // Longer handlers also record acknowledgement duration.
+        setImmediate(() => { try { end(200); } catch { /* best effort */ } });
+      }
+    });
+  });
 }

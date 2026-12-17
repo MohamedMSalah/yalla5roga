@@ -34,13 +34,12 @@ class AnalyticsService {
 
   Future<void> setUserId(String? userId) async {
     if (!_ready) return;
-    final id = userId?.trim();
-    await _analytics.setUserId(id: (id == null || id.isEmpty) ? null : id);
+    await _analytics.setUserId(id: null);
   }
 
   Future<void> logEvent(String name, {Map<String, Object>? parameters}) async {
     if (kDebugMode) {
-      debugPrint('[Analytics] $name ${parameters ?? {}}');
+      debugPrint('[Analytics] $name');
     }
     if (!_ready) return;
     await _analytics.logEvent(name: name, parameters: parameters);

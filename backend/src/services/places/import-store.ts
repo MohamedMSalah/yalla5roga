@@ -26,23 +26,44 @@ const policySchema = z.object({ allowed_categories: z.array(z.string()), prohibi
 
 const PROHIBITED_ACTIVITY_TOKENS = [
   "bar", "pub", "sports_bar", "cocktail_bar", "wine_bar", "nightclub", "night_club", "disco", "discotheque",
-  "dance_club", "casino", "gambling",
+  "dance_club", "bar_and_grill_restaurant", "adult_entertainment_venue", "casino", "gambling",
   "gambling_venue", "betting_shop", "bookmaker", "liquor_store", "alcohol_store", "wine_shop",
+  "brewery", "distillery", "beer_garden", "biergarten", "wine_store", "beer_bar", "beer_store",
+  "tobacco", "tobacco_shop", "vape_shop", "e_cigarette", "hookah_bar", "shisha_bar",
+  "adult_store", "sex_shop", "swingerclub", "betting", "casino_hotel",
   "alcohol", "liquor", "wine", "strip_club", "adult_entertainment", "brothel",
 ];
-const PROHIBITED_NAME_TOKENS = ["بار", "حانة", "خمارة", "ملهى ليلي", "كازينو"];
+// Names alone can only trigger review. Keep these separate from verified activity.
+const REVIEW_NAME = /(?:^| )(?:بار|حانة|خمارة|ملاهي ليلية|ملهي ليلي|كازينو|خمور|شيشة|فيب|night ?club|disco|bar|pub|casino|wine|beer|hookah|shisha|vape|tobacco|strip club)(?: |$)/u;
+const excludedTokens = new Set([
+  "mobile_phone_store", "swimming_instructor", "department_store", "supermarket", "grocery", "convenience", "pharmacy", "parking", "fuel",
+  "hospital", "clinic", "school", "university", "bank", "atm", "police", "coworking_space",
+  "study_space", "study_room", "coworking", "hotel", "hostel", "apartments", "car_repair",
+  "electronics", "mobile_phone", "clothes", "shoes", "jewelry", "furniture", "hardware",
+]);
+const baselineBanned = new Set(PROHIBITED_ACTIVITY_TOKENS.map(normalizedName));
 export function providerPolicyIssue(source: "osm" | "overture", raw: Record<string, unknown>, prohibitedTerms: string[]) {
-  const banned = new Set([...PROHIBITED_ACTIVITY_TOKENS, ...prohibitedTerms].map(normalizedName));
+  const banned = prohibitedTerms.length ? new Set([...baselineBanned, ...prohibitedTerms.map(normalizedName)]) : baselineBanned;
   const prohibited = (value: unknown) => typeof value === "string" && banned.has(normalizedName(value));
   const suspiciousName = (value: unknown) => {
     const name = cleanText(value);
-    return name !== null && (prohibited(name) || PROHIBITED_NAME_TOKENS.includes(normalizedName(name)));
+    return name !== null && (prohibited(name) || REVIEW_NAME.test(normalizedName(name)));
   };
   const osm = z.record(z.string(),z.string()).safeParse(raw.tags);
   if (source === "osm" && osm.success) {
     const tags = osm.data;
     if (["private", "no"].includes(tags.access ?? "")) return "private_access";
     if (prohibited(tags.amenity) || prohibited(tags.shop) || prohibited(tags.leisure)) return "prohibited_primary_source";
+    if (Object.entries(tags).some(([key,value]) =>
+      /^(?:drink:)?(?:alcohol|beer|wine|spirits|cocktails|liquor|champagne|vodka|whisky|whiskey|rum|gin|tequila|brandy)$/.test(key) &&
+      /^(yes|true|1|served|retail|draught|draft|bottled|bottle|cans)$/i.test(value))) return "prohibited_primary_source";
+    if (tags.shop === "coffee" && !tags.amenity) return "irrelevant_activity";
+    if ([tags.shop,tags.amenity,tags.tourism].some(t => t && excludedTokens.has(t)))
+      return tags.amenity && (tags.shop || tags.tourism) ? "mixed_or_ambiguous" : "irrelevant_activity";
+    if ((tags.shop === "bakery" && tags.dine_in !== "yes" && tags.amenity !== "cafe") ||
+        ["marketplace","lounge","community_centre","social_centre"].includes(tags.amenity ?? "") ||
+        (tags.leisure === "beach_resort" && tags.access !== "yes") ||
+        [tags.shisha,tags.hookah,tags.gambling].includes("yes")) return "mixed_or_ambiguous";
     if ([tags.name,tags["name:en"],tags["name:ar"],tags.brand].some(suspiciousName) || Object.entries(tags).some(([key,value]) =>
       (prohibited(key) || key === "drink:alcohol") && ["yes","true","1"].includes(value))) return "mixed_or_ambiguous";
   } else if (source === "overture") {
@@ -51,6 +72,13 @@ export function providerPolicyIssue(source: "osm" | "overture", raw: Record<stri
     const names = z.object({ primary:z.string().nullish(), common:z.record(z.string(),z.unknown()).nullish() }).safeParse(raw.names);
     if (prohibited(raw.basic_category) || (taxonomy.success &&
       [taxonomy.data.primary,...(taxonomy.data.hierarchy ?? [])].some(prohibited))) return "prohibited_primary_source";
+    if (taxonomy.success) {
+      const primary = taxonomy.data.primary ?? raw.basic_category;
+      if (typeof primary === "string" && excludedTokens.has(primary)) return "irrelevant_activity";
+      if (typeof primary === "string" && ["bakery","bagel_shop","beach","library","social_club","internet_cafe"].includes(primary))
+        return "mixed_or_ambiguous";
+      if (taxonomy.data.alternates?.some(token => excludedTokens.has(token))) return "mixed_or_ambiguous";
+    }
     if ((names.success && [names.data.primary,names.data.common?.ar,names.data.common?.en].some(suspiciousName)) ||
         (taxonomy.success && (taxonomy.data.alternates ?? []).some(prohibited))) return "mixed_or_ambiguous";
   }
@@ -188,34 +216,56 @@ async function stage(tx: Prisma.TransactionClient, run: Run, entry: {
   });
 }
 
-export async function stageRejected(tx: Prisma.TransactionClient, run: Run, record: RejectedObservation, reason: string) {
-  let actualReason = reason;
-  if (["private_access","invalid_or_unmapped_osm","unmapped_overture_taxonomy"].includes(reason)) {
-    const policy = await tx.place_eligibility_policies.findFirst({ where: { country_id: run.countryId,is_active:true },
-      orderBy: { version: "desc" }, select: { version:true,rules:true } });
-    const rules = policySchema.safeParse(policy?.rules);
-    if (policy && rules.success) {
-      actualReason = providerPolicyIssue(run.source,record.raw,rules.data.prohibited) ?? reason;
-      if (actualReason === "private_access" || actualReason === "prohibited_primary_source") {
-        const identity = { source_id:run.source,object_type:record.object_type,external_id:record.external_id };
-        const known = await tx.place_sources.findUnique({
-          where: { source_id_object_type_external_id: identity },
-          select: { source_payload: true,places_ref: { select: { areas_ref: { select: { governorates_ref: {
-            select: { country_id: true },
-          } } } } } },
-        });
-        if (known && known.places_ref.areas_ref.governorates_ref.country_id === run.countryId &&
-            !olderObservation(known.source_payload,record.raw))
-          await suppressSource(tx,run.countryId,policy.version,identity,actualReason);
+type Rejection = { record: RejectedObservation; reason: string };
+
+// Flush consecutive rejections before the next accepted observation so that
+// repeated provider identities retain stream order. Suppression decisions
+// still require the canonical country and stale-version checks below.
+export async function stageRejections(tx: Prisma.TransactionClient, run: Run, rows: Rejection[]) {
+  if (!rows.length) return;
+  const policy = await tx.place_eligibility_policies.findFirst({
+    where: { country_id: run.countryId, is_active: true }, orderBy: { version: "desc" }, select: { version: true, rules: true },
+  });
+  const rules = policySchema.safeParse(policy?.rules);
+  const staged = new Map<string, Rejection>();
+  for (const { record, reason } of rows) {
+    const key = record.object_type + ":" + record.external_id;
+    const check = ["private_access","invalid_or_unmapped_osm","unmapped_overture_taxonomy"].includes(reason);
+    const actual = check && rules.success ? providerPolicyIssue(run.source,record.raw,rules.data.prohibited) ?? reason : reason;
+    if (policy && rules.success && (actual === "private_access" || actual === "prohibited_primary_source")) {
+      const identity = { source_id:run.source,object_type:record.object_type,external_id:record.external_id };
+      const known = await tx.place_sources.findUnique({
+        where: { source_id_object_type_external_id: identity },
+        select: { source_payload: true,places_ref: { select: { areas_ref: { select: { governorates_ref: {
+          select: { country_id: true },
+        } } } } } },
+      });
+      if (known && known.places_ref.areas_ref.governorates_ref.country_id === run.countryId &&
+          !olderObservation(known.source_payload,record.raw)) {
+        await suppressSource(tx,run.countryId,policy.version,identity,actual);
       }
     }
+    staged.set(key, {record,reason:actual});
   }
-  await stage(tx,run,record,{ status: actualReason === "mixed_or_ambiguous" ? "review" : "rejected",reason: actualReason });
-  // A seen provider identity with an untrusted payload is never an absence.
-  await tx.place_sources.updateMany({ where: {
-    source_id: run.source, object_type: record.object_type, external_id: record.external_id,
-    places_ref: { areas_ref: { governorates_ref: { country_id: run.countryId } } },
-  }, data: { last_seen_at: new Date(), missing_count: 0 } });
+  const batch = JSON.stringify([...staged.values()].map(({record,reason}) => ({
+    object_type:record.object_type, external_id:record.external_id, raw:record.raw, reason,
+  })));
+  await tx.$executeRaw`
+    WITH incoming AS (
+      SELECT * FROM jsonb_to_recordset(${batch}::jsonb)
+        AS r(object_type text, external_id text, raw jsonb, reason text)
+    ), staged AS (
+      INSERT INTO place_import_candidates(run_id,source_id,object_type,external_id,raw_payload,status,reason)
+      SELECT ${run.id}::uuid,${run.source},object_type,external_id,raw,
+        (CASE WHEN reason='mixed_or_ambiguous' THEN 'review' ELSE 'rejected' END)::place_import_candidates_status,reason
+      FROM incoming
+      ON CONFLICT (run_id,source_id,object_type,external_id) DO UPDATE
+        SET status=excluded.status, reason=excluded.reason, raw_payload=excluded.raw_payload, updated_at=now()
+    )
+    UPDATE place_sources s SET last_seen_at=now(),missing_count=0
+    FROM incoming i,places p,areas a,governorates g
+    WHERE s.source_id=${run.source} AND s.object_type=i.object_type AND s.external_id=i.external_id
+      AND p.id=s.place_id AND p.area_id=a.id AND a.governorate_id=g.id AND g.country_id=${run.countryId}::uuid`;
 }
 
 function olderObservation(previous: unknown, incoming: unknown) {
@@ -330,7 +380,7 @@ export async function commitObservation(
   const prohibited = sourceIssue === "prohibited_primary_source" || sourceIssue === "private_access";
   if (sourceIssue && !stale) {
     if (run && policy && prohibited && current) await suppressSource(tx,countryId,policy.version,identity,sourceIssue);
-    return withhold(sourceIssue,prohibited);
+    return withhold(sourceIssue,prohibited || sourceIssue === "irrelevant_activity");
   }
   if (!area || !areaId) return withhold("unverified_geography");
   if (!category || !policy || !allowed.success || !allowed.data.allowed_categories.includes(place.category_id))

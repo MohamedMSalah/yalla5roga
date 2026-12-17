@@ -21,7 +21,7 @@
     "docker:yalla5roga:logs": "node scripts/docker-yalla5roga.mjs logs",
     "docker:yalla5roga:clean": "node scripts/docker-yalla5roga.mjs clean",
     "project": "node scripts/project-command.mjs",
-    "ai:sync": "node scripts/ai-config.mjs --sync",
-    "ai:check": "node scripts/ai-config.mjs --check"
+    "ai:sync": "node scripts/verify-checkout.mjs --sync-local",
+    "ai:check": "node scripts/verify-checkout.mjs --check-local"
   }
 }

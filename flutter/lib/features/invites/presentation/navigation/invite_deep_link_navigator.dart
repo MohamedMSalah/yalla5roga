@@ -1,3 +1,5 @@
+import 'package:yalla_5roga/core/monitoring/crashlytics_service.dart';
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
@@ -23,7 +25,8 @@ class InviteDeepLinkNavigator {
       // Open the InvitationsPage so the user can Accept or Decline
       Get.to(() => const InvitationsPage());
     } catch (error, stack) {
-      debugPrint('[InviteDeepLink] open failed: $error\n$stack');
+      unawaited(CrashlyticsService.instance.recordError(error, stack));
+      debugPrint('[InviteDeepLink] open failed: ${error.runtimeType}');
     }
   }
 }

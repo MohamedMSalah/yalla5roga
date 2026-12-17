@@ -18,9 +18,8 @@ export const clientKeys = new Set([
   "MAP_ATTRIBUTION", "MAP_RUNTIME_CACHE_MIB", "API_DIAGNOSTICS", "API_DIAGNOSTICS_LOG",
   "API_DUPLICATE_WINDOW_MS", "API_TELEMETRY_SAMPLE", "PLACE_RECOMMENDATIONS_TTL_SECONDS",
   "IMAGE_UPLOAD_MAX_EDGE", "IMAGE_UPLOAD_TARGET_BYTES", "IMAGE_UPLOAD_QUALITY",
-  "FIREBASE_TELEMETRY_ENABLED",
-  "DISCOVER_CATALOG_MAX_COMPRESSED_BYTES", "DISCOVER_CATALOG_MAX_EXPANDED_BYTES",
-  "DISCOVER_CATALOG_MAX_RECORDS", "DISCOVER_CATALOG_CHECK_MINUTES",
+  "FIREBASE_TELEMETRY_ENABLED", "SENTRY_FLUTTER_DSN", "SENTRY_RELEASE", "SENTRY_TRACE_RATE", "SENTRY_DEDUP_SECONDS",
+  "DISCOVER_NEARBY_RADIUS_METERS", "DISCOVER_NEARBY_LIMIT", "DISCOVER_MOVEMENT_METERS", "DISCOVER_CACHE_BYTES",
 ]);
 
 export function clientValues(mode, env) {
@@ -48,9 +47,6 @@ export function clientValues(mode, env) {
     }
   }
   const allowedKeys = [...clientKeys];
-  if (mode === "device" && env.SHARED_PRODUCTION_SERVICES !== "true" && env.DISCOVER_ALLOW_CATALOG_REPLAY === "true") {
-    allowedKeys.push("DISCOVER_ALLOW_CATALOG_REPLAY");
-  }
   return Object.fromEntries(allowedKeys.filter(key => env[key]?.trim()).map(key => {
     const value = mode === "production" && ["API_DIAGNOSTICS", "API_DIAGNOSTICS_LOG"].includes(key)
       ? "false" : env[key].trim();

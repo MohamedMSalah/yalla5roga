@@ -1,0 +1,90 @@
+{
+  "before-api": [
+    "snapshot 900965 1792",
+    "cells full 320 1 159747 7.289200000001074 8.91820000000007 43.7482 { headReads: 20, queries: 2, hits: 38, joins: 0 } 206589952",
+    "nearby delta 0 0 182 3.0081999999983964 3.7748000000010506 3.9077999999990425 { headReads: 20, queries: 0, hits: 0, joins: 0 } 211513344",
+    "search متحف 65 10 35088 22.051300000000992 29.117400000001 31.20179999999891 { headReads: 20, queries: 20, hits: 0, joins: 0 } 220151808",
+    "search coffee 160 21 81015 53.838800000001356 62.08389999999963 75.66460000000006 { headReads: 20, queries: 20, hits: 0, joins: 0 } 230293504",
+    "nearby full 1792 2 900965 152.26850000000013 434.66469999999936 557.9847000000009 { headReads: 40, queries: 20, hits: 0, joins: 0 } 224571392",
+    "eight parallel warm cell requests ms 40.82209999999941",
+    "{ headReads: 145, queries: 73, hits: 54, joins: 2 }"
+  ],
+  "api-final": [
+    "snapshot 900965 1792",
+    "suppression delta bytes 220",
+    "restoration delta bytes 702",
+    "cells full 320 1 159747 5.870200000000295 6.40729999999985 38.05369999999948 { headReads: 20, queries: 2, hits: 38, joins: 0 } 291487744",
+    "nearby delta 0 0 182 3.2002999999995154 3.811100000000806 4.416500000000269 { headReads: 20, queries: 0, hits: 0, joins: 0 } 291991552",
+    "search متحف 65 10 35088 19.867299999999886 33.287999999999556 33.39840000000004 { headReads: 20, queries: 20, hits: 0, joins: 0 } 257765376",
+    "search coffee 160 21 81015 43.92150000000038 54.24470000000019 54.41820000000007 { headReads: 20, queries: 20, hits: 0, joins: 0 } 259895296",
+    "nearby full 1792 2 900965 120.53909999999996 150.46699999999964 196.48619999999937 { headReads: 40, queries: 20, hits: 0, joins: 0 } 31891456",
+    "eight parallel warm cell requests ms 73.74779999999919",
+    "{ headReads: 145, queries: 73, hits: 54, joins: 2 }"
+  ],
+  "focused": [
+    "offset=10000 rows=5002 bytes=2433024 importMs=638 searchMs=29 main=2433024 free=[{freelist_count: 0}]",
+    "offset=50000 rows=5002 bytes=4706304 importMs=488 searchMs=28 main=4706304 free=[{freelist_count: 552}]",
+    "offset=100000 rows=5002 bytes=4718592 importMs=659 searchMs=28 main=4718592 free=[{freelist_count: 557}]",
+    "offset=300000 rows=5002 bytes=4718592 importMs=593 searchMs=25 main=4718592 free=[{freelist_count: 555}]",
+    "offset=500000 rows=5002 bytes=4718592 importMs=383 searchMs=25 main=4718592 free=[{freelist_count: 555}]",
+    "offset=1000000 rows=5002 bytes=4718592 importMs=529 searchMs=22 main=4718592 free=[{freelist_count: 555}]",
+    "movement=0 rows=1003 bytes=4718592",
+    "movement=26 rows=1003 bytes=4718592",
+    "saved rows=5003 bytes=4718592",
+    "initial sample rows=1000 bytes=659456",
+    "real rows=1792 importMs=186 main=1069056 bytes=1069056",
+    "governorates=27 calls=27 entries=50 estimate=14938450 persistentDelta=0",
+    "local search us p50=1935 p95=3489 p99=4067",
+    "cells calls=12 entries=2 estimate=3934",
+    "00:09 +5: All tests passed!"
+  ],
+  "test": [
+    "02:07 +73 ~1: All tests passed!"
+  ],
+  "final": [
+    "ℹ tests 327",
+    "ℹ suites 0",
+    "ℹ pass 326",
+    "ℹ fail 0",
+    "ℹ cancelled 0",
+    "ℹ skipped 1",
+    "ℹ todo 0",
+    "ℹ duration_ms 221044.6634"
+  ],
+  "deltas": [
+    "ℹ tests 2",
+    "ℹ suites 0",
+    "ℹ pass 2",
+    "ℹ fail 0",
+    "ℹ cancelled 0",
+    "ℹ skipped 0",
+    "ℹ todo 0",
+    "ℹ duration_ms 3672.4821"
+  ],
+  "target": [
+    "ℹ tests 305",
+    "ℹ suites 0",
+    "ℹ pass 305",
+    "ℹ fail 0",
+    "ℹ cancelled 0",
+    "ℹ skipped 0",
+    "ℹ todo 0",
+    "ℹ duration_ms 26396.2357"
+  ],
+  "python": [
+    "Ran 24 tests in 4.555s",
+    "OK"
+  ],
+  "analyze": [
+    "56 issues found."
+  ],
+  "targeted-dart": [
+    "13 issues found."
+  ],
+  "sync": [
+    "Validated 42 skills and 30 adapters. Updated 0."
+  ],
+  "check": [
+    "Validated 42 skills and 30 adapters. Updated 0."
+  ]
+}

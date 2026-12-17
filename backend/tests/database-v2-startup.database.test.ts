@@ -57,7 +57,7 @@ test("Database V2 readiness requires completed group-activity and geographic-sea
     await deploy(join(priorPrismaDir, "schema.prisma"));
 
     process.env.DATABASE_URL = target.href;
-    const { prisma, assertDatabaseV2 } = await import("../src/config/database.js");
+    const { prisma, assertDatabaseV2, readDatabaseReadiness } = await import("../src/config/database.js");
     disconnect = () => prisma.$disconnect();
     const [prior] = await prisma.$queryRaw<Array<{ postgis: string; views: string | null }>>`
       SELECT PostGIS_Version() AS postgis, to_regclass('outing_voting_views')::text AS views
@@ -72,6 +72,13 @@ test("Database V2 readiness requires completed group-activity and geographic-sea
     await deploy(join(prismaDir, "schema.prisma"));
     await t.test("accepts after applying the full migration chain", async () => {
       await assert.doesNotReject(assertDatabaseV2);
+      assert.deepEqual(await readDatabaseReadiness(true), []);
+    });
+    await t.test("rejects incomplete WhatsApp schema even while loading tombstones", async () => {
+      const migration = "20261214000000_whatsapp_reverse";
+      await prisma.$executeRaw`UPDATE _prisma_migrations SET finished_at = NULL WHERE migration_name = ${migration}`;
+      await assert.rejects(readDatabaseReadiness(true), new RegExp(migration));
+      await prisma.$executeRaw`UPDATE _prisma_migrations SET finished_at = now() WHERE migration_name = ${migration}`;
     });
     await t.test("rejects an unfinished migration record", async () => {
       await prisma.$executeRaw`

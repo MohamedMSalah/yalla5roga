@@ -12,11 +12,9 @@
 !backend/licenses/**
 !backend/scripts/
 !backend/scripts/valhalla-graph.py
-!deploy/
-!deploy/docker/
-!deploy/docker/unified/
-!deploy/docker/unified/*.mjs
 !scripts/
+!scripts/container/
+!scripts/container/*.mjs
 !scripts/environment.mjs
 !scripts/production-environment.mjs
 !Dockerfile

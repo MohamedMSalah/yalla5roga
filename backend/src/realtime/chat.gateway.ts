@@ -1,5 +1,6 @@
 import { observeSocketAck } from "../monitoring/socket.js";
 import { increment } from "../monitoring/metrics.js";
+import { report } from "../monitoring/issues.js";
 import type { Server, Socket } from "socket.io";
 import { z } from "zod";
 import { assertChatParticipant } from "../services/chat/chat-access.js";
@@ -56,7 +57,8 @@ export function registerChatGateway(io: Server): void {
       joins.set(outingId, intent);
       try {
         await assertChatParticipant(outingId, uid);
-      } catch {
+      } catch (error) {
+          report(error,"socket","chat_join");
         if (!socket.connected || joins.get(outingId) !== intent) return;
         joins.delete(outingId);
         await socket.leave(outingChatRoom(outingId));

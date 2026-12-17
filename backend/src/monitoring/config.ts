@@ -11,7 +11,7 @@ export const isolatedTestTarget = (() => {
   } catch { return false; }
 })();
 
-function numberSetting(name: string, fallback: number, min: number, max: number) {
+export function numberSetting(name: string, fallback: number, min: number, max: number) {
   const raw = process.env[name];
   const value = raw?.trim() ? Number(raw) : NaN;
   return Number.isFinite(value) && value >= min && value <= max ? value : fallback;

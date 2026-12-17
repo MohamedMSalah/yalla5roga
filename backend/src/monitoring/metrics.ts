@@ -88,3 +88,26 @@ export function metricsText() {
   lines.push("# TYPE yalla_process_cpu_seconds_total counter", sample("process_cpu_seconds_total", (cpu.system + cpu.user) / 1e6));
   return lines.join("\n") + "\n";
 }
+
+/** Read only aggregate counters already owned by the private metrics endpoint. */
+export function operationalSnapshot() {
+  let requests = 0, errors = 0, meetupFailures = 0, valhallaFailures = 0;
+  for (const row of families.get("http_requests_total")?.series.values() ?? []) {
+    if (!row.labels.endpoint.startsWith("/api/")) continue;
+    requests += row.value;
+    if (Number(row.labels.status) >= 500) errors += row.value;
+  }
+  for (const row of families.get("stage_seconds")?.series.values() ?? []) {
+    if (row.labels.result === "success") continue;
+    if (row.labels.stage === "discovery") meetupFailures += row.value;
+    if (row.labels.stage.startsWith("valhalla.")) valhallaFailures += row.value;
+  }
+  const gauges: Record<string,number> = {};
+  for (const name of ["socket","dependencies","jobs"]) {
+    const values = collectors.get(name)?.() ?? {};
+    for (const key of ["backend_ready","valhalla_available","socket_connections","socket_authenticated","db_available","db_probe_seconds","jobs_failed"]) {
+      if (Number.isFinite(values[key])) gauges[key] = values[key];
+    }
+  }
+  return {requests,errors,meetupFailures,valhallaFailures,gauges};
+}

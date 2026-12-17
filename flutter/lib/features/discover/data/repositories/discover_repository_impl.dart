@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb, debugPrint;
-import 'package:shared_preferences/shared_preferences.dart';
+import '../datasources/retained_places.dart';
+import '../datasources/discovery_cells.dart';
+
+import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
 
 import 'package:dartz/dartz.dart';
 import 'package:yalla_5roga/core/cache/cache_policy.dart';
@@ -10,15 +12,11 @@ import 'package:yalla_5roga/core/cache/cached_remote.dart';
 import 'package:yalla_5roga/core/cache/ttl_cache.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/error/exceptions.dart';
-import 'package:yalla_5roga/core/monitoring/crashlytics_service.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
 import 'package:yalla_5roga/core/network/remote_guard.dart';
 import 'package:yalla_5roga/core/network/request_deduper.dart';
 import 'package:yalla_5roga/core/network/diagnostics/request_scope.dart';
 import 'package:yalla_5roga/core/network/diagnostics/request_diagnostics.dart';
-import 'package:yalla_5roga/features/discover/data/datasources/catalog_snapshot.dart';
-import 'package:yalla_5roga/features/discover/data/datasources/catalog_snapshot_download.dart'
-    if (dart.library.io) 'package:yalla_5roga/features/discover/data/datasources/catalog_snapshot_download_io.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/discover_remote_datasource.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/local_catalog_search.dart';
 import 'package:yalla_5roga/features/discover/data/datasources/places_local_store.dart';
@@ -29,12 +27,14 @@ import 'package:yalla_5roga/features/discover/domain/repositories/discover_repos
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 import 'package:yalla_5roga/features/place_reviews/domain/entities/place_rating_statistics.dart';
 
-part 'discover_catalog_sync.dart';
+part 'nearby_catalog.dart';
 
 class DiscoverRepositoryImpl
     implements
+        NearbyDiscovery,
         DiscoverRepository,
         CatalogInstallationControl,
+        RegionalCatalog,
         DiscoverLocalCatalog,
         DiscoverViewportCatalog,
         PlaceGeographyCatalog,
@@ -43,67 +43,80 @@ class DiscoverRepositoryImpl
     required this.remote,
     required this.networkInfo,
     this.local,
-    this.catalogPreferences,
-    this.catalogFreshness = const Duration(
-      minutes: int.fromEnvironment(
-        'DISCOVER_CATALOG_CHECK_MINUTES',
-        defaultValue: 15,
-      ),
-    ),
-    this.allowReplayBootstrap = const bool.fromEnvironment(
-      'DISCOVER_ALLOW_CATALOG_REPLAY',
-    ),
+    this.accountId,
+    this.catalogFreshness = const Duration(minutes: 15),
   });
+
+  final String? Function()? accountId;
+  late final _nearby = _NearbyCatalog(this);
+  @override
+  bool get nearbyEnabled => local?.nearbyOnly == true;
+  @override
+  Future<void> actualPosition(double? lat, double? lng) => !nearbyEnabled
+      ? Future.value()
+      : _nearby
+            .sync(
+              fix: lat == null || lng == null ? null : [lat, lng],
+              forget: lat == null || lng == null,
+            )
+            .whenComplete(_scheduleCatalogRefresh);
+  @override
+  Stream<NearbyPage> nearbyPages(
+    PlaceFilters f,
+    Future<void> cancelled,
+    String? privateOwner,
+  ) => _nearby.browse(f, cancelled, privateOwner);
 
   final DiscoverRemoteDataSource remote;
   final NetworkInfo networkInfo;
+
+  @override
+  bool offlineCoverageLimited = false;
+
+  @override
+  Future<OfflineCatalog> offlineCatalog({bool refresh = false}) async {
+    if (refresh) await checkCatalogVersion(force: true);
+    final state = nearbyEnabled
+        ? await _nearby.store.state(accountId?.call())
+        : null;
+    offlineCoverageLimited =
+        state?['limited'] == 1 || state?['history_limited'] == 1;
+    return (
+      available: const <OfflineRegion>[],
+      installed: const <OfflineRegion>[],
+      nationwide: false,
+      storageBytes: nearbyEnabled ? await _nearby.store.bytes() : 0,
+    );
+  }
+
+  @override
+  Future<void> downloadRegion(String id) =>
+      Future.error(UnsupportedError('Nearby storage only'));
+
+  @override
+  Future<void> removeRegion(String? id) =>
+      Future.error(UnsupportedError('Nearby storage only'));
+
+  @override
+  Future<bool> coversQuery(PlaceFilters filters) async {
+    final store = local;
+    if (nearbyEnabled) return !await networkInfo.isConnected;
+    if (store == null || await store.compactState() == null) return false;
+    final regions = store.installedRegions;
+    return regions == null ||
+        regions.any((region) => region.id == filters.geography.governorateId) ||
+        !await networkInfo.isConnected;
+  }
+
   final PlacesLocalStore? local;
-  final SharedPreferences? catalogPreferences;
   final Duration catalogFreshness;
-  final bool allowReplayBootstrap;
   final _reads = RequestDeduper();
   final _changes = StreamController<void>.broadcast();
-  final _installation =
-      StreamController<CatalogInstallationProgress?>.broadcast();
-
   @override
   Stream<CatalogInstallationProgress?> get catalogInstallation =>
-      _installation.stream;
+      const Stream.empty();
   @override
-  CatalogInstallationProgress? get currentCatalogInstallation => _progress;
-  CatalogInstallationProgress? _progress;
-  DateTime? _progressPublished;
-
-  void _reportInstallation(CatalogInstallationProgress? progress) {
-    final previous = _progress;
-    if (progress != null &&
-        progress.initial == previous?.initial &&
-        progress.replacement == previous?.replacement &&
-        progress.downloadedBytes == null &&
-        previous?.downloadedBytes != null) {
-      progress = CatalogInstallationProgress(
-        phase: progress.phase,
-        fraction: progress.fraction,
-        downloadedBytes: previous!.downloadedBytes,
-        totalBytes: previous.totalBytes,
-        eta: progress.eta,
-        initial: progress.initial,
-        replacement: progress.replacement,
-      );
-    }
-    _progress = progress;
-    if (progress == null && previous == null) return;
-    final now = DateTime.now();
-    if (progress != null &&
-        progress.phase == previous?.phase &&
-        _progressPublished != null &&
-        now.difference(_progressPublished!) <
-            const Duration(milliseconds: 350)) {
-      return;
-    }
-    _progressPublished = now;
-    _installation.add(progress);
-  }
+  CatalogInstallationProgress? get currentCatalogInstallation => null;
 
   final _knownPlaces = <String, SuggestedPlace>{};
   static const _interval = Duration(hours: 24);
@@ -119,7 +132,6 @@ class DiscoverRepositoryImpl
 
   @override
   Future<List<SuggestedPlace>?> restoreRecommendations() async {
-    await _catalogReady;
     final epoch = _catalogEpoch;
     try {
       final snapshot = await local?.recommendations();
@@ -138,7 +150,13 @@ class DiscoverRepositoryImpl
     final cached = cachedRecommendations();
     if (cached != null) return cached;
     try {
-      final rows = await local?.places(const PlaceFilters(), limit: 8) ?? [];
+      final rows = nearbyEnabled
+          ? await _nearby.store.query(
+              accountId?.call(),
+              const PlaceFilters(),
+              cap: 8,
+            )
+          : await local?.places(const PlaceFilters(), limit: 8) ?? [];
       return epoch != _catalogEpoch || rows.isEmpty
           ? null
           : rows.map(remote.parsePlace).toList();
@@ -151,7 +169,6 @@ class DiscoverRepositoryImpl
   Future<Either<Failure, List<SuggestedPlace>>> getRecommendations({
     bool forceRefresh = false,
   }) async {
-    await _catalogReady;
     if ((await catalogCoverage()).complete) {
       return _localRecommendationSample(
         _homeKey,
@@ -171,10 +188,9 @@ class DiscoverRepositoryImpl
         final rows = await remote.recommendations();
         _requireCurrentCatalog(epoch);
         unawaited(
-          _writeCatalog(
-            epoch,
-            () async => local?.storeRecommendations(rows),
-          ).catchError((_) {}),
+          _writeCatalog(epoch, () async {
+            if (!nearbyEnabled) await local?.storeRecommendations(rows);
+          }).catchError((_) {}),
         );
         return rows.map(remote.parsePlace).toList(growable: false);
       },
@@ -186,7 +202,6 @@ class DiscoverRepositoryImpl
     required double latitude,
     required double longitude,
   }) async {
-    await _catalogReady;
     final lat = latitude.toStringAsFixed(2);
     final lng = longitude.toStringAsFixed(2);
     final key = '$_homeKey:$lat,$lng';
@@ -251,51 +266,22 @@ class DiscoverRepositoryImpl
     _knownPlaces.remove(placeId);
   }
 
-  CatalogSyncState? _catalogState;
   int _catalogEpoch = 0;
   Future<void> _catalogWrites = Future.value();
-  Future<void> _catalogReady = Future.value();
-  DateTime? _nextVersionCheck;
-  DateTime? _catalogRetryAt;
-  int _catalogFailures = 0;
-  Future<void>? _checkingVersion;
-  bool _catalogNoticePending = false;
-  bool _versionRequestStarted = false;
   bool _catalogForeground = true;
   bool _catalogPollingEnabled = false;
   bool _catalogWakePending = false;
-  bool _initialCatalog = false;
-  bool _replacementCatalog = false;
-  bool get _showCatalogDeltaProgress =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   Timer? _catalogRefresh;
-  Timer? _catalogRetry;
-  Completer<void>? _catalogCancellation;
-  Future<void>? get _catalogDownloadCancellation =>
-      _catalogCancellation?.future;
-  String get _pauseKey => 'catalog.pause.${local?.catalogStorageScope}';
-  String get _retryKey => 'catalog.retry.${local?.catalogStorageScope}';
-  bool _manualPause = false;
-  bool _controlRestored = false;
-  Future<void>? _retryingCatalog;
-  Future<void>? _pausePersistence;
 
   @override
   Stream<void> get catalogChanges => _changes.stream;
 
   @override
   Future<void> checkCatalogVersion({bool force = false}) {
-    final current = _checkingVersion;
-    if (current != null) {
-      _catalogNoticePending |= force && _versionRequestStarted;
-      return current;
+    if (nearbyEnabled) {
+      return _nearby.sync(force: force).whenComplete(_scheduleCatalogRefresh);
     }
-    _catalogNoticePending = force;
-    return _checkingVersion = _checkCatalogUpdates().whenComplete(() {
-      _versionRequestStarted = false;
-      _checkingVersion = null;
-      _scheduleCatalogRefresh();
-    });
+    return Future.value();
   }
 
   void catalogForegroundChanged(bool foreground) {
@@ -307,7 +293,6 @@ class DiscoverRepositoryImpl
       unawaited(checkCatalogVersion(force: wake));
     } else {
       _catalogRefresh?.cancel();
-      _catalogRetry?.cancel();
     }
   }
 
@@ -321,344 +306,24 @@ class DiscoverRepositoryImpl
 
   void _scheduleCatalogRefresh() {
     _catalogRefresh?.cancel();
-    if (!_catalogPollingEnabled || !_catalogForeground || _manualPause) return;
-    if (catalogFreshness <= Duration.zero) return;
-    final now = DateTime.now();
-    if (_catalogRetryAt?.isAfter(now) ?? false) return;
-    final remaining = _nextVersionCheck?.difference(now);
-    final delay = remaining != null && remaining > Duration.zero
-        ? remaining
-        : catalogFreshness;
-    _catalogRefresh = Timer(delay, () => unawaited(checkCatalogVersion()));
-  }
-
-  void _restoreCatalogControl() {
-    if (_controlRestored) return;
-    _controlRestored = true;
-    _manualPause = catalogPreferences?.getBool(_pauseKey) ?? false;
-    final next = catalogPreferences?.getInt(_retryKey);
-    if (next != null)
-      _catalogRetryAt = DateTime.fromMillisecondsSinceEpoch(next);
-  }
-
-  @override
-  Future<void> pauseCatalog() async {
-    final phase = _progress?.phase;
-    if (phase?.transferring != true &&
-        phase != CatalogInstallationPhase.waiting) {
+    if (!_catalogPollingEnabled ||
+        !_catalogForeground ||
+        catalogFreshness <= Duration.zero)
       return;
-    }
-    _restoreCatalogControl();
-    _manualPause = true;
-    final saved = _pausePersistence = _persistCatalogPreference(
-      catalogPreferences?.setBool(_pauseKey, true),
-    );
-    suspendCatalogTransfer();
-    await saved;
-    await _checkingVersion;
-    if (_manualPause) _reportCatalogStatus(CatalogInstallationPhase.paused);
-  }
-
-  @override
-  void suspendCatalogTransfer() {
-    _catalogRefresh?.cancel();
-    _catalogRetry?.cancel();
-    final cancellation = _catalogCancellation;
-    if (cancellation != null && !cancellation.isCompleted)
-      cancellation.complete();
-  }
-
-  @override
-  Future<void> retryCatalog() => _retryingCatalog ??= _retryInitialCatalog()
-      .whenComplete(() => _retryingCatalog = null);
-
-  Future<void> _retryInitialCatalog() async {
-    _restoreCatalogControl();
-    final wasPaused = _manualPause;
-    _manualPause = false;
-    _catalogRetry?.cancel();
-    _catalogRetryAt = null;
-    _nextVersionCheck = null;
-    if (wasPaused)
-      await _persistCatalogPreference(catalogPreferences?.remove(_pauseKey));
-    await _persistCatalogPreference(catalogPreferences?.remove(_retryKey));
-    final running = _checkingVersion;
-    if (running != null) await running;
-    await checkCatalogVersion();
-  }
-
-  Future<void> _persistCatalogPreference(Future<bool>? operation) async {
-    try {
-      await operation;
-    } catch (_) {
-      // Allow the current operation to proceed if preferences cannot be written.
-    }
-  }
-
-  void _reportCatalogStatus(CatalogInstallationPhase phase) {
-    final previous = _progress;
-    _reportInstallation(
-      CatalogInstallationProgress(
-        phase: phase,
-        initial: _initialCatalog,
-        replacement: _replacementCatalog,
-        downloadedBytes: previous?.downloadedBytes,
-        totalBytes: previous?.totalBytes,
-      ),
+    _catalogRefresh = Timer(
+      _nearby.nextCheck,
+      () => unawaited(checkCatalogVersion()),
     );
   }
 
-  void _scheduleCatalogRetry() {
-    _catalogRetry?.cancel();
-    final at = _catalogRetryAt;
-    if (at == null || !_catalogForeground || _manualPause) return;
-    _catalogRetry = Timer(at.difference(DateTime.now()), () {
-      unawaited(checkCatalogVersion());
-    });
-  }
+  @override
+  Future<void> pauseCatalog() async => suspendCatalogTransfer();
 
-  Future<void> _checkCatalogUpdates() async {
-    _restoreCatalogControl();
-    do {
-      final force = _catalogNoticePending;
-      _catalogNoticePending = false;
-      _versionRequestStarted = false;
-      _catalogCancellation = Completer<void>();
-      try {
-        if (local case final store?) {
-          final coverage = await catalogCoverage();
-          _initialCatalog = !coverage.complete;
-          if (_progress == null) {
-            final resumed = await readCatalogTransferCheckpoint(
-              store.catalogStorageScope,
-              includeDeltas: _showCatalogDeltaProgress,
-            );
-            if (resumed != null &&
-                (_initialCatalog ||
-                    resumed.generation != coverage.generation ||
-                    BigInt.parse(resumed.revision) >
-                        BigInt.parse(coverage.revision!))) {
-              _replacementCatalog = !_initialCatalog;
-              _progress = CatalogInstallationProgress(
-                phase: CatalogInstallationPhase.manifest,
-                downloadedBytes: resumed.bytes,
-                totalBytes: resumed.total,
-                initial: _initialCatalog,
-                replacement: _replacementCatalog,
-              );
-            } else if (!_initialCatalog) {
-              _reportCatalogStatus(CatalogInstallationPhase.ready);
-            }
-          }
-        }
-        if (_manualPause) {
-          if (_initialCatalog || _replacementCatalog) {
-            _reportCatalogStatus(CatalogInstallationPhase.paused);
-          }
-          return;
-        }
-        if (!_catalogForeground) return;
-        await _checkVersion(force: force);
-      } on CatalogTransferCancelled {
-        _nextVersionCheck = null;
-        await _pausePersistence;
-        if (_initialCatalog || _replacementCatalog) {
-          _reportCatalogStatus(
-            _manualPause
-                ? CatalogInstallationPhase.paused
-                : CatalogInstallationPhase.waiting,
-          );
-        }
-        if (!_manualPause && _catalogForeground) {
-          _catalogRetryAt = DateTime.now().add(const Duration(seconds: 1));
-          _scheduleCatalogRetry();
-        }
-        return;
-      } catch (error, stackTrace) {
-        _nextVersionCheck = null;
-        if (_catalogCancellation?.isCompleted ?? false) return;
-        final failure = ++_catalogFailures;
-        _catalogRetryAt = DateTime.now().add(
-          Duration(seconds: 5 * (1 << (failure - 1).clamp(0, 7))),
-        );
-        _scheduleCatalogRetry();
-        if (_initialCatalog || _replacementCatalog) {
-          final complete =
-              _initialCatalog &&
-              await catalogCoverage().then(
-                (value) => value.complete,
-                onError: (Object _) => false,
-              );
-          final connected =
-              complete ||
-              await networkInfo.isConnected.catchError((Object _) => true);
-          _reportCatalogStatus(
-            complete
-                ? CatalogInstallationPhase.ready
-                : error is CatalogStorageFull
-                ? CatalogInstallationPhase.insufficientStorage
-                : connected
-                ? CatalogInstallationPhase.failed
-                : CatalogInstallationPhase.waiting,
-          );
-        } else {
-          _reportCatalogStatus(CatalogInstallationPhase.ready);
-        }
-        unawaited(_recordCatalogFailure(error, stackTrace, failure));
-      } finally {
-        _catalogCancellation = null;
-      }
-    } while (_catalogNoticePending);
-  }
+  @override
+  void suspendCatalogTransfer() => _catalogRefresh?.cancel();
 
-  Future<void> _recordCatalogFailure(
-    Object error,
-    StackTrace stack,
-    int attempt,
-  ) async {
-    try {
-      final retryAt = _catalogRetryAt;
-      if (retryAt != null) {
-        await catalogPreferences?.setInt(
-          _retryKey,
-          retryAt.millisecondsSinceEpoch,
-        );
-      }
-      if (attempt == 1) {
-        await CrashlyticsService.instance.recordError(
-          StateError('Public catalog synchronization ${error.runtimeType}'),
-          stack,
-          reason: 'discover_catalog_sync',
-        );
-      }
-    } catch (_) {
-      // A storage or telemetry failure must not interrupt future attempts.
-    }
-  }
-
-  Future<void> _checkVersion({required bool force}) async {
-    final now = DateTime.now();
-    if (_catalogRetryAt?.isAfter(now) ?? false) {
-      if (_initialCatalog && _progress == null) {
-        _reportCatalogStatus(CatalogInstallationPhase.failed);
-      }
-      _scheduleCatalogRetry();
-      return;
-    }
-    if (!force && (_nextVersionCheck?.isAfter(now) ?? false)) return;
-    if (!await networkInfo.isConnected) {
-      if (_initialCatalog || _replacementCatalog) {
-        _reportCatalogStatus(CatalogInstallationPhase.waiting);
-      }
-      return;
-    }
-    _ensureCatalogRunning();
-    if (_initialCatalog)
-      _reportCatalogStatus(CatalogInstallationPhase.manifest);
-    _nextVersionCheck = DateTime.now().add(catalogFreshness);
-    _versionRequestStarted = true;
-    var head = await remote.catalogVersion();
-    _ensureCatalogRunning();
-    final store = local;
-    if (head.compactSchemaVersion == 1 &&
-        head.revision != null &&
-        store != null) {
-      await _syncCompactCatalog(store, head);
-      if (_initialCatalog && !(await catalogCoverage()).complete) {
-        throw const FormatException('A complete public catalog is unavailable');
-      }
-      _catalogFailures = 0;
-      _catalogRetryAt = null;
-      await _persistCatalogPreference(catalogPreferences?.remove(_retryKey));
-      if (_initialCatalog ||
-          _replacementCatalog ||
-          _progress?.phase != CatalogInstallationPhase.ready) {
-        _reportCatalogStatus(CatalogInstallationPhase.ready);
-      }
-      _replacementCatalog = false;
-      return;
-    }
-    if (await local?.compactState() != null) return;
-    _catalogFailures = 0;
-    _catalogRetryAt = null;
-    await _persistCatalogPreference(catalogPreferences?.remove(_retryKey));
-    if (_initialCatalog) _reportCatalogStatus(CatalogInstallationPhase.failed);
-
-    final previous = _catalogState ?? await local?.state();
-    if (previous?.generation == head.generation &&
-        previous?.version == head.version) {
-      return;
-    }
-
-    var cursor = previous?.cursor;
-    var reset = previous?.generation != head.generation || cursor == null;
-    final changes = <Map<String, dynamic>>[];
-    if (!reset) {
-      try {
-        // The device holds a bounded viewport cache. A large backlog is cheaper
-        // to rebuild from the current viewport than to replay in full.
-        for (var page = 0; page < 6; page++) {
-          final feed = await remote.catalogChanges(cursor);
-          if (feed['generation'] != head.generation) {
-            reset = true;
-            head = await remote.catalogVersion();
-            break;
-          }
-          if (feed['reset_required'] == true) {
-            reset = true;
-            break;
-          }
-          final next = feed['cursor'] as String;
-          final more = feed['has_more'] as bool;
-          if (next.isEmpty) throw const ParseException();
-          changes.addAll(
-            (feed['changes'] as List).cast<Map<String, dynamic>>(),
-          );
-          if (!more) {
-            cursor = next;
-            break;
-          }
-          if (next == cursor || page == 5) {
-            reset = true;
-            break;
-          }
-          cursor = next;
-        }
-      } catch (_) {
-        reset = true;
-      }
-    }
-
-    final state = (
-      generation: head.generation,
-      version: head.version,
-      cursor: reset ? head.cursor : cursor,
-    );
-    _catalogEpoch++;
-    _invalidatePublicCaches();
-    final snapshots = remote.invalidateCachedCatalog().catchError((_) {});
-    final operation = Future.wait([_catalogWrites, _regionQueue])
-        .then((_) async {
-          await local?.reconcile(
-            state,
-            changes: reset ? const [] : changes,
-            reset: reset,
-          );
-          await snapshots;
-          _catalogState = state;
-        });
-    _catalogReady = _catalogWrites = _regionQueue = operation.catchError((_) {
-      _nextVersionCheck = null;
-    });
-    await _catalogReady;
-    _changes.add(null);
-  }
-
-  void _ensureCatalogRunning() {
-    if (_catalogCancellation?.isCompleted ?? false) {
-      throw const CatalogTransferCancelled();
-    }
-  }
+  @override
+  Future<void> retryCatalog() => checkCatalogVersion(force: true);
 
   void _invalidatePublicCaches() {
     _viewportCache.invalidate();
@@ -685,9 +350,19 @@ class DiscoverRepositoryImpl
   }
 
   @override
-  Future<CatalogCoverage> catalogCoverage() async =>
-      await local?.catalogCoverage() ??
-      (complete: false, hasCatalog: false, generation: null, revision: null);
+  Future<CatalogCoverage> catalogCoverage() async {
+    if (nearbyEnabled) {
+      final state = await _nearby.store.state(accountId?.call());
+      return (
+        complete: false,
+        hasCatalog: state != null,
+        generation: null,
+        revision: state?['revision'] as String?,
+      );
+    }
+    return await local?.catalogCoverage() ??
+        (complete: false, hasCatalog: false, generation: null, revision: null);
+  }
 
   @override
   Future<DiscoverCardPage> browseCards(
@@ -784,6 +459,19 @@ class DiscoverRepositoryImpl
     var obsolete = false;
     if (cancelled != null) unawaited(cancelled.then((_) => obsolete = true));
     bool superseded() => obsolete || epoch != _catalogEpoch;
+    if (nearbyEnabled) {
+      final rows = await _nearby.store.query(
+        accountId?.call(),
+        filters,
+        cap: limit,
+        skip: offset,
+      );
+      return (
+        places: rows.map(remote.parsePlace).toList(),
+        nextCursor: null,
+        rankingAvailable: null,
+      );
+    }
     final cap = limit.clamp(1, 499);
     final rows = await store.places(
       filters,
@@ -903,7 +591,6 @@ class DiscoverRepositoryImpl
     String? owner,
     bool privateOnly = false,
   }) async* {
-    await _catalogReady;
     final epoch = _catalogEpoch;
     var obsolete = false;
     unawaited(cancelled.then((_) => obsolete = true));
@@ -964,8 +651,31 @@ class DiscoverRepositoryImpl
     if (superseded()) return;
     if (cached.isNotEmpty || privateOnly) yield cached;
     if (privateOnly) return;
-    if ((await store.catalogCoverage()).complete) {
+    if (await coversQuery(filters)) {
       if (cached.isEmpty && !superseded()) yield cached;
+      return;
+    }
+
+    // Partial offline packs never accept live viewport writes. For an
+    // unscoped viewport, merge bounded online rows with local and private pins.
+    if (nearbyEnabled || store.installedRegions?.isNotEmpty == true) {
+      try {
+        final download = await _regionRecords(
+          bounds,
+          superseded,
+          cancelled,
+          _maxViewportPages,
+        );
+        if (!superseded()) {
+          yield {
+            for (final p in cached) p.id: p,
+            for (final p in download.rows.map(remote.parsePlace))
+              if (filters.matches(p.toOutingPlace())) p.id: p,
+          }.values.toList();
+        }
+      } catch (_) {
+        if (cached.isEmpty) rethrow;
+      }
       return;
     }
 
@@ -1057,7 +767,6 @@ class DiscoverRepositoryImpl
   Future<Either<Failure, List<SuggestedPlace>>> getSavedPlaces({
     bool forceRefresh = false,
   }) async {
-    await _catalogReady;
     final epoch = _catalogEpoch;
     final owner = remote.savedPlacesOwner;
     return cachedRemote(
@@ -1089,6 +798,7 @@ class DiscoverRepositoryImpl
     );
     if (result.isRight() && remote.savedPlacesOwner == owner) {
       _savedCache.invalidate();
+      if (nearbyEnabled) unawaited(_nearby.sync(force: true));
     }
     return result;
   }
@@ -1100,11 +810,10 @@ class DiscoverRepositoryImpl
   Future<Either<Failure, CatalogGeography>> getGeography({
     bool forceRefresh = false,
   }) async {
-    await _catalogReady;
     final epoch = _catalogEpoch;
     try {
       final store = local;
-      if (store != null && await store.compactState() != null) {
+      if (store != null && await coversQuery(const PlaceFilters())) {
         return Right(
           CatalogGeography.fromJson({
             'countries': await store.definitions('country'),
@@ -1149,7 +858,6 @@ class DiscoverRepositoryImpl
     String kind, {
     bool forceRefresh = false,
   }) async {
-    await _catalogReady;
     final epoch = _catalogEpoch;
     final singular = switch (kind) {
       'vibes' => 'vibe',
@@ -1197,7 +905,7 @@ class DiscoverRepositoryImpl
     bool forceRefresh = false,
     Future<void>? cancelled,
   }) async {
-    if (filters.compact && await local?.compactState() != null) {
+    if (filters.compact && await coversQuery(filters)) {
       final page = await localPlaces(
         filters,
         offset: offset,
@@ -1223,8 +931,7 @@ class DiscoverRepositoryImpl
     String? cursor,
     Future<void>? cancelled,
   }) async {
-    await _catalogReady;
-    if (await local?.compactState() != null) {
+    if (await coversQuery(filters)) {
       return Right(
         await localPlaces(
           filters,
@@ -1261,7 +968,6 @@ class DiscoverRepositoryImpl
     bool forceRefresh,
     Future<void>? cancelled,
   ) async {
-    await _catalogReady;
     final key = filters.key(offset);
     final fresh = _viewportCache.get(key);
     if (!forceRefresh && fresh != null) return Right(fresh);
@@ -1324,19 +1030,23 @@ class DiscoverRepositoryImpl
     bool forceRefresh = false,
     Future<void>? cancelled,
   }) async {
-    await _catalogReady;
     final epoch = _catalogEpoch;
     var obsolete = false;
     if (cancelled != null) unawaited(cancelled.then((_) => obsolete = true));
-    final records =
-        await local?.places(
-          filters,
-          skip: offset,
-          limit: limit,
-          featured: featured,
-          vibe: vibe,
-        ) ??
-        [];
+    final records = nearbyEnabled
+        ? (await _nearby.store.query(
+            accountId?.call(),
+            filters,
+            cap: offset + limit,
+          )).skip(offset).toList()
+        : await local?.places(
+                filters,
+                skip: offset,
+                limit: limit,
+                featured: featured,
+                vibe: vibe,
+              ) ??
+              [];
     List<SuggestedPlace> convert(List<Map<String, dynamic>> rows) {
       final places = rows.map(remote.parsePlace).toList(growable: false);
       _remember(places);
@@ -1346,7 +1056,7 @@ class DiscoverRepositoryImpl
     if (epoch != _catalogEpoch) {
       return const Left(NetworkFailure('Catalog changed'));
     }
-    if ((await catalogCoverage()).complete ||
+    if (await coversQuery(filters) ||
         localOnly && (records.isNotEmpty || await local?.open() != null)) {
       if (epoch != _catalogEpoch) {
         return const Left(NetworkFailure('Catalog changed'));
@@ -1381,7 +1091,7 @@ class DiscoverRepositoryImpl
           final rows = await RequestScope.run(
             () => remote.queryRecords(
               params,
-              useSnapshots: !hasLocalStore,
+              useSnapshots: !nearbyEnabled && !hasLocalStore,
               cancelled: cancelled,
             ),
             origin: 'DiscoverRepositoryImpl',
@@ -1393,7 +1103,8 @@ class DiscoverRepositoryImpl
           );
           if (obsolete) throw const NetworkException();
           _requireCurrentCatalog(epoch);
-          await _writeCatalog(epoch, () async => local?.seed('place', rows));
+          if (!nearbyEnabled)
+            await _writeCatalog(epoch, () async => local?.seed('place', rows));
           _requireCurrentCatalog(epoch);
           return convert(rows);
         } catch (error) {
@@ -1471,9 +1182,14 @@ class DiscoverRepositoryImpl
     String placeId, {
     bool forceRefresh = false,
   }) async {
-    await _catalogReady;
     final epoch = _catalogEpoch;
-    final record = await local?.place(placeId);
+    final record = nearbyEnabled
+        ? (await _nearby.store.query(
+            accountId?.call(),
+            const PlaceFilters(),
+            id: placeId,
+          )).firstOrNull
+        : await local?.place(placeId);
     final cached = record == null
         ? _knownPlaces[placeId]
         : remote.parsePlace(record);
@@ -1506,15 +1222,15 @@ class DiscoverRepositoryImpl
           if (!forceRefresh) _requireDemandAvailable();
           final row = await remote.placeRecord(
             placeId,
-            useSnapshots: await local?.open() == null,
+            useSnapshots: !nearbyEnabled && await local?.open() == null,
           );
           _requireCurrentCatalog(epoch);
           final place = remote.parsePlace(row);
           if (place.status == 'active') {
-            await _writeCatalog(
-              epoch,
-              () async => local?.seed('place', [row], detailed: true),
-            );
+            await _writeCatalog(epoch, () async {
+              if (!nearbyEnabled)
+                await local?.seed('place', [row], detailed: true);
+            });
           } else {
             await _writeCatalog(epoch, () async => local?.removePlace(placeId));
             _knownPlaces.remove(placeId);

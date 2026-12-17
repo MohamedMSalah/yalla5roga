@@ -1,3 +1,4 @@
+import {prisma} from "../../config/database.js";
 import { startRevote } from "../../services/outings/vote-resolution.js";
 import { PlaceRatingStatisticsRepository } from "../../repositories/places/place-rating-statistics.repository.js";
 import { z } from "zod";
@@ -139,10 +140,13 @@ export class OutingController {
   listForCuser = async (req: Request, res: Response, next: NextFunction) => {
     try {
       if (!req.user?.uid) throw new UnauthorizedError();
-      const outings = await this.listOutings.execute({
-        userId: req.user.uid,
-      });
-      res.json({ success: true, data: outings });
+      if (req.query.include_voting === "true") {
+        const feed = await this.listOutings.executeFeed(req.user.uid);
+        res.json({ success: true, ...feed });
+        return;
+      }
+      const data = await this.listOutings.execute({ userId: req.user.uid });
+      res.json({ success: true, data });
     } catch (error) {
       next(error);
     }
@@ -171,15 +175,15 @@ export class OutingController {
         created_by: req.user.uid,
       });
       const phones: string[] = req.body.guest_phones ?? [];
-      const manualUrls = phones.length && outing.scheduled_at
-        ? [...new Set(phones.map(normalizePhoneNumber))].map((phone) =>
-            buildWhatsAppClickToChatUrl(
-              phone,
-              specialEventMessage({ ...outing, scheduled_at: outing.scheduled_at!,
-                }),
-            ),
-          )
-        : [];
+      const manualUrls:string[]=[];
+      if(phones.length && outing.scheduled_at){
+        const pending=await prisma.outing_phone_invitations.findMany({where:{outing_id:outing.id,
+          phone:{in:phones.map(normalizePhoneNumber)},expires_at:{gt:new Date()}}});
+        const automated=await prisma.whatsapp_dispatch.findMany({where:{invitation_id:{in:pending.map(p=>p.id)},
+          state:{in:["queued","sending","sent","delivered","read","unknown"]}}});
+        for(const invite of pending)if(!automated.some(d=>d.invitation_id===invite.id))
+          manualUrls.push(buildWhatsAppClickToChatUrl(invite.phone,specialEventMessage({...outing,scheduled_at:outing.scheduled_at})));
+      }
       await publishOutingChange(outing.id, "outings");
       res.status(201).json({
         success: true,

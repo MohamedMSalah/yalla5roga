@@ -32,7 +32,8 @@ test("concurrent requests retain separate context, and aborted responses finaliz
     const ids = [randomUUID(), randomUUID(), randomUUID()];
     const rows = await Promise.all(ids.map(id => fetch(base + "/api/observability-test/same?limit=20",
       { headers: { "X-Request-ID": id, "X-Request-Trigger": "initial_load" } }).then(response => response.json())));
-    assert.deepEqual(rows.map(row => row.id), ids);
+    assert.equal(new Set(rows.map(row => row.id)).size, 3);
+    for (const row of rows) assert.ok(row.id && !ids.includes(row.id));
     const controller = new AbortController();
     const started = once(emitter, "started");
     const closed = once(emitter, "closed");

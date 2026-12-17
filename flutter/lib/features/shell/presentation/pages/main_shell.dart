@@ -109,13 +109,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         await context.read<FcmProvider>().afterPermissionPrompt();
       }
     } catch (error) {
-      debugPrint('[Permissions] Notification request unavailable: $error');
+      debugPrint('[Permissions] Notification request unavailable: ${error.runtimeType}');
     }
     if (!mounted) return;
     try {
       await AppPermissions.promptLocationOnLaunch(context.l10n);
     } catch (error) {
-      debugPrint('[Permissions] Location request unavailable: $error');
+      debugPrint('[Permissions] Location request unavailable: ${error.runtimeType}');
     }
   }
 

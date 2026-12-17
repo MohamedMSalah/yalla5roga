@@ -287,8 +287,7 @@ export async function fetchOverpass(query: string): Promise<OsmElement[]> {
         console.warn(
           JSON.stringify({
             osm_request_failed: attempt + 1,
-            reason:
-              error instanceof Error ? error.message : "Unknown source error",
+            reason: "source_unavailable",
           }),
         );
       if (attempt === 3) throw error;

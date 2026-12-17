@@ -25,7 +25,6 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
   final _bioController = TextEditingController();
   final _phoneController = TextEditingController();
   var _callingCode = '+20';
-  var _whatsappOptIn = false;
 
   @override
   void initState() {
@@ -62,10 +61,9 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
     );
     if (!mounted || selected == null) return;
     groups.setCreatePhones(selected);
-    setState(() => _whatsappOptIn = false);
   }
 
-  bool _addPhone({bool resetConsent = true}) {
+  bool _addPhone() {
     final error = context.read<GroupsProvider>().addCreatePhone(
       Validators.normalizeGroupPhone(
             _phoneController.text,
@@ -79,17 +77,14 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
       return false;
     }
     _phoneController.clear();
-    if (resetConsent) setState(() => _whatsappOptIn = false);
     return true;
   }
 
   void _create() async {
     final groups = context.read<GroupsProvider>();
     if (groups.isCreating) return;
-    if (!_whatsappOptIn) return;
     if (!_formKey.currentState!.validate()) return;
-    if (_phoneController.text.trim().isNotEmpty &&
-        !_addPhone(resetConsent: false)) {
+    if (_phoneController.text.trim().isNotEmpty && !_addPhone()) {
       return;
     }
     FocusScope.of(context).unfocus();
@@ -100,7 +95,6 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
       ownerName: user?.name ?? l10n.guestFallback,
       ownerAvatar: user?.imageUrl,
       bio: _bioController.text.trim(),
-      whatsappOptIn: _whatsappOptIn,
     );
     if (!mounted) return;
     if (group == null) {
@@ -130,19 +124,14 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
         phones: phones,
         creating: groups.isCreating,
         callingCode: _callingCode,
-        whatsappOptIn: _whatsappOptIn,
         onPickImage: _pickImage,
         onPickContacts: _pickContacts,
         onCallingCode: (code) => setState(() {
           _callingCode = code;
-          _whatsappOptIn = false;
         }),
-        onConsent: (value) => setState(() => _whatsappOptIn = value),
-        onPhoneChanged: (_) => setState(() => _whatsappOptIn = false),
         onAddPhone: _addPhone,
         onRemovePhone: (phone) {
           groups.removeCreatePhone(phone);
-          setState(() => _whatsappOptIn = false);
         },
         onCreate: _create,
       ),

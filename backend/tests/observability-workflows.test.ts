@@ -8,6 +8,7 @@ import { initializeApp, deleteApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { io as connect } from "socket.io-client";
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
+import { endVotingRound } from "./support/outing-v2-fixtures.js";
 
 const monitorToken = "local-workflow-monitoring-credential";
 process.env.MONITORING_TOKEN = monitorToken;
@@ -102,6 +103,23 @@ test("authenticated HTTP workflows, Prisma attribution and Socket.IO use a local
         const inviteRoute = "/api/groups/{id}/invitations";
         const invitePath = groupPath + "/invitations";
         const inviteBody = { phoneNumber: userPhones.get(member!), whatsappOptIn: false };
+        const scratch = (await api("POST", "/api/groups", 201, owner, { name: "Group lifecycle" })).data.id;
+        groups.push(scratch);
+        const scratchPath = "/api/groups/" + scratch;
+        const declined = (await api("POST", inviteRoute, 201, owner, inviteBody, scratchPath + "/invitations")).data.invitation_id;
+        await api("POST", "/api/invitations/{invitationId}/decline", 200, member, undefined,
+          "/api/invitations/" + declined + "/decline");
+        const pending = (await api("POST", inviteRoute, 201, owner, {
+          phoneNumber: "+2015" + randomInt(10000000, 99999999), whatsappOptIn: false,
+        }, scratchPath + "/invitations")).data.invitation_id;
+        await api("DELETE", "/api/groups/{id}/pending-memberships/{invitationId}", 200, owner, undefined,
+          scratchPath + "/pending-memberships/" + pending);
+        await api("POST", "/api/groups/{id}/members", 201, owner,
+          { phoneNumber: userPhones.get(member!) }, scratchPath + "/members");
+        await api("DELETE", "/api/groups/{id}", 409, owner, undefined, scratchPath);
+        await api("DELETE", "/api/groups/{id}/members/{userId}", 200, owner, undefined,
+          scratchPath + "/members/" + member);
+        await api("DELETE", "/api/groups/{id}", 200, owner, undefined, scratchPath);
         await api("POST", inviteRoute, 403, stranger, inviteBody, invitePath);
         const invite = (await api("POST", inviteRoute, 201, owner, inviteBody, invitePath)).data.invitation_id;
         await api("POST", inviteRoute, 409, owner, inviteBody, invitePath);
@@ -122,6 +140,13 @@ test("authenticated HTTP workflows, Prisma attribution and Socket.IO use a local
         await api("PATCH", "/api/groups/{id}", 200, owner, { bio: "Fixture bio" }, groupPath);
         assert.equal((await api("POST", "/api/users/sync", 200, owner, {})).data.id, owner);
         assert.equal((await api("GET", "/api/users/cuser", 200, owner)).data.id, owner);
+        await api("PATCH", "/api/users/cuser", 200, owner, { name: "Audit owner" });
+        const summary = (await api("GET", "/api/users/{id}", 200, member, undefined, "/api/users/" + owner)).data;
+        assert.equal(summary.name, "Audit owner");
+        assert.ok(!("phone" in summary) && !("has_password" in summary));
+        await api("GET", "/api/users", 200, member, undefined, "/api/users?ids=" + owner);
+        await api("GET", "/api/groups", 200, owner, undefined, "/api/groups?userId=" + owner);
+        await api("GET", "/api/outings", 200, member, undefined, "/api/outings?groupId=" + group);
         await api("GET", "/api/outings/cuser", 200, owner);
         await api("GET", "/api/notifications", 200, owner, undefined, "/api/notifications?limit=1");
         await api("GET", "/api/notifications", 400, owner, undefined, "/api/notifications?limit=0");
@@ -142,20 +167,29 @@ test("authenticated HTTP workflows, Prisma attribution and Socket.IO use a local
         assert.equal(registered.renderer_version, 1);
         assert.equal((await api("DELETE", tokenRoute, 200, owner, { token: deviceToken })).data.deleted, 0);
         assert.equal((await api("DELETE", tokenRoute, 200, member, { token: deviceToken })).data.deleted, 1);
+        assert.equal((await api("DELETE", tokenRoute + "/{token}", 200, member, undefined,
+          tokenRoute + "/" + deviceToken)).data.deleted, 0);
         const notification = await prisma.notifications.create({ data: {
           user_id: member!, body: "Fixture", type: "system", event_key: `system:observability:${randomUUID()}`,
         } });
         const markRead = `/api/notifications/${notification.id}/read`;
+        const payloadPath = `/api/notifications/${notification.id}/system-payload`;
+        await api("GET", "/api/notifications/{id}/system-payload", 403, stranger, undefined, payloadPath);
+        await api("GET", "/api/notifications/{id}/system-payload", 200, member, undefined, payloadPath);
         await api("PATCH", "/api/notifications/{id}/read", 403, stranger, undefined, markRead);
         assert.equal((await api("PATCH", "/api/notifications/{id}/read", 200, member, undefined, markRead)).data.is_read, true);
         await api("PATCH", "/api/notifications/read", 200, member);
         await api("GET", "/api/places", 200, undefined, undefined, "/api/places?limit=1&search=coffee");
+        const geocoding = await api("POST", "/api/places/geocoding", 200, member,
+          { kind: "search", query: "Fixture", language: "en" });
+        assert.equal(geocoding.data.available, false);
 
         const scheduled = new Date(Date.now() + 4 * 3600000).toISOString();
         const outingBody = { title: "Observability outing", group_id: group, scheduled_at: scheduled, vote_deadline_hours: 2 };
         const outing = (await api("POST", "/api/outings", 201, owner, outingBody)).data.id as string;
         outings.push(outing);
         const outingPath = `/api/outings/${outing}`;
+        await api("PATCH", "/api/outings/{id}", 200, owner, { title: "Updated outing" }, outingPath);
         await api("GET", "/api/outings/{id}", 200, member, undefined, outingPath);
         await api("GET", "/api/outings/{id}", 403, stranger, undefined, outingPath);
         const optionRoute = "/api/outings/{id}/vote-options";
@@ -167,6 +201,10 @@ test("authenticated HTTP workflows, Prisma attribution and Socket.IO use a local
         await api("GET", optionRoute, 200, member, undefined, optionPath);
         await api("GET", "/api/outings/{id}/voting-state", 200, member, undefined, outingPath + "/voting-state");
         await api("DELETE", "/api/outings/{id}/vote-options/{optionId}", 200, owner, undefined, optionPath + "/" + second);
+        await api("PUT", optionRoute, 200, owner, { options: [
+          { label: "Replacement A", latitude: 30, longitude: 31 },
+          { label: "Replacement B", latitude: 30.02, longitude: 31.02 },
+        ] }, optionPath);
 
         const attendanceRoute = "/api/outings/{id}/attendance";
         const attendancePath = outingPath + "/attendance";
@@ -191,13 +229,27 @@ test("authenticated HTTP workflows, Prisma attribution and Socket.IO use a local
         assert.equal(await prisma.outing_votes.count({ where: { outing_id: votingOuting, user_id: member! } }), 1);
         await api("GET", votesRoute, 403, stranger, undefined, votesPath);
         await api("GET", votesRoute, 200, member, undefined, votesPath);
+        await api("DELETE", votesRoute + "/{optionId}", 200, member, undefined, votesPath + "/" + options[0].id);
+        await api("PUT", votesRoute, 200, member, { option_ids: [options[1].id] }, votesPath);
+        await api("DELETE", votesRoute, 200, member, undefined, votesPath);
+        assert.equal(await prisma.outing_votes.count({ where: { outing_id: votingOuting, user_id: member! } }), 0);
+        await api("PUT", votesRoute, 200, member, { option_ids: options.map((o: {id:string}) => o.id) }, votesPath);
+        await endVotingRound(prisma, votingOuting);
+        const { closeDueVotingDeadlines } = await import("../src/jobs/close-voting-deadline.job.js");
+        assert.ok((await closeDueVotingDeadlines()).includes(votingOuting));
+        await api("POST", "/api/outings/{id}/tie-break", 200, owner, { round_number: 1 }, votingPath + "/tie-break");
+        const replacement = (await api("GET", optionRoute, 200, owner, undefined, optionPath)).data
+          .find((option: { label: string }) => option.label === "Replacement A");
+        assert.ok(replacement);
+        await api("PUT", "/api/outings/{id}/confirmed-venue", 200, owner,
+          { option_id: replacement.id }, outingPath + "/confirmed-venue");
+        await api("GET", "/api/outings/{outingId}/my-route", 200, member, undefined, outingPath + "/my-route");
 
         // Move only this disposable fixture into the current arrival window.
         await prisma.outings.update({
           where: { id: outing }, data: {
-            status: "confirmed", scheduled_at: new Date(Date.now() - 60_000),
-            ends_at: new Date(Date.now() + 3600_000), location_name: "Fixture venue",
-            location_latitude: 30, location_longitude: 31,
+            scheduled_at: new Date(Date.now() - 60_000),
+            ends_at: new Date(Date.now() + 3600_000),
           },
         });
         const arrival = { latitude: 30, longitude: 31, accuracy: 10, captured_at: new Date().toISOString() };

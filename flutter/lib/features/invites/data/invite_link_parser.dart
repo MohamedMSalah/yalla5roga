@@ -8,7 +8,11 @@ import 'package:yalla_5roga/features/invites/domain/entities/pending_group_invit
 class InviteLinkParser {
   const InviteLinkParser({
     this.appScheme = 'yalla5roga',
-    this.httpsHosts = const {'yalla5roga.com', 'www.yalla5roga.com'},
+    this.httpsHosts = const {
+      'yalla5roga.com',
+      'www.yalla5roga.com',
+      'yalla-5roga.web.app',
+    },
   });
 
   final String appScheme;

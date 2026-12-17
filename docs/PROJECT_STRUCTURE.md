@@ -7,9 +7,8 @@
 ```
 yalla5roga/
   README.md
-  skills-lock.json          # Agent skills lockfile
   docs/                     # Canonical docs + audit/ + development/ + system-design/
-  .github/                  # Issue and pull request templates
+  .github/                  # CI workflows and contribution templates
   database/                 # V2 SQL, deployment and recovery tooling
   scripts/                  # Dev helpers (e.g. physical Android)
   flutter/                  # Mobile app

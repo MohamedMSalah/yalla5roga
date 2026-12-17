@@ -1,5 +1,7 @@
 # Observability and API verification
 
+Use [Sentry Cloud operations](SENTRY_CLOUD.md) for issue triage, tracing, production alerting and Docker retention. The optional local Grafana instructions below are for legacy benchmarking only. They are outside the current deployment.
+
 > Use the [V2 test targets](TESTING.md) when running checks. Confirm that a benchmark or fixture builder supports V2 before running it. Hosted evidence and application compatibility are tracked in the [cutover report](../database-v2/application-impact-report.md).
 
 ## Backend and dashboards

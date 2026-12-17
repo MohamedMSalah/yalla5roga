@@ -4,10 +4,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:yalla_5roga/core/error/exceptions.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
@@ -21,7 +19,6 @@ import 'package:yalla_5roga/features/discover/data/models/suggested_place_model.
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/viewport_region.dart';
-import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 
 class _Network implements NetworkInfo {
@@ -32,38 +29,9 @@ class _Network implements NetworkInfo {
 
 class _Remote extends Fake implements DiscoverRemoteDataSource {
   final pages = <String?>[];
-  final deltaCursors = <String?>[];
-  final deltaPages = <Map<String, dynamic>>[];
-  final compactCursors = <String?>[];
-  final compactPages = <Map<String, dynamic>>[];
-  CatalogVersion head = (
-    version: 'g1:0',
-    generation: 'g1',
-    cursor: 'head',
-    revision: null,
-    manifestUrl: null,
-    publication: null,
-    compactSchemaVersion: null,
-    ratingPriorWeight: null,
-  );
   int snapshotInvalidations = 0;
   int placeDetailRequests = 0;
   bool fail = false;
-
-  @override
-  Future<CatalogVersion> catalogVersion() async => head;
-
-  @override
-  Future<Map<String, dynamic>> compactCatalogChanges(String? cursor) async {
-    compactCursors.add(cursor);
-    return compactPages.removeAt(0);
-  }
-
-  @override
-  Future<Map<String, dynamic>> catalogChanges(String? cursor) async {
-    deltaCursors.add(cursor);
-    return deltaPages.removeAt(0);
-  }
 
   @override
   Future<void> invalidateCachedCatalog() async => snapshotInvalidations++;
@@ -127,89 +95,6 @@ class _Gps extends GeolocatorPlatform {
     requests++;
     expect(locationSettings?.accuracy, LocationAccuracy.medium);
     return pending.future;
-  }
-}
-
-class _CdnRemote extends _Remote {
-  final requests = <String>[];
-  final rangeOffsets = <int>[];
-  final files = <String, List<int>>{};
-  late Map<String, dynamic> manifest;
-  Future<void> Function(String path)? beforeDownload;
-  String? interruptTransfer;
-
-  @override
-  Future<Map<String, dynamic>> catalogManifest(Uri uri) async {
-    requests.add(uri.path);
-    return manifest;
-  }
-
-  @override
-  Future<CatalogSnapshotResponse> catalogSnapshot(
-    Uri uri,
-    int offset, {
-    String? etag,
-    String? ifNoneMatch,
-    Future<void>? cancelled,
-    CatalogSnapshotDescriptor? artifact,
-    void Function(int)? onProgress,
-  }) async {
-    requests.add(uri.path);
-    await beforeDownload?.call(uri.path);
-    final archive = files[uri.path]!;
-    final interrupted = uri.path == interruptTransfer;
-    if (interrupted) interruptTransfer = null;
-    if (offset > 0) {
-      expect(etag, '"catalog"');
-      rangeOffsets.add(offset);
-    }
-    return (
-      bytes: Stream.value(
-        archive.sublist(offset, interrupted ? archive.length ~/ 2 : null),
-      ),
-      contentLength: archive.length - offset,
-      status: offset > 0 ? 206 : 200,
-      contentRange: offset > 0
-          ? 'bytes $offset-${archive.length - 1}/${archive.length}'
-          : null,
-      etag: '"catalog"',
-    );
-  }
-
-  @override
-  Future<void> discardCatalogTransport(
-    CatalogSnapshotDescriptor artifact,
-  ) async {}
-
-  Map<String, dynamic> archive(
-    String path,
-    String revision,
-    List<Map<String, dynamic>> rows, {
-    String? from,
-    bool corrupt = false,
-  }) {
-    final header = _page(revision, const [])
-      ..remove('changes')
-      ..remove('has_more');
-    if (from != null) header['from_revision'] = from;
-    final archive = gzip.encode(
-      utf8.encode('${[header, ...rows].map(jsonEncode).join('\n')}\n'),
-    );
-    files[path] = archive;
-    return {
-      'url': path,
-      'record_count': rows.length,
-      'place_count': rows
-          .where((row) => row['kind'] == 'place' && row['record'] != null)
-          .length,
-      'byte_count': archive.length,
-      'compression': 'gzip',
-      'sha256': corrupt
-          ? List.filled(64, '0').join()
-          : sha256.convert(archive).toString(),
-      'governorate_ids': ['giza'],
-      if (from != null) ...{'from_revision': from, 'to_revision': revision},
-    };
   }
 }
 
@@ -365,72 +250,9 @@ void main() {
             .toList();
         expect(viewport.single.map((place) => place.id), ['alex-mall']);
         expect(remote.pages, isEmpty);
-        expect(remote.compactCursors, isEmpty);
       },
     );
   }
-
-  test(
-    'compact bootstrap deduplicates sync and applies only the subsequent delta',
-    () async {
-      final store = PlacesLocalStore('sync');
-      final remote = _Remote()
-        ..head = (
-          version: 'g1:2',
-          generation: 'g1',
-          cursor: 'cursor-2',
-          revision: '2',
-          manifestUrl: null,
-          publication: null,
-          compactSchemaVersion: 1,
-          ratingPriorWeight: null,
-        )
-        ..compactPages.addAll([
-          _page('1', [_record('place', 'a', _venue('a'))], more: true),
-          _page('2', [_record('place', 'b', _venue('b'))]),
-        ]);
-      final repository = DiscoverRepositoryImpl(
-        remote: remote,
-        networkInfo: _Network(),
-        local: store,
-        allowReplayBootstrap: true,
-      );
-      await store.savePrivate('owner', 'private:keep', 'Keep', 1, 1, '', '');
-      await Future.wait([
-        repository.checkCatalogVersion(),
-        repository.checkCatalogVersion(),
-      ]);
-      expect(remote.compactCursors, [null, 'cursor-1']);
-      expect((await store.catalogCoverage()).revision, '2');
-      remote.head = (
-        version: 'g1:3',
-        generation: 'g1',
-        cursor: 'cursor-3',
-        revision: '3',
-        manifestUrl: null,
-        publication: null,
-        compactSchemaVersion: 1,
-        ratingPriorWeight: null,
-      );
-      remote.compactPages.add(
-        _page('3', [
-          _record('place', 'a', null),
-          _record('place', 'b', {..._venue('b'), 'name': 'Renamed'}),
-          _record('place', 'c', _venue('c')),
-        ]),
-      );
-      await repository.checkCatalogVersion(force: true);
-      expect(remote.compactCursors, [null, 'cursor-1', 'cursor-2']);
-      expect(await store.place('a'), isNull);
-      expect((await store.place('b'))?['name'], 'Renamed');
-      expect((await store.place('c'))?['name'], 'Venue c');
-      expect((await store.catalogCoverage()).revision, '3');
-      expect(
-        (await store.privatePlaces('owner', filter)).single['id'],
-        'private:keep',
-      );
-    },
-  );
 
   test(
     'interrupted or incomplete snapshot never replaces the installed catalog',
@@ -631,150 +453,6 @@ void main() {
     expect(progress.last, total);
     expect((await reopened.catalogCoverage()).revision, '2');
   });
-
-  for (final (corrupt, interrupted) in [
-    (false, false),
-    (true, false),
-    (false, true),
-  ]) {
-    test('skipped versions use CDN deltas or a verified full fallback '
-        '(corrupt: $corrupt, interrupted: $interrupted)', () async {
-      const channel = MethodChannel('plugins.flutter.io/path_provider');
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(channel, (_) async => directory.path);
-      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      final store = PlacesLocalStore('cdn');
-      await store.replaceCompactCatalog(
-        Stream.value(_record('place', 'old', _venue('old'))),
-        checkpoint: () => _state('1'),
-      );
-      await store.savePrivate('owner', 'private:keep', 'Keep', 1, 1, '', '');
-      final remote = _CdnRemote()
-        ..interruptTransfer = interrupted ? '/from-3.gz' : null
-        ..beforeDownload = (path) async {
-          if (path == '/full.gz') {
-            expect((await store.compactState())?.revision, '1');
-            expect(await store.place('old'), isNotNull);
-          }
-        }
-        ..head = (
-          version: 'g1:6',
-          generation: 'g1',
-          cursor: 'cursor-6',
-          revision: '6',
-          manifestUrl: 'https://catalog.example/manifest.json',
-          publication: (generation: 'g1', revision: '5'),
-          compactSchemaVersion: 1,
-          ratingPriorWeight: null,
-        );
-      final category = _record('category', 'cafes', {'name_en': 'Cafés'});
-      final newPlace = _record('place', 'new', {
-        ..._venue('new'),
-        'governorate_id': 'giza',
-        'category_id': 'cafes',
-        'cover_image_url': 'https://catalog.example/image.jpg',
-      });
-      remote.manifest = {
-        'schema_version': 1,
-        'generation': 'g1',
-        'revision': '5',
-        'cursor': 'cursor-5',
-        'full': remote.archive('/full.gz', '5', [category, newPlace]),
-        'deltas': [
-          remote.archive('/from-1.gz', '3', [
-            _record('place', 'old', null),
-            category,
-          ], from: '1'),
-          remote.archive(
-            '/from-3.gz',
-            '5',
-            [newPlace],
-            from: '3',
-            corrupt: corrupt,
-          ),
-        ],
-      };
-      final repository = DiscoverRepositoryImpl(
-        remote: remote,
-        networkInfo: _Network(),
-        local: store,
-      );
-      final progress = <CatalogInstallationProgress?>[];
-      final progressSubscription = repository.catalogInstallation.listen(
-        progress.add,
-      );
-      addTearDown(progressSubscription.cancel);
-      var catalogInvalidations = 0;
-      final catalogSubscription = repository.catalogChanges.listen((_) {
-        catalogInvalidations++;
-      });
-      addTearDown(catalogSubscription.cancel);
-      await repository.checkCatalogVersion();
-      if (interrupted) {
-        expect((await store.compactState())?.revision, '1');
-        expect(await store.place('old'), isNotNull);
-        SharedPreferences.setMockInitialValues({
-          'catalog.pause.${store.catalogStorageScope}': true,
-        });
-        final restarted = DiscoverRepositoryImpl(
-          remote: remote,
-          networkInfo: _Network(),
-          local: store,
-          catalogPreferences: await SharedPreferences.getInstance(),
-        );
-        await restarted.checkCatalogVersion();
-        final paused = restarted.currentCatalogInstallation;
-        final first = remote.files['/from-1.gz']!.length;
-        final second = remote.files['/from-3.gz']!.length;
-        expect(paused?.phase, CatalogInstallationPhase.paused);
-        expect(paused?.downloadedBytes, first + second ~/ 2);
-        expect(paused?.totalBytes, first + second);
-        await repository.retryCatalog();
-      }
-      expect((await store.compactState())?.revision, '5');
-      expect(catalogInvalidations, 1);
-      final transfers = progress.whereType<CatalogInstallationProgress>().where(
-        (state) => state.phase.transferring,
-      );
-      final firstSize = remote.files['/from-1.gz']!.length;
-      final chainSize = firstSize + remote.files['/from-3.gz']!.length;
-      final deltas = transfers.where((state) => state.totalBytes == chainSize);
-      expect(deltas.any((state) => state.downloadedBytes == firstSize), isTrue);
-      expect(
-        deltas
-            .where((state) => state.showSystemProgress)
-            .map((state) => (state.phase, state.initial, state.replacement)),
-        isEmpty,
-      );
-      expect(transfers.any((state) => state.showSystemProgress), corrupt);
-      expect(progress.last?.phase, CatalogInstallationPhase.ready);
-      expect(remote.rangeOffsets, [
-        if (interrupted) remote.files['/from-3.gz']!.length ~/ 2,
-      ]);
-      expect(await store.place('old'), isNull);
-      final withdrawn = await repository.getPlace('old');
-      expect(withdrawn.fold((error) => error.statusCode, (_) => null), 404);
-      expect(remote.placeDetailRequests, 0);
-      expect(
-        (await store.place('new'))?['cover_image_url'],
-        'https://catalog.example/image.jpg',
-      );
-      expect(
-        (await store.privatePlaces('owner', filter)).single['id'],
-        'private:keep',
-      );
-      expect(remote.compactCursors, isEmpty);
-      expect(remote.requests, [
-        '/manifest.json',
-        '/from-1.gz',
-        '/from-3.gz',
-        if (interrupted) ...['/manifest.json', '/from-3.gz'],
-        if (corrupt) '/full.gz',
-      ]);
-    });
-  }
-
   test(
     'catalog activation evicts stale optional place detail fields',
     () async {
@@ -837,42 +515,6 @@ void main() {
   );
 
   test(
-    'an interrupted compact API feed persists an inexact checkpoint',
-    () async {
-      final store = PlacesLocalStore('partial-api');
-      await store.replaceCompactCatalog(
-        Stream.value(_record('place', 'a', _venue('a'))),
-        checkpoint: () => _state('1'),
-      );
-      final remote = _Remote()
-        ..head = (
-          version: 'g1:3',
-          generation: 'g1',
-          cursor: 'cursor-3',
-          revision: '3',
-          manifestUrl: null,
-          publication: null,
-          compactSchemaVersion: 1,
-          ratingPriorWeight: null,
-        )
-        ..compactPages.add(
-          _page('2', [_record('place', 'a', null)], more: true),
-        );
-      final repository = DiscoverRepositoryImpl(
-        remote: remote,
-        networkInfo: _Network(),
-        local: store,
-      );
-      await repository.checkCatalogVersion();
-      await (await store.open())!.close();
-      final reopened = PlacesLocalStore('partial-api');
-      expect((await reopened.compactState())?.revision, '2');
-      expect((await reopened.compactState())?.exact, isFalse);
-      expect(await reopened.place('a'), isNull);
-    },
-  );
-
-  test(
     'an unpublished venue is removed after forced online revalidation',
     () async {
       final store = PlacesLocalStore('origin');
@@ -896,147 +538,6 @@ void main() {
 
       expect(result.isLeft(), isTrue);
       expect(await store.place('withdrawn'), isNull);
-    },
-  );
-
-  test(
-    'an unversioned catalog is replaced while private pins survive',
-    () async {
-      final store = PlacesLocalStore('origin');
-      final remote = _Remote();
-      final repository = DiscoverRepositoryImpl(
-        remote: remote,
-        networkInfo: _Network(),
-        local: store,
-      );
-      await store.completeRegion(box, [_venue('legacy')]);
-      await store.seed('category', [
-        {'id': 'obsolete'},
-      ]);
-      await store.storeRecommendations([_venue('legacy')]);
-      await store.savePrivate('owner', 'private:keep', 'Keep', 1, 1, '', '');
-      await store.rememberFix('owner', 1, 1, 25, DateTime.utc(2026));
-
-      await repository.checkCatalogVersion();
-
-      expect(await store.place('legacy'), isNull);
-      expect(await store.definitions('category'), isEmpty);
-      expect(await store.recommendations(), isNull);
-      expect(await store.missing(filter.bounds!), isNotEmpty);
-      expect(
-        (await store.privatePlaces('owner', filter)).single['id'],
-        'private:keep',
-      );
-      expect((await store.previousFix('owner'))?['accuracy'], 25);
-      expect(await PlacesLocalStore('origin').state(), (
-        generation: 'g1',
-        version: 'g1:0',
-        cursor: 'head',
-      ));
-      expect(remote.deltaCursors, isEmpty);
-    },
-  );
-
-  test(
-    'delta removes withdrawn venues and retains unrelated cached rows',
-    () async {
-      final store = PlacesLocalStore('origin');
-      final remote = _Remote();
-      final repository = DiscoverRepositoryImpl(
-        remote: remote,
-        networkInfo: _Network(),
-        local: store,
-      );
-      await repository.checkCatalogVersion();
-      await store.completeRegion(box, [
-        _venue('withdrawn'),
-        _venue('updated'),
-        _venue('keep'),
-      ]);
-      remote.head = (
-        version: 'g1:1',
-        generation: 'g1',
-        cursor: 'second',
-        revision: null,
-        manifestUrl: null,
-        publication: null,
-        compactSchemaVersion: null,
-        ratingPriorWeight: null,
-      );
-      remote.deltaPages.addAll([
-        {
-          'generation': 'g1',
-          'reset_required': false,
-          'cursor': 'middle',
-          'has_more': true,
-          'changes': [
-            {'kind': 'place', 'id': 'withdrawn', 'record': null},
-          ],
-        },
-        {
-          'generation': 'g1',
-          'reset_required': false,
-          'cursor': 'second',
-          'has_more': false,
-          'changes': [
-            {
-              'kind': 'place',
-              'id': 'updated',
-              'record': {..._venue('updated'), 'name': 'Renamed'},
-            },
-            {'kind': 'place', 'id': 'uncached', 'record': _venue('uncached')},
-          ],
-        },
-      ]);
-
-      await repository.checkCatalogVersion(force: true);
-
-      expect(remote.deltaCursors, ['head', 'middle']);
-      expect(await store.place('withdrawn'), isNull);
-      expect((await store.place('updated'))?['name'], 'Renamed');
-      expect(await store.place('keep'), isNotNull);
-      expect(await store.place('uncached'), isNull);
-      expect((await store.state())?.cursor, 'second');
-      expect(await store.missing(filter.bounds!), isNotEmpty);
-    },
-  );
-
-  test(
-    'server reset uses a bounded checkpoint without replaying bootstrap',
-    () async {
-      final store = PlacesLocalStore('origin');
-      final remote = _Remote();
-      final repository = DiscoverRepositoryImpl(
-        remote: remote,
-        networkInfo: _Network(),
-        local: store,
-      );
-      await repository.checkCatalogVersion();
-      await store.seed('place', [_venue('stale')]);
-      remote.head = (
-        version: 'g1:2',
-        generation: 'g1',
-        cursor: 'current',
-        revision: null,
-        manifestUrl: null,
-        publication: null,
-        compactSchemaVersion: null,
-        ratingPriorWeight: null,
-      );
-      remote.deltaPages.add({
-        'generation': 'g1',
-        'reset_required': true,
-        'cursor': 'bootstrap',
-        'has_more': true,
-        'changes': [],
-      });
-
-      await repository.checkCatalogVersion(force: true);
-
-      expect(await store.place('stale'), isNull);
-      expect((await store.state())?.cursor, 'current');
-      expect(remote.deltaCursors, ['head']);
-      expect(remote.snapshotInvalidations, 2);
     },
   );
 

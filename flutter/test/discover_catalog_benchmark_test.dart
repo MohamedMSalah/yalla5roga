@@ -60,7 +60,7 @@ void main() {
             .toString();
         var expandedBytes = 0, records = 0, placeCount = 0;
         CompactCatalogState? state;
-        Stream<Map<String, dynamic>> read() async* {
+        Stream<Map<String, dynamic>> transport() async* {
           final lines = archive
               .openRead()
               .transform(gzip.decoder)
@@ -70,8 +70,11 @@ void main() {
               })
               .transform(utf8.decoder)
               .transform(const LineSplitter());
-          await for (final line in lines) {
-            final row = decodeCatalogLine(line);
+          yield* lines.map(decodeCatalogLine);
+        }
+
+        Stream<Map<String, dynamic>> read() async* {
+          await for (final row in transport()) {
             if (state == null) {
               state = CompactCatalogState.fromWire(row);
             } else {

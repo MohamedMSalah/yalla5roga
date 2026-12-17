@@ -52,9 +52,11 @@ Future<Either<Failure, T>> guardRemote<T>(
     if (error.statusCode == null && error is! NetworkException) {
       ErrorBlueprintLogger.log(error: error, context: ctx);
     }
-    if (error is! NetworkException && error is! AuthException) {
+    if (error.statusCode == null &&
+        error is! NetworkException &&
+        error is! AuthException) {
       await CrashlyticsService.instance.recordError(
-        StateError(error.runtimeType.toString()),
+        error,
         stack,
         reason: reason ?? 'remote_app_exception',
       );
@@ -63,7 +65,7 @@ Future<Either<Failure, T>> guardRemote<T>(
   } catch (error, stack) {
     ErrorBlueprintLogger.log(error: error, stackTrace: stack, context: ctx);
     await CrashlyticsService.instance.recordError(
-      StateError(error.runtimeType.toString()),
+      error,
       stack,
       reason: reason ?? 'remote_unexpected',
     );

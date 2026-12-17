@@ -408,7 +408,7 @@ describe("group invite deep links", () => {
     });
     assert.equal(
       links.web,
-      `https://yalla5roga.com/invite/invite-1?groupId=${GROUP_ID}`,
+      `https://yalla-5roga.web.app/invite/invite-1?groupId=${GROUP_ID}`,
     );
     assert.match(links.app, /^yalla5roga:\/\/invite\?/);
     assert.match(links.app, /invitationId=invite-1/);
@@ -431,10 +431,10 @@ describe("invite to group", () => {
     assert.equal(result.invitation.invited_phone, E164);
     assert.equal(result.invitation.status, "pending");
     assert.equal(result.invitation.user_id, null);
-    assert.equal(result.whatsappUrl, null);
+    assert.ok(result.whatsappUrl?.startsWith("https://wa.me/"+E164.slice(1)+"?text="));
     assert.match(
       result.deepLink,
-      new RegExp(`^https://yalla5roga.com/invite/${result.invitation.id}\\?groupId=${GROUP_ID}$`,
+      new RegExp(`^https://yalla-5roga[.]web[.]app/invite/${result.invitation.id}\\?groupId=${GROUP_ID}$`,
       ),
     );
     assert.equal(invitations.rows.length, 1);
@@ -452,7 +452,7 @@ describe("invite to group", () => {
     });
     assert.equal(result.outcome, "invited");
     if (result.outcome !== "invited") return;
-    assert.equal(result.whatsappUrl, null);
+    assert.ok(result.whatsappUrl?.startsWith("https://wa.me/"+E164.slice(1)+"?text="));
     assert.equal(result.notificationQueued, false);
     assert.equal(result.invitation.status, "pending");
   });
@@ -597,7 +597,7 @@ describe("invite to group", () => {
     assert.equal(duplicate.outcome, "already_pending");
     assert.equal(invitations.rows.length, 1);
     if (duplicate.outcome !== "already_pending") return;
-    assert.equal(duplicate.whatsappUrl, null);
+    assert.ok(duplicate.whatsappUrl?.startsWith("https://wa.me/"+E164.slice(1)+"?text="));
   });
 
   it("does not add a duplicate membership", async () => {

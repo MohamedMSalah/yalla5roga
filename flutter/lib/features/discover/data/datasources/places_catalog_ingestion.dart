@@ -16,11 +16,77 @@ extension CatalogIngestion on PlacesLocalStore {
               "SELECT 1 FROM catalog WHERE kind='place' AND data IS NOT NULL LIMIT 1",
             )).isNotEmpty);
     return (
-      complete: state != null,
+      complete: state != null && _installedRegions == null,
       hasCatalog: hasCatalog,
       generation: state?.generation,
       revision: state?.revision,
     );
+  }
+
+  Future<int> catalogStorageBytes() async {
+    final db = await open();
+    if (db == null) throw StateError('Catalog storage unavailable');
+    Future<int> measure(String sql) async =>
+        Sqflite.firstIntValue(await db.rawQuery(sql))!;
+    return (await measure('PRAGMA page_count') -
+            await measure('PRAGMA freelist_count')) *
+        await measure('PRAGMA page_size');
+  }
+
+  Future<void> enableRegions() async {
+    final db = await open();
+    if (db == null || _compactState != null || _installedRegions != null)
+      return;
+    await _saveRegions(db, const []);
+    _installedRegions = const [];
+  }
+
+  Future<void> removeOfflineRegion(String? id) async {
+    final db = await open();
+    final selected = _installedRegions;
+    if (db == null ||
+        _compactState == null ||
+        (id == null
+            ? selected != null
+            : selected?.any((r) => r.id == id) != true)) {
+      throw StateError('No matching offline catalog');
+    }
+    final remaining = List<OfflineRegion>.unmodifiable(
+      (selected ?? const <OfflineRegion>[]).where((r) => r.id != id),
+    );
+    await db.transaction((tx) async {
+      await tx.delete('catalog_details');
+      await tx.delete('coverage');
+      await tx.execute('DROP TABLE IF EXISTS catalog_install');
+      if (remaining.isEmpty) {
+        await tx.delete('catalog');
+        await tx.delete('compact_state');
+      } else {
+        await tx.delete(
+          'catalog',
+          where: "kind LIKE 'stage:%' OR kind='recommendations' OR (kind='place' AND governorate_id=?) OR (kind='governorate' AND id=?)",
+          whereArgs: [id, id],
+        );
+        for (final area in await tx.query(
+          'catalog',
+          columns: ['id', 'data'],
+          where: "kind='area' AND data IS NOT NULL",
+        )) {
+          if (_decodeRow(area)['governorate_id'] == id) {
+            await tx.delete(
+              'catalog',
+              where: "kind='area' AND id=?",
+              whereArgs: [area['id']],
+            );
+          }
+        }
+      }
+      await _saveRegions(tx, remaining);
+    });
+    if (remaining.isEmpty) _compactState = null;
+    _installedRegions = remaining;
+    _taxonomy = null;
+    _browseRatingRevision++;
   }
 
   /// Keep staging and its validated checkpoint in the same database. Every
@@ -29,6 +95,8 @@ extension CatalogIngestion on PlacesLocalStore {
     Stream<Map<String, dynamic>> changes, {
     required CompactCatalogState Function() checkpoint,
     String? stagedIdentity,
+    List<OfflineRegion>? installedRegions,
+    bool appendRegion = false,
     void Function(CompactCatalogState)? validateCheckpoint,
     int? expectedRecords,
     int? expectedPlaces,
@@ -127,7 +195,22 @@ extension CatalogIngestion on PlacesLocalStore {
             committed?.generation != previous?.generation) {
           throw const FormatException('Catalog installation was superseded');
         }
-        await tx.delete('catalog', where: "kind NOT LIKE 'stage:%'");
+        if (appendRegion) {
+          if (previous?.cursor != state.cursor ||
+              previous?.generation != state.generation ||
+              _installedRegions == null ||
+              installedRegions == null) {
+            throw const FormatException('Regional revisions disagree');
+          }
+          // Shared taxonomy can occur in multiple packs. A place ID must be unique.
+          await tx.rawDelete(
+            '''DELETE FROM catalog WHERE kind != 'place'
+            AND EXISTS (SELECT 1 FROM catalog s WHERE s.kind='stage:' || catalog.kind AND s.id=catalog.id)''',
+          );
+        } else {
+          await tx.delete('catalog', where: "kind NOT LIKE 'stage:%'");
+        }
+        await _saveRegions(tx, installedRegions);
         await tx.delete('coverage');
         await tx.rawUpdate(
           "UPDATE catalog SET kind=substr(kind, 7) WHERE kind LIKE 'stage:%'",
@@ -143,6 +226,8 @@ extension CatalogIngestion on PlacesLocalStore {
         await tx.delete('catalog_install');
       });
       _compactState = state;
+      _installedRegions = installedRegions;
+      if (appendRegion) _browseRatingRevision++;
       _taxonomy = null;
     } on FormatException {
       await _clearCatalogStage(db);
@@ -214,7 +299,7 @@ extension CatalogIngestion on PlacesLocalStore {
           batch.insert(
             'catalog',
             {...row, 'kind': stagedKind},
-            conflictAlgorithm: expectedRecords == null
+            conflictAlgorithm: expectedRecords == null && expectedPlaces == null
                 ? ConflictAlgorithm.replace
                 : ConflictAlgorithm.abort,
           );
@@ -225,7 +310,7 @@ extension CatalogIngestion on PlacesLocalStore {
     }
 
     await for (final change in changes) {
-      if (++count > CatalogSnapshotDescriptor.maxRecords) {
+      if (++count > 400000) {
         throw const FormatException('Catalog record limit exceeded');
       }
       if (count == 1) await onPhase?.call(CatalogArtifactPhase.installing);
@@ -244,8 +329,9 @@ extension CatalogIngestion on PlacesLocalStore {
   Future<void> applyCompactChanges(
     CompactCatalogState previous,
     CompactCatalogState state,
-    List<Map<String, dynamic>> changes,
-  ) async {
+    List<Map<String, dynamic>> changes, {
+    List<OfflineRegion>? installedRegions,
+  }) async {
     final db = await open();
     if (db == null ||
         _compactState?.cursor != previous.cursor ||
@@ -261,9 +347,11 @@ extension CatalogIngestion on PlacesLocalStore {
         final current = CompactCatalogState.fromSql(
           (await tx.query('compact_state')).firstOrNull,
         );
-        if (current?.cursor != previous.cursor) {
+        if (current?.cursor != previous.cursor ||
+            (_installedRegions == null) != (installedRegions == null)) {
           throw const FormatException('Catalog update was superseded');
         }
+        if (installedRegions != null) await _saveRegions(tx, installedRegions);
         final batch = tx.batch();
         for (final row in rows) {
           if (row['kind'] == 'place') {
@@ -290,6 +378,20 @@ extension CatalogIngestion on PlacesLocalStore {
         batch.delete('catalog', where: "kind='recommendations'");
         await batch.commit(noResult: true);
 
+        if (installedRegions != null) {
+          final counts = await tx.rawQuery(
+            "SELECT governorate_id, count(*) AS n FROM catalog WHERE kind='place' GROUP BY governorate_id",
+          );
+          final actual = {
+            for (final row in counts) row['governorate_id']: row['n'],
+          };
+          for (final region in installedRegions) {
+            if ((actual.remove(region.id) ?? 0) != region.places)
+              throw const FormatException('Regional count mismatch');
+          }
+          if (actual.isNotEmpty)
+            throw const FormatException('Unexpected regional coverage');
+        }
         final taxonomy = await _readTaxonomy(tx);
         await _reindexRecords(
           tx,
@@ -334,9 +436,44 @@ extension CatalogIngestion on PlacesLocalStore {
       rethrow;
     }
     _compactState = state;
+    _installedRegions = installedRegions;
     _taxonomy = null;
   }
 }
+
+Future<void> _saveRegions(
+  DatabaseExecutor db,
+  List<OfflineRegion>? regions,
+) async {
+  if (regions == null) {
+    await db.delete('catalog_regions');
+    return;
+  }
+  await db.insert('catalog_regions', {
+    'id': 1,
+    'regions': jsonEncode([
+      for (final r in regions)
+        {
+          'id': r.id,
+          'en': r.nameEn,
+          'ar': r.nameAr,
+          'bytes': r.downloadBytes,
+          'places': r.places,
+        },
+    ]),
+  }, conflictAlgorithm: ConflictAlgorithm.replace);
+}
+
+List<OfflineRegion> _decodeRegions(String data) => List.unmodifiable([
+  for (final row in jsonDecode(data) as List)
+    (
+      id: row['id'] as String,
+      nameEn: row['en'] as String,
+      nameAr: row['ar'] as String,
+      downloadBytes: row['bytes'] as int,
+      places: row['places'] as int,
+    ),
+]);
 
 List<Map<String, Object?>> _encodeCompactChanges(
   List<Map<String, dynamic>> changes,

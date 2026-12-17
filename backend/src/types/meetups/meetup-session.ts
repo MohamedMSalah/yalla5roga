@@ -8,6 +8,7 @@ export type MeetupLocationParticipant = {
   id: string;
   origin: MeetupLocationPoint | null;
   locationAuthorized: boolean;
+  routingMode?: import("../users/transportation.types.js").TransportationMode | null;
 };
 
 export type MeetupSession = meetup_sessions;
@@ -27,6 +28,7 @@ export type ParticipantReadiness = {
   is_self: boolean;
   status: "READY" | "SETUP_REQUIRED";
   district: string | null;
+  request_target_user_id?: string;
   visibility?: LocationVisibility;
   starting_point?: (StartingPoint & { accuracy_meters: number | null }) | null;
 };

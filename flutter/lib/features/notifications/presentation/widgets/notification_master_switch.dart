@@ -18,19 +18,37 @@ class NotificationMasterSwitch extends StatefulWidget {
       _NotificationMasterSwitchState();
 }
 
-class _NotificationMasterSwitchState extends State<NotificationMasterSwitch> {
+class _NotificationMasterSwitchState extends State<NotificationMasterSwitch>
+    with WidgetsBindingObserver {
   bool? _granted;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refreshPermission();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshPermission();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   Future<void> _refreshPermission() async {
-    final granted = await AppPermissions.isNotificationGranted;
-    if (mounted) setState(() => _granted = granted);
+    bool granted;
+    try {
+      granted = await AppPermissions.isNotificationGranted;
+    } catch (_) {
+      granted = false;
+    }
+    if (mounted && _granted != granted) setState(() => _granted = granted);
   }
 
   Future<void> _toggle(bool value) async {

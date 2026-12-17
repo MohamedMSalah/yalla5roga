@@ -53,6 +53,7 @@ dependencies:
   firebase_app_check: ^0.5.2
   flutter_secure_storage: ^11.2.0
   sqflite_sqlcipher: ^3.4.1
+  sentry_flutter: ^10.8.0
 
 dev_dependencies:
   flutter_test:
@@ -67,9 +68,15 @@ flutter:
   generate: false
   uses-material-design: true
   assets:
-    - assets/logos/
-    - assets/branding/
-    - assets/splash_routing.gif
+    - assets/logos/city_adventure_logo.webp
+    - assets/branding/apple_logo.svg
+    - assets/branding/bootstrap-icons-LICENSE.txt
+    - assets/branding/egypt_flag.svg
+    - assets/branding/google_logo.svg
+    - assets/branding/whatsapp.svg
+    - assets/branding/yalla_5roga_logo.svg
+    - assets/branding/yalla_5roga_logo.webp
+    - assets/splash_routing.webp
     - assets/covers/
     - assets/home/
     - assets/groups/

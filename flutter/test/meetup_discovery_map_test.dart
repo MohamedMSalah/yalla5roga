@@ -1,20 +1,11 @@
 import 'dart:async';
 
 import 'package:dartz/dartz.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
-import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
-import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/maps/reachability_map_layer.dart';
-import 'package:yalla_5roga/core/theme/app_theme.dart';
-import 'package:yalla_5roga/features/auth/domain/entities/user.dart';
-import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
-import 'package:yalla_5roga/features/route_preview/domain/route_preview_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/data/models/meetup_reachability_model.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_discovery.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_preferences.dart';
@@ -26,12 +17,7 @@ import 'package:yalla_5roga/features/smart_meetup/domain/repositories/meetup_dis
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/smart_meetup_realtime.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/providers/meetup_map_state.dart';
-import 'package:yalla_5roga/features/smart_meetup/presentation/providers/meetup_preferences_provider.dart';
-import 'package:yalla_5roga/features/smart_meetup/presentation/providers/meetup_reachability_overlay.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/providers/meetup_search_provider.dart';
-import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/smart_meetup_map_controls.dart';
-import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/smart_meetup_map_place_card.dart';
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
 
 void main() {
   late _DiscoveryFixture backend;
@@ -64,6 +50,36 @@ void main() {
     selection.dispose();
     pins.dispose();
   });
+
+  test(
+    'rendering an unchanged frame avoids redundant map source writes',
+    () async {
+      final map = _MapSourceFixture();
+      final layer = ReachabilityMapLayer();
+      const ReachabilityMapFrame frame = (
+        regions: [],
+        roads: [],
+        sharedOutline: [],
+        sharedFill: 0,
+        pulses: [],
+      );
+      Future<void> render() => layer.render(
+        map,
+        () => frame,
+        below: 'markers',
+        dark: false,
+        current: () => true,
+      );
+      await render();
+      expect(map.sources, hasLength(5));
+      map.sources.clear();
+      await render();
+      expect(map.sources, isEmpty);
+      layer.reset();
+      await render();
+      expect(map.sources, hasLength(5));
+    },
+  );
 
   test(
     'Find More reveals already-ranked places without another search',
@@ -275,19 +291,6 @@ void main() {
       );
     },
   );
-}
-
-class _AuthFixture extends ChangeNotifier implements AuthProvider {
-  @override
-  User? get user => null;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _RouteFixture implements RoutePreviewRepository {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 Future<void> _flush() async {

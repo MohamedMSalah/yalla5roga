@@ -108,41 +108,69 @@ def atomic_json(path, payload):
 
 
 def remote(url, dest):
-    """Stream to a private temporary file and atomically expose a complete download."""
+    """Refresh a release atomically. Resume only with an unchanged strong ETag."""
     meta = dest.with_suffix(dest.suffix + ".http.json")
-    headers = {"User-Agent": "Yalla5roga-Places/3.0 (official open data importer)"}
+    partial = dest.with_suffix(dest.suffix + ".part")
+    checkpoint = dest.with_suffix(dest.suffix + ".resume.json")
+    headers = {"User-Agent": "Yalla5roga-Places/3.0 (official open data importer)", "Accept-Encoding":"identity"}
     if dest.exists() and meta.exists():
         old = read_json(meta)
-        if old.get("url") == url:
+        if old.get("url") == url and old.get("sha256") == digest(dest):
             if old.get("etag"):
                 headers["If-None-Match"] = old["etag"]
             if old.get("modified"):
                 headers["If-Modified-Since"] = old["modified"]
     for attempt in range(4):
-        partial = None
+        state = read_json(checkpoint) if checkpoint.exists() else {}
+        offset = partial.stat().st_size if partial.exists() else 0
+        resume = (offset and state.get("url")==url and state.get("etag")
+                  and offset < state.get("size",0))
+        request = dict(headers)
+        if resume:
+            request.pop("If-None-Match", None)
+            request.pop("If-Modified-Since", None)
+            request.update({"Range":f"bytes={offset}-","If-Range":state["etag"]})
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
-                with tempfile.NamedTemporaryFile(dir=dest.parent, prefix=dest.name + "-", suffix=".part",
-                                                 delete=False) as out:
-                    partial = Path(out.name)
-                    while chunk := response.read(1024 * 1024):
+            with urllib.request.urlopen(urllib.request.Request(url, headers=request), timeout=120) as response:
+                etag = response.headers.get("ETag")
+                length = response.headers.get("Content-Length")
+                size = int(length) if length is not None else None
+                if response.status == 206:
+                    match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", response.headers.get("Content-Range",""))
+                    if not (resume and etag==state["etag"] and match and
+                            tuple(map(int,match.groups()))==(offset,state["size"]-1,state["size"])):
+                        checkpoint.unlink(missing_ok=True)
+                        raise OSError("Unverified partial response")
+                    size = state["size"]
+                    mode = "ab"
+                elif response.status == 200:
+                    checkpoint.unlink(missing_ok=True)
+                    mode = "wb"
+                else:
+                    raise OSError("Unexpected download response")
+                with partial.open(mode) as out:
+                    if size and etag and etag.startswith('"') and etag.endswith('"'):
+                        atomic_json(checkpoint,dict(url=url,etag=etag,size=size))
+                    while chunk := response.read(1024*1024):
                         out.write(chunk)
-                os.replace(partial, dest)
-                atomic_json(meta, {"url": url, "etag": response.headers.get("ETag"),
-                                   "modified": response.headers.get("Last-Modified")})
+                if not partial.stat().st_size or size is not None and partial.stat().st_size != size:
+                    raise OSError("Incomplete download")
+                sha = digest(partial)
+                os.replace(partial,dest)
+                checkpoint.unlink(missing_ok=True)
+                atomic_json(meta,dict(url=url,etag=etag,modified=response.headers.get("Last-Modified"),sha256=sha))
                 return
         except urllib.error.HTTPError as error:
-            if error.code == 304 and dest.exists():
+            if error.code == 304 and dest.exists() and not resume and ("If-None-Match" in request or "If-Modified-Since" in request):
                 return
-            if attempt == 3 or error.code not in {408, 425, 429, 500, 502, 503, 504}:
+            if error.code == 416:
+                checkpoint.unlink(missing_ok=True)
+            if attempt == 3 or error.code not in {408,416,425,429,500,502,503,504}:
                 raise
         except (OSError, TimeoutError):
             if attempt == 3:
                 raise
-        finally:
-            if partial:
-                partial.unlink(missing_ok=True)
-        time.sleep(2 ** attempt)
+        time.sleep(2**attempt)
 
 
 def osm_snapshot(pbf, publisher_checksum):
@@ -470,6 +498,11 @@ class ArtifactWriter:
             "generated_at": generated, "fetched_at": generated, "complete": True, "url": source_url(self.source, release),
             "extraction_parameters": parameters, **upstream, **SOURCES[self.source],
         }
+        if parameters.get("acquisition") == "review_only_missing_primary_keys":
+            metadata["complete"] = False
+            review = archive.with_suffix(".review.json")
+            atomic_json(review, metadata)
+            return review.resolve()
         if not archived_manifest.exists():
             atomic_json(archived_manifest, metadata)
         atomic_json(self.cache / f"{self.name}.manifest.json", read_json(archived_manifest))
@@ -490,14 +523,17 @@ def cached_artifact(cache, source, scope):
     return Path(manifest["path"]).with_suffix(".manifest.json").resolve()
 
 
-def osm_observations(pbf, callback, report, cache):
+def osm_observations(pbf, callback, report, cache, *, missing_tags_only=False):
     factory = osmium.geom.GeoJSONFactory()
     keys = {"amenity", "shop", "leisure", "tourism", "historic", "sport", "natural",
             "office", "club", "waterway", "man_made", "landuse", "highway"}
 
     def relevant(tags):
-        return any(key in tags for key in ("name", "name:en", "name:ar")) and any(
-            key.split(":")[-1] in keys for key in tags)
+        named = any(tags.get(key) for key in ("name", "name:en", "name:ar"))
+        # A provider classification is not required for raw collection. The
+        # supplement option replays the previously skipped subset separately.
+        return named and (not missing_tags_only or not any(
+            key.split(":")[-1] in keys for key in tags))
 
     class PoiReader(osmium.SimpleHandler):
         def save(self, obj, kind, external_id, lon, lat, tags):
@@ -763,6 +799,7 @@ def main():
     scope_args.add_argument("--all-governorates", action="store_true")
     scope_args.add_argument("--city", choices=("cairo", "giza", "alexandria", "all"))
     parser.add_argument("--reuse", action="store_true", help="Reuse a checksum-verified completed artifact or cached PBF")
+    parser.add_argument("--missing-tags-only", action="store_true", help="Separate OSM review supplement only")
     parser.add_argument("--osm-pbf", type=Path, help="Use a pinned local Geofabrik extract")
     parser.add_argument("--osm-publisher-checksum", type=Path, help="Publisher MD5 file for the pinned Geofabrik extract")
     source_args = parser.add_mutually_exclusive_group()
@@ -771,6 +808,8 @@ def main():
                              help="Reclip a reviewed, checksum-verified local artifact from the selected source")
     parser.add_argument("--boundaries-only", action="store_true", help="Write exact-scope GeoJSON and a geographic report")
     args = parser.parse_args()
+    if args.missing_tags_only and (args.source != "osm" or args.input_manifest or args.reuse):
+        parser.error("Use a dedicated OSM supplement cache with the pinned PBF")
     if not (args.source or args.boundaries_only) or args.source and args.boundaries_only:
         parser.error("Select exactly one of --source and --boundaries-only")
     if bool(args.osm_pbf) != bool(args.osm_publisher_checksum):
@@ -827,7 +866,9 @@ def main():
                 replay.stream(emit_if_in_scope, report)
             else:
                 acquisition = "official_geofabrik_pbf"
-                osm_observations(pbf, emit_if_in_scope, report, CACHE)
+                if args.missing_tags_only:
+                    acquisition = "review_only_missing_primary_keys"
+                osm_observations(pbf, emit_if_in_scope, report, CACHE, missing_tags_only=args.missing_tags_only)
         else:
             upstream = {"upstream_catalog_url": OVERTURE_CATALOG_URL}
             if replay:

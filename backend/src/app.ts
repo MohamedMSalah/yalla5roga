@@ -35,7 +35,7 @@ app.use(
     origin: corsOrigin,
     credentials: true,
     allowedHeaders: ["X-Firebase-AppCheck", "Authorization", "Content-Type", "Accept", "If-Match", "Idempotency-Key",
-      "X-Request-ID", "X-Correlation-ID", "X-Client-Source", "X-Request-Trigger"],
+      "X-Request-ID", "X-Correlation-ID", "X-Client-Source", "X-Request-Trigger", "traceparent", "sentry-trace"],
     exposedHeaders: ["X-Request-ID", "X-Correlation-ID", "Server-Timing", "X-Cache-Status", "X-Route-Template"],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   }),
