@@ -28,7 +28,7 @@ class _Online implements NetworkInfo {
 void main() {
   setUp(() => Get.testMode = true);
   tearDown(Get.reset);
-  testWidgets('create group requires consent and editing recipients clears it', (
+  testWidgets('inviters cannot grant WhatsApp consent for recipients', (
     tester,
   ) async {
     final dio = Dio();
@@ -44,8 +44,6 @@ void main() {
     addTearDown(dio.close);
     addTearDown(shell.dispose);
     addTearDown(groups.dispose);
-    // Provider also rejects unchecked creation before any repository mutation.
-    expect(await groups.createGroup('Friends', ownerName: 'Owner'), isNull);
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: groups,
@@ -57,22 +55,15 @@ void main() {
       CustomButton,
       const L10n(Locale('en')).createGroup,
     );
-    expect(tester.widget<CustomButton>(create).onPressed, isNull);
-    await tester.ensureVisible(find.byType(CheckboxListTile));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(CheckboxListTile));
-    await tester.pumpAndSettle();
+    expect(find.byType(CheckboxListTile), findsNothing);
     expect(tester.widget<CustomButton>(create).onPressed, isNotNull);
     final phone = find.byType(TextFormField).last;
     await tester.ensureVisible(phone);
     await tester.pumpAndSettle();
     await tester.enterText(phone, '01001234567');
     await tester.pumpAndSettle();
-    expect(tester.widget<CustomButton>(create).onPressed, isNull);
-    expect(
-      tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
-      isFalse,
-    );
+    expect(tester.widget<CustomButton>(create).onPressed, isNotNull);
+    expect(find.byType(CheckboxListTile), findsNothing);
     expect(tester.takeException(), isNull);
   });
   test('selected calling code normalizes local and pasted numbers', () {
@@ -133,8 +124,6 @@ void main() {
                   phoneController: controller,
                   phones: const [],
                   isCreating: false,
-                  whatsappOptIn: false,
-                  onWhatsAppOptInChanged: (_) {},
                   callingCode: code,
                   onCallingCodeChanged: (value) => setState(() => code = value),
                   onPickContacts: () => contactsOpened = true,
@@ -210,15 +199,13 @@ void main() {
         CustomButton,
         const L10n(Locale('en')).addPhone,
       );
-      expect(tester.widget<CustomButton>(addButton).onPressed, isNull);
-      await tester.ensureVisible(find.byType(CheckboxListTile));
-      await tester.tap(find.byType(CheckboxListTile));
+      expect(tester.widget<CustomButton>(addButton).onPressed, isNotNull);
       await tester.pumpAndSettle();
       await tester.ensureVisible(addButton);
       await tester.tap(find.text(const L10n(Locale('en')).addPhone));
       await tester.pumpAndSettle();
       expect(result?.phones, ['+201001234567']);
-      expect(result?.whatsappOptIn, isTrue);
+      expect(result?.whatsappOptIn, isFalse);
       expect(tester.takeException(), isNull);
     },
   );
@@ -253,8 +240,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(CheckboxListTile));
-      await tester.pumpAndSettle();
       await tester.tap(find.text(l10n.selectFromContacts));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
@@ -265,10 +250,6 @@ void main() {
       // Simulate the contacts page's normalized result without a native address book.
       Get.back(result: ['+201001234567', '+447700900123']);
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
-        isFalse,
-      );
       expect(find.byType(Chip), findsNWidgets(2));
       await tester.enterText(find.byType(TextFormField), '01001234567');
       final submit = find.text(l10n.addSelectedContacts(2));
@@ -278,10 +259,8 @@ void main() {
               find.widgetWithText(CustomButton, l10n.addSelectedContacts(2)),
             )
             .onPressed,
-        isNull,
+        isNotNull,
       );
-      await tester.ensureVisible(find.byType(CheckboxListTile));
-      await tester.tap(find.byType(CheckboxListTile));
       await tester.pumpAndSettle();
       await tester.ensureVisible(submit);
       await tester.tap(submit);

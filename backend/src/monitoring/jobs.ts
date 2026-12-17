@@ -1,5 +1,8 @@
+import { requestContext } from "./context.js";
+import { randomUUID } from "node:crypto";
+import { span } from "./tracing.js";
+import { report } from "./issues.js";
 import { collect, increment, observe } from "./metrics.js";
-import { errorCode, logger } from "./logger.js";
 import { performance } from "node:perf_hooks";
 
 const jobs = new Map<string, { running: boolean; lastSuccess: number; failed: boolean }>();
@@ -22,13 +25,16 @@ export function scheduleJob(name: string, intervalMs: number, task: () => Promis
     if (state.running || performance.now() < nextAttemptAt) return;
     state.running = true;
     const start = performance.now();
-    inFlight = task().then(() => {
+    inFlight = requestContext.run({active:true, job:name, requestId:randomUUID(), dbCalls:0, dbErrors:0, dbMs:0, dbSlow:0,
+      dbOperations:new Map()}, () => span("job",name,async () => {
+      try { await task(); }
+      catch (error) { report(error,"job",name); throw error; }
+    })).then(() => {
       state.lastSuccess = Date.now();
       state.failed = false;
       failures = 0;
       nextAttemptAt = 0;
-    }).catch(error => {
-      if (!state.failed) logger.warn({ job: name, errorCode: errorCode(error) }, "Background job failed");
+    }).catch(() => {
       state.failed = true;
       if (options) {
         const multiplier = 2 ** Math.min(++failures, 12);

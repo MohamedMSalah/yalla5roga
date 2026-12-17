@@ -10,7 +10,6 @@ import 'package:yalla_5roga/core/error/exceptions.dart';
 import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/api_payload.dart';
 import 'package:yalla_5roga/core/network/request_deduper.dart';
-import 'package:yalla_5roga/core/utils/async_pool.dart';
 import 'package:yalla_5roga/core/utils/remote_image_url.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
@@ -167,8 +166,6 @@ class OutingsRemoteDataSource implements OutingsDataSource {
   /// Lifecycle metadata from the outing and its voting state.
   final _lifecycleHints = <String, _OutingLifecycleHint>{};
 
-  static const _hydrateConcurrency = 4;
-
   @override
   List<Place> get catalogPlaces => const [];
 
@@ -211,6 +208,9 @@ class OutingsRemoteDataSource implements OutingsDataSource {
     try {
       final response = await _client.get<Map<String, dynamic>>(
         ApiConstants.outingsCuser,
+        queryParameters: const {'include_voting': 'true'},
+        snapshotData: (body) =>
+            body == null ? null : (Map.of(body)..remove('voting_details')),
       );
       _checkSession(generation);
       final items = apiObjectList(
@@ -218,32 +218,7 @@ class OutingsRemoteDataSource implements OutingsDataSource {
         aliases: const ['outings', 'items'],
       );
 
-      final outings = <Outing>[];
-      for (final item in items) {
-        final outing = _outingFromJson(item);
-        outings.add(outing);
-        if (outing.id.isNotEmpty) {
-          _lifecycleHints[outing.id] = _hintFromJson(item);
-        }
-      }
-
-      // List screens only need tallies for open votes; detail pages hydrate
-      // attendance (and non-voting rows) via reloadOutingDetails.
-      final toHydrate = [
-        for (final outing in outings)
-          if (outing.id.isNotEmpty && outing.status == OutingStatus.voting)
-            outing,
-      ];
-
-      final hydrated = await mapPool(
-        toHydrate,
-        (outing) =>
-            _hydrateOuting(outing.id, loadVotes: true, loadAttendance: true),
-        concurrency: _hydrateConcurrency,
-      );
-      _checkSession(generation);
-
-      final ids = outings.map((outing) => outing.id).toSet();
+      final ids = items.map((item) => apiString(item['id'])).toSet();
       final base = _lastSnapshot;
       final votesByOuting = Map.of(
         base?.votesByOuting ?? const <String, PlaceVote>{},
@@ -252,12 +227,63 @@ class OutingsRemoteDataSource implements OutingsDataSource {
         base?.attendanceByOuting ??
             const <String, Map<String, AttendanceStatus>>{},
       )..removeWhere((id, _) => !ids.contains(id));
-      for (final piece in hydrated) {
-        if (piece.vote != null) {
-          votesByOuting[piece.outingId] = piece.vote!;
-        }
-        if (piece.attendance != null) {
-          attendanceByOuting[piece.outingId] = piece.attendance!;
+      final details = response.data?['voting_details'] as Map?;
+      final store = _client.snapshots;
+      final outings = <Outing>[];
+      for (final item in items) {
+        final outing = _outingFromJson(item);
+        outings.add(outing);
+        final id = outing.id;
+        if (id.isEmpty) continue;
+        _lifecycleHints[id] = _hintFromJson(item);
+        if (outing.status != OutingStatus.voting) continue;
+
+        final attendanceKey = store?.keyFor(
+          ApiConstants.outingAttendance(id),
+          null,
+        );
+        if (details?[id] case final Map entry) {
+          if (entry['voting'] case final Map<String, dynamic> voting) {
+            final state = {...voting, 'outing': item};
+            votesByOuting[id] = _parseVoteState(
+              id,
+              state,
+              cacheFromFeed: true,
+            ).vote;
+          }
+          if (entry['attendance'] is List) {
+            attendanceByOuting[id] = _parseAttendance(
+              apiObjectList(entry['attendance']),
+              id,
+            );
+          } else {
+            _attendanceRows.remove(id);
+            _attendanceMembers.remove(id);
+            attendanceByOuting.remove(id);
+            if (attendanceKey != null) unawaited(store!.remove(attendanceKey));
+          }
+        } else if (response.statusCode == null && store != null) {
+          // Offline startup can still restore the older per-outing snapshots.
+          final voteKey = store.keyFor(
+            ApiConstants.outingVotingState(id),
+            null,
+          );
+          final cachedVote = store.read<Map<String, dynamic>>(voteKey);
+          if (cachedVote != null) {
+            votesByOuting[id] = _parseVoteState(
+              id,
+              apiPayload(cachedVote),
+            ).vote;
+          }
+          final cachedAttendance = store.read<Map<String, dynamic>>(
+            attendanceKey,
+          );
+          if (cachedAttendance != null) {
+            attendanceByOuting[id] = _parseAttendance(
+              apiObjectList(cachedAttendance),
+              id,
+            );
+          }
         }
       }
 
@@ -499,7 +525,6 @@ class OutingsRemoteDataSource implements OutingsDataSource {
         'occasion': outing.occasion.name,
         if (outing.guestPhones.isNotEmpty) ...{
           'guest_phones': outing.guestPhones,
-          'guest_phones_whatsapp_opt_in': true,
         },
         'create_request_key': ?outing.createRequestKey,
         if (outing.meetupSelection case final selection?)
@@ -907,8 +932,9 @@ class OutingsRemoteDataSource implements OutingsDataSource {
 
   ({PlaceVote vote, Outing? outing}) _parseVoteState(
     String outingId,
-    Map<String, dynamic> state,
-  ) {
+    Map<String, dynamic> state, {
+    bool cacheFromFeed = false,
+  }) {
     final revision =
         DateTime.tryParse(
           apiString((state['outing'] as Map?)?['updated_at']) ?? '',
@@ -980,6 +1006,15 @@ class OutingsRemoteDataSource implements OutingsDataSource {
       outing: parsedOuting,
       revision: revision,
     );
+    if (cacheFromFeed) {
+      final store = _client.snapshots;
+      final key = store?.keyFor(ApiConstants.outingVotingState(outingId), null);
+      if (key != null) {
+        unawaited(
+          store!.write(key, {'success': true, 'data': state}, store.generation),
+        );
+      }
+    }
     return (vote: vote, outing: parsedOuting);
   }
 

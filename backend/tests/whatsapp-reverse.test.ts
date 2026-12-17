@@ -11,6 +11,20 @@ test("signature uses exact bytes",()=>{
  assert.ok(signed(bytes,signature,"fixture"));
  assert.ok(!signed(Buffer.from('{"entry":[]}'),signature,"fixture"));
 });
+test("unconfigured webhook fails closed with documented 503", async t => {
+  const {default: app} = await import("../src/app.js");
+  const {swaggerSpec} = await import("../src/config/swagger.js");
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => { server.close(); });
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const path = "/webhooks/whatsapp";
+  const response = await fetch("http://127.0.0.1:" + address.port + path, {method:"POST"});
+  assert.equal(response.status, 503);
+  const spec = swaggerSpec as {paths: Record<string, {post:{responses:Record<string,unknown>}}>};
+  assert.ok(spec.paths[path].post.responses["503"]);
+});
 test("WhatsApp Swagger HTTP and Postgres single-use proof",{skip:!isolatedDatabase},async t=>{
  const secret=()=>randomBytes(32).toString("hex");
  Object.assign(process.env,{WHATSAPP_ENABLED:"true",WHATSAPP_BUSINESS_ACCOUNT_ID:"1001",WHATSAPP_PHONE_NUMBER_ID:"2002",
@@ -162,4 +176,58 @@ test("WhatsApp Swagger HTTP and Postgres single-use proof",{skip:!isolatedDataba
    assert.equal((await post("checkWhatsApp",{id:failed.id,credential:failed.credential})).state,"FAILED");
    await assert.rejects(consume(failed.id+"."+failed.credential,"signup",null));
  }finally{await prisma.whatsapp_challenges.deleteMany({where:{phone:another}})}
+ const {GroupDatasource}=await import("../src/datasources/groups/group.datasource.js");
+ const {enqueueInvitation,dispatchOne}=await import("../src/services/whatsapp/invitations.js");
+ const {digest}=await import("../src/services/whatsapp/verification.js");
+ const owner=randomUUID(),phone_hash=digest("consent",phone);
+ Object.assign(process.env,{WHATSAPP_INVITATIONS_ENABLED:"true",WHATSAPP_GRAPH_API_VERSION:"v27.0",
+ WHATSAPP_ACCESS_TOKEN:secret(),WHATSAPP_GROUP_INVITATION_TEMPLATE:"group_invite",WHATSAPP_INVITATION_UNIT_MICROS:"5000",
+ WHATSAPP_DAILY_MESSAGE_BUDGET:"1",WHATSAPP_MONTHLY_MESSAGE_BUDGET:"1",INVITE_DEEP_LINK_BASE:"https://example.org"});
+ await prisma.users.create({data:{id:owner,name:"Test",phone:"+2012"+randomInt(10000000,99999999)}});
+ const ids:string[]=[];
+ try{
+ const invite=async()=>{
+ const group=await new GroupDatasource().create({name:"Test",created_by:owner});
+ const {id}=await prisma.group_invitations.create({data:{group_id:group.id,invited_by_user_id:owner,invited_phone:phone,status:"pending",expires_at:new Date(Date.now()+600000)}});
+ ids.push(id);
+ await enqueueInvitation(prisma,id,"group",phone);
+ return id;
+ };
+ const first=await invite();
+ assert.equal(await prisma.whatsapp_dispatch.count({where:{invitation_id:first}}),0);
+ await post("receiveWhatsApp",event(undefined,undefined,"I agree to receive group, outing and event invitations from Yalla 5roga on WhatsApp"));
+ const id=await invite();
+ const native=globalThis.fetch;
+ let sent=0,approved=false;
+ const providerId=randomUUID();
+ t.mock.method(globalThis,"fetch",async(input:string,options?:RequestInit)=>{
+ if(input.startsWith(base+"/"))return native(input,options);
+ assert.ok(input.startsWith("https://graph.facebook.com/"));
+ if(options?.method==="POST"){
+ sent++;return Response.json({messages:[{id:providerId}]});
+ }
+ return Response.json({data:[{name:"group_invite",status:approved?"APPROVED":"PENDING",language:"en",category:"MARKETING",components:[{type:"BODY",text:"{{1}} invites you to {{2}} via {{3}}"}]}]});
+ });
+ const state=async(i:string)=>(await inspect("?invitationId="+i)).state;
+ // Newly queued rows use PostgreSQL now(). Worker wall clock skew must not
+ // postpone an immediately eligible row or skip the template check.
+ t.mock.timers.enable({apis:["Date"],now:Date.now()-10_000});
+ try { await dispatchOne(); } finally { t.mock.timers.reset(); }
+ assert.equal(await state(id),"unapproved");
+ approved=true;
+ const active=await invite();
+ await Promise.all([dispatchOne(),dispatchOne()]);
+ assert.equal(await state(active),"sent");assert.equal(sent,1);
+ const delivery={object:"whatsapp_business_account",entry:[{id:"1001",changes:[{field:"messages",value:{messaging_product:"whatsapp",metadata:{phone_number_id:"2002"},statuses:[{id:providerId,status:"delivered"},{id:providerId,status:"sent"}]}}]}]};
+ await post("receiveWhatsApp",delivery);assert.equal(await state(active),"delivered");
+ assert.equal((await inspect()).day.estimatedMicros,5000);
+ const limited=await invite();await dispatchOne();assert.equal(await state(limited),"budget_limit");
+ const stopped=await invite();await post("receiveWhatsApp",event(undefined,undefined,"STOP"));
+ await dispatchOne();assert.equal(await state(stopped),"opted_out");assert.equal(sent,1);
+ }finally{
+ await prisma.whatsapp_dispatch.deleteMany({where:{invitation_id:{in:ids}}});
+ await prisma.whatsapp_consent.deleteMany({where:{phone_hash}});
+ await prisma.groups.deleteMany({where:{owner_id:owner}});
+ await prisma.users.deleteMany({where:{id:owner}});
+ }
 });

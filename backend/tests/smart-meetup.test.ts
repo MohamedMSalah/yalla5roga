@@ -77,7 +77,8 @@ test("Swagger verifies roster, privacy, concurrent initialization, scope, expiry
   const groupId = randomUUID();
   const otherGroup = randomUUID();
   const placeId = randomUUID();
-  const point = { latitude: 30.04321, longitude: 31.25432 };
+  // Interior of the reviewed Maadi polygon in the Egypt fixture.
+  const point = { latitude: 29.963425, longitude: 31.367917 };
   try {
     await prisma.users.createMany({ data: names.map(name => ({ id: ids[name], name, phone: phones[name] })) });
     await createFixtureGroups([
@@ -110,7 +111,20 @@ test("Swagger verifies roster, privacy, concurrent initialization, scope, expiry
         responseAssertion(spec, operation, status, "application/json", payload);
         if (response.ok) {
           assert.equal(response.headers.get("cache-control"), "private, no-store");
-          assert.doesNotMatch(JSON.stringify(payload),
+          // The map contract exposes only the approved cell center to peers.
+          // Check it exactly, then reject coordinates anywhere else.
+          const projection = structuredClone(payload);
+          const roster = projection.data?.readiness ?? projection.data;
+          for (const participant of roster?.participants ?? []) {
+            if (participant.starting_point == null) continue;
+            assert.equal(participant.display_name, "member");
+            assert.equal(participant.is_self, false);
+            assert.equal(participant.visibility, "APPROXIMATE");
+            assert.deepEqual(participant.starting_point,
+              { latitude: 29.975, longitude: 31.375, accuracy_meters: 4000 });
+            delete participant.starting_point;
+          }
+          assert.doesNotMatch(JSON.stringify(projection),
             /latitude|longitude|30\.04321|31\.25432|Private home|Private address|Private area|METRO|authorization_revision|input_digest/);
         }
         return payload.data;
@@ -131,8 +145,9 @@ test("Swagger verifies roster, privacy, concurrent initialization, scope, expiry
       assert.deepEqual(general.readiness, {
         intended: 2, usable: 1, requiring_setup: 1, status: "PARTIAL",
         participants: [...general.readiness.participants].map(({ display_name }: { display_name: string }) =>
-          display_name === "member" ? { display_name, is_self: true, status: "READY", district: "Maadi" }
-            : { display_name: "owner", is_self: false, status: "SETUP_REQUIRED", district: null, request_target_user_id: ids.owner }),
+          display_name === "member" ? { display_name, is_self: true, status: "READY", district: "Maadi", visibility: "APPROXIMATE", starting_point: null }
+            : { display_name: "owner", is_self: false, status: "SETUP_REQUIRED", district: null,
+              visibility: "APPROXIMATE", starting_point: null, request_target_user_id: ids.owner }),
       });
       assert.deepEqual(general.readiness.participants.map((p: { display_name: string }) => p.display_name).sort(), ["member", "owner"]);
       await call("POST", locationRequestsPath, "outsider", 403, { target_user_id: ids.owner }, general.id);

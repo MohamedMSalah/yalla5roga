@@ -259,7 +259,7 @@ void main() {
       expect(repo.calls.length, 4);
 
       provider.search('museum');
-      await tester.pump(const Duration(milliseconds: 240));
+      await tester.pump(const Duration(milliseconds: 350));
       expect(repo.calls.last.bounds, isNull);
       expect(provider.places.single.name, 'Alexandria museum');
       provider.setBounds(_alexandria, zoom: 10);
@@ -273,7 +273,7 @@ void main() {
       expect(repo.calls.last.minRating, 4);
       expect(repo.calls.last.budgets, {'low'});
       provider.search('');
-      await tester.pump(const Duration(milliseconds: 240));
+      await tester.pump(const Duration(milliseconds: 350));
       expect(repo.calls.last.bounds, isNotNull);
       expect(repo.calls.last.minRating, 4);
       expect(repo.calls.last.budgets, {'low'});
@@ -417,21 +417,33 @@ void main() {
   });
 
   testWidgets(
-    'obsolete searches are cancelled and cannot publish stale cards',
+    'search waits for typing to settle and cancels obsolete results',
     (tester) async {
       final repo = _Catalog()..slow = Completer<RatingPlacePage>();
       final provider = DiscoverMapProvider(repo, location: const MapLocation());
       addTearDown(repo.changes.close);
       addTearDown(provider.dispose);
+      provider.search('s');
+      await tester.pump(const Duration(milliseconds: 200));
+      provider.search('sl');
+      provider.setBounds(_giza);
+      await provider.load(force: true);
+      repo.changes.add(null);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(repo.calls, isEmpty);
       provider.search('slow');
-      await tester.pump(const Duration(milliseconds: 230));
+      await tester.pump(const Duration(milliseconds: 349));
+      expect(repo.calls, isEmpty);
+      await tester.pump(const Duration(milliseconds: 1));
       expect(repo.calls.single.search, 'slow');
       expect(repo.obsolete, isNotNull);
       var cancelled = false;
       unawaited(repo.obsolete!.then((_) => cancelled = true));
       provider.search('museum');
-      await tester.pump(const Duration(milliseconds: 230));
+      await tester.pump();
       expect(cancelled, isTrue);
+      expect(repo.calls, hasLength(1));
+      await tester.pump(const Duration(milliseconds: 350));
       repo.slow!.complete((
         places: [_place('Stale venue')],
         nextCursor: null,

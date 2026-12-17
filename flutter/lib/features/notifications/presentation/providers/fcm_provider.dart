@@ -1,3 +1,4 @@
+import 'package:yalla_5roga/core/monitoring/crashlytics_service.dart';
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -84,7 +85,8 @@ class FcmProvider extends ChangeNotifier {
       _token = messaging.token;
       notifyListeners();
     } catch (error, stack) {
-      debugPrint('[FCM] afterPermissionPrompt failed: $error\n$stack');
+      unawaited(CrashlyticsService.instance.recordError(error, stack));
+      debugPrint('[FCM] afterPermissionPrompt failed: ${error.runtimeType}');
     }
   }
 
@@ -288,7 +290,8 @@ class FcmProvider extends ChangeNotifier {
         fromInbox: fromInbox,
       );
     } catch (error, stack) {
-      debugPrint('[PushNav] open failed: $error\n$stack');
+      unawaited(CrashlyticsService.instance.recordError(error, stack));
+      debugPrint('[PushNav] open failed: ${error.runtimeType}');
       if (shell.mounted && isCurrent()) {
         AppSnackBar.showError(shell.l10n.unexpectedError);
       }

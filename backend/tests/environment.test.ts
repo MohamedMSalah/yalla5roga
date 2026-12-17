@@ -45,13 +45,14 @@ test("client arguments exclude secrets and require an HTTPS release origin", () 
     FIREBASE_PRIVATE_KEY: "secret", FIREBASE_API_KEY: "server", DATABASE_URL: "postgres://secret",
     R2_SECRET_ACCESS_KEY: "secret", WHATSAPP_ACCESS_TOKEN: "secret", MONITORING_TOKEN: "secret",
     STORE_PASSWORD: "secret",
-    DISCOVER_CATALOG_MAX_RECORDS: "120000", OSM_TILE_URL: "retired",
+    DISCOVER_NEARBY_LIMIT: "4500", DISCOVER_CATALOG_MAX_RECORDS: "120000", OSM_TILE_URL: "retired",
     VALHALLA_ENABLED: "true", VALHALLA_BASE_URL: "http://valhalla:8002", ROUTING_CACHE_TTL_SECONDS: "90",
   };
   const args = clientArguments("production", values);
   assert.equal(args.length, 13);
   assert.ok(args.includes("--dart-define=FIREBASE_ANDROID_API_KEY=public-key"));
-  assert.ok(args.includes("--dart-define=DISCOVER_CATALOG_MAX_RECORDS=120000"));
+  assert.ok(args.includes("--dart-define=DISCOVER_NEARBY_LIMIT=4500"));
+  assert.ok(args.every(arg => !arg.includes("DISCOVER_CATALOG_")));
   assert.ok(args.every(arg => !arg.includes("OSM_TILE_URL")));
   assert.ok(args.every(arg => !/secret|--dart-define-from-file|STORE_PASSWORD/.test(arg)));
   assert.throws(() => clientArguments("production", { ...values, API_BASE_URL: "http://api.example.org" }), /HTTPS/);

@@ -18,7 +18,7 @@ import {
   tiedOptions,
   type VoteResolutionResult,
 } from "../../services/outings/vote-resolution.js";
-import { activeVotingRound, createOption, isPendingTie, lockOuting, optionRelations, optionView, outingRelations, outingView, readOuting, roundView } from "../../services/outings/outing-v2.js";
+import { activeVotingRound, createOption, createRoundOptions, isPendingTie, lockOuting, optionRelations, optionView, outingRelations, outingView, readOuting, roundView } from "../../services/outings/outing-v2.js";
 import type {
   CreateVoteOptionInput,
   Outing,
@@ -43,7 +43,7 @@ function assertDeadlineOpen(outing: Outing): void {
 async function changeCandidates<T>(
   outingId: string,
   uid: string,
-  write: (tx: Prisma.TransactionClient) => Promise<T>,
+  write: (tx: Prisma.TransactionClient, lockedOuting: Outing) => Promise<T>,
 ): Promise<T> {
   return prisma.$transaction(async (tx) => {
     const outing = await lockOuting(tx, outingId);
@@ -52,7 +52,7 @@ async function changeCandidates<T>(
     assertCanAddVoteOption(outing);
     assertDeadlineOpen(outing);
     await tx.outing_votes.deleteMany({ where: { outing_id: outingId, round_number: outing.current_voting_round } });
-    const result = await write(tx);
+    const result = await write(tx, outing);
     const updated = outingView(await tx.outings.update({
       where: { id: outingId },
       include: outingRelations,
@@ -108,11 +108,11 @@ export class CreateVoteOptionUseCase {
     assertCanAddVoteOption(outing);
     assertDeadlineOpen(outing);
 
-    return changeCandidates(outing.id, callerUid, async (tx) => {
+    return changeCandidates(outing.id, callerUid, async (tx, lockedOuting) => {
       await assertSelectablePlaces(tx, [input.place_id]);
       const option = await createOption(tx, input);
       await tx.outing_voting_round_options.create({ data: {
-        outing_id: outing.id, round_number: outing.current_voting_round, option_id: option.id,
+        outing_id: outing.id, round_number: lockedOuting.current_voting_round, option_id: option.id,
       } });
       return option;
     });
@@ -163,7 +163,7 @@ export class ReplaceVoteOptionsUseCase {
     assertCanAddVoteOption(outing);
     assertDeadlineOpen(outing);
 
-    return changeCandidates(outingId, callerUid, async (tx) => {
+    return changeCandidates(outingId, callerUid, async (tx, lockedOuting) => {
       await assertSelectablePlaces(
         tx,
         options.map((o) => o.place_id),
@@ -171,17 +171,16 @@ export class ReplaceVoteOptionsUseCase {
       await tx.outing_vote_options.deleteMany({ where: { outing_id: outingId },
       });
 
-      const rows: OutingVoteOption[] = [];
-      for (let i = 0; i < options.length; i ++) {
-        const option = options[i]!;
+      const candidates = options.map((option, index) => {
         if (!option.label) throw new ValidationError("label is required");
-        const row = await createOption(tx, { ...option, outing_id: outingId, sort_order: option.sort_order ?? i });
-        await tx.outing_voting_round_options.create({ data: {
-          outing_id: outingId, round_number: outing.current_voting_round, option_id: row.id,
-        } });
-        rows.push(row);
-      }
-      return rows;
+        return { ...option, sort_order: option.sort_order ?? index };
+      });
+      const ids = await createRoundOptions(tx, outingId, lockedOuting.current_voting_round, candidates);
+      const rows = await tx.outing_vote_options.findMany({
+        where: { id: { in: ids } }, include: optionRelations,
+      });
+      const optionsById = new Map(rows.map(row => [row.id, optionView(row)]));
+      return ids.map(id => optionsById.get(id)!);
     });
   }
 }

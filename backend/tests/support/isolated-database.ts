@@ -7,7 +7,7 @@ const production = readEnvironment("production", { optional: true });
 const target = process.env.YALLA_TEST_DATABASE_URL ?? device.YALLA_TEST_DATABASE_URL;
 for (const key of new Set([...Object.keys(device), ...Object.keys(production), ...Object.keys(process.env)])) {
   if (routingSetting.test(key) ||
-      /^(DATABASE_URL|DIRECT_URL|APP_CHECK_|FIREBASE_|GOOGLE_APPLICATION_CREDENTIALS|R2_|WHATSAPP_|GEOCODING_|EXPECTED_|MONITORING_TOKEN|PLACES_CURATOR_UIDS)/.test(key)) {
+      /^(SENTRY_|DATABASE_URL|DIRECT_URL|APP_CHECK_|FIREBASE_|GOOGLE_APPLICATION_CREDENTIALS|R2_|WHATSAPP_|GEOCODING_|EXPECTED_|MONITORING_TOKEN|PLACES_CURATOR_UIDS)/.test(key)) {
     delete process.env[key];
   }
 }

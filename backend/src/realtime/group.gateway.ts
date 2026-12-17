@@ -1,3 +1,4 @@
+import { report } from "../monitoring/issues.js";
 import type { Server } from "socket.io";
 import { observeSocketAck } from "../monitoring/socket.js";
 import { increment } from "../monitoring/metrics.js";
@@ -44,7 +45,8 @@ export function registerGroupGateway(
             await socket.leave(room);
           }
           respond({ ok: true, room });
-        } catch {
+        } catch (error) {
+          report(error,"socket","group_join");
           if (!socket.connected || (action === "join" && joins.get(id) !== intent)) return;
           joins.delete(id);
           await socket.leave(room);

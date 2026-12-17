@@ -1,3 +1,8 @@
+import 'package:flutter/material.dart'
+    show Material, SafeArea, SingleChildScrollView;
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_manual_invites.dart';
+import 'package:yalla_5roga/core/utils/app_launcher.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -436,12 +441,6 @@ class GroupsProvider extends ChangeNotifier with GroupActivityState {
     bool whatsappOptIn = false,
   }) async {
     if (_isCreating || name.trim().isEmpty) return null;
-    if (!whatsappOptIn) {
-      _errorMessage = _l10n?.whatsappOptInPrompt;
-      notifyListeners();
-      return null;
-    }
-
     _isCreating = true;
     notifyListeners();
 
@@ -509,6 +508,7 @@ class GroupsProvider extends ChangeNotifier with GroupActivityState {
     );
 
     final createdGroup = created;
+    final manual = <String>[];
     var queuedInvites = 0;
     if (createdGroup != null) {
       for (final phone in phonesToInvite) {
@@ -526,6 +526,7 @@ class GroupsProvider extends ChangeNotifier with GroupActivityState {
             );
           },
           (value) {
+            if (value.whatsappUrl != null) manual.add(value.whatsappUrl!);
             if (value.notificationQueued) queuedInvites += 1;
           },
         );
@@ -553,7 +554,32 @@ class GroupsProvider extends ChangeNotifier with GroupActivityState {
       if (l10n != null) AppSnackBar.show(l10n.invitesQueued(queuedInvites));
     }
 
+    if (manual.isNotEmpty) await _manualInvitations(manual);
     return created;
+  }
+
+  Future<void> _manualInvitations(List<String> links) async {
+    if (Get.context == null) return;
+    final urls = links.where((url) {
+      final uri = Uri.tryParse(url);
+      return uri != null &&
+          uri.scheme == 'https' &&
+          uri.host == 'wa.me' &&
+          RegExp(r'^/[1-9][0-9]{6,14}$').hasMatch(uri.path);
+    }).toList();
+    if (urls.isEmpty) return;
+    await Get.bottomSheet<void>(
+      Material(
+        child: SafeArea(
+          child: SingleChildScrollView(
+            child: OutingManualInvites(
+              urls: urls,
+              onOpen: AppLauncher.openWhatsAppUrl,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   L10n? get _l10n => Get.context?.l10n;
@@ -758,7 +784,7 @@ class GroupsProvider extends ChangeNotifier with GroupActivityState {
     bool whatsappOptIn = false,
   }) async {
     final epoch = _epoch;
-    if (!whatsappOptIn) return l10n.whatsappOptInPrompt;
+
     if (findById(groupId)?.containsMember(id: phone, phone: phone) == true) {
       return l10n.phoneAlreadyAdded;
     }
@@ -785,6 +811,10 @@ class GroupsProvider extends ChangeNotifier with GroupActivityState {
         final display = l10n.digits(MemberDisplayName.resolvePhone(phone));
         await ensureGroupLoaded(groupId, forceRefresh: true);
         if (epoch != _epoch) return null;
+        if (invite.whatsappUrl != null) {
+          await _manualInvitations([invite.whatsappUrl!]);
+          return null;
+        }
         if (invite.isMembership) {
           AnalyticsService.instance.joinGroup();
           AppSnackBar.show(l10n.memberAdded(display));

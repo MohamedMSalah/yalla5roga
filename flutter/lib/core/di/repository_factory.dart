@@ -135,9 +135,9 @@ class RepositoryFactory {
   DiscoverRepositoryImpl discover() {
     return DiscoverRepositoryImpl(
       remote: DiscoverRemoteDataSource(apiClient),
-      local: PlacesLocalStore(config.apiBaseUrl),
+      local: PlacesLocalStore(config.apiBaseUrl, nearbyOnly: true),
+      accountId: () => firebaseAuth.currentUser?.uid,
       networkInfo: networkInfo,
-      catalogPreferences: prefs,
     );
   }
 

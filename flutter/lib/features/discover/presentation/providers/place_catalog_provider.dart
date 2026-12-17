@@ -24,6 +24,10 @@ class PlaceCatalogProvider extends ChangeNotifier {
       hasMore = false;
       _nextOffset = 0;
       _nextRatingCursor = null;
+      if (searchDebouncing) {
+        unawaited(loadDefinitions(force: true));
+        return;
+      }
       cancelPending();
       if (_paused) {
         _refreshPending = true;
@@ -74,6 +78,14 @@ class PlaceCatalogProvider extends ChangeNotifier {
   String? _viewport;
   bool _hasLoaded = false, _refreshPending = false;
   bool _viewportNeedsLoad = false;
+  @protected
+  bool get searchDebouncing => _debounce?.isActive == true;
+
+  void search(String value) {
+    if (value == filters.search) return;
+    unawaited(update(filters.copyWith(search: value), debounce: true));
+  }
+
   void pauseBrowsing() {
     _paused = true;
     _viewportNeedsLoad = _viewportNeedsLoad || loading;
@@ -92,7 +104,7 @@ class PlaceCatalogProvider extends ChangeNotifier {
   }
 
   void cameraMoving() {
-    if (!loading && _debounce?.isActive != true) return;
+    if (searchDebouncing || !loading) return;
     _viewportNeedsLoad = true;
     cancelPending();
     notifyListeners();
@@ -125,6 +137,10 @@ class PlaceCatalogProvider extends ChangeNotifier {
       return;
     }
     _viewport = value;
+    if (searchDebouncing) {
+      filters = filters.copyWith(bounds: value, pageSize: pageSize);
+      return;
+    }
     update(
       filters.copyWith(bounds: value, pageSize: pageSize),
       retainPlaces: true,
@@ -178,7 +194,6 @@ class PlaceCatalogProvider extends ChangeNotifier {
         selection: TextSelection.collapsed(offset: value.search.length),
       );
     }
-    _debounce?.cancel();
     cancelPending();
     // Hide non-matching old markers immediately while the new request is pending.
     if (ratingChanged || (!retainPlaces && filters.hasRatingCriteria)) {
@@ -189,16 +204,17 @@ class PlaceCatalogProvider extends ChangeNotifier {
       places = places.where((p) => filters.matches(p.toOutingPlace())).toList();
     }
     loading = debounce;
-    notifyListeners();
     if (debounce) {
       _debounce = Timer(const Duration(milliseconds: 350), () => load());
+      notifyListeners();
     } else {
+      notifyListeners();
       await load();
     }
   }
 
   Future<void> load({bool more = false, bool force = false}) async {
-    if (_disposed || _paused) return;
+    if (_disposed || _paused || searchDebouncing) return;
     if (loading && _request != null && !force) return;
     if (more && (loading || !hasMore)) return;
     cancelPending();

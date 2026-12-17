@@ -295,15 +295,6 @@ class _CreateOutingViewState extends State<_CreateOutingView> {
     FocusManager.instance.primaryFocus?.unfocus();
     bool routed = false;
     try {
-      if (form.guestPhones.isNotEmpty) {
-        final optedIn = await AppAlert.confirm(
-          title: l10n.whatsappInvites,
-          message: l10n.whatsappOptInPrompt,
-          confirmText: l10n.confirmWhatsAppInvites,
-          cancelText: l10n.cancel,
-        );
-        if (!_isCurrent || !optedIn) return;
-      }
       final latestError = form.validateDetails(l10n);
       if (latestError != null) {
         form.refreshDeadlineClock();

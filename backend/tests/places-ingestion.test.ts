@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Prisma } from "@prisma/client";
+import { classify as classifyOsmDestination } from "../src/services/places/taxonomy.js";
 import { classifyOverture } from "../src/services/places/overture-taxonomy.js";
 import { normalizedName, normalizedPhone, normalizeSource, insideBoundary, duplicateMatch, safeWebsite } from "../src/services/places/import-normalization.js";
 import { parseHours, sourcePrices } from "../src/services/places/import-ancillary.js";
@@ -22,6 +23,12 @@ test("current Overture hierarchy handles specialized restaurants and never reads
   assert.equal(classifyOverture("parking", { primary: "car_park", alternates: ["park"] }).primary, null);
   assert.equal(classifyOverture("park").primary, "parks");
   assert.equal(classifyOverture("medical_center").primary, null);
+  assert.equal(classifyOverture("bookstore").primary, "bookstores");
+  assert.equal(classifyOverture("smoothie_juice_bar").primary, "juice_shops");
+  assert.equal(classifyOverture("sports_bar").primary, null);
+  assert.equal(classifyOsmDestination({ shop: "books" }), "bookstores");
+  assert.equal(classifyOsmDestination({ shop: "bookmaker" }), null);
+  assert.equal(classifyOsmDestination({ highway: "residential" }), null);
 });
 test("administrative inclusion supports holes and multipolygons", () => {
   assert.equal(insideBoundary(31.2, 30, polygon), true);
@@ -85,7 +92,17 @@ test("taxonomy accepts public outdoor, learning and riding destinations", () => 
 });
 test("provider policy exposes prohibited and mixed use without substring false positives", () => {
   assert.equal(providerPolicyIssue("osm", { tags: { amenity: "cafe", name: "Baraka Café" } }, []), null);
-  assert.equal(providerPolicyIssue("osm", { tags: { amenity: "cafe", "drink:alcohol": "yes" } }, []), "mixed_or_ambiguous");
+  assert.equal(providerPolicyIssue("osm", { tags: { amenity: "cafe", "drink:alcohol": "yes" } }, []), "prohibited_primary_source");
+  for (const name of ["Old Bar Cairo","مقهى شيشة","Juice Bar"]) {
+    assert.equal(providerPolicyIssue("osm", { tags: { amenity: "cafe", name } }, []), "mixed_or_ambiguous");
+  }
+  for (const shop of ["vape_shop","tobacco","e-cigarette"]) {
+    assert.equal(providerPolicyIssue("osm", { tags: { amenity: "cafe", shop } }, []), "prohibited_primary_source");
+  }
+  assert.equal(providerPolicyIssue("osm", { tags: { shop: "bakery" } }, []), "mixed_or_ambiguous");
+  assert.equal(providerPolicyIssue("osm", { tags: { shop: "bakery", dine_in: "yes" } }, []), null);
+  assert.equal(providerPolicyIssue("osm", { tags: { shop: "coffee" } }, []), "irrelevant_activity");
+  assert.equal(providerPolicyIssue("osm", { tags: { amenity: "cafe", "drink:beer": "no" } }, []), null);
   assert.equal(providerPolicyIssue("osm", { tags: { leisure: "beach_resort", access: "private" } }, []), "private_access");
   assert.equal(providerPolicyIssue("overture", { taxonomy: { primary: "strip_club", alternates: null } }, []), "prohibited_primary_source");
   assert.equal(providerPolicyIssue("overture", { taxonomy: { primary: "restaurant", alternates: ["wine_bar"] } }, []), "mixed_or_ambiguous");

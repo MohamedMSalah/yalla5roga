@@ -30,6 +30,7 @@ class ApiClient {
     bool useSnapshots = true,
     bool publicRead = false,
     bool coalesce = false,
+    Object? Function(T? data)? snapshotData,
   }) async {
     final store = snapshots;
     final owner = options?.extra?[expectedUserIdKey];
@@ -38,6 +39,7 @@ class ApiClient {
         !publicRead &&
         queryParameters == null &&
         cancelToken == null &&
+        snapshotData == null &&
         owner is String) {
       return cachedRemoteDeduper.run<Response<T>>(
         'GET ${identityHashCode(dio)}:${store?.generation}:$owner:$path',
@@ -121,7 +123,7 @@ class ApiClient {
         unawaited(
           store!.write(
             key,
-            response.data,
+            snapshotData == null ? response.data : snapshotData(response.data),
             generation!,
             catalogRevision: catalogRevision,
           ),

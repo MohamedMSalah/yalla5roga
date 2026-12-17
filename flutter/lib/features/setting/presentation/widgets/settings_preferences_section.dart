@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/localization/locale_provider.dart';
 import 'package:yalla_5roga/core/theme/theme_provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/utils/app_permissions.dart';
 import 'package:yalla_5roga/core/widgets/animated_icon_switch.dart';
+import 'package:yalla_5roga/features/discover/presentation/pages/offline_places_page.dart';
 import 'package:yalla_5roga/features/invitations/presentation/pages/invitations_page.dart';
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/pages/notification_settings_page.dart';
@@ -72,12 +74,33 @@ class SettingsPreferencesSection extends StatelessWidget {
           onTap: () => Get.to(() => const MyLocationsPage()),
         ),
         SettingsTile(
+          icon: Icons.download_for_offline_outlined,
+          title: l10n.offlinePlaces,
+          background: context.palette.brandSoft,
+          foreground: context.palette.brandStrong,
+          trailing: const SettingsChevron(),
+          onTap: () => Get.to(() => const OfflinePlacesPage()),
+        ),
+        SettingsTile(
           icon: Icons.notifications_outlined,
           title: l10n.notifications,
           background: context.palette.dangerSoft,
           foreground: context.palette.danger,
           trailing: const NotificationMasterSwitch(),
           onTap: () => Get.to(() => const NotificationSettingsPage()),
+        ),
+        SettingsTile(
+          icon: Icons.admin_panel_settings_outlined,
+          title: l10n.phonePermissions,
+          subtitle: l10n.managePhonePermissions,
+          trailing: const Icon(Icons.open_in_new),
+          onTap: () => AppPermissions.openSettings(l10n),
+        ),
+        SettingsTile(
+          icon: Icons.gps_fixed,
+          title: l10n.locationServices,
+          trailing: const Icon(Icons.open_in_new),
+          onTap: () => AppPermissions.openSettings(l10n, services: true),
         ),
         SettingsTile(
           icon: Icons.brightness_6_outlined,

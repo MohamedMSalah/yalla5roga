@@ -17,7 +17,7 @@ class CatalogStatusPanel extends StatelessWidget {
       initialData: catalog.currentCatalogInstallation,
       builder: (context, snapshot) {
         final progress = snapshot.data;
-        final phase = progress?.phase ?? CatalogInstallationPhase.manifest;
+        final phase = progress?.phase ?? CatalogInstallationPhase.checking;
         final detail = progress == null
             ? null
             : catalogTransferDetail(l10n, progress);

@@ -16,12 +16,9 @@ class CreateGroupForm extends StatelessWidget {
     required this.phones,
     required this.creating,
     required this.callingCode,
-    required this.whatsappOptIn,
     required this.onPickImage,
     required this.onPickContacts,
     required this.onCallingCode,
-    required this.onConsent,
-    required this.onPhoneChanged,
     required this.onAddPhone,
     required this.onRemovePhone,
     required this.onCreate,
@@ -35,12 +32,9 @@ class CreateGroupForm extends StatelessWidget {
   final List<String> phones;
   final bool creating;
   final String callingCode;
-  final bool whatsappOptIn;
   final VoidCallback onPickImage;
   final VoidCallback onPickContacts;
   final ValueChanged<String> onCallingCode;
-  final ValueChanged<bool> onConsent;
-  final ValueChanged<String> onPhoneChanged;
   final VoidCallback onAddPhone;
   final ValueChanged<String> onRemovePhone;
   final VoidCallback onCreate;
@@ -75,9 +69,6 @@ class CreateGroupForm extends StatelessWidget {
                           phoneController: phoneController,
                           callingCode: callingCode,
                           onCallingCodeChanged: onCallingCode,
-                          whatsappOptIn: whatsappOptIn,
-                          onWhatsAppOptInChanged: onConsent,
-                          onPhoneChanged: onPhoneChanged,
                           phones: phones,
                           isCreating: creating,
                           onPickContacts: onPickContacts,
@@ -95,7 +86,7 @@ class CreateGroupForm extends StatelessWidget {
                   label: l10n.createGroup,
                   icon: Icons.check,
                   isLoading: creating,
-                  onPressed: whatsappOptIn ? onCreate : null,
+                  onPressed: onCreate,
                 ),
               ),
             ],

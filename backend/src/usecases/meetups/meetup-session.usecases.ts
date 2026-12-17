@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import type { RoutingParticipant } from "../../types/routing/routing-provider.js";
 import { MeetupPreferencesRepository } from "../../repositories/meetups/meetup-preferences.repository.js";
 import { MeetupSessionAuthorizationPolicy, MeetupSessionRepository } from "../../repositories/meetups/meetup-session.repository.js";
 import { MeetupInputVersionService, MeetupParticipantResolver } from "../../services/meetups/meetup-participant-resolver.js";
@@ -77,6 +78,28 @@ export class MeetupSessionWorkflow {
     });
     if (outcome.closed) throw new ConflictError("Meetup is closed");
     return outcome.result;
+  }
+
+  // Re-resolve immediately before routing. Never send a stale origin or treat
+  // authorization for geographic ranking as consent for the private router.
+  routingParticipants(uid: string, sessionId: string, version: number, fingerprint: string | null) {
+    return this.withSession(uid, sessionId, async (tx, session): Promise<RoutingParticipant[]> => {
+      if (!fingerprint || version !== session.input_version || fingerprint !== session.input_fingerprint) return [];
+      const { inputs, locationParticipants } = await this.participants.resolve(tx, session, uid);
+      const preferences = await this.preferences.get(tx, session);
+      if (this.versions.digest(session.id, preferences, inputs) !== fingerprint) return [];
+      const permitted = await tx.$queryRaw<{ user_id: string; authorization_revision: string }[]>`
+        SELECT p.user_id, pr.authorization_revision FROM meetup_participants p
+        JOIN user_location_privacy pr ON pr.user_id=p.user_id
+        WHERE p.meetup_session_id=${session.id}::uuid AND v2_routing_allowed(p.id)`;
+      const revisions = new Map(permitted.map(row => [row.user_id, row.authorization_revision]));
+      return locationParticipants.flatMap(({ id, routingMode, origin, locationAuthorized }) => {
+        const revision = revisions.get(id);
+        if (!revision || !locationAuthorized || !routingMode || !origin) return [];
+        return [{ id, origin, profile: { mode: routingMode }, routingAuthorized: true,
+          scope: JSON.stringify([id, sessionId, version, revision]) }];
+      });
+    }, { activeOnly: true });
   }
 
   async close(tx: Prisma.TransactionClient, session: MeetupSession, status: "cancelled" | "expired") {

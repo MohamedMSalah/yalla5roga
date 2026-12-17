@@ -15,6 +15,23 @@ class AppPermissions {
   static final locationChanges = ValueNotifier<int>(0);
   static Future<void>? _notificationRequest;
 
+  static Future<void> openSettings(L10n l10n, {bool services = false}) async {
+    try {
+      if (await (services
+          ? Geolocator.openLocationSettings()
+          : Geolocator.openAppSettings())) {
+        return;
+      }
+    } catch (_) {
+      // Some devices have no settings activity for the requested intent.
+    }
+    await AppAlert.info(
+      title: services ? l10n.locationServices : l10n.phonePermissions,
+      message: l10n.settingsUnavailable,
+      okText: l10n.ok,
+    );
+  }
+
   static Future<void> promptLocationOnLaunch(L10n l10n) async {
     if (_locationAskedThisSession) return;
     _locationAskedThisSession = true;

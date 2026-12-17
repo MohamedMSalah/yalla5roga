@@ -169,6 +169,7 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
             FocusScope.of(context).unfocus();
             widget.onPoint(point);
           },
+          onMovingBounds: catalog.movingViewport,
           onUserMove: catalog.cameraMoving,
           idleDebounce: catalog.paging.cameraDebounce,
           onViewportChanged: catalog.viewportChanged,

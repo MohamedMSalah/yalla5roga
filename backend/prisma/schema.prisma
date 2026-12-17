@@ -8,6 +8,8 @@ datasource db {
 }
 
 model users {
+  place_submissions                          place_contributions[]          @relation("contribution_author")
+  place_decisions                            place_contributions[]          @relation("contribution_reviewer")
   id                                         String                         @id @db.VarChar(128)
   name                                       String                         @db.VarChar(100)
   phone                                      String?                        @unique @db.VarChar(16)
@@ -382,6 +384,8 @@ model brand_category_defaults {
 }
 
 model places {
+  contributions                                place_contributions[]               @relation("contribution_place")
+  reported_duplicates                          place_contributions[]               @relation("contribution_duplicate")
   id                                           String                              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   area_id                                      String                              @db.Uuid
   brand_id                                     String?                             @db.Uuid
@@ -443,6 +447,33 @@ model places {
   @@index([publication_status, eligibility_status, operational_status])
   @@index([updated_at, id])
   @@index([location(ops: raw("gist_geometry_ops_2d"))], type: Gist)
+}
+
+/// Pending fingerprint uniqueness and deletion triggers live in migration SQL.
+model place_contributions {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submitted_by String    @db.VarChar(128)
+  kind         String    @db.VarChar(32)
+  owner_claim  Boolean   @default(false)
+  place_id     String?   @db.Uuid
+  duplicate_of String?   @db.Uuid
+  evidence     Json      @db.JsonB
+  fingerprint  String    @db.VarChar(64)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  status       String    @default("pending") @db.VarChar(16)
+  reviewed_by  String?   @db.VarChar(128)
+  reviewed_at  DateTime? @db.Timestamptz(6)
+  reason       String?   @db.VarChar(500)
+  author       users     @relation("contribution_author", fields: [submitted_by], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  reviewer     users?    @relation("contribution_reviewer", fields: [reviewed_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  place        places?   @relation("contribution_place", fields: [place_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  duplicate    places?   @relation("contribution_duplicate", fields: [duplicate_of], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([submitted_by, created_at])
+  @@index([status, created_at, id])
+  @@index([reviewed_by])
+  @@index([place_id])
+  @@index([duplicate_of])
 }
 
 model data_sources {

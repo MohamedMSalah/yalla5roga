@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Cold-start marks for debug and profile runs.
+/// Fixed stage names and elapsed times only, including device acceptance APKs.
 class StartupTrace {
   StartupTrace._();
 
@@ -15,7 +15,10 @@ class StartupTrace {
 
   static void mark(String name) {
     start();
-    if (!kDebugMode && !kProfileMode) return;
+    if (kReleaseMode &&
+        const String.fromEnvironment('APP_ENV') != 'development') {
+      return;
+    }
     debugPrint('[Startup] $name ${_clock.elapsedMilliseconds}ms');
   }
 }

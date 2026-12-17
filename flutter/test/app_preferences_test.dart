@@ -142,7 +142,11 @@ void main() {
         'flutter.baseflow.com/permissions/methods',
       );
       final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(permissions, (_) async => 1);
+      var notificationAccess = 1;
+      messenger.setMockMethodCallHandler(
+        permissions,
+        (_) async => notificationAccess,
+      );
       addTearDown(() => messenger.setMockMethodCallHandler(permissions, null));
 
       await tester.pumpWidget(
@@ -237,6 +241,19 @@ void main() {
         findsOneWidget,
       );
 
+      for (final status in [0, 1]) {
+        notificationAccess = status;
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<AnimatedIconSwitch>(notificationSwitch).value,
+          status == 1,
+        );
+        expect(notificationRepository.preferences['pushEnabled'], isTrue);
+      }
       platform.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
       // The product defaults to light even when the device is dark.

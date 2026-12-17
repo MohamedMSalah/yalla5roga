@@ -1,29 +1,22 @@
 /**
- * Cloudflare R2 private/public storage and catalog readiness probe.
+ * Cloudflare R2 private/public media storage readiness probe.
  *
  * - Signed HEAD, PUT, GET, LIST and DELETE against both scoped buckets using
  *   isolated `_audit/...` objects only. Test objects are always deleted.
  * - Presigned private upload/download path.
  * - Anonymous public read of the disposable object; anonymous denial on the
  *   private bucket.
- * - Read-only verification of the published catalog manifest and archives,
- *   including ETag 304 and an interrupted download resumed with a Range
- *   request.
- *
  * Run from `backend/`:
  *   node --import ../scripts/device-environment.mjs \
  *     node_modules/tsx/dist/cli.mjs scripts/r2-service-verification.ts
  *
  * Prints no credentials or signed URLs.
  */
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { getMediaConfig } from "../src/config/media.js";
 import { R2StorageAdapter } from "../src/services/media/r2-storage.adapter.js";
-import { verifyCatalogCdnPack } from "../src/services/places/catalog-cdn-verification.js";
-import type { CatalogPack, CatalogSnapshotManifest } from "../src/services/places/catalog-snapshot.js";
 
-const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const round = (value: number) => Math.round(value * 100) / 100;
 const fetchPublic = (url: string, init: RequestInit = {}) =>
   fetch(url, {
@@ -70,7 +63,6 @@ const result: Record<string, unknown> = {
   status: "UNVERIFIED",
   isolatedPrefix: false,
   cleanupVerified: false,
-  publicCatalog: {},
 };
 
 if (config.provider !== "r2" || !config.r2.accountId || !config.r2.accessKeyId ||
@@ -195,106 +187,6 @@ try {
       throw new Error(`unexpected anonymous status ${response.status}`);
     }
     return `denied with HTTP ${response.status}`;
-  });
-
-  const apiBase = (process.env.PROBE_API_BASE_URL ?? "http://127.0.0.1:3000").replace(/\/+$/, "");
-  const publication = await record("catalog version API", async () => {
-    const response = await fetchPublic(`${apiBase}/api/places/version`);
-    if (response.status !== 200) throw new Error(`version API returned ${response.status}`);
-    const body = (await response.json()) as {
-      data?: { generation?: string; revision?: string; manifest_url?: string | null };
-    };
-    const data = body.data;
-    if (!data?.generation || !data.revision || !data.manifest_url) {
-      throw new Error("version response is missing publication metadata");
-    }
-    if (new URL(data.manifest_url).origin !== new URL(publicBase).origin) {
-      throw new Error("manifest URL is outside the configured public origin");
-    }
-    result.publicCatalog = { generation: data.generation, revision: data.revision };
-    return { generation: data.generation, revision: data.revision, manifestUrl: data.manifest_url };
-  });
-
-  const manifest = await record("published manifest integrity", async () => {
-    const response = await fetchPublic(publication.manifestUrl, {
-      headers: { "Cache-Control": "no-cache" },
-    });
-    if (response.status !== 200) throw new Error(`manifest returned ${response.status}`);
-    const bytes = Buffer.from(await response.arrayBuffer());
-    const parsed = JSON.parse(bytes.toString("utf8")) as CatalogSnapshotManifest;
-    if (parsed.generation !== publication.generation ||
-        parsed.revision !== publication.revision) {
-      throw new Error("manifest generation/revision differ from the version API");
-    }
-    if (parsed.schema_version !== 1 || !parsed.full || !Array.isArray(parsed.governorates)) {
-      throw new Error("manifest shape is unexpected");
-    }
-    result.publicCatalog = {
-      ...(result.publicCatalog as object),
-      manifestSha256: sha256(bytes),
-      placeCount: parsed.full.place_count,
-      recordCount: parsed.full.record_count,
-      fullBytes: parsed.full.byte_count,
-      governoratePacks: parsed.governorates.length,
-      deltaPacks: parsed.deltas?.length ?? 0,
-    };
-    return parsed;
-  });
-
-  await record("full archive GET, HEAD, ETag 304 and Range", async () => {
-    const verified = await verifyCatalogCdnPack(manifest.full, new URL(publicBase).origin, {
-      sampleRange: true,
-    });
-    result.publicCatalog = {
-      ...(result.publicCatalog as object),
-      fullArchive: verified,
-    };
-    return `${verified.bytes} bytes, ${verified.downloadMs.toFixed(1)} ms`;
-  });
-
-  await record("governorate archive integrity", async () => {
-    for (const pack of manifest.governorates) {
-      await verifyCatalogCdnPack(pack, new URL(publicBase).origin);
-    }
-    return `${manifest.governorates.length} archive(s)`;
-  });
-
-  await record("interrupted download resumed by Range", async () => {
-    const pack: CatalogPack = manifest.full;
-    const controller = new AbortController();
-    const response = await fetchPublic(pack.url, { signal: controller.signal });
-    if (response.status !== 200 || !response.body) throw new Error(`download returned ${response.status}`);
-    const etag = response.headers.get("etag");
-    if (!etag) throw new Error("download response has no ETag");
-    const reader = response.body.getReader();
-    const chunks: Buffer[] = [];
-    let received = 0;
-    const stopAt = Math.max(1, Math.floor(pack.byte_count / 4));
-    try {
-      while (received < stopAt) {
-        const item = await reader.read();
-        if (item.done) break;
-        chunks.push(Buffer.from(item.value));
-        received += item.value.length;
-      }
-    } finally {
-      controller.abort();
-      await reader.cancel().catch(() => {});
-    }
-    if (received === 0) throw new Error("no bytes received before interruption");
-    const ranged = await fetchPublic(pack.url, {
-      headers: { Range: `bytes=${received}-`, "If-Range": etag },
-    });
-    if (ranged.status !== 206) throw new Error(`range resume returned ${ranged.status}`);
-    const contentRange = ranged.headers.get("content-range") ?? "";
-    const expectedRange = `bytes ${received}-${pack.byte_count - 1}/${pack.byte_count}`;
-    if (contentRange !== expectedRange) throw new Error(`unexpected content-range ${contentRange}`);
-    const rest = Buffer.from(await ranged.arrayBuffer());
-    const combined = Buffer.concat([...chunks, rest], received + rest.length);
-    if (combined.length !== pack.byte_count || sha256(combined) !== pack.sha256) {
-      throw new Error("resumed download does not match the published archive");
-    }
-    return `${received} bytes interrupted, ${rest.length} resumed, SHA-256 matched`;
   });
 
   result.status = "VERIFIED";

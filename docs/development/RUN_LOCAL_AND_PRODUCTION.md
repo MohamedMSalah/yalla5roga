@@ -30,7 +30,7 @@ Run `pnpm docker:yalla5roga:status` after a start or restart. The API exposes li
 
 If a rebuild is interrupted, the `yalla5roga-rebuild-hold` container may still reference the previous image. Inspect the holder's image ID before removing it. To recover the held image, tag that ID as `yalla5roga:latest`, remove the stopped holder, and start the unified stack again.
 
-The existing `pnpm dev:device` workflow and the [portable VPS release](../../deploy/docker/README.md) remain available. Stop the process holding host port `3000` or pick a separate Docker port before running the two local workflows together.
+Use `pnpm dev:device` for the backend or `pnpm docker:yalla5roga:start` for the local unified container. The unified command uses the checked-in [device Compose file](../../deploy/compose.device.yaml) unless a private `deploy/docker/compose.yalla5roga.yaml` is present. Restore the production Docker directory from the operator backup for the VPS release. Stop the process holding host port `3000` or pick a separate Docker port before running the two local workflows together.
 
 ## Development commands
 

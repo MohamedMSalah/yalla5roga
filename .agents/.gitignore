@@ -1,4 +1,0 @@
-# External skill installs stay local. Project-owned skills use the yalla- prefix.
-/skills/*
-!/skills/README.md
-!/skills/yalla-*/

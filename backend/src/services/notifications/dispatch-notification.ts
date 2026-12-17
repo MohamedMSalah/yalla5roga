@@ -4,7 +4,7 @@ import type { INotificationEventRepository } from "../../repositories/notificati
 import type { NotificationEvent } from "../../types/notifications/notification-event.types.js";
 import type { NotificationChannelSender } from "./channels/notification-channel.js";
 import { PushChannel } from "./channels/push.channel.js";
-import { WhatsAppChannel } from "./channels/whatsapp.channel.js";
+
 import { notificationTarget, pushNotificationType } from "./notification-target.js";
 import { isDeletedAccount } from "../users/account-deletion-access.js";
 import { MeetupEventPublisher } from "../meetups/meetup-event-publisher.js";
@@ -20,7 +20,7 @@ export class NotificationDispatcher {
   constructor(
     private readonly events: INotificationEventRepository = new NotificationEventRepository(),
     private readonly channels: NotificationChannelSender[] = [
-      new WhatsAppChannel(),
+      // Registered recipients use inbox, push and realtime. Paid invitations use dispatchOne.
       new PushChannel(),
       new MeetupEventPublisher(),
     ],
@@ -94,7 +94,7 @@ export class NotificationDispatcher {
       result = {
         provider: event.channel === "realtime" ? "socket.io" : event.channel === "push" ? "fcm" : "whatsapp",
         status: "failed" as const,
-        error: event.channel === "whatsapp" && error instanceof Error ? error.message : "Notification dispatch failed",
+        error: "Notification dispatch failed",
       };
     }
 

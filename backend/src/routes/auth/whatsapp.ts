@@ -1,3 +1,4 @@
+import {enabled} from "../../services/whatsapp/invitations.js";
 import {reverse} from "../../services/whatsapp/verification.js";
 import {prisma} from "../../config/database.js";
 import {normalizePhoneNumber} from "../../services/phone/normalize-phone.js";
@@ -18,9 +19,24 @@ export function installWhatsApp(app:Application){
     const token=process.env.MONITORING_TOKEN;
     if(!token||token.length<24){res.sendStatus(404);return}
     if(!equal(req.get("Authorization")??"","Bearer "+token)){res.sendStatus(401);return}
+    const id=req.query.invitationId;
+    if(id!==undefined){
+      const valid=z.string().uuid().safeParse(id);
+      if(!valid.success){res.sendStatus(400);return}
+      const data=await prisma.whatsapp_dispatch.findUnique({where:{invitation_id:valid.data},
+        select:{kind:true,state:true,attempts:true,reserved_at:true,estimated_micros:true}});
+      res.status(data?200:404).json({success:Boolean(data),data});return;
+    }
+    const day=new Date(),month=new Date(day);
+    day.setUTCHours(0,0,0,0);month.setUTCDate(1);month.setUTCHours(0,0,0,0);
+    const total=async(date:Date)=>{
+      const usage=await prisma.whatsapp_dispatch.aggregate({where:{reserved_at:{gte:date}},_count:true,_sum:{estimated_micros:true}});
+      return {reserved:usage._count,estimatedMicros:usage._sum.estimated_micros??0};
+    };
     let verificationConfigured=false;
     try{reverse();verificationConfigured=true}catch{/* disabled */}
-    res.json({success:true,data:{webhookConfigured:ready(),verificationConfigured}});
+    res.json({success:true,data:{webhookConfigured:ready(),verificationConfigured,
+      configuredInvitations:["group","outing","special_event"].filter(enabled),day:await total(day),month:await total(month)}});
   });
   const hook="/webhooks/whatsapp";
   app.get(hook,(req,res)=>{

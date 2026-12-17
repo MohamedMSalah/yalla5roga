@@ -4,7 +4,7 @@ import 'package:yalla_5roga/features/discover/domain/repositories/discover_repos
 
 String catalogInstallationLabel(L10n l10n, CatalogInstallationPhase phase) =>
     switch (phase) {
-      CatalogInstallationPhase.manifest => l10n.catalogPreparingDownload,
+      CatalogInstallationPhase.checking => l10n.catalogPreparingDownload,
       CatalogInstallationPhase.downloading => l10n.discoverCatalogDownloading,
       CatalogInstallationPhase.resumed => l10n.catalogResuming,
       CatalogInstallationPhase.downloaded => l10n.catalogDownloaded,

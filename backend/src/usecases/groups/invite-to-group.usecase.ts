@@ -1,3 +1,6 @@
+import {prisma} from "../../config/database.js";
+import {enabled} from "../../services/whatsapp/invitations.js";
+import {buildWhatsAppClickToChatUrl,buildInvitationMessage} from "../../services/whatsapp/invitation-message.js";
 import type { IGroupInvitationRepository } from "../../repositories/groups/i-group-invitation.repository.js";
 import { GroupInvitationRepository } from "../../repositories/groups/group-invitation.repository.js";
 import type { IGroupRepository } from "../../repositories/groups/i-group.repository.js";
@@ -108,15 +111,17 @@ export class InviteToGroupUseCase {
       }
     }
 
+    const deepLink=primaryInviteDeepLink({invitationId:result.invitation.id,groupId:result.invitation.group_id});
+    const delivery=!hasAppAccount && enabled("group") ? await prisma.whatsapp_dispatch.findUnique({
+      where:{invitation_id:result.invitation.id},select:{state:true}}):null;
+    const notificationQueued=!!delivery && ["queued","sending","sent","delivered","read","unknown"].includes(delivery.state);
+    const whatsappUrl=hasAppAccount || notificationQueued ? null : buildWhatsAppClickToChatUrl(phone,
+      buildInvitationMessage({groupName:group.name,inviterName:(await this.users.findById(input.invitedByUserId))?.name,
+        deepLink,downloadUrl:process.env.APP_DOWNLOAD_URL}));
     return {
       outcome: result.created ? "invited" : "already_pending",
       invitation: result.invitation,
-      whatsappUrl: null,
-      notificationQueued: false,
-      deepLink: primaryInviteDeepLink({
-        invitationId: result.invitation.id,
-        groupId: result.invitation.group_id,
-      }),
+      whatsappUrl,notificationQueued,deepLink,
     };
   }
 }

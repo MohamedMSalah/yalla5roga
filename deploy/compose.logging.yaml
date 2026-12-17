@@ -1,0 +1,10 @@
+# Merge with the private production Compose file using the same service name.
+services:
+  app:
+    logging:
+      driver: json-file
+      options:
+        max-size: "${YALLA_LOG_MAX_SIZE:-10m}"
+        max-file: "${YALLA_LOG_MAX_FILES:-3}"
+        mode: non-blocking
+        max-buffer-size: "1m"

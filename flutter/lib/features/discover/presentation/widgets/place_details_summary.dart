@@ -90,6 +90,8 @@ class PlaceDetailsSummary extends StatelessWidget {
                 '★ ${rating.toStringAsFixed(1)}  ·  ${l10n.placeRatingCount(place.ratingStatistics!.ratingCount)}',
                 style: context.texts.bodyMedium,
               ),
+            if (place.ratingStatistics?.ratingCount == 0)
+              Text(l10n.placeNotRatedYet, style: context.texts.bodyMedium),
             if (place.branchCount > 1)
               Text(
                 l10n.placeBranchCount(place.branchCount),

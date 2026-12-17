@@ -85,6 +85,34 @@ class DiscoverMapOverlays extends StatelessWidget {
                               ),
                             ),
                           ),
+                        if (catalog.canListSaved)
+                          ListenableBuilder(
+                            listenable: catalog.mapController,
+                            builder: (context, _) {
+                              if (!offline &&
+                                  !catalog.savedOnly &&
+                                  !catalog.mapController.failed) {
+                                return const SizedBox.shrink();
+                              }
+                              return IconButton.filledTonal(
+                                tooltip: context.l10n.offlinePlaces,
+                                icon: const Icon(Icons.list_alt_rounded),
+                                onPressed: () async {
+                                  final selected =
+                                      await showModalBottomSheet<
+                                        SuggestedPlace
+                                      >(
+                                        context: context,
+                                        isScrollControlled: true,
+                                        useSafeArea: true,
+                                        builder: (_) => _SavedList(catalog),
+                                      );
+                                  if (context.mounted && selected != null)
+                                    onDetails(selected);
+                                },
+                              );
+                            },
+                          ),
                         MapCurrentLocationButton(
                           onPressed: () => catalog.locate(),
                           busy: catalog.locating,
@@ -134,12 +162,101 @@ class DiscoverMapOverlays extends StatelessWidget {
               if (!keyboard && catalog.locationIssue != null)
                 LayoutId(
                   id: DiscoverOverlay.locationMessage,
-                  child: DiscoverLocationMessage(issue: catalog.locationIssue),
+                  child: DiscoverLocationMessage(
+                    issue: catalog.locationIssue,
+                    onLocate: () => catalog.locate(),
+                  ),
                 ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+// Independent of map readiness and of the last visible bounds.
+class _SavedList extends StatefulWidget {
+  const _SavedList(this.catalog);
+  final DiscoverMapProvider catalog;
+
+  @override
+  State<_SavedList> createState() => _SavedListState();
+}
+
+class _SavedListState extends State<_SavedList> {
+  int offset = 0;
+  late Future<List<SuggestedPlace>> rows = widget.catalog.savedPage(offset);
+  void move(int delta) => setState(() {
+    offset += delta;
+    rows = widget.catalog.savedPage(offset);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final labels = MaterialLocalizations.of(context);
+    return FractionallySizedBox(
+      heightFactor: .75,
+      child: SafeArea(
+        child: FutureBuilder<List<SuggestedPlace>>(
+          future: rows,
+          builder: (context, snapshot) {
+            final places = snapshot.data ?? const <SuggestedPlace>[];
+            if (snapshot.hasError) {
+              return Center(
+                child: TextButton(
+                  onPressed: () => move(0),
+                  child: Text(l10n.retry),
+                ),
+              );
+            }
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            return Column(
+              children: [
+                ListTile(
+                  title: Text(l10n.offlinePlaces),
+                  trailing: const CloseButton(),
+                ),
+                Expanded(
+                  child: places.isEmpty
+                      ? Center(child: Text(l10n.discoverCatalogOfflineEmpty))
+                      : ListView.builder(
+                          key: ValueKey(offset),
+                          itemCount: places.length.clamp(0, 50),
+                          itemBuilder: (context, index) {
+                            final place = places[index];
+                            return ListTile(
+                              title: Text(place.localizedName(l10n)),
+                              subtitle: Text(place.localizedCategory(l10n)),
+                              onTap: () => Navigator.pop(context, place),
+                            );
+                          },
+                        ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    IconButton(
+                      tooltip: labels.previousPageTooltip,
+                      onPressed: offset > 0 ? () => move(-50) : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Text('${offset ~/ 50 + 1}'),
+                    IconButton(
+                      tooltip: labels.nextPageTooltip,
+                      onPressed: places.length > 50 ? () => move(50) : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }

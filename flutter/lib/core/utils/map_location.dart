@@ -23,9 +23,11 @@ class MapLocation {
   static bool _asked = false;
   static const _platformTimeout = Duration(seconds: 2);
 
-  static Future<LocationPermission> requestPermissionOnce() async {
+  static Future<LocationPermission> requestPermissionOnce({
+    bool explicit = false,
+  }) async {
     if (_prompt case final prompt?) return prompt;
-    if (_asked) return Geolocator.checkPermission();
+    if (_asked && !explicit) return Geolocator.checkPermission();
     _asked = true;
     return _prompt = Geolocator.requestPermission().whenComplete(
       () => _prompt = null,
@@ -60,19 +62,18 @@ class MapLocation {
   }
 
   Future<bool> get permitted async {
+    if (!await Geolocator.isLocationServiceEnabled().timeout(
+      _platformTimeout,
+    )) {
+      return false;
+    }
     final p = await Geolocator.checkPermission().timeout(_platformTimeout);
     return p == LocationPermission.always || p == LocationPermission.whileInUse;
   }
 
   Future<MapLocationFix?> previous() async {
     try {
-      final permission = await Geolocator.checkPermission().timeout(
-        _platformTimeout,
-      );
-      if (permission != LocationPermission.always &&
-          permission != LocationPermission.whileInUse) {
-        return null;
-      }
+      if (!await permitted) return null;
       return _last ??
           _fix(
             await _timed(
@@ -111,7 +112,7 @@ class MapLocation {
         () => Geolocator.checkPermission().timeout(_platformTimeout),
       );
       if (permission == LocationPermission.denied && requestPermission) {
-        permission = await requestPermissionOnce();
+        permission = await requestPermissionOnce(explicit: true);
       }
       if (permission == LocationPermission.deniedForever) {
         return (

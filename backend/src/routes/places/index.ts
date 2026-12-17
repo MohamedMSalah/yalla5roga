@@ -7,6 +7,7 @@ import placeSavedRoutes from "./place.saved.routes.js";
 import placeGeocodingRoutes from "./place.geocoding.routes.js";
 import catalogRoutes from "./place.catalog.routes.js";
 import placeReviewRoutes from "./place.review.routes.js";
+import contributionRoutes from "./place.contribution.routes.js";
 
 const api = Router();
 
@@ -15,6 +16,7 @@ api.use(placeSavedRoutes);
 api.use(placeGeocodingRoutes);
 api.use(catalogRoutes);
 api.use(placeReviewRoutes);
+api.use(contributionRoutes);
 api.use(placeCrudRoutes);
 api.use(placeMetaRoutes);
 

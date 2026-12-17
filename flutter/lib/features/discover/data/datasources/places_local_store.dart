@@ -31,6 +31,7 @@ class PlacesLocalStore {
   PlacesLocalStore(
     String origin, {
     this.freshness = const Duration(hours: 24),
+    this.nearbyOnly = false,
     this.maxViewportRows = 50000,
     this.bufferFraction = .2,
     this.maxCoverageRegions = 2048,
@@ -38,6 +39,7 @@ class PlacesLocalStore {
     this.useIndexExtensions = true,
   }) : _name = sha256.convert(utf8.encode(origin)).toString();
   final Duration freshness;
+  final bool nearbyOnly;
   final int maxViewportRows;
   final double bufferFraction;
   final int maxCoverageRegions;
@@ -48,6 +50,8 @@ class PlacesLocalStore {
   Future<Database?>? _opening;
   Future<CatalogSyncState?>? _checkpoint;
   CompactCatalogState? _compactState;
+  List<OfflineRegion>? _installedRegions;
+  List<OfflineRegion>? get installedRegions => _installedRegions;
   bool _replacingCompactCatalog = false;
   bool _useRTree = false;
   bool _useFts = false;
@@ -284,7 +288,60 @@ class PlacesLocalStore {
       _compactState = CompactCatalogState.fromSql(
         (await db.query('compact_state')).firstOrNull,
       );
-      if (_compactState == null) await _backfillIndexes(db);
+      // Additive metadata keeps the public database readable on existing installations.
+      await db.execute(
+        'CREATE TABLE IF NOT EXISTS catalog_regions (id INTEGER PRIMARY KEY CHECK(id=1), regions TEXT NOT NULL)',
+      );
+      final selection = (await db.query('catalog_regions')).firstOrNull;
+      if (selection != null) {
+        _installedRegions = _decodeRegions(selection['regions'] as String);
+      }
+      if (nearbyOnly) {
+        // Only replace disposable public caches. User pins, outings and
+        // saved locations are owned elsewhere. Never run the legacy backfill.
+        final migrated = await db.rawQuery(
+          "SELECT 1 FROM sqlite_master WHERE name='nearby_migration'",
+        );
+        if (migrated.isEmpty) {
+          await db.transaction((tx) async {
+            await tx.delete(
+              'catalog',
+              where:
+                  "kind IN ('place','recommendations') OR kind LIKE 'stage:%'",
+            );
+            for (final table in [
+              'catalog_details',
+              'coverage',
+              'compact_state',
+              'checkpoint',
+              'catalog_regions',
+            ]) {
+              await tx.delete(table);
+            }
+            await tx.execute('DROP TABLE IF EXISTS catalog_install');
+            await tx.execute(
+              'CREATE TABLE nearby_migration(id INTEGER PRIMARY KEY)',
+            );
+          });
+          _compactState = null;
+          _installedRegions = null;
+          await db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
+          // The legacy cache may have a large freelist. VACUUM rebuilds only
+          // remaining metadata. A failure leaves the committed DB readable.
+          if ((Sqflite.firstIntValue(
+                    await db.rawQuery('PRAGMA freelist_count'),
+                  ) ??
+                  0) >
+              1024) {
+            try {
+              await db.execute('VACUUM');
+            } on DatabaseException {
+              /* reuse free pages */
+            }
+          }
+        }
+      } else if (_compactState == null)
+        await _backfillIndexes(db);
       return db;
     } catch (_) {
       await handle?.close();

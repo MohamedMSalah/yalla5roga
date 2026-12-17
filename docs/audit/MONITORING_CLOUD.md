@@ -1,0 +1,23 @@
+# Monitoring verification — 2026-12-14
+
+Scope was the local checkout based on e356027 with pre-existing staged deployment and repository changes. No production deployment, billing change, migration, emulator or device launch.
+
+## Audit
+
+Pino, Pretty, an unused Pino HTTP dependency, AsyncLocalStorage, endpoint inventory, request timing, Prisma query counters, Socket.IO metrics, dependency probes, job backoff and a bearer-protected metrics surface already existed. Flutter had repository guards, zone, platform and framework handlers, Crashlytics, Performance and Dio diagnostics. Missing pieces included server-owned IDs, issue grouping, distributed spans and unified container rotation. Phone numbers, invite links, analytics fields and raw exception text in debug paths needed removal.
+
+The implementation extends those owners. Sentry receives only selected signals and numeric summaries. Alloy and Loki could index service, environment and severity with IDs in metadata. The extra storage, maintenance and container overhead make them unsuitable for the current scope. No new collectors, reverse proxy, Grafana stack, raw provider logs or dashboard routes were installed. Keep existing proxy access logging free of URLs with parameters, headers and bodies. See [settings, retention and release procedure](../development/SENTRY_CLOUD.md).
+
+## Evidence
+
+- Cloud login and both projects verified. Membership check showed one owner. IP removal, default data scrubbing, dashboard widget definitions and two active production-filtered issue workflows were read back. A numeric health-log query returned a Node RSS sample of 41,574,400 bytes. This is a fixture sample, not an overhead benchmark.
+- [Flutter framework handler](https://mohamed-salah-0v.sentry.io/issues/167869263/) and [nonfatal repository guard](https://mohamed-salah-0v.sentry.io/issues/167870015/) reached the Flutter project. The repository event contained package-relative frames and an HTTP breadcrumb with the server support UUID. The host-only fatal trigger has no matching application file frame.
+- [Ranking failure](https://mohamed-salah-0v.sentry.io/issues/167869516/) grouped two synthetic TypeErrors from the same stage. A request-ID query returned that issue. [Prisma connection failure](https://mohamed-salah-0v.sentry.io/issues/167869281/) was separate. The initial [OpenTelemetry assertion](https://mohamed-salah-0v.sentry.io/issues/167869279/) exposed an SDK/API version mismatch. Pinning the shared API and enabling the provider fixed it. The database classification was later refined to DB_INITIALIZATION.
+- [Cross-project trace](https://mohamed-salah-0v.sentry.io/explore/traces/trace/01d519ab36ef4004a257a08c248bac4d/) showed the Flutter http.client parent and Express GET / child. The same support ID was present in Dio, Pino and a Cloud breadcrumb. A separate failure trace showed Meetup spans. Verified application filenames, functions and line numbers, without private source context.
+- PNPM typecheck and the isolated backend suite passed with 492 passed, 52 skipped and zero failures. The run used three concurrent files and the isolated preloader. Checks included served Swagger JSON, route registration and denials, Valhalla fixtures, grouping, exact stage, socket room authorization and distinct packet contexts. A rejecting SDK transport left a 500 response sanitized and a later 200 available. Fixture paths, authorization, cookies, query strings and exception messages were absent from captured envelopes.
+- Eight Flutter network host tests passed including grouping and split-debug frame handling. The opt-in Cloud smoke was run separately. Focused Dart analysis found existing notification API deprecations and style hints. No device acceptance.
+- The private TypeScript build generated and validated 391 source maps. Compose resolved json-file, nonblocking, 1m buffer, 10m and three files. Docker engine was unavailable. Live rollover, cgroup values, private production Compose, proxy behavior and hosted email delivery are unverified.
+
+## Outstanding
+
+Uptime awaits deployment by decision. No production release was identified for symbol upload. No real native crash or production symbolication was tested. Database-dependent, live provider and other gated tests skipped. No hosted Neon statement-level tracing, automatic correlation across persisted jobs, or exhaustive per-function tracing. No claim of complete issue capture during sampling, outages or quota exhaustion. Billing status was not readable from the onboarding CLI. No paid usage, product trial or subscription was enabled by this work.

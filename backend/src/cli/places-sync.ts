@@ -49,6 +49,9 @@ async function main() {
       return;
     }
     if (process.env.PLACES_SCHEDULER_ENABLED !== "true") throw new Error("The places scheduler is disabled");
+    const target = await verifyPlacesTarget();
+    if (!target.loopback && (process.env.NODE_ENV !== "production" || process.env.PLACES_ENVIRONMENT !== "production" ||
+        process.env.PLACES_HOSTED_SCHEDULE_APPROVED !== "true")) throw new Error("Hosted schedule requires release approval");
     const seconds = options.intervalSeconds ?? Number(process.env.PLACES_SYNC_INTERVAL_SECONDS || 86400);
     await runCatalogSchedule({ signal: stop.signal, seconds, run,
       report: error => console.error(error instanceof Error ? error.message : "Scheduled catalog sync failed") });

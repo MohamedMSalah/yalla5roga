@@ -124,6 +124,8 @@ test("Smart Meetup results enforce scoped access, publication, privacy and stale
       });
       await approveRouting(sessionId, "owner", location);
       const preferencesPath = sessionPath + "/preferences";
+      await call("POST", preferencesPath + "/reset", { sessionId, who: "outsider", status: 403 });
+      await call("POST", preferencesPath + "/reset", baseOptions);
       const cityPreferences = { ...group.preferences, categoryIds: [cityTestCategory] };
       for (const cityIds of [["EG-ZZ"], ["Giza"], [inactiveCity]]) {
         await call("PUT", preferencesPath, { ...baseOptions, status: 400, body: { ...cityPreferences, cityIds } });
@@ -160,7 +162,7 @@ test("Smart Meetup results enforce scoped access, publication, privacy and stale
       } }), 0);
 
       const refreshed = await Promise.all([0, 1, 2].map(() => call("POST", refreshPath, baseOptions)));
-      const calculationId = refreshed[0].calculation.id as string;
+      let calculationId = refreshed[0].calculation.id as string;
       assert.ok(refreshed.every(result => result.calculation.id === calculationId));
       assert.equal(await prisma.outings.count({ where: { group_id: groupId } }), 0);
       assert.equal(refreshed[0].intendedParticipantCount, 2);
@@ -202,6 +204,16 @@ test("Smart Meetup results enforce scoped access, publication, privacy and stale
       assert.ok(groupResult.recommendations.length > 0);
       assert.ok(groupResult.recommendations.every((row: { geographicMetrics?: unknown }) => !row.geographicMetrics));
       assert.doesNotMatch(JSON.stringify(groupResult), /30\.14682|31\.21846/);
+      // Saving a location and changing global consent invalidate all affected
+      // sessions, including the first group. A handoff needs fresh consent inputs.
+      await create({
+        ...fixedRequest, create_request_key: randomUUID(),
+        smart_meetup_selection: selection(group.id, calculationId, [placeId]),
+      }, 409, "member");
+      const renewed = await call("POST", refreshPath, baseOptions);
+      assert.equal(renewed.status, "READY");
+      assert.notEqual(renewed.calculation.id, calculationId);
+      calculationId = renewed.calculation.id;
       const groupFixedRequest = {
         ...fixedRequest, create_request_key: randomUUID(),
         smart_meetup_selection: selection(group.id, calculationId, [placeId]),
@@ -262,12 +274,13 @@ test("Smart Meetup results enforce scoped access, publication, privacy and stale
       await prisma.places.update({ where: { id: placeId }, data: { publication_status: "archived" } });
       assert.equal((await create({ ...groupVoting, create_request_key: randomUUID() }, 409)).code, "stale_meetup_result");
       assert.equal((await create(groupVoting)).id, voting[0].id);
-      await call("POST", refreshPath, { sessionId: group.id });
-      assert.deepEqual(await call("GET", votePath, { outingId: voting[0].id }), options);
+      // Read the invalidated result before publishing its replacement.
       const catalogStale = await call("GET", resultPath, baseOptions);
       assert.equal(catalogStale.status, "STALE");
       assert.deepEqual(catalogStale.recommendations, []);
       const next = await call("POST", refreshPath, baseOptions);
+      assert.deepEqual(await call("GET", votePath, { outingId: voting[0].id }), options);
+      assert.equal((await call("GET", calculationPath, { ...baseOptions, calculationId })).status, "STALE");
       assert.notEqual(next.calculation.id, calculationId);
       assert.ok(next.inputVersion > ready.inputVersion);
       assert.ok(next.recommendations.every((row: { placeId: string }) => row.placeId !== placeId));

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/utils/app_permissions.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import 'package:yalla_5roga/core/widgets/custom_button.dart';
@@ -483,7 +484,7 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
                 : _save,
           ),
         ],
-        if (_issue case final issue?)
+        if (_issue case final issue?) ...[
           Semantics(
             liveRegion: true,
             child: Text(switch (issue) {
@@ -493,6 +494,16 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
               MapLocationIssue.unavailable => l.couldNotGetLocation,
             }),
           ),
+          if (issue == MapLocationIssue.disabled ||
+              issue == MapLocationIssue.deniedForever)
+            TextButton(
+              onPressed: () => AppPermissions.openSettings(
+                l,
+                services: issue == MapLocationIssue.disabled,
+              ),
+              child: Text(l.openAppSettings),
+            ),
+        ],
         if (_error case final error?)
           Semantics(liveRegion: true, child: Text(error)),
       ],

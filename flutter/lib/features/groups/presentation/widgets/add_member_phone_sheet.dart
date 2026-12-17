@@ -30,7 +30,6 @@ class _AddMemberPhoneSheetBody extends StatefulWidget {
 }
 
 class _AddMemberPhoneSheetBodyState extends State<_AddMemberPhoneSheetBody> {
-  var _whatsappOptIn = false;
   var _callingCode = '+20';
   var _contactPhones = <String>[];
   final _controller = TextEditingController();
@@ -51,7 +50,6 @@ class _AddMemberPhoneSheetBodyState extends State<_AddMemberPhoneSheetBody> {
     if (!mounted || selected == null) return;
     setState(() {
       _contactPhones = selected;
-      _whatsappOptIn = false;
     });
   }
 
@@ -103,7 +101,6 @@ class _AddMemberPhoneSheetBodyState extends State<_AddMemberPhoneSheetBody> {
                         ),
                         onDeleted: () => setState(() {
                           _contactPhones.remove(phone);
-                          _whatsappOptIn = false;
                         }),
                       ),
                   ],
@@ -117,47 +114,31 @@ class _AddMemberPhoneSheetBodyState extends State<_AddMemberPhoneSheetBody> {
                 callingCode: _callingCode,
                 onCallingCodeChanged: (code) => setState(() {
                   _callingCode = code;
-                  _whatsappOptIn = false;
                 }),
-                onChanged: (_) {
-                  if (_whatsappOptIn) setState(() => _whatsappOptIn = false);
-                },
               ),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _whatsappOptIn,
-                title: Text(l10n.groupWhatsAppConsent),
-                onChanged: (value) =>
-                    setState(() => _whatsappOptIn = value ?? false),
-              ),
+              Text(l10n.groupWhatsAppConsent),
               Responsive.spaceMd.gapH,
               CustomButton(
                 label: _contactPhones.isEmpty
                     ? l10n.addPhone
                     : l10n.addSelectedContacts(_contactPhones.length),
-                onPressed: !_whatsappOptIn
-                    ? null
-                    : () {
-                        final phones = _contactPhones.toSet();
-                        if (_controller.text.trim().isNotEmpty ||
-                            phones.isEmpty) {
-                          final phone = Validators.normalizeGroupPhone(
-                            _controller.text,
-                            callingCode: _callingCode,
-                          );
-                          if (phone == null) {
-                            AppSnackBar.show(l10n.invalidPhone);
-                            return;
-                          }
-                          phones.add(phone);
-                        }
-                        Get.back(
-                          result: (
-                            phones: phones.toList(),
-                            whatsappOptIn: _whatsappOptIn,
-                          ),
-                        );
-                      },
+                onPressed: () {
+                  final phones = _contactPhones.toSet();
+                  if (_controller.text.trim().isNotEmpty || phones.isEmpty) {
+                    final phone = Validators.normalizeGroupPhone(
+                      _controller.text,
+                      callingCode: _callingCode,
+                    );
+                    if (phone == null) {
+                      AppSnackBar.show(l10n.invalidPhone);
+                      return;
+                    }
+                    phones.add(phone);
+                  }
+                  Get.back(
+                    result: (phones: phones.toList(), whatsappOptIn: false),
+                  );
+                },
               ),
             ],
           ),

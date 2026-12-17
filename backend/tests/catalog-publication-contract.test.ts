@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getMediaConfig } from "../src/config/media.js";
-import { recordVerifiedCatalog } from "../src/services/places/catalog-publication-state.js";
-import { publicCatalogPublication } from "../src/services/places/catalog-snapshot-config.js";
 
 const publicProfile = {
   R2_ACCOUNT_ID: "fixture-account",
@@ -10,10 +8,9 @@ const publicProfile = {
   R2_SECRET_ACCESS_KEY: "fixture-secret-key",
   R2_PUBLIC_BUCKET_NAME: "catalog-fixture",
   R2_PUBLIC_BASE_URL: "https://catalog-fixture.r2.dev",
-  PLACES_CATALOG_SNAPSHOTS_ENABLED: "true",
 };
 
-test("the public catalog configuration works without private storage and rejects an ambiguous bucket", () => {
+test("the public image configuration works without private storage and rejects an ambiguous bucket", () => {
   const publicOnly = getMediaConfig(publicProfile);
   assert.equal(publicOnly.provider, "unavailable");
   assert.equal(publicOnly.configurationError, "R2_BUCKET_NAME");
@@ -29,26 +26,16 @@ test("the public catalog configuration works without private storage and rejects
     R2_SECRET_ACCESS_KEY: copiedAccessKey }).configurationError, "R2_SECRET_ACCESS_KEY");
 });
 
-test("catalog version advertisement follows the verified publication for the authoritative generation", () => {
-  const old = Object.entries(publicProfile).map(([key, value]) => {
-    const previous = process.env[key];
-    process.env[key] = value;
-    return [key, previous] as const;
-  });
-  try {
-    const generation = "7bd2044b-b460-4702-957c-aea18c840ce1";
-    assert.equal(publicCatalogPublication(generation, 17n), null);
-    recordVerifiedCatalog(generation, "16", "fixture-digest", "2026-12-04T12:00:00.000Z");
-    const publication = publicCatalogPublication(generation, 17n);
-    assert.equal(publication?.url, `${publicProfile.R2_PUBLIC_BASE_URL}/catalog/places/v1/${generation}/manifest.json`);
-    assert.equal(publication?.revision, "16");
-    assert.equal(publication?.publishedAt, "2026-12-04T12:00:00.000Z");
-    assert.equal(publicCatalogPublication(generation, 15n), null);
-    assert.equal(publicCatalogPublication("another-generation", 17n), null);
-  } finally {
-    for (const [key, value] of old) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  }
+import { CatalogRepository } from "../src/repositories/places/catalog.repository.js";
+import { CatalogDatasource } from "../src/datasources/places/catalog.datasource.js";
+
+test("legacy clients get an API cursor with no remote snapshot", async t => {
+  const source = new CatalogDatasource();
+  const generation = "11111111-1111-4111-8111-111111111111";
+  t.mock.method(source, "version", async () => ({ generation, revision: "42" }));
+  const version = await new CatalogRepository(source).version();
+  assert.ok(version.cursor);
+  assert.equal(version.manifest_url, null);
+  assert.equal(version.published_revision, null);
+  assert.equal(version.manifest_sha256, null);
 });

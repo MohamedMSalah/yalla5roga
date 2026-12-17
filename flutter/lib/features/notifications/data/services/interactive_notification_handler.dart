@@ -116,7 +116,7 @@ class InteractiveNotificationHandler {
           message['sender_id'] == currentUserId &&
           message['client_message_id'] == clientMessageId;
     } on DioException catch (error) {
-      debugPrint('[InteractiveNotification] Reply failed: $error');
+      debugPrint('[InteractiveNotification] Reply failed: ${error.runtimeType}');
       return _failed(payload, error);
     }
   }
@@ -144,7 +144,7 @@ class InteractiveNotificationHandler {
       payload.data['readAt'] = readAt;
       return true;
     } on DioException catch (error) {
-      debugPrint('[InteractiveNotification] Mark read failed: $error');
+      debugPrint('[InteractiveNotification] Mark read failed: ${error.runtimeType}');
       return _failed(payload, error);
     }
   }

@@ -1,3 +1,4 @@
+import 'package:yalla_5roga/core/monitoring/crashlytics_service.dart';
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -139,7 +140,8 @@ class FcmMessagingService {
       }
       return settings.authorizationStatus;
     } catch (error, stack) {
-      debugPrint('[FCM] requestPermission failed: $error\n$stack');
+      unawaited(CrashlyticsService.instance.recordError(error, stack));
+      debugPrint('[FCM] requestPermission failed: ${error.runtimeType}');
       return AuthorizationStatus.notDetermined;
     }
   }
@@ -193,7 +195,7 @@ class FcmMessagingService {
         return local;
       }
     } catch (error) {
-      debugPrint('[FCM] local launch details failed: $error');
+      debugPrint('[FCM] local launch details failed: ${error.runtimeType}');
     }
 
     try {
@@ -204,7 +206,8 @@ class FcmMessagingService {
       await _persistInbox(payload);
       return payload;
     } catch (error, stack) {
-      debugPrint('[FCM] getInitialMessage failed: $error\n$stack');
+      unawaited(CrashlyticsService.instance.recordError(error, stack));
+      debugPrint('[FCM] getInitialMessage failed: ${error.runtimeType}');
       return null;
     }
   }

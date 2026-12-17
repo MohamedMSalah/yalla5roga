@@ -168,6 +168,7 @@ export class RefreshMeetupResultsUseCase {
     const selection = await this.geographic.search({
       participants: prepared.participants, preferences: prepared.base.preferences, limit, signal,
       io: {
+        routingParticipants: () => this.results.flow.routingParticipants(uid, sessionId, prepared.base.inputVersion, prepared.fingerprint),
         coveringRadius: origins => this.results.flow.repository.spatialSearch(signal, tx => this.spatial.coveringRadius(tx, origins)),
         candidates: (geometry, count) => this.results.flow.repository.spatialSearch(signal, tx =>
           this.results.filters.withinSharedArea(tx, prepared.base.preferences, geometry, prepared.discovered, count, prepared.evaluatedAt)),

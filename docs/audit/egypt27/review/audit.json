@@ -1,0 +1,2797 @@
+{
+  "totals": {
+    "canonical": "26853",
+    "branches": "933",
+    "identity_hash": "bb395703af3331c4eac91281c77a118f",
+    "visible": "25769",
+    "visible_branches": "920",
+    "source_links": "26896",
+    "areas": "1691",
+    "added_areas": "268",
+    "areas_with_city_evidence": "34",
+    "held_after_review": "312",
+    "created": "6673",
+    "added_visible": "6361",
+    "matched": "25",
+    "matched_old": "4",
+    "pending_classification": "53937",
+    "domain_supported": "238"
+  },
+  "queues": [
+    {
+      "queue": "branch_review",
+      "input": 3,
+      "added_visible": 0,
+      "matched": 0,
+      "excluded": 0,
+      "pending": 3
+    },
+    {
+      "queue": "geographic_uncertainty",
+      "input": 13129,
+      "added_visible": 5883,
+      "matched": 12,
+      "excluded": 0,
+      "pending": 7234
+    },
+    {
+      "queue": "pending",
+      "input": 64725,
+      "added_visible": 28,
+      "matched": 3,
+      "excluded": 10757,
+      "pending": 53937
+    },
+    {
+      "queue": "potential_duplication",
+      "input": 4216,
+      "added_visible": 450,
+      "matched": 10,
+      "excluded": 0,
+      "pending": 3756
+    }
+  ],
+  "regions": [
+    {
+      "governorate": "Alexandria",
+      "region": "EG-ALX",
+      "initial_pending": "6436",
+      "still_pending": "5818",
+      "excluded": "614",
+      "geo_input": "1181",
+      "geo_supported": "861",
+      "duplicate_input": "514",
+      "duplicate_resolved": "45",
+      "matched": "4",
+      "added_visible": "576",
+      "previous_visible": "2440",
+      "visible": "3016",
+      "canonical": "3139",
+      "visible_branches": "95",
+      "categories": "33"
+    },
+    {
+      "governorate": "Assiut",
+      "region": "EG-AST",
+      "initial_pending": "789",
+      "still_pending": "707",
+      "excluded": "82",
+      "geo_input": "122",
+      "geo_supported": "18",
+      "duplicate_input": "73",
+      "duplicate_resolved": "6",
+      "matched": "0",
+      "added_visible": "24",
+      "previous_visible": "282",
+      "visible": "306",
+      "canonical": "306",
+      "visible_branches": "3",
+      "categories": "18"
+    },
+    {
+      "governorate": "Aswan",
+      "region": "EG-ASN",
+      "initial_pending": "635",
+      "still_pending": "472",
+      "excluded": "163",
+      "geo_input": "206",
+      "geo_supported": "52",
+      "duplicate_input": "102",
+      "duplicate_resolved": "11",
+      "matched": "0",
+      "added_visible": "30",
+      "previous_visible": "152",
+      "visible": "182",
+      "canonical": "189",
+      "visible_branches": "0",
+      "categories": "19"
+    },
+    {
+      "governorate": "Beheira",
+      "region": "EG-BH",
+      "initial_pending": "1425",
+      "still_pending": "1253",
+      "excluded": "172",
+      "geo_input": "230",
+      "geo_supported": "173",
+      "duplicate_input": "64",
+      "duplicate_resolved": "3",
+      "matched": "0",
+      "added_visible": "130",
+      "previous_visible": "270",
+      "visible": "400",
+      "canonical": "410",
+      "visible_branches": "5",
+      "categories": "19"
+    },
+    {
+      "governorate": "Beni Suef",
+      "region": "EG-BNS",
+      "initial_pending": "628",
+      "still_pending": "542",
+      "excluded": "86",
+      "geo_input": "157",
+      "geo_supported": "97",
+      "duplicate_input": "21",
+      "duplicate_resolved": "4",
+      "matched": "1",
+      "added_visible": "68",
+      "previous_visible": "107",
+      "visible": "175",
+      "canonical": "177",
+      "visible_branches": "2",
+      "categories": "19"
+    },
+    {
+      "governorate": "Cairo",
+      "region": "EG-C",
+      "initial_pending": "19611",
+      "still_pending": "16216",
+      "excluded": "3383",
+      "geo_input": "1323",
+      "geo_supported": "971",
+      "duplicate_input": "1355",
+      "duplicate_resolved": "143",
+      "matched": "5",
+      "added_visible": "808",
+      "previous_visible": "7953",
+      "visible": "8761",
+      "canonical": "9300",
+      "visible_branches": "544",
+      "categories": "38"
+    },
+    {
+      "governorate": "Dakahlia",
+      "region": "EG-DK",
+      "initial_pending": "2873",
+      "still_pending": "2633",
+      "excluded": "239",
+      "geo_input": "680",
+      "geo_supported": "524",
+      "duplicate_input": "145",
+      "duplicate_resolved": "15",
+      "matched": "0",
+      "added_visible": "368",
+      "previous_visible": "555",
+      "visible": "923",
+      "canonical": "937",
+      "visible_branches": "9",
+      "categories": "28"
+    },
+    {
+      "governorate": "Damietta",
+      "region": "EG-DT",
+      "initial_pending": "1334",
+      "still_pending": "1271",
+      "excluded": "62",
+      "geo_input": "185",
+      "geo_supported": "112",
+      "duplicate_input": "93",
+      "duplicate_resolved": "13",
+      "matched": "0",
+      "added_visible": "91",
+      "previous_visible": "407",
+      "visible": "498",
+      "canonical": "498",
+      "visible_branches": "6",
+      "categories": "18"
+    },
+    {
+      "governorate": "Fayoum",
+      "region": "EG-FYM",
+      "initial_pending": "675",
+      "still_pending": "613",
+      "excluded": "62",
+      "geo_input": "63",
+      "geo_supported": "3",
+      "duplicate_input": "36",
+      "duplicate_resolved": "2",
+      "matched": "0",
+      "added_visible": "3",
+      "previous_visible": "225",
+      "visible": "228",
+      "canonical": "228",
+      "visible_branches": "1",
+      "categories": "17"
+    },
+    {
+      "governorate": "Gharbia",
+      "region": "EG-GH",
+      "initial_pending": "2280",
+      "still_pending": "2124",
+      "excluded": "156",
+      "geo_input": "198",
+      "geo_supported": "128",
+      "duplicate_input": "153",
+      "duplicate_resolved": "23",
+      "matched": "1",
+      "added_visible": "123",
+      "previous_visible": "656",
+      "visible": "779",
+      "canonical": "782",
+      "visible_branches": "12",
+      "categories": "23"
+    },
+    {
+      "governorate": "Giza",
+      "region": "EG-GZ",
+      "initial_pending": "8630",
+      "still_pending": "6739",
+      "excluded": "1884",
+      "geo_input": "2161",
+      "geo_supported": "1499",
+      "duplicate_input": "411",
+      "duplicate_resolved": "44",
+      "matched": "1",
+      "added_visible": "988",
+      "previous_visible": "2661",
+      "visible": "3649",
+      "canonical": "3828",
+      "visible_branches": "160",
+      "categories": "34"
+    },
+    {
+      "governorate": "Ismailia",
+      "region": "EG-IS",
+      "initial_pending": "887",
+      "still_pending": "784",
+      "excluded": "103",
+      "geo_input": "212",
+      "geo_supported": "166",
+      "duplicate_input": "38",
+      "duplicate_resolved": "4",
+      "matched": "0",
+      "added_visible": "114",
+      "previous_visible": "269",
+      "visible": "383",
+      "canonical": "387",
+      "visible_branches": "2",
+      "categories": "17"
+    },
+    {
+      "governorate": "Kafr El Sheikh",
+      "region": "EG-KFS",
+      "initial_pending": "1009",
+      "still_pending": "864",
+      "excluded": "145",
+      "geo_input": "184",
+      "geo_supported": "129",
+      "duplicate_input": "37",
+      "duplicate_resolved": "4",
+      "matched": "0",
+      "added_visible": "107",
+      "previous_visible": "195",
+      "visible": "302",
+      "canonical": "306",
+      "visible_branches": "1",
+      "categories": "17"
+    },
+    {
+      "governorate": "Luxor",
+      "region": "EG-LX",
+      "initial_pending": "709",
+      "still_pending": "494",
+      "excluded": "215",
+      "geo_input": "387",
+      "geo_supported": "203",
+      "duplicate_input": "167",
+      "duplicate_resolved": "13",
+      "matched": "0",
+      "added_visible": "87",
+      "previous_visible": "204",
+      "visible": "291",
+      "canonical": "315",
+      "visible_branches": "2",
+      "categories": "16"
+    },
+    {
+      "governorate": "Matrouh",
+      "region": "EG-MT",
+      "initial_pending": "1283",
+      "still_pending": "965",
+      "excluded": "318",
+      "geo_input": "459",
+      "geo_supported": "361",
+      "duplicate_input": "38",
+      "duplicate_resolved": "11",
+      "matched": "0",
+      "added_visible": "253",
+      "previous_visible": "131",
+      "visible": "384",
+      "canonical": "396",
+      "visible_branches": "18",
+      "categories": "23"
+    },
+    {
+      "governorate": "Minya",
+      "region": "EG-MN",
+      "initial_pending": "702",
+      "still_pending": "617",
+      "excluded": "85",
+      "geo_input": "47",
+      "geo_supported": "11",
+      "duplicate_input": "60",
+      "duplicate_resolved": "10",
+      "matched": "0",
+      "added_visible": "20",
+      "previous_visible": "244",
+      "visible": "264",
+      "canonical": "266",
+      "visible_branches": "3",
+      "categories": "23"
+    },
+    {
+      "governorate": "Monufia",
+      "region": "EG-MNF",
+      "initial_pending": "1161",
+      "still_pending": "1039",
+      "excluded": "122",
+      "geo_input": "249",
+      "geo_supported": "128",
+      "duplicate_input": "83",
+      "duplicate_resolved": "10",
+      "matched": "0",
+      "added_visible": "107",
+      "previous_visible": "337",
+      "visible": "444",
+      "canonical": "446",
+      "visible_branches": "3",
+      "categories": "20"
+    },
+    {
+      "governorate": "New Valley",
+      "region": "EG-WAD",
+      "initial_pending": "553",
+      "still_pending": "440",
+      "excluded": "113",
+      "geo_input": "174",
+      "geo_supported": "106",
+      "duplicate_input": "9",
+      "duplicate_resolved": "0",
+      "matched": "0",
+      "added_visible": "67",
+      "previous_visible": "21",
+      "visible": "88",
+      "canonical": "115",
+      "visible_branches": "0",
+      "categories": "15"
+    },
+    {
+      "governorate": "North Sinai",
+      "region": "EG-SIN",
+      "initial_pending": "712",
+      "still_pending": "365",
+      "excluded": "347",
+      "geo_input": "79",
+      "geo_supported": "76",
+      "duplicate_input": "0",
+      "duplicate_resolved": "0",
+      "matched": "0",
+      "added_visible": "51",
+      "previous_visible": "20",
+      "visible": "71",
+      "canonical": "79",
+      "visible_branches": "0",
+      "categories": "10"
+    },
+    {
+      "governorate": "Port Said",
+      "region": "EG-PTS",
+      "initial_pending": "1025",
+      "still_pending": "966",
+      "excluded": "59",
+      "geo_input": "198",
+      "geo_supported": "149",
+      "duplicate_input": "120",
+      "duplicate_resolved": "8",
+      "matched": "0",
+      "added_visible": "108",
+      "previous_visible": "389",
+      "visible": "497",
+      "canonical": "500",
+      "visible_branches": "9",
+      "categories": "21"
+    },
+    {
+      "governorate": "Qalyubia",
+      "region": "EG-KB",
+      "initial_pending": "3233",
+      "still_pending": "2699",
+      "excluded": "532",
+      "geo_input": "553",
+      "geo_supported": "277",
+      "duplicate_input": "97",
+      "duplicate_resolved": "8",
+      "matched": "1",
+      "added_visible": "250",
+      "previous_visible": "505",
+      "visible": "755",
+      "canonical": "758",
+      "visible_branches": "14",
+      "categories": "23"
+    },
+    {
+      "governorate": "Qena",
+      "region": "EG-KN",
+      "initial_pending": "515",
+      "still_pending": "446",
+      "excluded": "68",
+      "geo_input": "211",
+      "geo_supported": "136",
+      "duplicate_input": "0",
+      "duplicate_resolved": "0",
+      "matched": "0",
+      "added_visible": "102",
+      "previous_visible": "2",
+      "visible": "104",
+      "canonical": "110",
+      "visible_branches": "0",
+      "categories": "12"
+    },
+    {
+      "governorate": "Red Sea",
+      "region": "EG-BA",
+      "initial_pending": "2132",
+      "still_pending": "1489",
+      "excluded": "643",
+      "geo_input": "1815",
+      "geo_supported": "1576",
+      "duplicate_input": "159",
+      "duplicate_resolved": "31",
+      "matched": "11",
+      "added_visible": "897",
+      "previous_visible": "377",
+      "visible": "1274",
+      "canonical": "1341",
+      "visible_branches": "7",
+      "categories": "33"
+    },
+    {
+      "governorate": "Sharqia",
+      "region": "EG-SHR",
+      "initial_pending": "2127",
+      "still_pending": "1925",
+      "excluded": "200",
+      "geo_input": "520",
+      "geo_supported": "300",
+      "duplicate_input": "123",
+      "duplicate_resolved": "21",
+      "matched": "1",
+      "added_visible": "228",
+      "previous_visible": "477",
+      "visible": "705",
+      "canonical": "709",
+      "visible_branches": "7",
+      "categories": "24"
+    },
+    {
+      "governorate": "Sohag",
+      "region": "EG-SHG",
+      "initial_pending": "719",
+      "still_pending": "652",
+      "excluded": "67",
+      "geo_input": "218",
+      "geo_supported": "122",
+      "duplicate_input": "11",
+      "duplicate_resolved": "4",
+      "matched": "0",
+      "added_visible": "104",
+      "previous_visible": "90",
+      "visible": "194",
+      "canonical": "195",
+      "visible_branches": "2",
+      "categories": "12"
+    },
+    {
+      "governorate": "South Sinai",
+      "region": "EG-JS",
+      "initial_pending": "1544",
+      "still_pending": "1077",
+      "excluded": "467",
+      "geo_input": "1130",
+      "geo_supported": "891",
+      "duplicate_input": "250",
+      "duplicate_resolved": "21",
+      "matched": "0",
+      "added_visible": "534",
+      "previous_visible": "250",
+      "visible": "784",
+      "canonical": "820",
+      "visible_branches": "6",
+      "categories": "23"
+    },
+    {
+      "governorate": "Suez",
+      "region": "EG-SUZ",
+      "initial_pending": "1097",
+      "still_pending": "726",
+      "excluded": "370",
+      "geo_input": "187",
+      "geo_supported": "161",
+      "duplicate_input": "57",
+      "duplicate_resolved": "6",
+      "matched": "0",
+      "added_visible": "123",
+      "previous_visible": "189",
+      "visible": "312",
+      "canonical": "316",
+      "visible_branches": "9",
+      "categories": "20"
+    },
+    {
+      "governorate": null,
+      "region": null,
+      "initial_pending": "1",
+      "still_pending": "1",
+      "excluded": "0",
+      "geo_input": "0",
+      "geo_supported": "0",
+      "duplicate_input": "0",
+      "duplicate_resolved": "0",
+      "matched": "0",
+      "added_visible": "0",
+      "previous_visible": null,
+      "visible": null,
+      "canonical": null,
+      "visible_branches": null,
+      "categories": null
+    }
+  ],
+  "byReason": [
+    {
+      "verdict": "eligible",
+      "outcome": "branch_review",
+      "final_disposition": "branch_review",
+      "n": 3
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "competing_osm",
+      "n": 116
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "created",
+      "n": 5883
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "edge",
+      "n": 1051
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "identity",
+      "n": 2907
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "matched",
+      "n": 12
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "near_existing_branch",
+      "n": 2
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "no_verified_area",
+      "n": 2209
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "parent_conflict",
+      "n": 523
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "peer_hold",
+      "n": 2
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "restricted_access",
+      "n": 11
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "service_or_misclassified",
+      "n": 45
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "similar_nearby_label",
+      "n": 83
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "source_review",
+      "n": 11
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "status",
+      "n": 13
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "type",
+      "n": 9
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "unsupported_activity",
+      "n": 1
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "unsupported_name_script",
+      "n": 14
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "visitor_access_unconfirmed",
+      "n": 190
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "geographic_uncertainty",
+      "final_disposition": "weak_landmark",
+      "n": 47
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "potential_duplication",
+      "final_disposition": "created",
+      "n": 450
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "potential_duplication",
+      "final_disposition": "identity",
+      "n": 3719
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "potential_duplication",
+      "final_disposition": "matched",
+      "n": 10
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "potential_duplication",
+      "final_disposition": "near_existing_branch",
+      "n": 2
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "potential_duplication",
+      "final_disposition": "service_or_misclassified",
+      "n": 2
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "potential_duplication",
+      "final_disposition": "similar_nearby_label",
+      "n": 16
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "potential_duplication",
+      "final_disposition": "source_review",
+      "n": 4
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "potential_duplication",
+      "final_disposition": "status",
+      "n": 2
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "potential_duplication",
+      "final_disposition": "type",
+      "n": 1
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "potential_duplication",
+      "final_disposition": "visitor_access_unconfirmed",
+      "n": 9
+    },
+    {
+      "verdict": "eligible",
+      "outcome": "potential_duplication",
+      "final_disposition": "weak_landmark",
+      "n": 1
+    },
+    {
+      "verdict": "review",
+      "outcome": "ambiguous_type",
+      "final_disposition": "conflicting_type",
+      "n": 1886
+    },
+    {
+      "verdict": "review",
+      "outcome": "ambiguous_type",
+      "final_disposition": "excluded",
+      "n": 113
+    },
+    {
+      "verdict": "review",
+      "outcome": "ambiguous_type",
+      "final_disposition": "name_evidence",
+      "n": 95
+    },
+    {
+      "verdict": "review",
+      "outcome": "ambiguous_type",
+      "final_disposition": "policy_review",
+      "n": 4501
+    },
+    {
+      "verdict": "review",
+      "outcome": "ambiguous_type",
+      "final_disposition": "weak_match",
+      "n": 79
+    },
+    {
+      "verdict": "review",
+      "outcome": "insufficient_evidence",
+      "final_disposition": "created",
+      "n": 28
+    },
+    {
+      "verdict": "review",
+      "outcome": "insufficient_evidence",
+      "final_disposition": "evidence_missing",
+      "n": 1383
+    },
+    {
+      "verdict": "review",
+      "outcome": "insufficient_evidence",
+      "final_disposition": "low_source_confidence",
+      "n": 18015
+    },
+    {
+      "verdict": "review",
+      "outcome": "insufficient_evidence",
+      "final_disposition": "matched",
+      "n": 3
+    },
+    {
+      "verdict": "review",
+      "outcome": "insufficient_evidence",
+      "final_disposition": "multiple_entity_claims",
+      "n": 3
+    },
+    {
+      "verdict": "review",
+      "outcome": "insufficient_evidence",
+      "final_disposition": "name_evidence",
+      "n": 49
+    },
+    {
+      "verdict": "review",
+      "outcome": "insufficient_evidence",
+      "final_disposition": "service_or_misclassified",
+      "n": 1
+    },
+    {
+      "verdict": "review",
+      "outcome": "insufficient_evidence",
+      "final_disposition": "typed_contact_address_web",
+      "n": 9
+    },
+    {
+      "verdict": "review",
+      "outcome": "insufficient_evidence",
+      "final_disposition": "weak_match",
+      "n": 103
+    },
+    {
+      "verdict": "review",
+      "outcome": "missing_category",
+      "final_disposition": "excluded",
+      "n": 10644
+    },
+    {
+      "verdict": "review",
+      "outcome": "missing_category",
+      "final_disposition": "name_evidence",
+      "n": 110
+    },
+    {
+      "verdict": "review",
+      "outcome": "missing_category",
+      "final_disposition": "no_supported_category",
+      "n": 27681
+    },
+    {
+      "verdict": "review",
+      "outcome": "missing_category",
+      "final_disposition": "weak_match",
+      "n": 17
+    },
+    {
+      "verdict": "review",
+      "outcome": "missing_name",
+      "final_disposition": "name_evidence",
+      "n": 3
+    },
+    {
+      "verdict": "review",
+      "outcome": "operational_status",
+      "final_disposition": "status_uncertain",
+      "n": 2
+    }
+  ],
+  "pending": [
+    {
+      "basis": "conflicting_type",
+      "assessment": "unresolved",
+      "final_state": "review",
+      "n": 1911
+    },
+    {
+      "basis": "evidence_missing",
+      "assessment": "unresolved",
+      "final_state": "eligible",
+      "n": 1
+    },
+    {
+      "basis": "evidence_missing",
+      "assessment": "unresolved",
+      "final_state": "review",
+      "n": 1400
+    },
+    {
+      "basis": "explicit_nonvenue_service",
+      "assessment": "moderate",
+      "final_state": "excluded",
+      "n": 1083
+    },
+    {
+      "basis": "infrastructure",
+      "assessment": "high",
+      "final_state": "excluded",
+      "n": 269
+    },
+    {
+      "basis": "land_use_only",
+      "assessment": "high",
+      "final_state": "excluded",
+      "n": 1361
+    },
+    {
+      "basis": "low_source_confidence",
+      "assessment": "unresolved",
+      "final_state": "eligible",
+      "n": 2
+    },
+    {
+      "basis": "low_source_confidence",
+      "assessment": "unresolved",
+      "final_state": "review",
+      "n": 18098
+    },
+    {
+      "basis": "multiple_entity_claims",
+      "assessment": "unresolved",
+      "final_state": "review",
+      "n": 6
+    },
+    {
+      "basis": "name_evidence",
+      "assessment": "unresolved",
+      "final_state": "review",
+      "n": 257
+    },
+    {
+      "basis": "no_supported_category",
+      "assessment": "unresolved",
+      "final_state": "review",
+      "n": 27698
+    },
+    {
+      "basis": "office_only",
+      "assessment": "high",
+      "final_state": "excluded",
+      "n": 1027
+    },
+    {
+      "basis": "policy_review",
+      "assessment": "unresolved",
+      "final_state": "review",
+      "n": 4555
+    },
+    {
+      "basis": "prohibited_activity",
+      "assessment": "high",
+      "final_state": "excluded",
+      "n": 94
+    },
+    {
+      "basis": "service_not_destination",
+      "assessment": "high",
+      "final_state": "excluded",
+      "n": 346
+    },
+    {
+      "basis": "settlement_only",
+      "assessment": "high",
+      "final_state": "excluded",
+      "n": 6
+    },
+    {
+      "basis": "status_uncertain",
+      "assessment": "unresolved",
+      "final_state": "review",
+      "n": 2
+    },
+    {
+      "basis": "transport_feature",
+      "assessment": "high",
+      "final_state": "excluded",
+      "n": 4617
+    },
+    {
+      "basis": "typed_contact_address_web",
+      "assessment": "moderate",
+      "final_state": "eligible",
+      "n": 28
+    },
+    {
+      "basis": "typed_contact_address_web",
+      "assessment": "moderate",
+      "final_state": "review",
+      "n": 10
+    },
+    {
+      "basis": "utilities_or_industry",
+      "assessment": "high",
+      "final_state": "excluded",
+      "n": 1954
+    }
+  ],
+  "spatial": [
+    {
+      "geo": "competing_osm",
+      "final_state": "review",
+      "n": 116
+    },
+    {
+      "geo": "core",
+      "final_state": "eligible",
+      "n": 5895
+    },
+    {
+      "geo": "core",
+      "final_state": "review",
+      "n": 3335
+    },
+    {
+      "geo": "edge",
+      "final_state": "review",
+      "n": 1051
+    },
+    {
+      "geo": "no_verified_area",
+      "final_state": "review",
+      "n": 2209
+    },
+    {
+      "geo": "parent_conflict",
+      "final_state": "review",
+      "n": 523
+    }
+  ],
+  "origins": [
+    {
+      "provider": "osm",
+      "final_state": "eligible",
+      "final_disposition": "created",
+      "n": 1268
+    },
+    {
+      "provider": "osm",
+      "final_state": "excluded",
+      "final_disposition": "excluded",
+      "n": 4063
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "competing_osm",
+      "n": 14
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "conflicting_type",
+      "n": 88
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "edge",
+      "n": 221
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "evidence_missing",
+      "n": 284
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "identity",
+      "n": 1595
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "name_evidence",
+      "n": 37
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "near_existing_branch",
+      "n": 2
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "no_supported_category",
+      "n": 237
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "no_verified_area",
+      "n": 640
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "parent_conflict",
+      "n": 198
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "peer_hold",
+      "n": 1
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "policy_review",
+      "n": 661
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "restricted_access",
+      "n": 11
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "service_or_misclassified",
+      "n": 3
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "similar_nearby_label",
+      "n": 10
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "source_review",
+      "n": 5
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "status_uncertain",
+      "n": 2
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "unsupported_activity",
+      "n": 1
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "unsupported_name_script",
+      "n": 9
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "visitor_access_unconfirmed",
+      "n": 199
+    },
+    {
+      "provider": "osm",
+      "final_state": "review",
+      "final_disposition": "weak_match",
+      "n": 14
+    },
+    {
+      "provider": "overture",
+      "final_state": "eligible",
+      "final_disposition": "created",
+      "n": 5093
+    },
+    {
+      "provider": "overture",
+      "final_state": "eligible",
+      "final_disposition": "matched",
+      "n": 24
+    },
+    {
+      "provider": "overture",
+      "final_state": "excluded",
+      "final_disposition": "excluded",
+      "n": 1515
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "branch_review",
+      "n": 3
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "competing_osm",
+      "n": 102
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "conflicting_type",
+      "n": 1775
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "edge",
+      "n": 829
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "evidence_missing",
+      "n": 1064
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "identity",
+      "n": 4992
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "low_source_confidence",
+      "n": 18015
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "name_evidence",
+      "n": 197
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "near_existing_branch",
+      "n": 2
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "no_supported_category",
+      "n": 26156
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "no_verified_area",
+      "n": 1564
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "parent_conflict",
+      "n": 321
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "peer_hold",
+      "n": 1
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "policy_review",
+      "n": 3828
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "service_or_misclassified",
+      "n": 45
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "similar_nearby_label",
+      "n": 89
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "source_review",
+      "n": 10
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "type",
+      "n": 10
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "typed_contact_address_web",
+      "n": 9
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "unsupported_name_script",
+      "n": 5
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "weak_landmark",
+      "n": 48
+    },
+    {
+      "provider": "overture",
+      "final_state": "review",
+      "final_disposition": "weak_match",
+      "n": 156
+    },
+    {
+      "provider": "supplement",
+      "final_state": "excluded",
+      "final_disposition": "excluded",
+      "n": 5179
+    },
+    {
+      "provider": "supplement",
+      "final_state": "review",
+      "final_disposition": "name_evidence",
+      "n": 22
+    },
+    {
+      "provider": "supplement",
+      "final_state": "review",
+      "final_disposition": "no_supported_category",
+      "n": 1288
+    },
+    {
+      "provider": "supplement",
+      "final_state": "review",
+      "final_disposition": "policy_review",
+      "n": 12
+    },
+    {
+      "provider": "supplement",
+      "final_state": "review",
+      "final_disposition": "weak_match",
+      "n": 3
+    },
+    {
+      "provider": "wikidata",
+      "final_state": "eligible",
+      "final_disposition": "matched",
+      "n": 1
+    },
+    {
+      "provider": "wikidata",
+      "final_state": "review",
+      "final_disposition": "conflicting_type",
+      "n": 23
+    },
+    {
+      "provider": "wikidata",
+      "final_state": "review",
+      "final_disposition": "edge",
+      "n": 1
+    },
+    {
+      "provider": "wikidata",
+      "final_state": "review",
+      "final_disposition": "evidence_missing",
+      "n": 35
+    },
+    {
+      "provider": "wikidata",
+      "final_state": "review",
+      "final_disposition": "identity",
+      "n": 39
+    },
+    {
+      "provider": "wikidata",
+      "final_state": "review",
+      "final_disposition": "multiple_entity_claims",
+      "n": 3
+    },
+    {
+      "provider": "wikidata",
+      "final_state": "review",
+      "final_disposition": "name_evidence",
+      "n": 1
+    },
+    {
+      "provider": "wikidata",
+      "final_state": "review",
+      "final_disposition": "no_verified_area",
+      "n": 5
+    },
+    {
+      "provider": "wikidata",
+      "final_state": "review",
+      "final_disposition": "parent_conflict",
+      "n": 4
+    },
+    {
+      "provider": "wikidata",
+      "final_state": "review",
+      "final_disposition": "status",
+      "n": 15
+    },
+    {
+      "provider": "wikidata",
+      "final_state": "review",
+      "final_disposition": "weak_match",
+      "n": 26
+    }
+  ],
+  "sources": [
+    {
+      "provider": "osm",
+      "source": "OpenStreetMap",
+      "licenses": "ODbL-1.0",
+      "release_id": "2026-12-15T21:21:14Z",
+      "added": "1486",
+      "added_visible": "1268",
+      "matched": "0"
+    },
+    {
+      "provider": "overture",
+      "source": "AllThePlaces,Overture",
+      "licenses": "CC0-1.0,CDLA-Permissive-2.0",
+      "release_id": "2026-11-18.0",
+      "added": "16",
+      "added_visible": "15",
+      "matched": "0"
+    },
+    {
+      "provider": "overture",
+      "source": "Foursquare,Overture",
+      "licenses": "Apache-2.0,CDLA-Permissive-2.0",
+      "release_id": "2026-11-18.0",
+      "added": "201",
+      "added_visible": "200",
+      "matched": "0"
+    },
+    {
+      "provider": "overture",
+      "source": "Microsoft,Overture",
+      "licenses": "CDLA-Permissive-2.0",
+      "release_id": "2026-11-18.0",
+      "added": "33",
+      "added_visible": "32",
+      "matched": "0"
+    },
+    {
+      "provider": "overture",
+      "source": "Overture,Overture-signals,meta",
+      "licenses": "CDLA-Permissive-2.0",
+      "release_id": "2026-11-18.0",
+      "added": "1",
+      "added_visible": "1",
+      "matched": "0"
+    },
+    {
+      "provider": "overture",
+      "source": "Overture,meta",
+      "licenses": "CDLA-Permissive-2.0",
+      "release_id": "2026-11-18.0",
+      "added": "4936",
+      "added_visible": "4845",
+      "matched": "24"
+    },
+    {
+      "provider": "wikidata",
+      "source": "Wikidata",
+      "licenses": "CC0-1.0",
+      "release_id": "2026-12-16",
+      "added": "0",
+      "added_visible": "0",
+      "matched": "1"
+    }
+  ],
+  "branchEvidence": [
+    {
+      "original_basis": "needs_branch_evidence",
+      "finding": "ambiguous_brand_id",
+      "n": 14
+    },
+    {
+      "original_basis": "needs_branch_evidence",
+      "finding": "domain_and_group",
+      "n": 238
+    },
+    {
+      "original_basis": "needs_branch_evidence",
+      "finding": "insufficient_evidence",
+      "n": 25
+    },
+    {
+      "original_basis": "source_alias",
+      "finding": "ambiguous_brand_id",
+      "n": 3
+    },
+    {
+      "original_basis": "source_alias",
+      "finding": "explicit_brand",
+      "n": 2
+    },
+    {
+      "original_basis": "source_alias",
+      "finding": "insufficient_evidence",
+      "n": 1
+    },
+    {
+      "original_basis": "source_alias",
+      "finding": "nearby_peer_review",
+      "n": 4
+    },
+    {
+      "original_basis": "source_brand",
+      "finding": "explicit_brand",
+      "n": 388
+    },
+    {
+      "original_basis": "source_brand",
+      "finding": "insufficient_evidence",
+      "n": 16
+    },
+    {
+      "original_basis": "source_brand",
+      "finding": "nearby_peer_review",
+      "n": 10
+    },
+    {
+      "original_basis": null,
+      "finding": "explicit_brand",
+      "n": 91
+    }
+  ],
+  "newBranchEvidence": [
+    {
+      "evidence": "close_peer",
+      "n": 4
+    },
+    {
+      "evidence": "insufficient_evidence",
+      "n": 5
+    },
+    {
+      "evidence": "source_brand_and_category",
+      "n": 76
+    },
+    {
+      "evidence": "source_identifier",
+      "n": 23
+    }
+  ],
+  "brands": [
+    {
+      "name": "7amza",
+      "verification_status": "unverified",
+      "attached": "2",
+      "new_links": "0",
+      "visible": "2",
+      "review_existing": "0"
+    },
+    {
+      "name": "Arabiata",
+      "verification_status": "unverified",
+      "attached": "6",
+      "new_links": "0",
+      "visible": "6",
+      "review_existing": "2"
+    },
+    {
+      "name": "Aroma Lounge",
+      "verification_status": "unverified",
+      "attached": "4",
+      "new_links": "0",
+      "visible": "4",
+      "review_existing": "0"
+    },
+    {
+      "name": "Auntie Anne's",
+      "verification_status": "verified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "Balance Gym",
+      "verification_status": "unverified",
+      "attached": "6",
+      "new_links": "0",
+      "visible": "6",
+      "review_existing": "0"
+    },
+    {
+      "name": "Baskin-Robbins",
+      "verification_status": "unverified",
+      "attached": "12",
+      "new_links": "1",
+      "visible": "12",
+      "review_existing": "1"
+    },
+    {
+      "name": "Bazooka Fried Chicken",
+      "verification_status": "unverified",
+      "attached": "19",
+      "new_links": "1",
+      "visible": "19",
+      "review_existing": "0"
+    },
+    {
+      "name": "Beano's Cafe",
+      "verification_status": "unverified",
+      "attached": "23",
+      "new_links": "1",
+      "visible": "23",
+      "review_existing": "0"
+    },
+    {
+      "name": "Beyti",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "Blend coffee factory",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "Burger King",
+      "verification_status": "verified",
+      "attached": "36",
+      "new_links": "11",
+      "visible": "36",
+      "review_existing": "0"
+    },
+    {
+      "name": "Burger King Arabia",
+      "verification_status": "unverified",
+      "attached": "4",
+      "new_links": "0",
+      "visible": "4",
+      "review_existing": "0"
+    },
+    {
+      "name": "Butcher's Burger",
+      "verification_status": "unverified",
+      "attached": "4",
+      "new_links": "1",
+      "visible": "4",
+      "review_existing": "0"
+    },
+    {
+      "name": "Caribou Coffee",
+      "verification_status": "verified",
+      "attached": "2",
+      "new_links": "0",
+      "visible": "2",
+      "review_existing": "0"
+    },
+    {
+      "name": "Casper & Gambini's",
+      "verification_status": "unverified",
+      "attached": "6",
+      "new_links": "0",
+      "visible": "6",
+      "review_existing": "0"
+    },
+    {
+      "name": "Chili's",
+      "verification_status": "verified",
+      "attached": "3",
+      "new_links": "0",
+      "visible": "3",
+      "review_existing": "0"
+    },
+    {
+      "name": "Cinnabon",
+      "verification_status": "unverified",
+      "attached": "14",
+      "new_links": "0",
+      "visible": "14",
+      "review_existing": "1"
+    },
+    {
+      "name": "Classique Patisserie",
+      "verification_status": "unverified",
+      "attached": "6",
+      "new_links": "1",
+      "visible": "5",
+      "review_existing": "0"
+    },
+    {
+      "name": "Coffee Lab",
+      "verification_status": "unverified",
+      "attached": "6",
+      "new_links": "0",
+      "visible": "6",
+      "review_existing": "0"
+    },
+    {
+      "name": "Coffeeshop Company",
+      "verification_status": "verified",
+      "attached": "21",
+      "new_links": "0",
+      "visible": "21",
+      "review_existing": "1"
+    },
+    {
+      "name": "Cold Stone Creamery",
+      "verification_status": "unverified",
+      "attached": "11",
+      "new_links": "1",
+      "visible": "11",
+      "review_existing": "0"
+    },
+    {
+      "name": "Cook Door",
+      "verification_status": "verified",
+      "attached": "36",
+      "new_links": "13",
+      "visible": "36",
+      "review_existing": "1"
+    },
+    {
+      "name": "Costa Coffee",
+      "verification_status": "verified",
+      "attached": "56",
+      "new_links": "5",
+      "visible": "55",
+      "review_existing": "10"
+    },
+    {
+      "name": "Country Hills",
+      "verification_status": "unverified",
+      "attached": "2",
+      "new_links": "0",
+      "visible": "2",
+      "review_existing": "0"
+    },
+    {
+      "name": "Crave",
+      "verification_status": "unverified",
+      "attached": "7",
+      "new_links": "0",
+      "visible": "7",
+      "review_existing": "1"
+    },
+    {
+      "name": "Dara's Ice Cream",
+      "verification_status": "unverified",
+      "attached": "4",
+      "new_links": "0",
+      "visible": "4",
+      "review_existing": "0"
+    },
+    {
+      "name": "Domino's",
+      "verification_status": "unverified",
+      "attached": "5",
+      "new_links": "1",
+      "visible": "5",
+      "review_existing": "1"
+    },
+    {
+      "name": "Domino's Pizza",
+      "verification_status": "unverified",
+      "attached": "11",
+      "new_links": "3",
+      "visible": "11",
+      "review_existing": "0"
+    },
+    {
+      "name": "Dunkin'",
+      "verification_status": "unverified",
+      "attached": "19",
+      "new_links": "0",
+      "visible": "17",
+      "review_existing": "10"
+    },
+    {
+      "name": "Dunkin'",
+      "verification_status": "verified",
+      "attached": "4",
+      "new_links": "0",
+      "visible": "4",
+      "review_existing": "4"
+    },
+    {
+      "name": "Eden Park",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "Espressolab",
+      "verification_status": "unverified",
+      "attached": "14",
+      "new_links": "3",
+      "visible": "14",
+      "review_existing": "0"
+    },
+    {
+      "name": "Fibers Club",
+      "verification_status": "unverified",
+      "attached": "4",
+      "new_links": "1",
+      "visible": "4",
+      "review_existing": "0"
+    },
+    {
+      "name": "Four Winters",
+      "verification_status": "unverified",
+      "attached": "4",
+      "new_links": "0",
+      "visible": "4",
+      "review_existing": "0"
+    },
+    {
+      "name": "Fuddruckers",
+      "verification_status": "unverified",
+      "attached": "5",
+      "new_links": "1",
+      "visible": "5",
+      "review_existing": "0"
+    },
+    {
+      "name": "Goethe",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "Gold's Gym",
+      "verification_status": "unverified",
+      "attached": "7",
+      "new_links": "0",
+      "visible": "7",
+      "review_existing": "4"
+    },
+    {
+      "name": "Gold's Gym",
+      "verification_status": "verified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "Hardee's",
+      "verification_status": "verified",
+      "attached": "6",
+      "new_links": "3",
+      "visible": "6",
+      "review_existing": "0"
+    },
+    {
+      "name": "Heart Attack",
+      "verification_status": "unverified",
+      "attached": "25",
+      "new_links": "9",
+      "visible": "25",
+      "review_existing": "0"
+    },
+    {
+      "name": "House of Cocoa",
+      "verification_status": "unverified",
+      "attached": "9",
+      "new_links": "0",
+      "visible": "9",
+      "review_existing": "0"
+    },
+    {
+      "name": "IKEA",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "KFC",
+      "verification_status": "verified",
+      "attached": "109",
+      "new_links": "25",
+      "visible": "109",
+      "review_existing": "4"
+    },
+    {
+      "name": "Khabzino خبزينو",
+      "verification_status": "unverified",
+      "attached": "2",
+      "new_links": "0",
+      "visible": "2",
+      "review_existing": "0"
+    },
+    {
+      "name": "Koshari street - كشري ستريت",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "Krispy Kreme",
+      "verification_status": "verified",
+      "attached": "2",
+      "new_links": "0",
+      "visible": "2",
+      "review_existing": "0"
+    },
+    {
+      "name": "Maharaja",
+      "verification_status": "unverified",
+      "attached": "11",
+      "new_links": "1",
+      "visible": "11",
+      "review_existing": "0"
+    },
+    {
+      "name": "Mandarine Koueider",
+      "verification_status": "unverified",
+      "attached": "5",
+      "new_links": "0",
+      "visible": "5",
+      "review_existing": "1"
+    },
+    {
+      "name": "McDonald's",
+      "verification_status": "verified",
+      "attached": "84",
+      "new_links": "19",
+      "visible": "84",
+      "review_existing": "4"
+    },
+    {
+      "name": "Mince",
+      "verification_status": "unverified",
+      "attached": "9",
+      "new_links": "1",
+      "visible": "9",
+      "review_existing": "0"
+    },
+    {
+      "name": "Mori Sushi Official",
+      "verification_status": "unverified",
+      "attached": "3",
+      "new_links": "0",
+      "visible": "3",
+      "review_existing": "0"
+    },
+    {
+      "name": "NOLA Cupcakes",
+      "verification_status": "unverified",
+      "attached": "14",
+      "new_links": "2",
+      "visible": "14",
+      "review_existing": "0"
+    },
+    {
+      "name": "Nutopia Egypt",
+      "verification_status": "unverified",
+      "attached": "3",
+      "new_links": "0",
+      "visible": "3",
+      "review_existing": "1"
+    },
+    {
+      "name": "Olympia Gym",
+      "verification_status": "unverified",
+      "attached": "2",
+      "new_links": "0",
+      "visible": "2",
+      "review_existing": "0"
+    },
+    {
+      "name": "On the Run",
+      "verification_status": "unverified",
+      "attached": "4",
+      "new_links": "0",
+      "visible": "4",
+      "review_existing": "2"
+    },
+    {
+      "name": "POWER GYM CUERNAVACA",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "Papa John's",
+      "verification_status": "verified",
+      "attached": "2",
+      "new_links": "0",
+      "visible": "2",
+      "review_existing": "0"
+    },
+    {
+      "name": "Papa John's Pizza",
+      "verification_status": "unverified",
+      "attached": "10",
+      "new_links": "1",
+      "visible": "10",
+      "review_existing": "0"
+    },
+    {
+      "name": "Patchi",
+      "verification_status": "unverified",
+      "attached": "7",
+      "new_links": "1",
+      "visible": "7",
+      "review_existing": "0"
+    },
+    {
+      "name": "Paul",
+      "verification_status": "verified",
+      "attached": "6",
+      "new_links": "0",
+      "visible": "0",
+      "review_existing": "0"
+    },
+    {
+      "name": "Pick'n Go",
+      "verification_status": "unverified",
+      "attached": "9",
+      "new_links": "1",
+      "visible": "9",
+      "review_existing": "2"
+    },
+    {
+      "name": "Pizza Hut",
+      "verification_status": "verified",
+      "attached": "35",
+      "new_links": "9",
+      "visible": "35",
+      "review_existing": "0"
+    },
+    {
+      "name": "Pizza Queen",
+      "verification_status": "unverified",
+      "attached": "6",
+      "new_links": "1",
+      "visible": "6",
+      "review_existing": "1"
+    },
+    {
+      "name": "Pole Fit Egypt",
+      "verification_status": "unverified",
+      "attached": "3",
+      "new_links": "0",
+      "visible": "3",
+      "review_existing": "0"
+    },
+    {
+      "name": "Primo's Pizza",
+      "verification_status": "unverified",
+      "attached": "3",
+      "new_links": "0",
+      "visible": "3",
+      "review_existing": "1"
+    },
+    {
+      "name": "RAW Gym",
+      "verification_status": "unverified",
+      "attached": "3",
+      "new_links": "0",
+      "visible": "3",
+      "review_existing": "0"
+    },
+    {
+      "name": "Rayahen رياحين",
+      "verification_status": "unverified",
+      "attached": "6",
+      "new_links": "1",
+      "visible": "5",
+      "review_existing": "0"
+    },
+    {
+      "name": "Ruby Tuesday",
+      "verification_status": "verified",
+      "attached": "2",
+      "new_links": "0",
+      "visible": "2",
+      "review_existing": "0"
+    },
+    {
+      "name": "Second Cup",
+      "verification_status": "verified",
+      "attached": "4",
+      "new_links": "1",
+      "visible": "4",
+      "review_existing": "0"
+    },
+    {
+      "name": "Secondcupegypt",
+      "verification_status": "unverified",
+      "attached": "5",
+      "new_links": "1",
+      "visible": "5",
+      "review_existing": "0"
+    },
+    {
+      "name": "Sizzler Steak House",
+      "verification_status": "unverified",
+      "attached": "2",
+      "new_links": "0",
+      "visible": "2",
+      "review_existing": "0"
+    },
+    {
+      "name": "Smart Gym",
+      "verification_status": "unverified",
+      "attached": "6",
+      "new_links": "0",
+      "visible": "6",
+      "review_existing": "2"
+    },
+    {
+      "name": "Spectra Restaurant & Cafe",
+      "verification_status": "unverified",
+      "attached": "3",
+      "new_links": "1",
+      "visible": "3",
+      "review_existing": "0"
+    },
+    {
+      "name": "Starbucks",
+      "verification_status": "verified",
+      "attached": "71",
+      "new_links": "12",
+      "visible": "70",
+      "review_existing": "0"
+    },
+    {
+      "name": "Subway",
+      "verification_status": "verified",
+      "attached": "9",
+      "new_links": "1",
+      "visible": "9",
+      "review_existing": "1"
+    },
+    {
+      "name": "Sultan Ayub Restaurants® | مطاعم السلطان أيوب",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "Tabali Bistro",
+      "verification_status": "unverified",
+      "attached": "3",
+      "new_links": "0",
+      "visible": "3",
+      "review_existing": "0"
+    },
+    {
+      "name": "Taiyaki",
+      "verification_status": "unverified",
+      "attached": "4",
+      "new_links": "0",
+      "visible": "4",
+      "review_existing": "1"
+    },
+    {
+      "name": "Talaat Patisserie",
+      "verification_status": "unverified",
+      "attached": "5",
+      "new_links": "0",
+      "visible": "5",
+      "review_existing": "0"
+    },
+    {
+      "name": "Tamara Lebanese Bistro",
+      "verification_status": "unverified",
+      "attached": "4",
+      "new_links": "0",
+      "visible": "4",
+      "review_existing": "1"
+    },
+    {
+      "name": "Tavola Restaurant and Lounge",
+      "verification_status": "unverified",
+      "attached": "2",
+      "new_links": "0",
+      "visible": "2",
+      "review_existing": "0"
+    },
+    {
+      "name": "The Boxing Academy",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "The Coffee Bean & Tea Leaf",
+      "verification_status": "verified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "The Crepe Company",
+      "verification_status": "unverified",
+      "attached": "3",
+      "new_links": "0",
+      "visible": "3",
+      "review_existing": "0"
+    },
+    {
+      "name": "Tortina",
+      "verification_status": "unverified",
+      "attached": "4",
+      "new_links": "0",
+      "visible": "4",
+      "review_existing": "0"
+    },
+    {
+      "name": "Vodafone",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "Wafflicious",
+      "verification_status": "unverified",
+      "attached": "7",
+      "new_links": "0",
+      "visible": "7",
+      "review_existing": "0"
+    },
+    {
+      "name": "Willy's",
+      "verification_status": "unverified",
+      "attached": "4",
+      "new_links": "0",
+      "visible": "4",
+      "review_existing": "0"
+    },
+    {
+      "name": "Winners Tennis Academy",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "dipndip",
+      "verification_status": "unverified",
+      "attached": "3",
+      "new_links": "0",
+      "visible": "3",
+      "review_existing": "0"
+    },
+    {
+      "name": "الرحمة - Elrahma",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "0",
+      "review_existing": "1"
+    },
+    {
+      "name": "بلد الغريب",
+      "verification_status": "unverified",
+      "attached": "5",
+      "new_links": "1",
+      "visible": "5",
+      "review_existing": "0"
+    },
+    {
+      "name": "بن العثمانلي",
+      "verification_status": "unverified",
+      "attached": "1",
+      "new_links": "0",
+      "visible": "1",
+      "review_existing": "1"
+    },
+    {
+      "name": "سلسلة مطاعم الحاتي Elhaty Restaurants",
+      "verification_status": "unverified",
+      "attached": "5",
+      "new_links": "0",
+      "visible": "5",
+      "review_existing": "0"
+    },
+    {
+      "name": "سنتر شاهين",
+      "verification_status": "unverified",
+      "attached": "14",
+      "new_links": "6",
+      "visible": "14",
+      "review_existing": "0"
+    },
+    {
+      "name": "سيد حنفى - Sayed Hanafy",
+      "verification_status": "unverified",
+      "attached": "6",
+      "new_links": "0",
+      "visible": "6",
+      "review_existing": "0"
+    },
+    {
+      "name": "كرم الشام",
+      "verification_status": "unverified",
+      "attached": "2",
+      "new_links": "0",
+      "visible": "2",
+      "review_existing": "0"
+    },
+    {
+      "name": "هريسة الحلبي",
+      "verification_status": "unverified",
+      "attached": "3",
+      "new_links": "0",
+      "visible": "3",
+      "review_existing": "0"
+    }
+  ],
+  "categories": [
+    {
+      "id": "adventure_activities",
+      "name_ar": "أنشطة مغامرات",
+      "name_en": "Adventure Activities",
+      "total": "260",
+      "visible": "259",
+      "added_visible": "161"
+    },
+    {
+      "id": "amusement_parks",
+      "name_ar": "ملاهي",
+      "name_en": "Amusement Parks",
+      "total": "98",
+      "visible": "97",
+      "added_visible": "30"
+    },
+    {
+      "id": "arcades",
+      "name_ar": "ألعاب أركيد",
+      "name_en": "Arcades",
+      "total": "23",
+      "visible": "23",
+      "added_visible": "5"
+    },
+    {
+      "id": "art_galleries",
+      "name_ar": "معارض فنية",
+      "name_en": "Art Galleries",
+      "total": "249",
+      "visible": "248",
+      "added_visible": "44"
+    },
+    {
+      "id": "bakeries",
+      "name_ar": "مخابز",
+      "name_en": "Bakeries",
+      "total": "271",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "beaches",
+      "name_ar": "شواطئ",
+      "name_en": "Beaches",
+      "total": "27",
+      "visible": "13",
+      "added_visible": "8"
+    },
+    {
+      "id": "billiards",
+      "name_ar": "بلياردو",
+      "name_en": "Billiards",
+      "total": "27",
+      "visible": "26",
+      "added_visible": "8"
+    },
+    {
+      "id": "bookstores",
+      "name_ar": "متاجر الكتب",
+      "name_en": "Bookstores",
+      "total": "161",
+      "visible": "161",
+      "added_visible": "53"
+    },
+    {
+      "id": "bowling",
+      "name_ar": "بولينج",
+      "name_en": "Bowling",
+      "total": "12",
+      "visible": "12",
+      "added_visible": "1"
+    },
+    {
+      "id": "cafes",
+      "name_ar": "كافيهات",
+      "name_en": "Cafes",
+      "total": "7003",
+      "visible": "6941",
+      "added_visible": "1633"
+    },
+    {
+      "id": "cinemas",
+      "name_ar": "سينمات",
+      "name_en": "Cinemas",
+      "total": "145",
+      "visible": "144",
+      "added_visible": "20"
+    },
+    {
+      "id": "coffee_shops",
+      "name_ar": "محلات قهوة",
+      "name_en": "Coffee Shops",
+      "total": "9",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "coworking_spaces",
+      "name_ar": "مساحات عمل مشتركة",
+      "name_en": "Coworking Spaces",
+      "total": "0",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "cultural_centers",
+      "name_ar": "مراكز ثقافية",
+      "name_en": "Cultural Centers",
+      "total": "100",
+      "visible": "99",
+      "added_visible": "11"
+    },
+    {
+      "id": "dessert_shops",
+      "name_ar": "محلات حلويات",
+      "name_en": "Dessert Shops",
+      "total": "1014",
+      "visible": "996",
+      "added_visible": "187"
+    },
+    {
+      "id": "escape_rooms",
+      "name_ar": "غرف الهروب",
+      "name_en": "Escape Rooms",
+      "total": "26",
+      "visible": "26",
+      "added_visible": "3"
+    },
+    {
+      "id": "family_entertainment",
+      "name_ar": "ترفيه عائلي",
+      "name_en": "Family Entertainment",
+      "total": "9",
+      "visible": "9",
+      "added_visible": "5"
+    },
+    {
+      "id": "fast_food",
+      "name_ar": "وجبات سريعة",
+      "name_en": "Fast Food",
+      "total": "2077",
+      "visible": "2060",
+      "added_visible": "462"
+    },
+    {
+      "id": "football_fields",
+      "name_ar": "ملاعب كرة قدم",
+      "name_en": "Football Fields",
+      "total": "72",
+      "visible": "59",
+      "added_visible": "8"
+    },
+    {
+      "id": "gaming_centers",
+      "name_ar": "مراكز ألعاب",
+      "name_en": "Gaming Centers",
+      "total": "20",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "gardens",
+      "name_ar": "حدائق نباتية",
+      "name_en": "Gardens",
+      "total": "59",
+      "visible": "59",
+      "added_visible": "17"
+    },
+    {
+      "id": "group_activities",
+      "name_ar": "أنشطة جماعية",
+      "name_en": "Group Activities",
+      "total": "0",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "historical_attractions",
+      "name_ar": "معالم تاريخية",
+      "name_en": "Historical Attractions",
+      "total": "747",
+      "visible": "402",
+      "added_visible": "77"
+    },
+    {
+      "id": "horse_riding",
+      "name_ar": "ركوب الخيل",
+      "name_en": "Horse Riding",
+      "total": "49",
+      "visible": "48",
+      "added_visible": "27"
+    },
+    {
+      "id": "ice_cream",
+      "name_ar": "آيس كريم",
+      "name_en": "Ice Cream Shops",
+      "total": "308",
+      "visible": "305",
+      "added_visible": "71"
+    },
+    {
+      "id": "ice_skating",
+      "name_ar": "تزلج على الجليد",
+      "name_en": "Ice Skating",
+      "total": "2",
+      "visible": "2",
+      "added_visible": "0"
+    },
+    {
+      "id": "indoor_activities",
+      "name_ar": "أنشطة داخلية",
+      "name_en": "Indoor Activities",
+      "total": "0",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "juice_shops",
+      "name_ar": "محلات العصائر",
+      "name_en": "Juice shops",
+      "total": "51",
+      "visible": "51",
+      "added_visible": "4"
+    },
+    {
+      "id": "karting",
+      "name_ar": "كارتينج",
+      "name_en": "Karting",
+      "total": "2",
+      "visible": "2",
+      "added_visible": "1"
+    },
+    {
+      "id": "kids_entertainment",
+      "name_ar": "ترفيه الأطفال",
+      "name_en": "Kids Entertainment",
+      "total": "7",
+      "visible": "7",
+      "added_visible": "2"
+    },
+    {
+      "id": "libraries",
+      "name_ar": "مكتبات عامة",
+      "name_en": "Libraries",
+      "total": "52",
+      "visible": "51",
+      "added_visible": "14"
+    },
+    {
+      "id": "lounges",
+      "name_ar": "لاونج",
+      "name_en": "Lounges",
+      "total": "0",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "markets",
+      "name_ar": "أسواق",
+      "name_en": "Markets",
+      "total": "35",
+      "visible": "15",
+      "added_visible": "5"
+    },
+    {
+      "id": "museums",
+      "name_ar": "متاحف",
+      "name_en": "Museums",
+      "total": "174",
+      "visible": "169",
+      "added_visible": "40"
+    },
+    {
+      "id": "outdoor_attractions",
+      "name_ar": "معالم خارجية",
+      "name_en": "Outdoor Attractions",
+      "total": "48",
+      "visible": "47",
+      "added_visible": "28"
+    },
+    {
+      "id": "padel_courts",
+      "name_ar": "ملاعب بادل",
+      "name_en": "Padel Courts",
+      "total": "0",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "parks",
+      "name_ar": "حدائق عامة",
+      "name_en": "Parks",
+      "total": "469",
+      "visible": "457",
+      "added_visible": "95"
+    },
+    {
+      "id": "picnic_areas",
+      "name_ar": "أماكن نزهات",
+      "name_en": "Picnic Areas",
+      "total": "9",
+      "visible": "9",
+      "added_visible": "6"
+    },
+    {
+      "id": "restaurants",
+      "name_ar": "مطاعم",
+      "name_en": "Restaurants",
+      "total": "9099",
+      "visible": "9007",
+      "added_visible": "2278"
+    },
+    {
+      "id": "shopping_centers",
+      "name_ar": "مراكز تسوق",
+      "name_en": "Shopping Centers",
+      "total": "0",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "shopping_malls",
+      "name_ar": "مولات",
+      "name_en": "Shopping Malls",
+      "total": "634",
+      "visible": "527",
+      "added_visible": "121"
+    },
+    {
+      "id": "social_clubs",
+      "name_ar": "نوادي اجتماعية",
+      "name_en": "Social Clubs",
+      "total": "4",
+      "visible": "1",
+      "added_visible": "1"
+    },
+    {
+      "id": "sports_centers",
+      "name_ar": "مراكز رياضية",
+      "name_en": "Sports Centers",
+      "total": "2810",
+      "visible": "2803",
+      "added_visible": "707"
+    },
+    {
+      "id": "study_spaces",
+      "name_ar": "مساحات مذاكرة",
+      "name_en": "Study Spaces",
+      "total": "0",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "swimming_pools",
+      "name_ar": "حمامات سباحة",
+      "name_en": "Swimming Pools",
+      "total": "190",
+      "visible": "146",
+      "added_visible": "41"
+    },
+    {
+      "id": "theaters",
+      "name_ar": "مسارح",
+      "name_en": "Theaters",
+      "total": "149",
+      "visible": "145",
+      "added_visible": "49"
+    },
+    {
+      "id": "tourist_attractions",
+      "name_ar": "معالم سياحية",
+      "name_en": "Tourist Attractions",
+      "total": "299",
+      "visible": "291",
+      "added_visible": "103"
+    },
+    {
+      "id": "trampoline_parks",
+      "name_ar": "ترامبولين",
+      "name_en": "Trampoline Parks",
+      "total": "0",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "vr_centers",
+      "name_ar": "واقع افتراضي",
+      "name_en": "VR Centers",
+      "total": "0",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "water_parks",
+      "name_ar": "ألعاب مائية",
+      "name_en": "Water Parks",
+      "total": "35",
+      "visible": "35",
+      "added_visible": "27"
+    },
+    {
+      "id": "waterfronts",
+      "name_ar": "واجهات مائية ومماشٍ",
+      "name_en": "Waterfronts and Promenades",
+      "total": "0",
+      "visible": "0",
+      "added_visible": "0"
+    },
+    {
+      "id": "zoos",
+      "name_ar": "حدائق حيوان",
+      "name_en": "Zoos",
+      "total": "18",
+      "visible": "17",
+      "added_visible": "8"
+    }
+  ],
+  "geometries": [
+    {
+      "provider": "geoboundaries",
+      "locality": "district",
+      "n": 92
+    },
+    {
+      "provider": "osm",
+      "locality": "city",
+      "n": 1
+    },
+    {
+      "provider": "osm",
+      "locality": "neighbourhood",
+      "n": 153
+    },
+    {
+      "provider": "osm",
+      "locality": "suburb",
+      "n": 3
+    },
+    {
+      "provider": "osm",
+      "locality": "town",
+      "n": 5
+    },
+    {
+      "provider": "osm",
+      "locality": "village",
+      "n": 14
+    }
+  ],
+  "control": {
+    "changed_originals": "0",
+    "bad_source_links": "0",
+    "invalid_new": "0",
+    "leaked_holds": "0",
+    "accounts": "0"
+  }
+}

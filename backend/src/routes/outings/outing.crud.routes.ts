@@ -19,13 +19,20 @@ import {
  *       Uses only the Firebase UID on the Bearer token. Includes outings the
  *       user created, was invited to, or can see through a group membership.
  *     operationId: listCurrentUserOutings
+ *     parameters:
+ *       - in: query
+ *         name: include_voting
+ *         description: Include current voting details and eligible attendance rosters in the same response.
+ *         schema:
+ *           type: boolean
+ *           default: false
  *     responses:
  *       "200":
  *         description: Outings for the authenticated user
  *         content:
  *           application/json:
  *             schema:
- *               $ref: "#/components/schemas/OutingListResponse"
+ *               $ref: "#/components/schemas/CurrentUserOutingListResponse"
  *       "401":
  *         $ref: "#/components/responses/Unauthorized"
  *       "500":

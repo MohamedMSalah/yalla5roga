@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { meetupDiscoveryLimit, meetupRecommendationLimit, meetupSearchPolicy } from "../../config/meetup-discovery.js";
 import { getChatIo } from "../../realtime/chat-emitter.js";
+import { stage as monitor } from "../../monitoring/issues.js";
 import { errorCode, logger } from "../../monitoring/logger.js";
 import { discoveryConfiguration, discoverySearchPreferences, MeetupDiscoveryRepository, saveDiscoveryConfiguration,
   type DiscoveryBatch as Batch, type DiscoverySearch as Search } from "../../repositories/meetups/meetup-discovery.repository.js";
@@ -188,7 +189,7 @@ export class MeetupDiscoveryUseCases {
       if (batchId && !batches.length) throw new NotFoundError("Meetup discovery batch");
       const selected = batchId ? batches[0]!.batch : current.latest;
       const participants = eligibleLocationParticipants(snapshot.participants);
-      const sharedVisible = canViewSharedArea(scope.uid, snapshot.participants);
+      const sharedVisible = await monitor("privacy_filter", () => canViewSharedArea(scope.uid, snapshot.participants));
       const now = new Date();
       const calculations = new Map<string, number>();
       for (const { batch, calculation } of batches) {
@@ -225,7 +226,7 @@ export class MeetupDiscoveryUseCases {
     this.workers.set(batch.id, worker);
     const deadline = AbortSignal.timeout(meetupSearchPolicy.deadlineMs);
     const signal = AbortSignal.any([worker.signal, deadline]);
-    void this.run(scope, search, batch, signal)
+    void monitor("discovery", () => this.run(scope, search, batch, signal), 0, signal)
       .catch(async (error: unknown) => {
         if (worker.signal.aborted) return;
         logger.warn({ searchId: search.id, batchId: batch.id, code: errorCode(error) }, "Meetup discovery worker stopped");
@@ -264,6 +265,8 @@ export class MeetupDiscoveryUseCases {
     const result = await this.geographic.search({
       participants: input.participants, preferences: input.preferences, limit, signal,
       io: {
+        routingParticipants: () => this.results.flow.routingParticipants(scope.uid, scope.sessionId,
+          input.session.input_version, input.session.input_fingerprint),
         stage: async (stage, counts) => {
           if (!await this.stage(scope, search, batch, stage, signal, counts)) throw stale();
         },
@@ -292,7 +295,7 @@ export class MeetupDiscoveryUseCases {
         !placeIds.length ? "failed" : placeIds.length < limit ? "partial" : "completed";
       const stage = status === "limit_reached" ? "search_limit_reached" : status === "exhausted" ? "search_exhausted" :
         status === "failed" ? "search_failed" : "search_completed";
-      const recommendations = await this.publish(tx, { ...snapshot, preferences: input.preferences }, batch, result);
+      const recommendations = await monitor("result_publication", () => this.publish(tx, { ...snapshot, preferences: input.preferences }, batch, result));
       await this.repo.discover(tx, search.id, batch.id, current.resultCount, recommendations);
       signal.throwIfAborted();
       return this.finish(tx, { ...current, resultCount: count }, status, stage, {}, {
@@ -358,14 +361,14 @@ export class MeetupDiscoveryUseCases {
   private locked<T>(scope: Scope, fn: (tx: Prisma.TransactionClient, session: MeetupSession) => Promise<T>) {
     return this.results.flow.withSession(scope.uid, scope.sessionId, async (tx, session) => {
       await tx.$queryRaw`SELECT id FROM meetup_sessions WHERE id = ${session.id}::uuid FOR UPDATE`;
-      return fn(tx, await this.results.flow.repository.get(tx, session.id));
+      return fn(tx, await monitor("repository.session", () => this.results.flow.repository.get(tx, session.id)));
     });
   }
 
   private async resolve(tx: Prisma.TransactionClient, session: MeetupSession, uid: string) {
     let participants: MeetupLocationParticipant[] = [];
-    const { preferences, readiness } = await this.results.flow.resolve(tx, session, uid, undefined,
-      rows => { participants = rows; });
+    const { preferences, readiness } = await monitor("participant_authorization", () => this.results.flow.resolve(tx, session, uid, undefined,
+      rows => { participants = rows; }));
     return { uid, preferences, readiness, participants, session: await this.results.flow.repository.get(tx, session.id) };
   }
 

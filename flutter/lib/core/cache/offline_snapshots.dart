@@ -101,6 +101,10 @@ class OfflineSnapshots {
 
   String? keyFor(String path, Map<String, dynamic>? query) {
     final uid = userId();
+    final isOutingFeed =
+        path == '/api/outings/cuser' &&
+        query?.length == 1 &&
+        query?['include_voting'] == 'true';
     if (uid != null &&
         RegExp(
           r'^/api/places(/(categories|vibes|geography|nearby|saved|[a-f0-9-]{36}))?$',
@@ -112,7 +116,7 @@ class OfflineSnapshots {
       return '${_prefix(uid)}$path:${jsonEncode(sorted)}';
     }
     if (uid == null ||
-        (query?.isNotEmpty ?? false) ||
+        ((query?.isNotEmpty ?? false) && !isOutingFeed) ||
         !_resource.hasMatch(path)) {
       return null;
     }

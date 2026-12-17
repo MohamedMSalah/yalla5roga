@@ -251,3 +251,7 @@ The existing account-scoped SQLite database stores the inbox, tombstones and the
 **Status** — implemented locally with rollout gates. The mobile app keeps Firebase sessions with the SDK, stores its database passphrase in platform-backed storage and migrates private snapshots and queued actions to SQLCipher. The API checks a method-specific session policy and monitors App Check proofs. Business authorization remains at each resource and transaction boundary. Standalone saved-location operations set a transaction-local actor. Database policy activation requires a separate reviewed migration after full-schema rehearsal.
 
 See [security evidence and limits](audit/SECURITY_HARDENING_2026_12.md) and [operation policies](audit/SECURITY_AUTHORIZATION_MATRIX.md).
+
+## ADR-031 — Local Pino logs and Sentry Cloud Developer (2026-12-14)
+
+Pino, Pino HTTP and Pretty own application logs. Docker bounds local retention. The two Sentry Cloud projects receive selected diagnostic summaries, sanitized exceptions and sampled traces. Sentry supplies the OpenTelemetry provider. The existing Flutter error adapter selects one reporter. The API issues support references independently of callers. Keep telemetry separate from domain data, private audit records and application user permissions. See [operations and rollout](development/SENTRY_CLOUD.md).

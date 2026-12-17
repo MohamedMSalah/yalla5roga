@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart' as cipher;
+import 'package:yalla_5roga/core/monitoring/startup_trace.dart';
 import 'package:yalla_5roga/core/security/secure_storage.dart';
 
 /// Separate encrypted target keeps migration resumable.
@@ -51,14 +52,7 @@ class PrivateAppDatabase {
         path,
         password: password,
         version: version,
-        onConfigure: (database) async {
-          final rows = await database.rawQuery('PRAGMA cipher_version');
-          if (rows.isEmpty || rows.first.values.first.toString().isEmpty) {
-            throw StateError('Encrypted storage required');
-          }
-          await database.execute('PRAGMA secure_delete = ON');
-          await database.execute('PRAGMA temp_store = MEMORY');
-        },
+        onConfigure: configure,
         onCreate: (database, version) async {
           await database.execute(createPersonalLocations);
           await migrate(database, 1, version);
@@ -75,12 +69,13 @@ class PrivateAppDatabase {
             readOnly: true,
             singleInstance: false,
           );
+          final bool imported;
           try {
-            await importLegacy(source, db);
+            imported = await importLegacy(source, db);
           } finally {
             await source.close();
           }
-          await deleteDatabase(legacy);
+          if (imported) await deleteDatabase(legacy);
         }
         return db;
       } catch (_) {
@@ -92,8 +87,38 @@ class PrivateAppDatabase {
     }
   }
 
-  static Future<void> importLegacy(Database source, Database target) async {
+  static Future<void> configure(Database database) async {
+    final rows = await database.rawQuery('PRAGMA cipher_version');
+    if (rows.isEmpty || (rows.first.values.first?.toString() ?? '').isEmpty) {
+      throw StateError('Encrypted storage required');
+    }
+    // Android requires the query path even for a row-returning assignment.
+    final secure = await database.rawQuery('PRAGMA secure_delete = ON');
+    if (secure.isEmpty || secure.first.values.first != 1) {
+      throw StateError('Secure deletion unavailable');
+    }
+    await database.execute('PRAGMA temp_store = MEMORY');
+    final temp = await database.rawQuery('PRAGMA temp_store');
+    if (temp.isEmpty || temp.first.values.first != 2) {
+      throw StateError('In-memory temporary storage unavailable');
+    }
+  }
+
+  /// False means no migration took place. Leave the source file untouched.
+  static Future<bool> importLegacy(Database source, Database target) async {
     final old = await source.getVersion();
+    if (old == 0) {
+      // A failed legacy onConfigure can leave a file with Android metadata
+      // but no application schema. Never assume an unknown table is empty.
+      final objects = await source.rawQuery(
+        "SELECT 1 FROM sqlite_master WHERE name NOT GLOB 'sqlite_*' "
+        "AND NOT (type = 'table' AND name = 'android_metadata') LIMIT 1",
+      );
+      if (objects.isEmpty) {
+        StartupTrace.mark('legacy_empty_unversioned');
+        return false;
+      }
+    }
     if (old < 1 || old > version) {
       throw StateError('Unknown private cache format');
     }
@@ -128,6 +153,7 @@ class PrivateAppDatabase {
       }
       await tx.insert('private_kv', {'k': 'imported.db', 'v': '1'});
     });
+    return true;
   }
 
   static Future<void> migrate(

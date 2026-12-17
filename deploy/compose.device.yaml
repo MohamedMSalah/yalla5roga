@@ -1,0 +1,49 @@
+# Default local device stack. An operator can provide a private override.
+name: yalla5roga-unified
+
+services:
+  app:
+    image: yalla5roga:latest
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: yalla5roga-unified
+    pull_policy: never
+    container_name: yalla5roga
+    init: true
+    read_only: true
+    tmpfs: [/tmp:mode=1777]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    user: "${YALLA_DOCKER_UID:-1000}:${YALLA_DOCKER_GID:-1000}"
+    logging:
+      driver: json-file
+      options:
+        max-size: "${YALLA_LOG_MAX_SIZE:-10m}"
+        max-file: "${YALLA_LOG_MAX_FILES:-3}"
+        mode: non-blocking
+        max-buffer-size: "1m"
+    restart: unless-stopped
+    stop_grace_period: 45s
+    environment:
+      YALLA5ROGA_DOCKER_HEALTH: "1"
+    ports:
+      - "127.0.0.1:${YALLA_DOCKER_PORT:-3000}:3000"
+    volumes:
+      - type: volume
+        source: graph
+        target: /graphs
+        read_only: true
+        volume:
+          nocopy: true
+      - type: bind
+        source: ${YALLA_DOCKER_ENV_FILE:-../.env.device}
+        target: /app/.env.device
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  graph:
+    external: true
+    name: ${GRAPH_VOLUME:-yalla5roga-routing-device_routing_graph}

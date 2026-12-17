@@ -97,6 +97,43 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   Stopwatch? _startup;
   DiscoverViewport? _queriedViewport;
   int? _queriedLimit;
+  bool _limited = false, _savedOnly = false;
+  NearbyDiscovery? get _nearby {
+    final source = repository;
+    return source is NearbyDiscovery &&
+            (source as NearbyDiscovery).nearbyEnabled
+        ? source as NearbyDiscovery
+        : null;
+  }
+
+  bool get canListSaved => _nearby != null && !privateOnly;
+  bool get savedOnly => _savedOnly;
+
+  Future<List<SuggestedPlace>> savedPage(int offset) async {
+    final source = _local;
+    if (source == null || !canListSaved) return [];
+    final result = await source.localPlaces(
+      PlaceFilters(search: filters.search),
+      offset: offset,
+      limit: 51,
+    );
+    return result.places;
+  }
+
+  void movingViewport(String bounds) {
+    if (_nearby == null ||
+        privateOnly ||
+        filters.search.isNotEmpty ||
+        filters.hasGeography) {
+      return;
+    }
+    _setBounds(
+      bounds,
+      zoom: mapController.camera.position?.zoom,
+      debounced: true,
+    );
+  }
+
   int _markerLimit = 192;
   double _zoom = 13;
   List<SuggestedPlace>? _localPage;
@@ -254,7 +291,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   DiscoverResultsStatus? resultsStatus({required bool offline}) {
     final empty = cardCount == 0;
     final progress = catalogInstallation;
-    if (offline) {
+    if (offline || _savedOnly && !privateOnly) {
       if (!hasLocalCatalog && !privateOnly && empty) {
         return DiscoverResultsStatus.offlineUnavailable;
       }
@@ -283,7 +320,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     if (empty && (loading || !hasQueried)) {
       return DiscoverResultsStatus.loading;
     }
-    if (!catalogComplete && !privateOnly) {
+    if (!catalogComplete && !privateOnly && (_nearby == null || _limited)) {
       return DiscoverResultsStatus.partial;
     }
     if (!loading && ratingRankingAvailable == false) {
@@ -309,7 +346,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     if (_visibleBounds == null && hasLocalCatalog) _seedBounds();
     if (_browse != null &&
         !privateOnly &&
-        catalogComplete &&
+        (catalogComplete || repository is RegionalCatalog) &&
         _visibleBounds != null) {
       unawaited(load());
     }
@@ -431,6 +468,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   bool locationApproximate = true;
   Timer? _locationExpiry;
   MapLocationIssue? locationIssue;
+  int _locationEpoch = 0;
   bool locating = false;
   bool hasQueried = false;
   int _manualMoves = 0;
@@ -542,6 +580,12 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     notifyListeners();
     if (moveCamera && place.latitude != null && place.longitude != null) {
       _manualMoves++;
+      if (_nearby != null && filters.search.trim().isNotEmpty) {
+        _homePlace = place;
+        filters = filters.copyWith(search: '');
+        searchController.clear();
+        _queriedViewport = null;
+      }
       mapController.focusSelection(LatLng(place.latitude!, place.longitude!));
     }
   }
@@ -558,6 +602,10 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   bool _scheduledViewport = false;
 
   @override
+  bool get searchDebouncing =>
+      !_scheduledViewport && _scheduledQuery?.isActive == true;
+
+  @override
   void setBounds(String value, {double? zoom}) {
     _setBounds(value, zoom: zoom, debounced: false);
   }
@@ -567,6 +615,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     if (bounds == null) return;
     _visibleBounds = value;
     _setZoomLimits(zoom ?? 13);
+    if (searchDebouncing) return;
     final previous = _queriedViewport;
     if (error == null &&
         _queriedLimit == _markerLimit &&
@@ -595,11 +644,6 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         : 128;
   }
 
-  void search(String value) {
-    if (value == filters.search) return;
-    update(filters.copyWith(search: value), debounce: true);
-  }
-
   @override
   Future<void> update(
     PlaceFilters value, {
@@ -625,12 +669,15 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         selection: TextSelection.collapsed(offset: value.search.length),
       );
     }
-    _savePreferences();
     if (debounce) {
       loading = true;
+      _scheduledQuery = Timer(const Duration(milliseconds: 350), () {
+        _savePreferences();
+        unawaited(load());
+      });
       notifyListeners();
-      _scheduledQuery = Timer(const Duration(milliseconds: 220), load);
     } else {
+      _savePreferences();
       await load();
     }
   }
@@ -683,7 +730,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
 
   @override
   Future<void> load({bool more = false, bool force = false}) async {
-    if (!_alive) return;
+    if (!_alive || searchDebouncing) return;
     final browse = _browse;
     if (more && _usingPager && browse != null) {
       await _pager.ensure(browse, _centeredIndex, retry: true, more: true);
@@ -704,7 +751,13 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     final searching = currentFilters.search.trim().isNotEmpty;
     final catalogWide = searching || currentFilters.hasGeography;
     final visible = DiscoverViewport.parse(_visibleBounds ?? '');
-    if (visible == null && !catalogWide) return;
+    if (visible == null && !catalogWide) {
+      if (loading) {
+        loading = false;
+        notifyListeners();
+      }
+      return;
+    }
     if (more) {
       await super.load(more: true, force: force);
       return;
@@ -772,10 +825,35 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         _publishPage(rows, count: paging.pageSize);
         return;
       }
+      final nearby = _nearby;
+      if (nearby != null &&
+          !query.hasRatingCriteria &&
+          query.budgets.isEmpty &&
+          query.latitude == null) {
+        if (force) unawaited(_sync(force: true));
+        _usingPager = false;
+        await for (final page in nearby.nearbyPages(
+          query,
+          cancelled.future,
+          privateOwner,
+        )) {
+          if (!current()) return;
+          _limited = page.limited;
+          _savedOnly = page.offline;
+          _publishPage(page.places, count: paging.pageSize);
+          notifyListeners();
+        }
+        return;
+      }
       if (local != null) {
         await _readCoverage();
         if (!current()) return;
-        if (browse != null && catalogComplete) {
+        final covered =
+            catalogComplete ||
+            (source is RegionalCatalog &&
+                await (source as RegionalCatalog).coversQuery(query));
+        if (!current()) return;
+        if (browse != null && covered) {
           final installedViewport =
               visible ?? DiscoverViewport.parse(_initialBounds())!;
           _visibleBounds ??= installedViewport.key;
@@ -799,7 +877,12 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         );
         if (!current()) return;
         final items = page.places;
-        if (catalogComplete || items.isNotEmpty) {
+        if (covered ||
+            items.isNotEmpty &&
+                (source is! RegionalCatalog ||
+                    _coverage?.revision == null ||
+                    currentFilters.budgets.isNotEmpty ||
+                    currentFilters.categoryGroups.isNotEmpty)) {
           ratingRankingAvailable = page.rankingAvailable;
           _publishPage(items, count: paging.pageSize);
           _diagnostics.recordDiscoverOperation(
@@ -982,11 +1065,42 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     return results;
   }
 
+  Future<void> refreshLocationAccess({bool recenter = false}) async {
+    if (locating || !_alive) return;
+    if (userLocation != null && locationIssue == null) {
+      final epoch = _locationEpoch;
+      try {
+        if (await location.permitted) return;
+      } catch (_) {
+        // Let locateFix classify the failure.
+      }
+      if (!_alive || epoch != _locationEpoch) return;
+    }
+    await locate(requestPermission: false, recenter: recenter);
+  }
+
+  void locationDisabled() {
+    if (!_alive) return;
+    ++_locationEpoch;
+    locating = false;
+    locationIssue = MapLocationIssue.disabled;
+    _clearFix();
+    notifyListeners();
+  }
+
+  void _clearFix() {
+    _locationExpiry?.cancel();
+    userLocation = null;
+    locationAccuracy = null;
+    locationApproximate = true;
+  }
+
   Future<void> locate({
     bool requestPermission = true,
     bool recenter = true,
   }) async {
     if (locating) return;
+    final epoch = ++_locationEpoch;
     locating = true;
     locationIssue = null;
     notifyListeners();
@@ -1013,7 +1127,12 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
             point = old?.point;
             accuracy = old?.accuracy;
           }
-          if (!_alive || freshDone || point == null) return;
+          if (!_alive ||
+              epoch != _locationEpoch ||
+              freshDone ||
+              point == null) {
+            return;
+          }
           userLocation = point;
           locationAccuracy = accuracy;
           locationApproximate = true;
@@ -1026,8 +1145,16 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     final result = await location.locateFix(
       requestPermission: requestPermission,
     );
-    if (!_alive) return;
-    freshDone = result.point != null;
+    if (!_alive || epoch != _locationEpoch) return;
+    final blocked =
+        result.issue == MapLocationIssue.disabled ||
+        result.issue == MapLocationIssue.denied ||
+        result.issue == MapLocationIssue.deniedForever;
+    freshDone = result.point != null || blocked;
+    if (blocked) {
+      _clearFix();
+      unawaited(_nearby?.actualPosition(null, null));
+    }
     locating = false;
     locationIssue = result.issue;
     if (result.point case final point?) {
@@ -1060,6 +1187,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
           locationAccuracy! <= 0 ||
           locationAccuracy! > 100;
       if (remaining != null && !locationApproximate) {
+        unawaited(_nearby?.actualPosition(point.latitude, point.longitude));
         _locationExpiry = Timer(remaining, () {
           locationApproximate = true;
           notifyListeners();

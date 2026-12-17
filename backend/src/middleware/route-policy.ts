@@ -19,6 +19,9 @@ export const operations = {
     "POST /api/auth/verify-password"
   ],
   "self": [
+    "POST /api/places/compact/history",
+    "POST /api/places/contributions",
+    "GET /api/places/contributions",
     "GET /api/users/me/departure-reminder-preferences",
     "PATCH /api/users/me/departure-reminder-preferences",
     "POST /api/users/cuser/fcm-token",
@@ -108,6 +111,7 @@ export const operations = {
     "GET /api/routing/capabilities",
     "GET /api/place-brands/:id/branches",
     "GET /api/place-brands/:id",
+    "POST /api/places/compact",
     "GET /api/places/geojson",
     "GET /api/places/recommendations",
     "GET /api/places/licenses",
@@ -126,6 +130,7 @@ export const operations = {
     "GET /api/places/:id/prices"
   ],
   "meetup": [
+    "POST /api/smart-meetups/:sessionId/location-requests",
     "POST /api/groups/:groupId/smart-meetup",
     "GET /api/smart-meetups/filter-options",
     "GET /api/smart-meetups/:sessionId/results",
@@ -225,6 +230,8 @@ export const operations = {
     "DELETE /api/outings/:outingId/messages/:messageId"
   ],
   "curator": [
+    "GET /api/places/contributions/queue",
+    "PATCH /api/places/contributions/:id/decision",
     "GET /api/places/sync/status",
     "GET /api/places/sync/history",
     "POST /api/places/sync",

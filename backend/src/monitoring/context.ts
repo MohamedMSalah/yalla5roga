@@ -1,11 +1,19 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
+import { span } from "./tracing.js";
 import { enabled } from "./config.js";
 import { increment, observe } from "./metrics.js";
 
 export type RequestContext = {
   active: boolean;
   requestId: string;
+  traceId?: string;
+  spanId?: string;
+  endpoint?: string;
+  job?: string;
+  slowOperations?: Map<string, { count: number; totalMs: number; maxMs: number }>;
+  account?: string;
+  reported?: boolean;
   authMs?: number;
   authorizationMs?: number;
   serviceMs?: number;
@@ -38,7 +46,7 @@ export async function measure<T>(field: DurationField, action: () => PromiseLike
   const context = currentRequest();
   const started = performance.now();
   let result = "ok";
-  try { return await action(); }
+  try { return await span("app", field.slice(0,-2), async () => action()); }
   catch (error) { result = "error"; throw error; }
   finally {
     const elapsed = finishedSpan(field, started, context);

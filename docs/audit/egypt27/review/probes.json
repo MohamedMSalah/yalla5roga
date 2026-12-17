@@ -1,0 +1,288 @@
+{
+  "data": [
+    {
+      "code": "EG-ALX",
+      "nearby": 63,
+      "cell": 11,
+      "meetup": 11,
+      "nearbyMs": 64.84,
+      "nearbyBytes": 32538,
+      "deltaBytes": 182,
+      "mapMs": 15.16
+    },
+    {
+      "code": "EG-ASN",
+      "nearby": 1,
+      "cell": 1,
+      "meetup": 1,
+      "nearbyMs": 11.39,
+      "nearbyBytes": 701,
+      "deltaBytes": 182,
+      "mapMs": 8.14
+    },
+    {
+      "code": "EG-AST",
+      "nearby": 44,
+      "cell": 8,
+      "meetup": 12,
+      "nearbyMs": 15.07,
+      "nearbyBytes": 23099,
+      "deltaBytes": 182,
+      "mapMs": 8.59
+    },
+    {
+      "code": "EG-BA",
+      "nearby": 2,
+      "cell": 1,
+      "meetup": 1,
+      "nearbyMs": 10.48,
+      "nearbyBytes": 1246,
+      "deltaBytes": 182,
+      "mapMs": 7.7
+    },
+    {
+      "code": "EG-BH",
+      "nearby": 52,
+      "cell": 27,
+      "meetup": 28,
+      "nearbyMs": 15.27,
+      "nearbyBytes": 27147,
+      "deltaBytes": 182,
+      "mapMs": 9.44
+    },
+    {
+      "code": "EG-BNS",
+      "nearby": 18,
+      "cell": 7,
+      "meetup": 6,
+      "nearbyMs": 12.04,
+      "nearbyBytes": 9421,
+      "deltaBytes": 182,
+      "mapMs": 8.12
+    },
+    {
+      "code": "EG-C",
+      "nearby": 55,
+      "cell": 5,
+      "meetup": 4,
+      "nearbyMs": 9.78,
+      "nearbyBytes": 27277,
+      "deltaBytes": 182,
+      "mapMs": 4.37
+    },
+    {
+      "code": "EG-DK",
+      "nearby": 35,
+      "cell": 14,
+      "meetup": 6,
+      "nearbyMs": 10.64,
+      "nearbyBytes": 18432,
+      "deltaBytes": 182,
+      "mapMs": 6.36
+    },
+    {
+      "code": "EG-DT",
+      "nearby": 11,
+      "cell": 8,
+      "meetup": 8,
+      "nearbyMs": 6.5,
+      "nearbyBytes": 6000,
+      "deltaBytes": 182,
+      "mapMs": 5.73
+    },
+    {
+      "code": "EG-FYM",
+      "nearby": 4,
+      "cell": 1,
+      "meetup": 4,
+      "nearbyMs": 6.26,
+      "nearbyBytes": 2330,
+      "deltaBytes": 182,
+      "mapMs": 3.81
+    },
+    {
+      "code": "EG-GH",
+      "nearby": 1,
+      "cell": 1,
+      "meetup": 1,
+      "nearbyMs": 4.66,
+      "nearbyBytes": 690,
+      "deltaBytes": 182,
+      "mapMs": 4.14
+    },
+    {
+      "code": "EG-GZ",
+      "nearby": 59,
+      "cell": 2,
+      "meetup": 2,
+      "nearbyMs": 10.63,
+      "nearbyBytes": 30386,
+      "deltaBytes": 182,
+      "mapMs": 4.29
+    },
+    {
+      "code": "EG-IS",
+      "nearby": 3,
+      "cell": 1,
+      "meetup": 1,
+      "nearbyMs": 5.4,
+      "nearbyBytes": 1722,
+      "deltaBytes": 182,
+      "mapMs": 4.5
+    },
+    {
+      "code": "EG-JS",
+      "nearby": 5,
+      "cell": 2,
+      "meetup": 2,
+      "nearbyMs": 5.97,
+      "nearbyBytes": 2771,
+      "deltaBytes": 182,
+      "mapMs": 3.59
+    },
+    {
+      "code": "EG-KB",
+      "nearby": 6,
+      "cell": 7,
+      "meetup": 3,
+      "nearbyMs": 5.78,
+      "nearbyBytes": 3340,
+      "deltaBytes": 182,
+      "mapMs": 4.98
+    },
+    {
+      "code": "EG-KFS",
+      "nearby": 15,
+      "cell": 1,
+      "meetup": 2,
+      "nearbyMs": 6.44,
+      "nearbyBytes": 8085,
+      "deltaBytes": 182,
+      "mapMs": 3.01
+    },
+    {
+      "code": "EG-KN",
+      "nearby": 29,
+      "cell": 8,
+      "meetup": 10,
+      "nearbyMs": 7.52,
+      "nearbyBytes": 15231,
+      "deltaBytes": 182,
+      "mapMs": 4.62
+    },
+    {
+      "code": "EG-LX",
+      "nearby": 8,
+      "cell": 3,
+      "meetup": 3,
+      "nearbyMs": 6.08,
+      "nearbyBytes": 4376,
+      "deltaBytes": 182,
+      "mapMs": 4.45
+    },
+    {
+      "code": "EG-MN",
+      "nearby": 34,
+      "cell": 14,
+      "meetup": 10,
+      "nearbyMs": 8.58,
+      "nearbyBytes": 18037,
+      "deltaBytes": 182,
+      "mapMs": 4.88
+    },
+    {
+      "code": "EG-MNF",
+      "nearby": 8,
+      "cell": 2,
+      "meetup": 2,
+      "nearbyMs": 5.54,
+      "nearbyBytes": 4610,
+      "deltaBytes": 182,
+      "mapMs": 3.44
+    },
+    {
+      "code": "EG-MT",
+      "nearby": 41,
+      "cell": 14,
+      "meetup": 13,
+      "nearbyMs": 8.06,
+      "nearbyBytes": 21745,
+      "deltaBytes": 182,
+      "mapMs": 5.29
+    },
+    {
+      "code": "EG-PTS",
+      "nearby": 13,
+      "cell": 4,
+      "meetup": 6,
+      "nearbyMs": 6.67,
+      "nearbyBytes": 6918,
+      "deltaBytes": 182,
+      "mapMs": 3.93
+    },
+    {
+      "code": "EG-SHG",
+      "nearby": 13,
+      "cell": 12,
+      "meetup": 3,
+      "nearbyMs": 5.96,
+      "nearbyBytes": 6987,
+      "deltaBytes": 182,
+      "mapMs": 5.75
+    },
+    {
+      "code": "EG-SHR",
+      "nearby": 26,
+      "cell": 4,
+      "meetup": 3,
+      "nearbyMs": 7.29,
+      "nearbyBytes": 13717,
+      "deltaBytes": 182,
+      "mapMs": 3.92
+    },
+    {
+      "code": "EG-SIN",
+      "nearby": 8,
+      "cell": 1,
+      "meetup": 1,
+      "nearbyMs": 5.72,
+      "nearbyBytes": 4401,
+      "deltaBytes": 182,
+      "mapMs": 3.76
+    },
+    {
+      "code": "EG-SUZ",
+      "nearby": 1,
+      "cell": 1,
+      "meetup": 1,
+      "nearbyMs": 6.07,
+      "nearbyBytes": 698,
+      "deltaBytes": 182,
+      "mapMs": 4.55
+    },
+    {
+      "code": "EG-WAD",
+      "nearby": 1,
+      "cell": 1,
+      "meetup": 1,
+      "nearbyMs": 5.63,
+      "nearbyBytes": 695,
+      "deltaBytes": 182,
+      "mapMs": 4.46
+    }
+  ],
+  "search": [
+    {
+      "text": "مطعم",
+      "regions": 25,
+      "count": 160,
+      "limited": true
+    },
+    {
+      "text": "coffee",
+      "regions": 22,
+      "count": 160,
+      "limited": true
+    }
+  ]
+}

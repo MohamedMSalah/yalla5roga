@@ -1,3 +1,6 @@
+import { stage as monitor } from "../../monitoring/issues.js";
+import { requestContext } from "../../monitoring/context.js";
+import { activeIds } from "../../monitoring/tracing.js";
 import type { MeetupTransitMode } from "../../types/meetups/transportation-recommendation.js";
 import { z } from "zod";
 import { setTimeout as delay } from "node:timers/promises";
@@ -228,7 +231,7 @@ export class ValhallaClient {
     const timeout = AbortSignal.timeout(action === "isochrone" ? this.config.isochroneTimeoutMs ?? this.config.timeoutMs :
       this.config.timeoutMs);
     const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-    await this.acquire(requestSignal).catch(error => {
+    await monitor("valhalla.acquire", () => this.acquire(requestSignal), 0, requestSignal).catch(error => {
       signal?.throwIfAborted();
       if (error instanceof ValhallaError) throw error;
       throw new ValhallaError("unavailable");
@@ -237,7 +240,7 @@ export class ValhallaClient {
       for (let attempt = 0; ; attempt++) {
         try {
           requestSignal.throwIfAborted();
-          return await this.fetchResponse(action, payload, requestSignal, maxBytes);
+          return await monitor("valhalla." + action, () => this.fetchResponse(action, payload, requestSignal, maxBytes), attempt, requestSignal);
         } catch (error) {
           signal?.throwIfAborted();
           const unavailable = error instanceof ValhallaError ? error.kind === "unavailable" : !(error instanceof SyntaxError);
@@ -281,9 +284,13 @@ export class ValhallaClient {
   }
 
   private async fetchResponse(action: Action, payload: object | undefined, signal: AbortSignal, maxBytes: number) {
+    const ctx = requestContext.getStore();
+    const ids = {...ctx,...activeIds()};
     const response = await this.fetcher(`${this.config.baseUrl}/${action}`, {
       method: payload ? "POST" : "GET", redirect: "error", signal,
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: { ...(ctx ? {"X-Request-ID": ctx.requestId} : {}),
+        ...(ids.traceId && ids.spanId ? {traceparent: "00-" + ids.traceId + "-" + ids.spanId + "-00"} : {}),
+        "Content-Type": "application/json", Accept: "application/json" },
       body: payload ? JSON.stringify(payload) : undefined,
     });
     if (response.status === 429 || response.status >= 500) {

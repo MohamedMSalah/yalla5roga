@@ -1,4 +1,5 @@
 import { defaultGovernorateCodes, egyptGovernorates, governorateForAlias } from "../config/egypt-governorates.js";
+import { maxCatalogIntervalSeconds } from "../services/places/sync-schedule.js";
 
 export const primarySources = ["osm", "overture"] as const;
 const enrichmentSources = ["overpass", "wikidata"] as const;
@@ -113,6 +114,6 @@ export function parsePlacesSyncArgs(args: readonly string[]) {
     enrich: get("enrich") ? providers(get("enrich")!, enrichmentSources) : [],
     dryRun: has("dry-run"), photos: has("photos"), reuse: has("reuse"), resume, manifests,
     limit: integer(get("limit"), "limit"), batchSize: integer(get("batch-size"), "batch-size", 1000),
-    intervalSeconds: integer(get("interval-seconds"), "interval-seconds", 2_147_483),
+    intervalSeconds: integer(get("interval-seconds"), "interval-seconds", maxCatalogIntervalSeconds),
   };
 }

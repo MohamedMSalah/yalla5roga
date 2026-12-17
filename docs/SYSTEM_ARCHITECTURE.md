@@ -61,7 +61,7 @@ flowchart TB
     FCM[FCM]
     WA[WhatsApp API]
     Tiles["Vector tiles and glyphs"]
-    R2[Private media and public catalog R2 buckets]
+    R2[Private media and public image R2 buckets]
   end
 
   UI --> Providers --> Repos --> Dio --> Express
@@ -303,31 +303,20 @@ NOTIFY is a public catalog invalidation signal, not a second domain datastore/re
 
 ## Discover catalog and vector map rendering
 
-MapLibre renders vector tiles and glyphs from the configured basemap and retains eligible requested resources in its native store. Neon remains the authority for eligible physical places. App startup launches public catalog reconciliation in parallel with session restore. The API exposes the committed revision and bounded changes. The CDN supplies immutable snapshots and contiguous deltas for resumable transfers. Discover reads SQLite for cards and clustered markers even when the area has no cached basemap.
+[Nearby retention and transient cells](architecture/PLACES_ARCHITECTURE.md) describe the supported path. MapLibre tiles, glyphs and image delivery have separate caches. A missing basemap does not prevent access to the saved list.
 
 ```mermaid
 flowchart LR
-  Tiles[Free or self-hosted vector tiles and glyphs] --> Map[YallaMapView / MapLibre]
-  Neon[(Neon and PostGIS)] --> Changes[Transactional catalog changes]
-  Changes --> Export[Automatic publisher with a consistent export boundary]
-  Export --> CDN[Verified public R2 snapshots, deltas and manifest]
-  Neon --> API[Places version and compact changes]
-  CDN --> API
-  Startup[App startup, reconnect and active freshness] --> Data[Shared catalog job]
-  CDN --> Transfer[Persistent transfer and verification]
-  Transfer --> Data
-  API --> Data
-  Data --> Progress[Discover status and system notification]
-  Data --> Catalog[(Origin-scoped SQLite public catalog)]
-  Catalog --> State[Discover viewport, search and filters]
-  State --> Map
-  Map --> Discover[Discover cards and focus]
-  Map --> Picker[Outing picker explicit confirmation]
-  Map <--> Offline[Bounded native runtime cache]
+  PG[(PostgreSQL and PostGIS)] --> API[Express compact API]
+  API --> Nearby[Location-based membership and deltas]
+  API --> History[Authenticated retained references]
+  API --> Browse[Viewport cells and national search]
+  Nearby --> DB[(Bounded SQLite)]
+  History --> DB
+  Browse --> RAM[Transient results]
+  DB --> UI[Flutter cards and clustered markers]
+  RAM --> UI
 ```
-
-
-Discover retains its map/controller and selected place ID as the user switches tabs. The local query path is independent of Smart Meetup, whose geographic recommendations use PostGIS. [Implementation and acceptance](development/DISCOVER_LOCAL_CATALOG.md)
 
 ## On-demand realtime ownership — 2026-11-15
 

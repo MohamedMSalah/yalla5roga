@@ -20,11 +20,11 @@ async function project(tx: Prisma.TransactionClient, entries: Entry[]) {
   const vibeIds = ids("vibe");
   const [places, brands, categories, vibes] = await Promise.all([
     catalog.byIds(ids("place")),
-    tx.brands.findMany({ where: { id: { in: brandIds }, is_active: true, brand_markets_via_brand_id: {
+    brandIds.length ? tx.brands.findMany({ where: { id: { in: brandIds }, is_active: true, brand_markets_via_brand_id: {
       some: { is_active: true, countries_ref: { is_active: true } },
-    } }, select: { id: true, name: true } }),
-    tx.place_categories.findMany({ where: { id: { in: categoryIds }, is_active: true, category_groups_ref: { is_active: true } } }),
-    tx.vibes.findMany({ where: { id: { in: vibeIds }, is_active: true } }),
+    } }, select: { id: true, name: true } }) : [],
+    categoryIds.length ? tx.place_categories.findMany({ where: { id: { in: categoryIds }, is_active: true, category_groups_ref: { is_active: true } } }) : [],
+    vibeIds.length ? tx.vibes.findMany({ where: { id: { in: vibeIds }, is_active: true } }) : [],
   ]);
   const records = new Map<string, unknown>([
     ...places.map(({ rating_row, ...p }) => [`place:${p.id}`, { ...p, rating_statistics: ratingStatistics(rating_row) }] as const),
@@ -77,6 +77,11 @@ export async function readCatalogChanges(cursor: ChangeCursor | "legacy" | null,
       };
     }
 
+    // Only completed cursors can match the head. A bootstrap page at this
+    // revision still has records to deliver, so handle it above.
+    if (BigInt(current.revision) === state.revision) {
+      return { changes: [], cursor: encodeChangeCursor(head), has_more: false, generation, reset_required: false };
+    }
     const rows = await tx.catalog_changes.findMany({
       where: { generation_id: generation, revision: { gt: BigInt(current.revision) } },
       select: { entity_type: true, entity_id: true, revision: true },
@@ -88,8 +93,9 @@ export async function readCatalogChanges(cursor: ChangeCursor | "legacy" | null,
     // image also has no remaining row to identify its parent venue.
     if (page.some(row => inactiveDependency.has(row.entity_type))) return restart;
     const imageIds = page.filter(row => row.entity_type === "image").map(row => row.entity_id);
-    const imagePlaces = new Map((await tx.place_images.findMany({ where: { id: { in: imageIds } },
-      select: { id: true, place_id: true } })).map(i => [i.id,i.place_id]));
+    const images = imageIds.length ? await tx.place_images.findMany({ where: { id: { in: imageIds } },
+      select: { id: true, place_id: true } }) : [];
+    const imagePlaces = new Map(images.map(i => [i.id,i.place_id]));
     if (imageIds.some(id => !imagePlaces.has(id))) return restart;
     const placeIds = [...new Set(page.map(row => row.entity_type === "image"
       ? imagePlaces.get(row.entity_id) : row.entity_id).filter((id): id is string => id !== undefined))];
@@ -133,6 +139,10 @@ export async function readCompactCatalogChanges(cursor: CompactChangeCursor | "l
     }
 
     const previous = BigInt(current.revision);
+    if (previous === state.revision) {
+      return { ...common, revision: head.revision, changes: [], cursor: encodeChangeCursor(head),
+        has_more: false, reset_required: false };
+    }
     const rows = await tx.catalog_changes.findMany({
       where: { generation_id: generation, revision: { gt: previous } },
       select: { entity_type: true, entity_id: true, revision: true },

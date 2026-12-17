@@ -1,3 +1,4 @@
+import {enqueueInvitation,claimOutings} from "../../services/whatsapp/invitations.js";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 import { toGroupInvitation } from "../../types/groups/group-invitation.types.js";
@@ -112,6 +113,7 @@ export class GroupInvitationDatasource {
         for (const row of expired) await persistInvitationDecision(tx, row);
         const saved = await tx.group_invitations.create({ data: { ...input, status: "pending" } });
         await persistGroupInvitation(tx, saved);
+        if(!recipient)await enqueueInvitation(tx,saved.id,"group",saved.invited_phone);
         return toGroupInvitation(saved);
       });
       return { invitation, created: true };
@@ -231,6 +233,7 @@ export class GroupInvitationDatasource {
         SELECT id FROM users WHERE id = ${userId} AND phone = ${phone} AND status = 'active' FOR UPDATE
       `;
       if (users.length === 0) return [];
+      await claimOutings(tx,phone,userId,now);
       return claimPendingInvitations(new PrismaInvitationClaimStore(tx), {
         userId,
         phone,

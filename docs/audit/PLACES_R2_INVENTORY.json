@@ -1,0 +1,102 @@
+{
+  "bucket": "yalla5roga-public-catalog",
+  "traffic_from_utc": "2026-12-14T00:00:00Z",
+  "traffic_until_exclusive_utc": "2026-12-16T00:00:00Z",
+  "objects": [
+    {
+      "key": "catalog/places/v1/f01da307-10c5-47f6-b21a-1ed80f4d51ab/8699/5ad37039-ddaa-5d20-acf3-fffea3b32105-fcc00b1fd2e86763e53fbcab1e79fc5af518abcff1acb4f82c3b567656923350.ndjson.gz",
+      "bytes": 167873,
+      "etag": "217b725f68cf32f357677d582a638119",
+      "modified": "2026-12-04T22:33:09.317Z",
+      "sha256": "fcc00b1fd2e86763e53fbcab1e79fc5af518abcff1acb4f82c3b567656923350",
+      "headers": {
+        "cacheControl": "public, max-age=31536000, immutable, no-transform",
+        "contentType": "application/gzip"
+      },
+      "gets": 4,
+      "heads": 0,
+      "records": 1583
+    },
+    {
+      "key": "catalog/places/v1/f01da307-10c5-47f6-b21a-1ed80f4d51ab/8699/c566f72f-980b-5b7a-a3b4-bf684c971dc3-031f868beb010e46619479313becb384f1a91a969716ca568106a646d1e941fd.ndjson.gz",
+      "bytes": 611227,
+      "etag": "7f603f934267c53c3c84810705fb20ed",
+      "modified": "2026-12-04T22:33:12.11Z",
+      "sha256": "031f868beb010e46619479313becb384f1a91a969716ca568106a646d1e941fd",
+      "headers": {
+        "cacheControl": "public, max-age=31536000, immutable, no-transform",
+        "contentType": "application/gzip"
+      },
+      "gets": 4,
+      "heads": 0,
+      "records": 5335
+    },
+    {
+      "key": "catalog/places/v1/f01da307-10c5-47f6-b21a-1ed80f4d51ab/8699/d0589021-7377-5279-82d3-5860315b42f5-6c3edefcd03e91e8d02770e84cb14d702b296fa34d5029b28cde7fc1d70fdc5f.ndjson.gz",
+      "bytes": 153372,
+      "etag": "d517a092bb2e29a9a8249d8260d8ab32",
+      "modified": "2026-12-04T22:33:13.83Z",
+      "sha256": "6c3edefcd03e91e8d02770e84cb14d702b296fa34d5029b28cde7fc1d70fdc5f",
+      "headers": {
+        "cacheControl": "public, max-age=31536000, immutable, no-transform",
+        "contentType": "application/gzip"
+      },
+      "gets": 4,
+      "heads": 0,
+      "records": 1471
+    },
+    {
+      "key": "catalog/places/v1/f01da307-10c5-47f6-b21a-1ed80f4d51ab/8699/full-2b07420067219e7961995f8e5e2c493ca05a26c00560bfede62ca50859362564.ndjson.gz",
+      "bytes": 984701,
+      "etag": "2cadec6b618b1b7b4ecc963398798a65",
+      "modified": "2026-12-04T22:33:05.241Z",
+      "sha256": "2b07420067219e7961995f8e5e2c493ca05a26c00560bfede62ca50859362564",
+      "headers": {
+        "cacheControl": "public, max-age=31536000, immutable, no-transform",
+        "contentType": "application/gzip"
+      },
+      "gets": 12,
+      "heads": 4,
+      "records": 8185
+    },
+    {
+      "key": "catalog/places/v1/f01da307-10c5-47f6-b21a-1ed80f4d51ab/8699/licenses.json",
+      "bytes": 163186,
+      "etag": "2ed551cc3d6821b122a81f732714f34d",
+      "modified": "2026-12-04T22:31:43.677Z",
+      "sha256": "c2f8b3958f1f02807a594bc4d8fe37554aca0be93fea867de4b54cc229e4e7eb",
+      "headers": {
+        "cacheControl": "public, max-age=31536000, immutable",
+        "contentType": "application/json"
+      },
+      "gets": 0,
+      "heads": 0
+    },
+    {
+      "key": "catalog/places/v1/f01da307-10c5-47f6-b21a-1ed80f4d51ab/8699/manifest-ab9079d95735adff8c614c2dafa9ce0dbda9416daa8aa817434614dfa24dc022.json",
+      "bytes": 2063,
+      "etag": "d500cba2183ee87d7394278c5b641a58",
+      "modified": "2026-12-04T22:33:14.649Z",
+      "sha256": "ab9079d95735adff8c614c2dafa9ce0dbda9416daa8aa817434614dfa24dc022",
+      "headers": {
+        "cacheControl": "public, max-age=31536000, immutable, no-transform",
+        "contentType": "application/json"
+      },
+      "gets": 0,
+      "heads": 0
+    },
+    {
+      "key": "catalog/places/v1/f01da307-10c5-47f6-b21a-1ed80f4d51ab/manifest.json",
+      "bytes": 2063,
+      "etag": "d500cba2183ee87d7394278c5b641a58",
+      "modified": "2026-12-04T22:33:16.327Z",
+      "sha256": "ab9079d95735adff8c614c2dafa9ce0dbda9416daa8aa817434614dfa24dc022",
+      "headers": {
+        "cacheControl": "no-cache, must-revalidate, no-transform",
+        "contentType": "application/json"
+      },
+      "gets": 10,
+      "heads": 0
+    }
+  ]
+}

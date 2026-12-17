@@ -3,8 +3,9 @@ import os from "node:os";
 import { once } from "node:events";
 import { performance } from "node:perf_hooks";
 import app, { swaggerCoverage } from "./app.js";
-import { assertDatabaseV2, prisma } from "./config/database.js";
+import { prisma } from "./config/database.js";
 import { retryDatabaseStartup } from "./config/database-retry.js";
+import { databaseStage } from "./monitoring/prisma.js";
 import { getMediaConfig } from "./config/media.js";
 import { validateProductionConfig } from "./config/deployment.js";
 import { getValhallaConfig } from "./config/valhalla.js";
@@ -24,11 +25,12 @@ import { startDatabaseChangeListener } from "./realtime/database-change-listener
 import { enabled, environment } from "./monitoring/config.js";
 import { dependencyState, privateMonitoringAvailable, recordDatabaseReady, setDependency } from "./monitoring/health.js";
 import { recordInfrastructureStartup } from "./monitoring/infrastructure-health.js";
+import { report as reportIssue } from "./monitoring/issues.js";
 import { errorCode, logger } from "./monitoring/logger.js";
+import { startSignals } from "./monitoring/signals.js";
 import { startMetrics, stopMetrics } from "./monitoring/metrics.js";
 import { MeetupSessionRepository } from "./repositories/meetups/meetup-session.repository.js";
 import { scheduleJob } from "./monitoring/jobs.js";
-import { startCatalogPublisher } from "./jobs/catalog-publisher.job.js";
 import { getRoutingHealthService } from "./services/routing/valhalla-route-preview.service.js";
 
 const started = performance.now();
@@ -51,7 +53,7 @@ function startStorageChecks() {
   if (configurationError) logger.warn({ setting: configurationError }, "Cloud storage configuration rejected");
   const buckets = [
     ["r2_private", r2.bucket, provider === "r2"],
-    ["r2_catalog", r2.publicBucket, publicBaseUrlConfigured],
+    ["r2_public_media", r2.publicBucket, publicBaseUrlConfigured],
   ] as const;
   const checks = buckets.flatMap(([name, bucket, configured]) => {
     if (!configured || !bucket || !accountId || !accessKeyId || !secretAccessKey) {
@@ -95,8 +97,8 @@ async function connectDatabase() {
     async () => {
       await prisma.$connect();
       const checksStarted = performance.now();
-      await assertDatabaseV2();
-      await loadDeletedAccounts();
+      // Loads the denial set and validates the schema in the same snapshot.
+      await databaseStage.run("schema_and_deleted_accounts", loadDeletedAccounts);
       recordDatabaseReady();
       return { available: true, checksMs: performance.now() - checksStarted };
     },
@@ -175,6 +177,7 @@ async function start() {
   realtime = attachRealtime(httpServer);
   setDependency("socket", "ready");
   startMetrics();
+  startSignals();
   setDependency("monitoring", enabled ? "ready" : "disabled");
   setDependency("health_routes", "ready");
 
@@ -195,14 +198,6 @@ async function start() {
     setDependency("valhalla", result ? "ready" : "degraded");
     if (!result) throw new Error("Valhalla status unavailable");
   }));
-  setDependency("catalog_manifest", process.env.PLACES_CATALOG_SNAPSHOTS_ENABLED === "true" ? "configured" : "disabled");
-  try {
-    stops.push(startCatalogPublisher());
-  } catch (error) {
-    setDependency("catalog_publisher", "failed");
-    setDependency("catalog_manifest", "degraded");
-    logger.warn({ errorCode: errorCode(error) }, "Catalog publisher configuration rejected");
-  }
   const components = Object.entries({
     ...(sharedDevelopment ? {} : {
     outing_completion: () => startOutingCompletionJob(),
@@ -231,7 +226,7 @@ async function start() {
   // Storage and LISTEN probes are asynchronous by design. Give the banner a
   // short bounded window to report their settled state instead of calling a
   // pending check "not configured".
-  const initialPending = ["r2_private", "r2_catalog", "catalog_listener"];
+  const initialPending = ["r2_private", "r2_public_media", "catalog_listener"];
   const probesDeadline = performance.now() + 2500;
   while (initialPending.some(name => dependencyState(name) === "pending") &&
     performance.now() < probesDeadline) {
@@ -267,8 +262,8 @@ async function start() {
     environmentValidated: true, databaseConnected: probe.available, firebaseReady, firebaseClientConfigured,
     socketReady: Boolean(realtime), backgroundComponentsStarted: jobs,
     catalogListener: dependencyState("catalog_listener"), r2Private,
-    r2PublicCatalog: storageStatus("r2_catalog"),
-    catalogCdn: publicBaseUrlConfigured ? "configured" : "not configured",
+    r2PublicMedia: storageStatus("r2_public_media"),
+    mediaCdn: publicBaseUrlConfigured ? "configured" : "not configured",
     whatsApp, maps: "client configured at build; not verified", geocoding,
     firebaseAuth: firebaseClientConfigured ? "configured" : "not configured",
     fcm: firebaseReady ? "not verified" : "not configured",
@@ -299,7 +294,7 @@ async function start() {
       `Background jobs    ${jobs} components started (catalog listener ${report.catalogListener})`,
       `FCM                ${report.fcm}`,
       `R2 private         ${report.r2Private}`,
-      `R2 public catalog  ${report.r2PublicCatalog}; CDN ${report.catalogCdn}`,
+      `R2 public media    ${report.r2PublicMedia}; CDN ${report.mediaCdn}`,
       `WhatsApp           ${whatsApp}`,
       `Maps and geocoding ${geocoding}; ${report.maps}`,
       `Monitoring         ${report.monitoring}, private endpoints ${report.privateMonitoring}`,
@@ -317,6 +312,7 @@ async function start() {
   process.once("SIGTERM", () => void shutdown("SIGTERM"));
 }
 
+process.on("uncaughtExceptionMonitor", error => reportIssue(error, "runtime", "uncaught", undefined, true));
 void start().catch(error => {
   process.exitCode = 1;
   const settings = ["DATABASE_URL", "DIRECT_URL", "PORT", "DEPLOYMENT_ENV", "API_BASE_URL", "TRUST_PROXY",
@@ -328,6 +324,7 @@ void start().catch(error => {
     "ROUTING_EXPANSION_MAX_EDGES", "ROUTING_EXPANSION_MAX_PAYLOAD_BYTES"];
   const reported = error instanceof Error ? error.message.split(" ", 1)[0] : undefined;
   const setting = reported && settings.includes(reported) ? reported : undefined;
-  logger.fatal({ phase, setting, errorCode: errorCode(error) }, "API startup failed");
+  reportIssue(error, "startup", phase, undefined, true);
+  if (setting) logger.warn({ phase }, "Check startup configuration");
   void shutdown("startup_failure");
 });

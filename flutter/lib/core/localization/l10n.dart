@@ -335,7 +335,7 @@ class L10n {
       _t('Use selected venues', 'استخدم الأماكن المختارة');
   String get meetupManualLocation => _t('Choose manually', 'اختار بنفسك');
   String get meetupUnknownPrice => _t('Price unavailable', 'السعر مش متاح');
-  String get meetupNoPlaceRatings => _t('No ratings yet', 'مفيش تقييمات لسه');
+  String get meetupNoPlaceRatings => placeNotRatedYet;
   String meetupPlaceRatingSummary(double rating, int count) => _t(
     '${rating.toStringAsFixed(1)} / 5 · $count ratings',
     '${digits(rating.toStringAsFixed(1))} / ٥ · ${n(count)} تقييم',
@@ -1064,7 +1064,7 @@ class L10n {
   );
   String get placeAddPhotos => _t('Add photos (up to 4)', 'أضف صورًا (حتى ٤)');
   String get placeRemovePhoto => _t('Remove photo', 'إزالة الصورة');
-  String get placeNotRatedYet => _t('Not Rated Yet', 'لا توجد تقييمات بعد');
+  String get placeNotRatedYet => _t('Not rated yet', 'لم يتم تقييمه بعد');
   String get discoverTopRated => _t('Top Rated', 'الأعلى تقييماً');
   String minimumPlaceRating(String rating) =>
       _t('$rating+ stars', '$rating نجوم فأكثر');
@@ -1611,12 +1611,16 @@ class L10n {
   String get startupFailedTitle =>
       _t('Could not start the app', 'تعذّر تشغيل التطبيق');
   String get startupFailedMessage => _t(
-    'Check your connection and try again.',
-    'تحقّق من اتصالك وحاول مرة أخرى.',
+    'An app service couldn’t start. Please try again.',
+    'تعذّر تشغيل إحدى خدمات التطبيق. حاول مرة أخرى.',
+  );
+  String get startupStorageMessage => _t(
+    'Couldn’t open protected data. Unlock your device and retry. Don’t clear app data.',
+    'تعذّر فتح البيانات المحمية. افتح قفل الجهاز وحاول مرة أخرى. لا تمسح بيانات التطبيق.',
   );
   String get startupTimeoutMessage => _t(
-    'The app took too long to start. Check your connection and try again.',
-    'التطبيق خد وقت طويل في التشغيل. تحقّق من اتصالك وحاول مرة أخرى.',
+    'The app took too long to start. Please try again.',
+    'التطبيق خد وقت طويل في التشغيل. حاول مرة أخرى.',
   );
   String get startupConfigFailedMessage => _t(
     'This build is missing its app configuration. Reinstall it using the supported build command.',
@@ -1957,8 +1961,8 @@ class L10n {
     'رقم مصري أو رقم يبدأ بمفتاح الدولة',
   );
   String get groupWhatsAppConsent => _t(
-    'These people agreed to receive a WhatsApp invitation from Yalla 5roga if they don’t already use the app.',
-    'وافق هؤلاء الأشخاص على تلقي دعوة واتساب من يلا خروجة إذا لم يكونوا يستخدمون التطبيق بالفعل.',
+    'Only recipients who opted in can receive automatic WhatsApp invitations. You can share other invitations yourself.',
+    'الدعوات التلقائية على واتساب بتوصل بس للي وافقوا عليها. تقدر تبعت باقي الدعوات بنفسك.',
   );
   String get whatsappInvites => _t('WhatsApp invitations', 'دعوات واتساب');
   String get whatsappOptInPrompt => _t(
@@ -2832,8 +2836,26 @@ class L10n {
     'نحتاج إذن الموقع لتحديد مكانك',
   );
   String get locationDisabled => _t(
-    'Turn on location services to use your current place',
-    'فعّل خدمات الموقع لاستخدام مكانك الحالي',
+    'Turn on location services to use your current location.',
+    'فعّل خدمات الموقع لاستخدام موقعك الحالي.',
+  );
+  String get locationServices => _t('Location services', 'خدمات الموقع');
+  String get phonePermissions => _t('App permissions', 'أذونات التطبيق');
+  String get managePhonePermissions => _t(
+    'Manage location, notifications, contacts and camera access in phone settings.',
+    'تحكّم في أذونات الموقع والإشعارات وجهات الاتصال والكاميرا من إعدادات الهاتف.',
+  );
+  String get cameraPermissionNeeded => _t(
+    'Allow camera access in settings to take a photo.',
+    'اسمح باستخدام الكاميرا من الإعدادات لالتقاط صورة.',
+  );
+  String get photoPermissionNeeded => _t(
+    'Allow photo access in settings to choose a picture.',
+    'اسمح بالوصول إلى الصور من الإعدادات لاختيار صورة.',
+  );
+  String get settingsUnavailable => _t(
+    'Could not open settings. Open Settings on your phone to change access.',
+    'تعذّر فتح الإعدادات. افتح إعدادات الهاتف لتغيير الأذونات.',
   );
   String get couldNotGetLocation =>
       _t('Could not get your current location', 'تعذّر تحديد موقعك الحالي');
@@ -2949,6 +2971,36 @@ class L10n {
   );
   String get discoverCatalogIndexing =>
       _t('Preparing offline search…', 'جاري تجهيز البحث دون إنترنت…');
+  String get offlinePlaces => _t('Offline places', 'الأماكن بدون إنترنت');
+  String get nearbyStorageLimited => _t(
+    'Offline coverage is limited. Some nearby or past outing places were left out. Search online for more.',
+    'التغطية بدون إنترنت محدودة. لم تُحفظ كل الأماكن القريبة أو أماكن الخروجات السابقة. ابحث بالإنترنت لعرض المزيد.',
+  );
+  String get nearbyStorageHint => _t('Discover saves places near your location and from past outings. Dense areas may have limited coverage. Photos and map tiles are separate.',
+    'يحفظ استكشف الأماكن القريبة من موقعك وأماكن الخروجات السابقة. قد تكون التغطية محدودة في المناطق المزدحمة. الصور والخرائط منفصلة.');
+  String get offlinePlacesHint => _t(
+    'Choose governorates for offline search in Discover and the place picker. Map tiles and photos are separate.',
+    'اختر المحافظات للبحث بدون إنترنت في استكشف وعند اختيار مكان. الخرائط والصور منفصلة.',
+  );
+  String offlineStorage(int bytes) => _t(
+    'Local catalog uses ${_catalogSize(bytes)}. Removed space can be reused.',
+    'يستخدم الدليل المحلي ${_catalogSize(bytes)}. يمكن إعادة استخدام المساحة بعد الحذف.',
+  );
+  String get offlineNationwide => _t('All governorates', 'كل المحافظات');
+  String get offlineInstalled => _t('Downloaded', 'تم التنزيل');
+  String get offlineSuggested =>
+      _t('From your Discover filter', 'حسب اختيارك في استكشف');
+  String get offlineDownload => _t('Download', 'تنزيل');
+  String get offlineRemove => _t('Remove download', 'حذف التنزيل');
+  String offlineConfirm(String name) => _t(
+    'Remove “$name” from offline search? Your saved places and private pins will stay.',
+    'حذف «$name» من البحث بدون إنترنت؟ ستبقى الأماكن المحفوظة والعلامات الخاصة بك.',
+  );
+  String offlinePlaceCount(int count) => _t('${n(count)} places', '${n(count)} مكان');
+  String get offlineUnavailable => _t(
+    'Regional downloads are unavailable. Check your connection and try again.',
+    'تنزيل المحافظات غير متاح. تحقق من اتصالك وحاول مرة أخرى.',
+  );
   String get catalogStatusTitle => _t('Place catalog', 'دليل الأماكن');
   String get catalogPreparingDownload => _t(
     'Preparing Discover for first use…',
@@ -3014,12 +3066,12 @@ class L10n {
   }
 
   String get discoverCatalogPartial =>
-      _t('Some places have yet to download.', 'بعض الأماكن لم تُنزّل بعد.');
+      _t('Showing some matches. Zoom in or refine your search.', 'نعرض بعض النتائج. قرّب الخريطة أو حدّد بحثك.');
   String get discoverCatalogOffline =>
       _t('Offline · Downloaded places', 'بدون إنترنت · الأماكن المُنزّلة');
   String get discoverCatalogOfflinePartial => _t(
-    'Offline · Some places haven’t downloaded yet.',
-    'بدون إنترنت · بعض الأماكن لم تُنزّل بعد.',
+    'Offline · Saved places only',
+    'بدون إنترنت · الأماكن المحفوظة فقط.',
   );
   String get discoverCatalogOfflineEmpty =>
       _t('Offline · No matching places', 'بدون إنترنت · لا توجد أماكن مطابقة');

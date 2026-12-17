@@ -44,6 +44,8 @@ backend/tests/           # lifecycle, authz, concurrency, etc.
 
 ## 3. Application initialization
 
+Before the listener opens, the API validates the completed migration ledger and schema markers and reads all deletion denial keys in one PostgreSQL statement. This read remains required when mutation workers are disabled. CLI readiness can validate the schema alone. See the [startup measurements](audit/STARTUP_AND_PERFORMANCE_2026_12.md).
+
 `server.ts`:
 
 1. Explicit root profile selection before loading Express
@@ -147,6 +149,7 @@ Zod schemas in `validators/**` applied by `validate` middleware (`body` / `param
 
 - Single Prisma client from `config/database.js`.
 - Critical mutations use `prisma.$transaction` (candidate replace, vote resolution with row locks, create outing + attendance).
+- The current-user outing feed reads current ballots and participant rosters in batches from the same database snapshot. Ballot creation and replacement read candidate venues together and bulk-insert options and round links.
 - V2 group creation relies on the deferred owner-membership constraint. Group owner mutations recheck the owner under a row lock. Catalog reads use the discoverability view and fetch related details for the selected page.
 - Vote resolution: `services/outings/vote-resolution.ts`.
 
@@ -166,11 +169,11 @@ Custom errors in `utils/errors.ts` (`ValidationError`, `UnauthorizedError`, `For
 | Meetup expiry | `MeetupSessionRepository.cleanupExpired()` | Periodic expiry and cleanup |
 | Account deletion | `account-deletion.job.ts` | Retries deferred provider cleanup |
 | Catalog listener | `catalog-notifications.ts` | Listens for catalog changes and refreshes process state |
-| Catalog publisher | `catalog-publisher.job.ts` | Checks the catalog every five minutes by default on the opt-in release process. Verifies R2 artifacts before promoting the manifest. |
+| Places API | [Compact discovery](architecture/PLACES_ARCHITECTURE.md) | PostGIS, revision-scoped cells and account history. Publishing to R2 is retired. |
 
 The API process owns these background components. Keep application startup and migration rollout separate.
 
-The shared development profile probes the public manifest without enabling the publisher or other automatic writers. The protected dependency endpoint reports database connectivity, public and private R2 status, the verified published revision and publisher health. [Catalog publisher and storage checks](development/PLACE_CATALOG.md#stage-and-publish)
+The dependency report keeps separate R2 private and public media checks. No worker probes catalogue objects. [API release and recovery](deployment/PLACES_API_CUTOVER.md)
 
 ## Routing service boundary
 
@@ -298,7 +301,7 @@ The existing places route remains canonical. `catalog.controller` → `CatalogUs
 
 `catalog-notifications.ts` publishes transactional PostgreSQL NOTIFY and maintains one direct LISTEN session per API process. It forwards public revision invalidations through the existing Socket.IO connection, including CLI imports and multiple API instances; reconnect revision reads repair missed signals. Listener reconnect timers only recover transport, never schedule imports. Existing chat/group replay remains process-local. Operations: [Places Management](audit/PLACES_MANAGEMENT.md).
 
-Public Discover distribution extends the compact projection with approved public detail fields in the archives. PostgreSQL triggers record database changes regardless of the writer. The publisher reads a consistent V2 view, verifies immutable gzip snapshots and deltas through the public delivery origin and conditionally replaces the generation's manifest. The version endpoint reports the authoritative revision and separately identifies the verified publication. Existing compact API clients retain their change feed. Ordinary local Discover reads place no work on Neon. [Catalog distribution](development/PLACE_CATALOG.md) · [API contracts](API_CONTRACTS.md)
+PostgreSQL triggers record changes. The [compact API](audit/PLACES_API_CUTOVER.md) reads the current catalogue revision and serves cells, national search and nearby membership changes. The separate authenticated history endpoint recomputes participation and arrival evidence. Existing change feeds remain available. Legacy publication fields are null.
 
 
 ## Saved place cards and filter — 2026-11-14

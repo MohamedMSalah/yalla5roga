@@ -25,7 +25,6 @@ export function specialEventInvitation(outing: Outing & { scheduled_at: Date }) 
   }).format(start) + " (Cairo time)";
 
   return {
-    whatsappOptIn: true,
     specialEvent: {
       title: outing.title,
       dateTime,

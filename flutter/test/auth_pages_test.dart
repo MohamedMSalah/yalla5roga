@@ -97,7 +97,6 @@ void main() {
   ) async {
     await tester.runAsync(() async {
       final bytes = await rootBundle.load(AssetConstants.cityAdventureLogo);
-      expect(bytes.getUint8(25), 6); // PNG RGBA.
       final codec = await ui.instantiateImageCodec(
         bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
       );

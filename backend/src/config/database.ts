@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { Client } from "pg";
 import { enabled } from "../monitoring/config.js";
 import { logger } from "../monitoring/logger.js";
@@ -97,20 +97,30 @@ const requiredV2Migrations = [
   "20261212000100_anonymized_account_deletion",
   "20261212000200_account_erasure_shared_content",
   "20261212010000_personal_default_starting_location",
+  "20261213000000_optimize_discoverable_place_suppressions",
+  "20261214000000_whatsapp_reverse",
+  "20261214000100_outing_phone_invites",
 ];
 
 export async function assertDatabaseV2(): Promise<void> {
-  let rows: Array<{ migration_name: string; ready: boolean }>;
+  await readDatabaseReadiness(false);
+}
+
+/** The API requires every tombstone before listening. CLI callers only need
+ * the ledger. UNION ALL keeps the two sets additive, even for an empty journal. */
+export async function readDatabaseReadiness(includeDeleted: boolean): Promise<string[]> {
+  type Row = { migration_name: string | null; ready: boolean; account_key: string | null };
+  let rows: Row[];
   try {
-    // Query the migration history and required table markers in one round trip.
-    // Reading _prisma_migrations also proves that the migration table exists.
-    rows = await prisma.$queryRaw<Array<{ migration_name: string; ready: boolean }>>`
+    rows = await prisma.$queryRaw<Row[]>`
       SELECT migration_name,
         to_regclass('catalog_state') IS NOT NULL
         AND to_regclass('outing_participants') IS NOT NULL
-        AND to_regclass('notification_sync_changes') IS NOT NULL AS ready
+        AND to_regclass('notification_sync_changes') IS NOT NULL AS ready,
+        NULL::text AS account_key
       FROM _prisma_migrations
       WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL
+      ${includeDeleted ? Prisma.sql`UNION ALL SELECT NULL, true, account_key::text FROM account_deletions` : Prisma.empty}
     `;
   } catch (error) {
     const databaseError = error as { code?: string; meta?: { code?: string } };
@@ -119,7 +129,12 @@ export async function assertDatabaseV2(): Promise<void> {
     }
     throw error;
   }
-  const applied = new Set(rows.map(row => row.migration_name));
+  const applied = new Set<string>();
+  const keys: string[] = [];
+  for (const row of rows) {
+    if (row.migration_name != null) applied.add(row.migration_name);
+    if (row.account_key != null) keys.push(row.account_key);
+  }
   const pending = requiredV2Migrations.filter(migration => !applied.has(migration));
   if (pending.length > 0) {
     const message = "Required Database V2 migrations are pending. Review Prisma migration status and deploy approved migrations before starting the backend.";
@@ -127,6 +142,7 @@ export async function assertDatabaseV2(): Promise<void> {
     throw new Error(`${message} Pending migrations: ${pending.join(", ")}`);
   }
   if (rows.some(row => !row.ready)) throw new Error("Database V2 schema is required");
+  return keys;
 }
 
 if (process.env.NODE_ENV !== "production") {

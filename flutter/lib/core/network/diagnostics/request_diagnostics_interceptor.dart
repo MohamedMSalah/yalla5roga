@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:sentry_flutter/sentry_flutter.dart' show ISentrySpan;
+import 'package:yalla_5roga/core/monitoring/crashlytics_service.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_performance/firebase_performance.dart';
 import 'package:yalla_5roga/core/monitoring/performance_service.dart';
@@ -67,6 +69,11 @@ class RequestDiagnosticsInterceptor extends Interceptor {
       repeated,
     );
     options.extra[_attempt] = attempt;
+    try {
+      attempt.span = CrashlyticsService.instance.beginAttempt();
+      final header = attempt.span?.toSentryTrace().value;
+      if (header != null) options.headers['sentry-trace'] = header;
+    } catch (_) {}
     if (firebase) {
       unawaited(_startFirebase(attempt, options.uri, options.method));
     }
@@ -104,6 +111,13 @@ class RequestDiagnosticsInterceptor extends Interceptor {
     attempt.repeated?.row.active--;
     final elapsed = attempt.clock.elapsedMicroseconds / 1000;
     final headers = response?.headers;
+    unawaited(
+      CrashlyticsService.instance.finishAttempt(
+        attempt.span,
+        _requestId(_header(headers, 'x-request-id')),
+        response?.statusCode,
+      ),
+    );
     final timing = _header(headers, 'server-timing');
     final server = timing == null
         ? null
@@ -316,6 +330,7 @@ class _Attempt {
   final String endpoint;
   final int retry;
   final _Duplicate? repeated;
+  ISentrySpan? span;
   HttpMetric? firebaseMetric;
   Future<void>? firebaseStarted;
 }

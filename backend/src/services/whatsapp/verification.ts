@@ -32,7 +32,7 @@ export function message(code:string,ar:boolean) {
   return ar ? "مرحبًا يلا خروجة!\n\nأريد تأكيد رقم الهاتف الخاص بي.\n\nكود التحقق: Y5R-"+code+"\n\nقم بتأكيد الطلبات التي بدأتها بنفسك فقط، ولا تشارك هذه الرسالة مع أي شخص آخر."
     : "Hello Yalla 5roga!\n\nI want to verify my phone number.\n\nVerification Code: Y5R-"+code+"\n\nOnly verify requests you personally initiated. Do not forward this message.";
 }
-export async function  createChallenge(input:{phone:string;purpose:string;session:string;language:string},ip:string,actor:string|null) {
+export async function createChallenge(input:{phone:string;purpose:string;session:string;language:string},ip:string,actor:string|null) {
   reverse();
   const phone=normalizePhoneNumber(input.phone);
   setting("VERIFICATION_MAX_ATTEMPTS",5,20);
@@ -96,6 +96,9 @@ export async function consume(token:string,purpose:string,actor:string|null,phon
   return {phone:row.phone,authTime:Math.floor(row.verified_at!.getTime()/1000)};
 }
 export async function cleanupWhatsApp(){
+  const cutoff=new Date(Date.now()-90*86400000);
+  await prisma.whatsapp_dispatch.deleteMany({where:{next_at:{lt:cutoff},OR:[{reserved_at:null},{reserved_at:{lt:cutoff}}]}});
+  await prisma.whatsapp_consent.deleteMany({where:{valid_until:{gt:new Date(0),lt:cutoff}}});
   const expired=await prisma.whatsapp_challenges.deleteMany({where:{expires_at:{lte:new Date()},state:{in:["PENDING","VERIFIED"]}}});
   if(expired.count)increment("whatsapp_expired_total",{},expired.count);
   await prisma.whatsapp_challenges.deleteMany({where:{expires_at:{lt:new Date(Date.now()-86400000)}}});

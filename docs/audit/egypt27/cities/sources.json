@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-18",
+  "scope": [
+    "EG-C",
+    "EG-GZ",
+    "EG-ALX"
+  ],
+  "unit": "observations, before cross-source linking",
+  "externalLayerDefinitions": [
+    "Foursquare",
+    "OSM point",
+    "OSM polygon",
+    "Overture",
+    "Wikidata"
+  ],
+  "nextgis": {
+    "EG-C": [
+      53774,
+      6641,
+      7706,
+      98943,
+      7304
+    ],
+    "EG-GZ": [
+      22458,
+      3649,
+      2759,
+      41579,
+      6789
+    ],
+    "EG-ALX": [
+      13839,
+      4250,
+      2346,
+      32421,
+      5390
+    ]
+  },
+  "sources": [
+    {
+      "source": "Overture Places",
+      "release": "2026-12-16.0",
+      "url": "https://docs.overturemaps.org/attribution/#places",
+      "license": "CDLA-Permissive-2.0, Apache-2.0 or CC0 as recorded per source component",
+      "attribution": "Overture Maps Foundation and original providers. Retain rights and Foursquare notices.",
+      "sha256": "53af0dc70e9962e058ae10cf000b5caa0dd7e584668d8a5445ec1701d8acfa7a",
+      "observations": [
+        110211,
+        45489,
+        35942
+      ],
+      "newIds": [
+        73,
+        31,
+        16
+      ],
+      "linkedExisting": 8,
+      "limits": "Provider confidence is not opening verification. Upstream sources may include All The Places."
+    },
+    {
+      "source": "OpenStreetMap via Geofabrik",
+      "release": "2026-12-16T21:21:18Z",
+      "url": "https://download.geofabrik.de/africa/egypt/egypt-261216.osm.pbf",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors, https://www.openstreetmap.org/copyright. Review derivative database obligations before distribution.",
+      "pbfSha256": "34A0DF1168716676497D08ACE9047488585E83ED23E41D5BF03A8D7727DFB711",
+      "extractSha256": "30faf75dce660a90a01ebcc0bd8e57ba4c2ca83adc038c111ec913d8856dcdc3",
+      "observations": [
+        50459,
+        48253,
+        19716
+      ],
+      "newIds": [
+        0,
+        0,
+        0
+      ],
+      "linkedExisting": 10,
+      "limits": "Includes non-venue features. New IDs were not sufficiently evidenced outings."
+    },
+    {
+      "source": "All The Places",
+      "release": "2026-12-05-13-32-33",
+      "url": "https://alltheplaces-data.openaddresses.io/runs/2026-12-05-13-32-33/output.zip",
+      "license": "CC0-1.0",
+      "attribution": "All The Places contributors (credit). No rights to trademarks or logos inferred.",
+      "members": 17,
+      "coarsePoints": 341,
+      "observations": 283,
+      "newIds": [
+        29,
+        16,
+        8
+      ],
+      "linkedExisting": 76,
+      "limits": "Selected brand directories only. Source data may have incorrect contact addresses and duplicate branches."
+    },
+    {
+      "source": "GeoNames Egypt",
+      "url": "https://download.geonames.org/export/dump/EG.zip",
+      "license": "CC BY 4.0",
+      "attribution": "GeoNames",
+      "sha256": "639D13662273D9420B1D2AF3322F2AC7EB51C08ED42C9CDA9EB87B4D57C40F5C",
+      "observations": 0,
+      "newIds": [
+        0,
+        0,
+        0
+      ],
+      "limits": "Unchanged compared with previous archive, duplicate processing skipped. No supplier update date inferred."
+    },
+    {
+      "source": "Wikidata structured data",
+      "url": "https://query.wikidata.org/sparql",
+      "license": "CC0-1.0",
+      "attribution": "Wikidata contributors",
+      "release": "metro probe",
+      "sha256": "5899CA8D3B129BF7DAE66C586DBA7925D3C87B86AA50F6F5359C20B5277E43CE",
+      "claims": 209,
+      "inScope": 148,
+      "newIds": [
+        4,
+        0,
+        1
+      ],
+      "limits": "Previous metro step. One additional match fixed existing Grand Egyptian Museum."
+    },
+    {
+      "source": "Name Suggestion Index",
+      "release": "9.0.20261121",
+      "url": "https://github.com/osmlab/name-suggestion-index",
+      "license": "BSD-3-Clause",
+      "attribution": "See backend/licenses/NSI-BSD-3-Clause.md",
+      "sha256": "3EE52CB76F1058CD47198310F098BC20C08AF1CA765D1DE599D0DA0139235C32",
+      "references": 1420,
+      "newIds": [
+        0,
+        0,
+        0
+      ],
+      "limits": "Previous metro step. Reference only."
+    }
+  ]
+}

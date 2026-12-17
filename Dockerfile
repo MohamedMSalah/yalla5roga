@@ -81,7 +81,7 @@ COPY backend/package.json ./
 COPY backend/licenses ./licenses
 COPY backend/prisma/migrations ./prisma/migrations
 COPY scripts/environment.mjs /app/scripts/
-COPY backend/scripts/valhalla-graph.py deploy/docker/unified/*.mjs /opt/yalla/
+COPY backend/scripts/valhalla-graph.py scripts/container/*.mjs /opt/yalla/
 COPY --from=yalla5roga-build /app/backend/dist ./dist
 ENV HOST=0.0.0.0 PORT=3000 HOME=/tmp
 USER 1000:1000

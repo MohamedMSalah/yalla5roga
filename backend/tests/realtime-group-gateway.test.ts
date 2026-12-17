@@ -4,6 +4,8 @@ import { once } from "node:events";
 import test from "node:test";
 import { Server } from "socket.io";
 import { io as connect } from "socket.io-client";
+import { watchSocketServer } from "../src/monitoring/socket.js";
+import { currentRequest } from "../src/monitoring/context.js";
 import { registerGroupGateway } from "../src/realtime/group.gateway.js";
 import { groupRealtimeRoom } from "../src/realtime/rooms.js";
 
@@ -12,8 +14,13 @@ test("group rooms validate IDs and current membership on every join", { timeout:
   const io = new Server(http);
   const groupId = "11111111-1111-4111-8111-111111111111";
   let member = true;
+  watchSocketServer(io);
+  const contexts: string[] = [];
   io.use((socket, next) => { socket.data.uid = "alice"; next(); });
   registerGroupGateway(io, async (id, uid) => {
+    const context = currentRequest();
+    contexts.push(context?.requestId ?? "");
+    assert.match(context?.traceId ?? "", /^[a-f0-9]{32}$/);
     assert.equal(id, groupId);
     assert.equal(uid, "alice");
     if (!member) throw new Error("removed");
@@ -33,4 +40,6 @@ test("group rooms validate IDs and current membership on every join", { timeout:
   member = false;
   assert.equal((await client.emitWithAck("group:join", { groupId })).error, "FORBIDDEN");
   assert.equal(io.sockets.sockets.get(client.id!)?.rooms.has(groupRealtimeRoom(groupId)), false);
+  assert.equal(new Set(contexts).size,2);
+  assert.ok(contexts.every(id => id.length === 36));
 });

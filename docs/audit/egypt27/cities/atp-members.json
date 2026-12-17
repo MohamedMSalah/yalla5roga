@@ -1,0 +1,155 @@
+[
+  {
+    "name": "burger_king_eg",
+    "start": 928297750,
+    "end": 928302769,
+    "crc": 2635794873,
+    "total": 30,
+    "bbox": 29,
+    "sha256": "0d59d024f7378f6d598963ff33c9a15d375643f39a85f81e4a48c4d355f1923e"
+  },
+  {
+    "name": "mcdonalds_eg",
+    "start": 939901222,
+    "end": 939912779,
+    "crc": 1229357567,
+    "total": 160,
+    "bbox": 149,
+    "sha256": "1cb903aaa7dc176512cd45470035635cc0b695bdfaadd1e3b6cf72f6e2878de5"
+  },
+  {
+    "name": "dominos_pizza_eg",
+    "start": 967894380,
+    "end": 967901273,
+    "crc": 508691370,
+    "total": 42,
+    "bbox": 42,
+    "sha256": "ff002e14d4d9381c647a498f0b3c72b2dab8c2f4c250cbe2b7d56ec217f0b1f7"
+  },
+  {
+    "name": "starbucks_mena",
+    "start": 925221429,
+    "end": 925286805,
+    "crc": 938382043,
+    "total": 658,
+    "bbox": 53,
+    "sha256": "a776914f9c11547bbfc0bcbcb25a8e59dc09e63a0ecbda5019d213b2e90f33d7"
+  },
+  {
+    "name": "paul_arabia",
+    "start": 1266325492,
+    "end": 1266334522,
+    "crc": 3752642469,
+    "total": 107,
+    "bbox": 15,
+    "sha256": "c6f3be4b62d62044c10a9473ccfde5f5eeab1e3f80b866e2a702050f227ee49a"
+  },
+  {
+    "name": "auntie_annes",
+    "start": 139322592,
+    "end": 139487411,
+    "crc": 3973718558,
+    "total": 1405,
+    "bbox": 0,
+    "sha256": "4884fbf3b8f71f3cbe025d268ebedcc848d90171c8b3399a2d6b636d5080e14b"
+  },
+  {
+    "name": "hard_rock",
+    "start": 3076417588,
+    "end": 3076439777,
+    "crc": 2034159999,
+    "total": 235,
+    "bbox": 0,
+    "sha256": "c5ea5ed0191b1977ee9046f449c7809baacc2d3b5bf89bc7fefdbc3df70f19be"
+  },
+  {
+    "name": "chilis",
+    "start": 2410559947,
+    "end": 2410679060,
+    "crc": 1655708605,
+    "total": 1209,
+    "bbox": 0,
+    "sha256": "c66fcdf7487d9e216dda32fcb5565383bd8182365dacdf7b2d938bc667978c74"
+  },
+  {
+    "name": "applebees",
+    "start": 2995604861,
+    "end": 2995770388,
+    "crc": 242479368,
+    "total": 1465,
+    "bbox": 0,
+    "sha256": "2e32d2afc3492db67d3a314078ac13309e16b9a7a3e0388679821865f7e36ccb"
+  },
+  {
+    "name": "the_cheesecake_factory",
+    "start": 3078902198,
+    "end": 3078925263,
+    "crc": 1020087556,
+    "total": 220,
+    "bbox": 0,
+    "sha256": "d08d48e1a7b68fbd5dca6c2ca82abc948cbfdfd9b017fbed2120e66e8b30192d"
+  },
+  {
+    "name": "texas_roadhouse",
+    "start": 2384822221,
+    "end": 2384912061,
+    "crc": 1777419394,
+    "total": 857,
+    "bbox": 0,
+    "sha256": "d490571a6be9c143e8a97de1529e4a7d7a47efd119307fb9bea5b4a87eadb741"
+  },
+  {
+    "name": "costa_coffee",
+    "start": 2996299016,
+    "end": 2996389943,
+    "crc": 3385097434,
+    "total": 945,
+    "bbox": 53,
+    "sha256": "1be75babd279212d18cd470b16f7d97163b13ca250bc7804c5838645e60ebf08"
+  },
+  {
+    "name": "papa_johns",
+    "start": 1170937760,
+    "end": 1171314443,
+    "crc": 1539450708,
+    "total": 3289,
+    "bbox": 0,
+    "sha256": "49bc17b8b47794d513e3ac436f63044755c2fbaa2dc48bdfad059845aa98413f"
+  },
+  {
+    "name": "ihop",
+    "start": 988115558,
+    "end": 988299904,
+    "crc": 1038629400,
+    "total": 1707,
+    "bbox": 0,
+    "sha256": "87aad3d07986a6643d25705d75f19cc2062030c77959bf8312562b16b10fc918"
+  },
+  {
+    "name": "nandos",
+    "start": 928485673,
+    "end": 928502074,
+    "crc": 246712918,
+    "total": 160,
+    "bbox": 0,
+    "sha256": "bc76a7c4f339215dc4c59c0a1a2948e0dd80796cfacb8eccf975e6cafc6ff31f"
+  },
+  {
+    "name": "dairy_queen",
+    "start": 1065630866,
+    "end": 1066317869,
+    "crc": 2800321968,
+    "total": 5299,
+    "bbox": 0,
+    "sha256": "2ab98c5eb2ce09eba7a82ba4b09f5e2ca9dc8ff47cc330f8406f538b68b7cd73"
+  },
+  {
+    "name": "subway",
+    "start": 140116208,
+    "end": 140889194,
+    "crc": 263369401,
+    "total": 6782,
+    "bbox": 0,
+    "sha256": "e0676bab656b5ab76b60a843deb0b239a3df8ee10a18677c439d4fd33419390a"
+  }
+]

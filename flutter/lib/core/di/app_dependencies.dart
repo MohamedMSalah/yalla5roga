@@ -147,12 +147,17 @@ class AppDependencies {
   final MediaUrlResolver mediaUrls;
   final MediaUploadService mediaUploads;
 
-  static Future<AppDependencies> create({AppConfig? config}) async {
+  static Future<AppDependencies> create({
+    AppConfig? config,
+    void Function(String)? onStage,
+  }) async {
     final appConfig = config ?? AppConfig.instance;
+    onStage?.call('storage');
     final prefs = await PrivatePreferences.load(
       await SharedPreferences.getInstance(),
       await PrivateAppDatabase().open(),
     );
+    onStage?.call('dependencies');
     final networkInfo = NetworkInfoImpl(Connectivity());
     YallaMapResources.instance.initialize(networkInfo);
 
@@ -224,8 +229,6 @@ class AppDependencies {
     final outingsRepository = repos.outings();
     final groupsRepository = repos.groups();
     final discoverRepository = repos.discover();
-    StartupTrace.mark('catalog_scheduled');
-    unawaited(discoverRepository.checkCatalogVersion());
     final savedOutingsRepository = repos.savedOutings(
       mediaUploads: mediaUploads,
     );
@@ -235,7 +238,9 @@ class AppDependencies {
       repository: authRepository,
       purgeDeletedAccount: (uid) => purgeDeletedAccount(uid),
     );
+    onStage?.call('session');
     await auth.restoreSession();
+    onStage?.call('providers');
     final locale = LocaleProvider(prefs);
 
     MemberDisplayName.memberByPhoneLookup = groupsRepository.memberByPhone;
@@ -333,6 +338,18 @@ class AppDependencies {
       repository: outingsRepository,
       mediaUploads: mediaUploads,
     );
+    var historyKey = '';
+    Timer? historyRefresh;
+    outings.addListener(() {
+      final next = outings.history.take(1000).map((o) => o.id).join(',');
+      if (next == historyKey) return;
+      historyKey = next;
+      historyRefresh?.cancel();
+      historyRefresh = Timer(
+        const Duration(seconds: 2),
+        () => unawaited(discoverRepository.checkCatalogVersion(force: true)),
+      );
+    });
     final shell = ShellProvider();
     final groups = GroupsProvider(
       activitySnapshots: snapshots,
@@ -431,6 +448,7 @@ class AppDependencies {
       discover.clear();
       final previous = notificationAccount;
       notificationAccount = next;
+      unawaited(discoverRepository.actualPosition(null, null));
       pushMessaging.resetRegistration();
       fcm.bindAccount(next);
       if (previous != null) {
@@ -500,7 +518,7 @@ class AppDependencies {
       outingChatSocket,
       () => auth.isAuthenticated ? auth.user?.id : null,
     );
-    return AppDependencies(
+    final dependencies = AppDependencies(
       sync: sync,
       catalogInstallation: discoverRepository,
       config: appConfig,
@@ -539,5 +557,15 @@ class AppDependencies {
       mediaUrls: mediaUrls,
       mediaUploads: mediaUploads,
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      StartupTrace.mark('catalog_scheduled');
+      try {
+        await discoverRepository.checkCatalogVersion();
+      } catch (_) {
+        // AppSyncProvider retries catalog recovery on connectivity changes.
+        StartupTrace.mark('catalog_deferred');
+      }
+    });
+    return dependencies;
   }
 }
