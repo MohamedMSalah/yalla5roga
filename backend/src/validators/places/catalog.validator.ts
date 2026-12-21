@@ -26,10 +26,10 @@ export const catalogRatingFilters = {
 const baseCatalogQuerySchema = z
   .object({
     compact: z.literal("true").optional(),
-    brand_id: z.uuid().optional(),
+    brand_id: z.guid().optional(),
     country_id: z.uuid().optional(),
     governorate_id: z.uuid().optional(),
-    area_id: z.uuid().optional(),
+    area_id: z.guid().optional(),
     details: z.literal("true").optional(),
     featured: z.enum(["true", "false"]).optional(),
     vibe: z.enum(["food", "activity", "outdoor", "movie"]).optional(),

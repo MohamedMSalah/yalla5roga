@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
+import { currentRankingGraph, sharedSearchKey } from "../../services/meetups/meetup-discovery-fingerprint.js";
+import { increment } from "../../monitoring/metrics.js";
 import type { Prisma } from "@prisma/client";
 import { meetupDiscoveryLimit, meetupRecommendationLimit, meetupSearchPolicy } from "../../config/meetup-discovery.js";
 import { getChatIo } from "../../realtime/chat-emitter.js";
@@ -69,6 +71,7 @@ export class MeetupDiscoveryUseCases {
   async start(scope: Scope, key: string, restart = false, preferences?: MeetupPreferences, areaIds: string[] = [],
     searchPreferences?: Pick<MeetupPreferences, "categoryIds" | "budgetLevels" | "minimumRating" | "optimization">) {
     const selectedAreas = [...areaIds].sort();
+    const graph = await currentRankingGraph();
     const overrides = searchPreferences && { ...defaultMeetupPreferences(), ...searchPreferences,
       optimization: searchPreferences.optimization ?? "BALANCED" as const };
     const commandParts = [restart, preferences ? discoveryPreferenceKey(preferences) : null, selectedAreas];
@@ -108,10 +111,36 @@ export class MeetupDiscoveryUseCases {
       const { countryId } = await this.results.flow.preferences.validateGeography(tx, configuration);
       if (overrides) configuration.countryId = countryId;
       await this.results.flow.preferences.validateCategories(tx, configuration.categoryIds);
+      const identity = await sharedSearchKey(tx, snapshot.session, configuration, graph);
+      // The session row lock serializes equivalent starts, including across blue/green.
+      // Explicit restarts and manager preference writes retain their existing semantics.
+      if (identity && !restart && !preferences) {
+        const shared = await tx.meetup_discovery_searches.findFirst({ where: {
+          meetup_session_id: session.id, input_version: snapshot.session.input_version,
+          configuration_fingerprint: discoveryFingerprint(configuration),
+          configuration_snapshot: { path: ["identity"], equals: identity },
+          status: { in: ["running", "completed", "partial", "exhausted", "limit_reached"] },
+          expires_at: { gt: new Date() },
+          created_at: { gte: new Date(Date.now() - leaseMs) },
+        }, orderBy: { created_at: "desc" } });
+        if (shared) {
+          const current = await this.reconcile(tx, shared, snapshot);
+          if (current.latest.sequence === 1 && current.latest.status !== "failed" &&
+              current.latest.status !== "cancelled" && current.search.status !== "superseded" &&
+              current.search.status !== "expired" && (current.latest.status === "running" ||
+              shared.created_at.getTime() > Date.now() - 30000)) {
+            increment("meetup_shared_total", { state: current.latest.status });
+            return { response: view(scope.uid, current) };
+          }
+        }
+      }
+      // Force repeatable-read contenders with older snapshots to retry and observe this reservation.
+      await tx.$executeRaw`UPDATE meetup_sessions SET input_version=input_version WHERE id=${session.id}::uuid`;
       const search = await tx.meetup_discovery_searches.create({ data: {
         meetup_session_id: session.id, requester_id: scope.uid, request_key: key, input_version: snapshot.session.input_version,
         configuration_fingerprint: discoveryFingerprint(configuration),
-        configuration_snapshot: saveDiscoveryConfiguration(command, configuration, Boolean(overrides)), random_seed: randomUUID(),
+        configuration_snapshot: { ...saveDiscoveryConfiguration(command, configuration, Boolean(overrides)), identity },
+        random_seed: randomUUID(),
         status: "running", expires_at: session.expires_at,
       } });
       const batch = await this.reserve(tx, search, key);
@@ -122,6 +151,9 @@ export class MeetupDiscoveryUseCases {
       this.workers.get(action.interruptedBatchId)?.abort();
     }
     if (action.job) this.launch(scope, action.job.search, action.job.batch);
+    if (!action.response.canManage && action.response.status === "RUNNING") {
+      this.realtime.follow(action.response.batch.batchId, scope.uid);
+    }
     return action.response;
   }
 
@@ -270,7 +302,7 @@ export class MeetupDiscoveryUseCases {
         stage: async (stage, counts) => {
           if (!await this.stage(scope, search, batch, stage, signal, counts)) throw stale();
         },
-        coveringRadius: origins => this.results.flow.repository.spatialSearch(signal, tx => this.spatial.coveringRadius(tx, origins)),
+        coveringRadius: (origins, shared) => this.results.flow.repository.spatialSearch(shared, tx => this.spatial.coveringRadius(tx, origins)),
         candidates: (geometry, count) => this.results.flow.repository.spatialSearch(signal, tx =>
           this.results.filters.withinSharedArea(tx, input.preferences, geometry, input.seen, count, search.created_at)),
       },
@@ -419,8 +451,8 @@ export class MeetupDiscoveryUseCases {
   }
 
   private async reserve(tx: Prisma.TransactionClient, search: Search, key: string, previous?: Batch): Promise<Batch> {
-    if (this.workers.size >= meetupSearchPolicy.maxConcurrentSearches) {
-      throw new AppError(429, "Smart Meetup is busy. Retry shortly.", "meetup_search_busy");
+    if (this.workers.size >= meetupSearchPolicy.maxConcurrentSearches * 5) {
+      throw new AppError(503, "Smart Meetup is busy. Retry shortly.", "meetup_search_busy");
     }
     const row = await tx.meetup_discovery_batches.create({ data: {
       search_id: search.id, request_key: key, sequence: (previous?.sequence ?? 0) + 1,

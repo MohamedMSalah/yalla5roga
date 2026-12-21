@@ -161,6 +161,7 @@ test("a member search snapshots optional filters without changing the group's pr
     minimumRating: 3 as const, optimization: "MAXIMUM_FAIRNESS" as const };
   const saved: Parameters<typeof discoverySearchPreferences>[0][] = [];
   const tx = {
+    $executeRaw: async () => 1,
     $queryRaw: async () => [],
     meetup_discovery_searches: {
       findUnique: async () => null,

@@ -1,0 +1,101 @@
+id,name,verification_status,branches,visible,regions,added,no_branch_label,locator_extract
+042fc99c-dcc5-492d-9b83-5f038d343abd,Willy's,unverified,4,4,2,0,4,0
+0db89fa0-9b7b-5c25-afbc-74e01344b5e1,Paul,verified,8,2,2,0,8,2
+109379b7-ac04-4603-a957-4a3dfb87c870,كرم الشام,unverified,2,2,2,0,2,0
+13eaf1e0-6532-4eb8-a1a9-79b00e765f91,سلسلة مطاعم الحاتي Elhaty Restaurants,unverified,5,5,2,0,5,0
+16133f45-b9ea-4747-8580-e17476b33536,Wafflicious,unverified,7,7,2,0,7,0
+1d2e8131-5145-53ad-a3d1-0cb8b59ec6e7,Cook Door,verified,36,36,10,0,36,0
+1e5a9da2-909b-4fb8-b856-b7d83e7589ea,Talaat Patisserie,unverified,5,5,1,0,5,0
+1ee9e427-ce61-4129-88b1-59012c743f0a,Papa John's Pizza,unverified,10,10,3,0,10,0
+1f60a44d-67c2-45c3-b13d-74f3826ed640,Cinnabon,unverified,27,27,3,0,27,0
+1fc09884-9995-4871-a06d-97057fb9bc3b,Mince,unverified,9,9,2,0,9,0
+21fbb19b-b1f3-51b7-9485-5b0d5d4061e6,Coffeeshop Company,verified,21,21,3,0,21,0
+232fda4e-c42b-4823-9524-661f356ba5c3,On the Run,unverified,4,4,2,0,4,0
+26490343-9a29-5245-86f8-f760773c4db2,Chili's,verified,3,3,2,0,3,0
+2771f230-9ad4-464f-a6ad-294420d1954d,Burger King Arabia,unverified,4,4,1,0,4,0
+2783291b-ea77-4245-a702-e12eaec10ef9,Dunkin',unverified,19,17,3,0,19,0
+27d124d2-2e66-4d7a-bdc4-dd34af3582d3,Tabali Bistro,unverified,3,3,1,0,3,0
+2817707c-3cd3-41fc-9f14-6e1b8ba078cc,Casper & Gambini's,unverified,6,6,2,0,6,0
+2affa3f7-f858-4b5f-89be-4c20c6024d0d,Aroma Lounge,unverified,4,4,1,0,4,0
+2e950ce1-34e8-4416-8475-36265f90eff8,Four Winters,unverified,4,4,2,0,4,0
+346142e1-0bbc-4681-b3a4-671467288010,Espressolab,unverified,14,14,4,0,14,0
+37a02b07-bc36-5d40-bd7a-7902d3300b9a,Costa Coffee,verified,58,57,5,0,58,15
+3c3790d1-ad03-42a0-afc6-85fb629ee679,Goethe,unverified,1,1,1,0,1,0
+3cfcb85d-f941-538e-9508-c43e4a9f66e2,McDonald's,verified,108,108,17,0,87,41
+40d705c2-3154-4734-bec5-7365ff126062,dipndip,unverified,3,3,2,0,3,0
+47b35c9d-a527-5728-9e5b-89babb148cbf,Starbucks,verified,76,75,5,1,75,32
+48377ac2-1c26-5efb-b215-1fef718e36bd,Auntie Anne's,verified,1,1,1,0,1,0
+48e7bd66-d9ec-42eb-9282-5273016e25f1,Pole Fit Egypt,unverified,3,3,2,0,3,0
+4a5a6891-d629-45d8-bdef-0dba747fc1fa,Nutopia Egypt,unverified,3,3,1,0,3,0
+4a95a8ee-ab0b-5128-a799-687ddb32d8a9,Papa John's,verified,2,2,2,0,2,0
+4bcbb04a-2b1d-4df3-8b63-7b8e550c8564,Maharaja,unverified,11,11,3,0,11,0
+4c230420-81dc-5420-be64-9f2d09c69a95,KFC,verified,109,109,22,0,109,0
+4e7d56fe-08be-476b-8439-d079ccab2dc2,Coffee Lab,unverified,6,6,1,0,6,0
+4fa19a11-52ce-444d-a097-d7e4015ffb65,Sizzler Steak House,unverified,2,2,1,0,2,0
+5140ef10-1886-47d0-bace-3d8b034e5161,Gold's Gym,unverified,7,7,2,0,7,0
+51822515-98e4-463c-a470-2c9e0c35337d,الرحمة - Elrahma,unverified,1,0,1,0,1,0
+57ed86c0-47e5-489a-8cbe-fe05c587ea83,Cold Stone Creamery,unverified,11,11,3,0,11,0
+58438b04-e7a9-54a9-b1bc-b78a806e04ae,Krispy Kreme,verified,2,2,2,0,2,0
+5e14999f-08dc-4927-b46c-f0752518f654,Blend coffee factory,unverified,1,1,1,0,1,0
+62d50da6-3e27-4f33-a1dc-6dda3b1bc8b1,Pizza Queen,unverified,6,6,1,0,6,0
+64b757a1-fcf3-4c81-bbdf-acf5fd15ec9d,Country Hills,unverified,2,2,1,0,2,0
+65879aef-2c24-49a8-9d9f-cc547c30243a,Khabzino خبزينو,unverified,2,2,1,0,2,0
+68e68220-f58a-4d84-a7d8-03351599a7e5,Domino's,unverified,28,28,5,0,5,24
+6b15d826-b849-4a11-879c-d18b05814f3e,سيد حنفى - Sayed Hanafy,unverified,6,6,1,0,6,0
+6f8497b3-c6c5-4e0b-b8ed-0cc67fd23a4d,Eden Park,unverified,1,1,1,0,1,0
+6fa1f4d1-a704-43f1-8ae5-6dcc9407785e,Tavola Restaurant and Lounge,unverified,2,2,1,0,2,0
+710ed78e-8859-4af1-8708-a8647a6f00a3,House of Cocoa,unverified,9,9,1,0,9,0
+7286dca0-c2c8-462d-9bdc-d9ac992debcf,Dara's Ice Cream,unverified,4,4,2,0,4,0
+744e7b87-8d43-44d9-86e1-c6883a1d0745,سنتر شاهين,unverified,14,14,5,0,14,0
+781b7c67-9d10-6998-e662-a42e51a1d66e,La Poire,unverified,28,28,3,0,28,0
+78526100-c7ff-45a5-9008-ac7d447723e5,بن العثمانلي,unverified,1,1,1,0,1,0
+794691c0-83af-4886-9d18-fb24642e9584,Mori Sushi Official,unverified,3,3,2,0,3,0
+7e65cfac-865b-4e5c-95a7-56c29e87e9e7,Beano's Cafe,unverified,23,23,3,0,23,0
+82288053-24fc-4bff-bd7c-847280eed91c,Butcher's Burger,unverified,4,4,2,0,4,0
+82a4f7d3-c555-42e1-8da2-805a7a61fc4c,Secondcupegypt,unverified,5,5,2,0,5,0
+82b2e963-0672-4651-b764-55e6570003c1,Taiyaki,unverified,4,4,2,0,4,0
+83046b50-3167-44ed-ada8-06d45e5b8b7a,Balance Gym,unverified,6,6,3,0,6,0
+8583b56a-4df7-4ec1-ae1a-338367292221,Rayahen رياحين,unverified,6,5,5,0,6,0
+886184d8-47f8-43c4-9f98-39e644a25008,The Boxing Academy,unverified,1,1,1,0,1,0
+897c095c-4db4-4d1e-a9b4-fe26970c7df0,Classique Patisserie,unverified,6,5,2,0,6,0
+89c36705-6f34-4a2a-9544-93dc8dfc1e17,Fuddruckers,unverified,5,5,2,0,5,0
+89e2431c-5b40-40a6-9558-ff0fcb1ec9e3,Fibers Club,unverified,4,4,2,0,4,0
+8eda39df-fe4a-47cd-9aec-43c4e6901b59,NOLA Cupcakes,unverified,14,14,6,0,14,0
+912885f7-d577-40f5-bf2d-38fe66a660c7,Koshari street - كشري ستريت,unverified,1,1,1,0,1,0
+933ca136-9f36-58fc-ba06-969a572ffa8c,Pizza Hut,verified,35,35,11,0,35,0
+99151797-d479-4941-a159-5e3c59f4fd14,Domino's Pizza,unverified,11,11,3,0,11,0
+999b15a5-50cb-5955-b34c-d1a920fb7aaf,Hardee's,verified,6,6,3,0,6,0
+a1c6d77d-3c5d-417f-a672-ec777be295df,Primo's Pizza,unverified,3,3,1,0,3,0
+a6b9e442-6f97-41fb-8c1a-ea39ebb6769c,POWER GYM CUERNAVACA,unverified,1,1,1,0,1,0
+acfe418a-8178-4869-9a44-0a2fd300a717,هريسة الحلبي,unverified,3,3,1,0,3,0
+b2041ca1-baef-4b8d-873d-b0f91aa8e6ed,بلد الغريب,unverified,5,5,2,0,5,0
+b455a250-bb4c-4f63-9041-b52193274244,Olympia Gym,unverified,2,2,1,0,2,0
+b56e8eb2-a222-4fa7-aa66-28f035000ec3,Patchi,unverified,7,7,2,0,7,0
+b77cbf5d-913f-416a-8ae7-fde47a68f423,Arabiata,unverified,6,6,1,0,6,0
+b93be987-5249-5a45-b093-47b9feb45e68,Second Cup,verified,4,4,2,0,4,0
+ba0db200-531c-4286-863b-9b74e02fe274,Pick'n Go,unverified,9,9,2,0,9,0
+bc943fb8-c4e9-4ebd-814f-74069847fac3,Smart Gym,unverified,6,6,2,0,6,0
+bd99e1fd-bb23-4781-9a8d-2211e4ca9f37,Sultan Ayub Restaurants® | مطاعم السلطان أيوب,unverified,1,1,1,0,1,0
+c00c0dfe-2318-4176-8a6b-36a98acc066c,The Crepe Company,unverified,3,3,1,0,3,0
+ca0859b2-2441-452c-a212-ebdb092824d3,RAW Gym,unverified,3,3,1,0,3,0
+cb7008c6-496a-4833-94a8-f9c161e5e6a4,Vodafone,unverified,1,1,1,0,1,0
+dc60da19-d842-4b91-85c9-9aa226167ef3,Tortina,unverified,4,4,2,0,4,0
+de90d940-51d4-42d1-a4f6-0af44fb9a626,Crave,unverified,7,7,3,0,7,0
+dede5f9a-c7b7-4e97-afb0-997e8d1a0f52,7amza,unverified,2,2,2,0,2,0
+e2898602-6d2c-4038-8de8-631bd7099813,Mandarine Koueider,unverified,5,5,1,0,5,0
+e44cf2a3-ae7d-4c43-af1f-6a2772d0b1a4,Beyti,unverified,1,1,1,0,1,0
+e57dc063-c4ab-51d7-afaa-5b6845e3e1da,Gold's Gym,verified,1,1,1,0,1,0
+e820064c-48f1-5f54-8171-06cfc45e9776,Subway,verified,9,9,2,0,9,0
+e92c0bdb-bd65-41b7-8221-bfd1fac007b6,Baskin-Robbins,unverified,12,12,4,0,12,0
+e983c448-f5ba-4501-bb11-db2acc72d1b8,Heart Attack,unverified,25,25,10,0,25,0
+eb8d7bdc-67b2-4b07-83be-f2dd8c14cc7f,IKEA,unverified,1,1,1,0,1,0
+ec6771bb-9fcd-4040-8772-2a8ac6676741,Spectra Restaurant & Cafe,unverified,3,3,2,0,3,0
+ec8488d7-4805-428b-ba4f-bc86e79f065c,Bazooka Fried Chicken,unverified,19,19,7,0,19,0
+f829bded-659b-5c97-b841-1062729dd265,Dunkin',verified,4,4,2,0,4,0
+f86ce6ab-3418-8aeb-afd3-120fb8af3226,Simonds,unverified,3,3,2,0,3,0
+f8b64923-25af-5158-964f-ccd5b757f0d5,Caribou Coffee,verified,2,2,1,0,2,0
+f8dde8d4-494c-5e7e-a3f2-b6986540efd5,The Coffee Bean & Tea Leaf,verified,1,1,1,0,1,0
+fa79e9e1-aadb-5d93-8d92-1480e52705ec,Ruby Tuesday,verified,2,2,1,0,2,0
+fce9d36e-e596-592b-8c5d-a8c11aff4089,Burger King,verified,38,38,9,0,36,17
+fe65ee43-97ed-4bc4-8e03-69be3deb5a9a,Tamara Lebanese Bistro,unverified,4,4,2,0,4,0
+ff0406eb-760d-4559-9161-f765947508f7,Winners Tennis Academy,unverified,1,1,1,0,1,0

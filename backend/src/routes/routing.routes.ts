@@ -29,7 +29,7 @@ const calculation = z.strictObject({
 });
 
 router.get("/api/smart-meetups/:sessionId/recommendations/:placeId/my-route", authMiddleware, validate({
-  params: z.object({ sessionId: z.uuid(), placeId: z.uuid() }), body: empty, query: calculation,
+  params: z.object({ sessionId: z.uuid(), placeId: z.guid() }), body: empty, query: calculation,
 }), ownerResponse((uid, req) => meetup.execute(uid, String(req.params.sessionId).toLowerCase(),
   String(req.params.placeId).toLowerCase(), String(req.query.calculation_id).toLowerCase(), Number(req.query.input_version),
   requestSignal(req))));

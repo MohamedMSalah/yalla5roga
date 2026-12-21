@@ -1,0 +1,12 @@
+batch,rows,ids,first_rows,created,linked_ids
+cities-alltheplaces,341,341,341,53,129
+cities-osm,118428,118428,8,0,2564
+cities-overture,191642,191642,19587,120,12563
+geonames,532,532,532,0,0
+metro-wd,209,199,126,5,8
+original-osm,286446,286446,279564,2303,4603
+original-overture,324073,324073,306429,14813,22309
+original-supplement,14901,14901,14901,0,0
+pilot-osm,6891,6891,6891,0,4279
+pilot-overture,17644,17644,17644,0,12339
+wd-national,161,158,158,8,9

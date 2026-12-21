@@ -16,6 +16,68 @@ void main() {
   setUp(diagnostics.clear);
 
   test(
+    'rejects cross-origin requests before reading a Firebase token',
+    () async {
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.example.org'));
+      addTearDown(() => dio.close(force: true));
+      var reads = 0;
+      final auth = AuthInterceptor(
+        tokenProvider: ({bool forceRefresh = false}) async {
+          reads++;
+          return 'fixture';
+        },
+      )..bind(dio);
+      dio.interceptors.add(auth);
+      dio.httpClientAdapter = _Adapter((_) async => fail('Unexpected request'));
+      await expectLater(
+        dio.get<void>('https://untrusted.example.org/api/groups'),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.type,
+            'type',
+            DioExceptionType.cancel,
+          ),
+        ),
+      );
+      expect(reads, 0);
+    },
+  );
+
+  test(
+    'a denied write refreshes credentials without replaying the body',
+    () async {
+      final dio = Dio(BaseOptions(baseUrl: 'https://api.example.org'));
+      addTearDown(() => dio.close(force: true));
+      var sent = 0;
+      var refreshes = 0;
+      final auth = AuthInterceptor(
+        tokenProvider: ({bool forceRefresh = false}) async {
+          if (forceRefresh) refreshes++;
+          return 'fixture';
+        },
+      )..bind(dio);
+      dio.interceptors.add(auth);
+      dio.httpClientAdapter = _Adapter((options) async {
+        expect(options.followRedirects, isFalse);
+        sent++;
+        return ResponseBody.fromString('{}', 401);
+      });
+      await expectLater(
+        dio.post<void>('/api/groups', data: {'name': 'fixture'}),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.response?.statusCode,
+            'status',
+            401,
+          ),
+        ),
+      );
+      expect(sent, 1);
+      expect(refreshes, 1);
+    },
+  );
+
+  test(
     'expired credential retry gets a new request id in the same operation',
     () async {
       final dio = Dio(BaseOptions(baseUrl: 'https://example.invalid'));

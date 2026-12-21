@@ -55,10 +55,21 @@ export class MeetupCandidateRankingService {
       Math.min(0.045, 0.015 * timesUsed(categories, candidate.categoryId));
 
     while (pool.length && ranked.length < limit) {
-      pool.sort((a, b) => score(b) - score(a) ||
-        a.metrics.maximumDistanceMeters - b.metrics.maximumDistanceMeters ||
-        a.candidate.placeId.localeCompare(b.candidate.placeId));
-      const selected = pool.shift()!;
+      // Diversity penalties change after each selection. Only the next
+      // winner is needed, so scan once using the same deterministic ties.
+      let best = 0;
+      let bestScore = score(pool[0]);
+      for (let i = 1; i < pool.length; i++) {
+        const value = score(pool[i]);
+        const order = bestScore - value ||
+          pool[i].metrics.maximumDistanceMeters - pool[best].metrics.maximumDistanceMeters ||
+          pool[i].candidate.placeId.localeCompare(pool[best].candidate.placeId);
+        if (order < 0) {
+          best = i;
+          bestScore = value;
+        }
+      }
+      const [selected] = pool.splice(best, 1);
       ranked.push(selected);
       const { brandId, categoryId } = selected.candidate;
       if (brandId) brands.set(brandId, timesUsed(brands, brandId) + 1);

@@ -435,6 +435,8 @@ No REST or Socket.IO wire contract changes. Clients now acquire the shared authe
 
 ## Multi-branch places — 2026-11-15
 
+The `brand_id` field reflects optional brand membership. The `branch_id` and `id` fields both carry the canonical physical place UUID, including for independent places. The same place UUID keys map pins, cache entries, recommendations, bookmarks and outing selections. Brand branch endpoints apply public eligibility and filter each destination individually.
+
 V2 catalog rules and provenance are maintained in the [database architecture](DATABASE_ARCHITECTURE.md). Preserve place identity and provider attribution within V2. Historical place IDs need cache invalidation when the catalog generation changes.
 GET /api/places accepts brand_id; GET /api/place-brands/:id and /:id/branches expose metadata and paginated physical branches. Nearby and detail DTOs carry brand/branch metadata. Flutter reuses catalog Provider/repository/cache queries for explicit branch selection; map pins and outing payloads retain physical IDs and coordinates. No category/vibe defaults are inherited. Existing manual import operation is retained; no weekly scheduler is restored.
 

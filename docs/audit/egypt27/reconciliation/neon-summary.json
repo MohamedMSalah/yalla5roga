@@ -1,0 +1,136 @@
+{
+  "branches": [
+    {
+      "branch": "preview/codex/smart-meetup-and-departure-reminders",
+      "tables": 96,
+      "fks": 164,
+      "unvalidated": 0,
+      "priorMigrations": 1,
+      "compared": 67850,
+      "older": 3,
+      "supersededPolicy": 1,
+      "branchOnly": 0
+    },
+    {
+      "branch": "location-settings-rehearsal-20261210",
+      "tables": 99,
+      "fks": 170,
+      "unvalidated": 0,
+      "priorMigrations": 15,
+      "compared": 67921,
+      "older": 4,
+      "supersededPolicy": 0,
+      "branchOnly": 0
+    },
+    {
+      "branch": "pre-notification-inbox-sync-20261211",
+      "tables": 99,
+      "fks": 170,
+      "unvalidated": 0,
+      "priorMigrations": 15,
+      "compared": 67921,
+      "older": 3,
+      "supersededPolicy": 0,
+      "branchOnly": 0
+    },
+    {
+      "branch": "pre-location-settings-migrations-20261210",
+      "tables": 98,
+      "fks": 168,
+      "unvalidated": 0,
+      "priorMigrations": 13,
+      "compared": 67919,
+      "older": 4,
+      "supersededPolicy": 0,
+      "branchOnly": 0
+    },
+    {
+      "branch": "saved-locations-migration-rehearsal-20261205",
+      "tables": 97,
+      "fks": 166,
+      "unvalidated": 0,
+      "priorMigrations": 11,
+      "compared": 67876,
+      "older": 2,
+      "supersededPolicy": 0,
+      "branchOnly": 0
+    },
+    {
+      "branch": "saved-locations-pre-migration-20261205",
+      "tables": 97,
+      "fks": 166,
+      "unvalidated": 0,
+      "priorMigrations": 11,
+      "compared": 67876,
+      "older": 2,
+      "supersededPolicy": 0,
+      "branchOnly": 0
+    },
+    {
+      "branch": "pre-place-review-images-20261205",
+      "tables": 97,
+      "fks": 166,
+      "unvalidated": 0,
+      "priorMigrations": 12,
+      "compared": 67880,
+      "older": 3,
+      "supersededPolicy": 0,
+      "branchOnly": 0
+    },
+    {
+      "branch": "discover-release-restore-rehearsal-20261204",
+      "tables": 96,
+      "fks": 164,
+      "unvalidated": 0,
+      "priorMigrations": 8,
+      "compared": 67870,
+      "older": 3,
+      "supersededPolicy": 0,
+      "branchOnly": 0
+    },
+    {
+      "branch": "pre-catalog-detail-migration-20261204",
+      "tables": 96,
+      "fks": 164,
+      "unvalidated": 0,
+      "priorMigrations": 9,
+      "compared": 67872,
+      "older": 4,
+      "supersededPolicy": 0,
+      "branchOnly": 0
+    }
+  ],
+  "pre": {
+    "canonical": "8028",
+    "visible": "8028",
+    "distinct_ids": "8028",
+    "invalid_refs": "0",
+    "invalid_locations": "0",
+    "failed_migrations": "0",
+    "invalid_indexes": "0",
+    "unvalidated_fk": "0",
+    "translation_function": "0",
+    "translation_trigger": "0"
+  },
+  "post": {
+    "canonical": "8028",
+    "visible": "8028",
+    "distinct_ids": "8028",
+    "invalid_refs": "0",
+    "invalid_locations": "0",
+    "failed_migrations": "0",
+    "invalid_indexes": "0",
+    "unvalidated_fk": "0",
+    "translation_function": "1",
+    "translation_trigger": "1"
+  },
+  "migrations": 27,
+  "added": 0,
+  "updated": 0,
+  "deleted": 0,
+  "equivalentSkipped": 610956,
+  "excluded": 29,
+  "unresolved": 0,
+  "removedTemporaryComputes": 3,
+  "branchesDeleted": 0
+}

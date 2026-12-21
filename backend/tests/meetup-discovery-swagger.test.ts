@@ -19,6 +19,9 @@ const calculatePath = sessionPath + "/calculate";
 
 test("served Swagger discovery enforces shared coverage, geographic filters, continuation and the 50-place cap",
   { skip: !isolatedDatabase, timeout: 120_000 }, async t => {
+    // This contract fixture runs many independent searches under one synthetic identity.
+    process.env.RATE_MEETUP_BURST = "100";
+    process.env.RATE_SESSION_BURST = "100";
   const uid = "discovery-" + randomUUID();
   const categories = Array.from({ length: 4 }, () => "discovery-" + randomUUID());
   const [common, small, rare, unknownHours] = categories;

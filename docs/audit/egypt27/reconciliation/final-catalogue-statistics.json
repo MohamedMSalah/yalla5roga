@@ -1,0 +1,299 @@
+{
+  "before": {
+    "canonical": 27034,
+    "visible": 25978,
+    "brands": 100,
+    "branches": 1034,
+    "legacyPending": 63690
+  },
+  "after": {
+    "canonical": 27046,
+    "visible": 25989,
+    "brands": 100,
+    "branches": 1035,
+    "areas": 1691,
+    "descriptions": 25989,
+    "arabic": 25989,
+    "english": 25989,
+    "bilingual": 25989,
+    "drafts": 15636,
+    "unchangedDraftPairs": 15574,
+    "priorDescriptionCount": 183,
+    "legacyPending": 63662,
+    "priorRaw": 961268,
+    "priorUnique": 646181,
+    "totalSources": 27211,
+    "catalogueDigest": "da292a0f89a80d709fcc96b07629bc36",
+    "sourcesDigest": "a2c057a738b581a4466c8c968221331c"
+  },
+  "priorDispositions": {
+    "created": 17302,
+    "duplicate": 17796,
+    "early_origin_unproven": 1195,
+    "excluded": 711131,
+    "insufficient": 158547,
+    "linked": 25823,
+    "pending": 27447,
+    "suppressed": 2027
+  },
+  "newResearch": {
+    "wikidataClaims": 302,
+    "wikidataNewKeys": 50,
+    "historicalReferences": 1325,
+    "totalRetainedWithReferences": 962895,
+    "uniqueWithReferences": 647556
+  },
+  "regions": {
+    "EG-ALX": {
+      "areas": 99,
+      "before": 3043,
+      "visible": 3043,
+      "empty": 55,
+      "thin": 21,
+      "target": 20000,
+      "upperBoundPct": 15.215
+    },
+    "EG-ASN": {
+      "areas": 45,
+      "before": 182,
+      "visible": 184,
+      "empty": 24,
+      "thin": 9,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-AST": {
+      "areas": 28,
+      "before": 306,
+      "visible": 306,
+      "empty": 9,
+      "thin": 12,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-BA": {
+      "areas": 127,
+      "before": 1274,
+      "visible": 1275,
+      "empty": 84,
+      "thin": 27,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-BH": {
+      "areas": 38,
+      "before": 400,
+      "visible": 400,
+      "empty": 6,
+      "thin": 12,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-BNS": {
+      "areas": 28,
+      "before": 175,
+      "visible": 175,
+      "empty": 10,
+      "thin": 7,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-C": {
+      "areas": 83,
+      "before": 8888,
+      "visible": 8889,
+      "empty": 21,
+      "thin": 18,
+      "target": 40000,
+      "upperBoundPct": 22.223
+    },
+    "EG-DK": {
+      "areas": 57,
+      "before": 923,
+      "visible": 923,
+      "empty": 28,
+      "thin": 10,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-DT": {
+      "areas": 23,
+      "before": 498,
+      "visible": 498,
+      "empty": 6,
+      "thin": 8,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-FYM": {
+      "areas": 21,
+      "before": 228,
+      "visible": 228,
+      "empty": 12,
+      "thin": 2,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-GH": {
+      "areas": 24,
+      "before": 779,
+      "visible": 779,
+      "empty": 8,
+      "thin": 4,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-GZ": {
+      "areas": 235,
+      "before": 3705,
+      "visible": 3707,
+      "empty": 125,
+      "thin": 68,
+      "target": 25000,
+      "upperBoundPct": 14.828
+    },
+    "EG-IS": {
+      "areas": 35,
+      "before": 383,
+      "visible": 384,
+      "empty": 21,
+      "thin": 7,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-JS": {
+      "areas": 39,
+      "before": 784,
+      "visible": 784,
+      "empty": 13,
+      "thin": 13,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-KB": {
+      "areas": 258,
+      "before": 755,
+      "visible": 755,
+      "empty": 179,
+      "thin": 57,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-KFS": {
+      "areas": 29,
+      "before": 302,
+      "visible": 302,
+      "empty": 7,
+      "thin": 11,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-KN": {
+      "areas": 4,
+      "before": 104,
+      "visible": 104,
+      "empty": 0,
+      "thin": 2,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-LX": {
+      "areas": 9,
+      "before": 291,
+      "visible": 291,
+      "empty": 0,
+      "thin": 4,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-MN": {
+      "areas": 20,
+      "before": 264,
+      "visible": 265,
+      "empty": 5,
+      "thin": 5,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-MNF": {
+      "areas": 66,
+      "before": 444,
+      "visible": 445,
+      "empty": 34,
+      "thin": 20,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-MT": {
+      "areas": 101,
+      "before": 384,
+      "visible": 385,
+      "empty": 73,
+      "thin": 20,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-PTS": {
+      "areas": 20,
+      "before": 497,
+      "visible": 497,
+      "empty": 6,
+      "thin": 5,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-SHG": {
+      "areas": 28,
+      "before": 194,
+      "visible": 194,
+      "empty": 12,
+      "thin": 8,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-SHR": {
+      "areas": 190,
+      "before": 705,
+      "visible": 705,
+      "empty": 131,
+      "thin": 37,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-SIN": {
+      "areas": 10,
+      "before": 71,
+      "visible": 71,
+      "empty": 3,
+      "thin": 4,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-SUZ": {
+      "areas": 45,
+      "before": 312,
+      "visible": 313,
+      "empty": 34,
+      "thin": 5,
+      "target": null,
+      "upperBoundPct": null
+    },
+    "EG-WAD": {
+      "areas": 29,
+      "before": 87,
+      "visible": 87,
+      "empty": 22,
+      "thin": 3,
+      "target": null,
+      "upperBoundPct": null
+    }
+  },
+  "recoveries": 12,
+  "memberships": 59,
+  "delta": {
+    "canonical": 12,
+    "visible": 11,
+    "branches": 1,
+    "legacyPending": -28
+  }
+}

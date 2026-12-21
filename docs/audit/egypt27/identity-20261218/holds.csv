@@ -1,0 +1,71 @@
+region,category,issue,is_active,n
+EG-ALX,bakeries,mixed_or_ambiguous,f,1
+EG-ALX,bakeries,mixed_or_ambiguous,t,28
+EG-ALX,cafes,ambiguous nearby folded name,t,4
+EG-ALX,cafes,cities_evidence_conflict,t,1
+EG-ALX,cafes,egypt27_review,t,2
+EG-ALX,cafes,mixed_or_ambiguous,t,3
+EG-ALX,fast_food,ambiguous nearby folded name,t,2
+EG-ALX,historical_attractions,egypt27_review,t,17
+EG-ALX,markets,mixed_or_ambiguous,t,6
+EG-ALX,restaurants,ambiguous nearby folded name,t,2
+EG-ALX,restaurants,egypt27_review,t,1
+EG-ALX,restaurants,mixed_or_ambiguous,t,4
+EG-ALX,restaurants,prohibited_primary_source,t,4
+EG-ALX,shopping_malls,egypt27_review,t,8
+EG-ALX,social_clubs,mixed_or_ambiguous,t,1
+EG-ALX,swimming_pools,irrelevant_activity,t,1
+EG-ALX,tourist_attractions,egypt27_review,t,1
+EG-C,bakeries,mixed_or_ambiguous,f,11
+EG-C,bakeries,mixed_or_ambiguous,t,150
+EG-C,cafes,audit_duplicate_branch,t,1
+EG-C,cafes,cities_evidence_conflict,t,1
+EG-C,cafes,egypt27_review,t,6
+EG-C,cafes,mixed_or_ambiguous,t,7
+EG-C,coffee_shops,irrelevant_activity,t,8
+EG-C,dessert_shops,egypt27_review,t,1
+EG-C,dessert_shops,mixed_or_ambiguous,t,4
+EG-C,fast_food,ambiguous nearby folded name,t,3
+EG-C,fast_food,egypt27_review,t,1
+EG-C,gaming_centers,mixed_or_ambiguous,t,15
+EG-C,historical_attractions,business or access conflict,t,1
+EG-C,historical_attractions,egypt27_review,t,78
+EG-C,historical_attractions,mixed_or_ambiguous,t,1
+EG-C,markets,mixed_or_ambiguous,t,10
+EG-C,museums,mixed_or_ambiguous,t,1
+EG-C,parks,egypt27_review,t,1
+EG-C,restaurants,ambiguous nearby folded name,t,7
+EG-C,restaurants,egypt27_review,t,2
+EG-C,restaurants,mixed_or_ambiguous,t,25
+EG-C,restaurants,prohibited_primary_source,t,10
+EG-C,shopping_malls,ambiguous nearby folded name,t,2
+EG-C,shopping_malls,cities_evidence_conflict,t,1
+EG-C,shopping_malls,egypt27_review,t,45
+EG-C,shopping_malls,mixed_or_ambiguous,t,1
+EG-C,social_clubs,mixed_or_ambiguous,t,2
+EG-C,sports_centers,egypt27_review,t,3
+EG-C,swimming_pools,irrelevant_activity,t,2
+EG-C,theaters,egypt27_review,t,1
+EG-C,tourist_attractions,business or access conflict,t,1
+EG-C,tourist_attractions,egypt27_review,t,3
+EG-GZ,bakeries,mixed_or_ambiguous,f,2
+EG-GZ,bakeries,mixed_or_ambiguous,t,41
+EG-GZ,cafes,egypt27_review,t,1
+EG-GZ,cafes,mixed_or_ambiguous,f,1
+EG-GZ,coffee_shops,irrelevant_activity,t,1
+EG-GZ,fast_food,egypt27_review,t,1
+EG-GZ,gaming_centers,mixed_or_ambiguous,t,4
+EG-GZ,historical_attractions,egypt27_review,t,15
+EG-GZ,historical_attractions,entrance marker needs independent destination evidence,t,1
+EG-GZ,markets,mixed_or_ambiguous,t,4
+EG-GZ,restaurants,egypt27_review,t,1
+EG-GZ,restaurants,mixed_or_ambiguous,t,6
+EG-GZ,restaurants,prohibited_primary_source,t,1
+EG-GZ,shopping_malls,cities_duplicate_mall,t,2
+EG-GZ,shopping_malls,cities_evidence_conflict,t,1
+EG-GZ,shopping_malls,egypt27_review,t,19
+EG-GZ,swimming_pools,egypt27_review,t,1
+EG-GZ,swimming_pools,irrelevant_activity,t,2
+EG-GZ,tourist_attractions,egypt27_review,t,1
+EG-MN,historical_attractions,entrance marker needs independent destination evidence,t,1
+EG-MT,museums,entrance marker needs independent destination evidence,t,1

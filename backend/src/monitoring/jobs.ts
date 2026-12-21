@@ -1,3 +1,4 @@
+import { databaseWindow, idleEnabled } from "../monitoring/idle-window.js";
 import { requestContext } from "./context.js";
 import { randomUUID } from "node:crypto";
 import { span } from "./tracing.js";
@@ -24,12 +25,23 @@ export function scheduleJob(name: string, intervalMs: number, task: () => Promis
   const trigger = () => {
     if (state.running || performance.now() < nextAttemptAt) return;
     state.running = true;
+    let deferred = false;
     const start = performance.now();
     inFlight = requestContext.run({active:true, job:name, requestId:randomUUID(), dbCalls:0, dbErrors:0, dbMs:0, dbSlow:0,
       dbOperations:new Map()}, () => span("job",name,async () => {
-      try { await task(); }
+      if (idleEnabled && await databaseWindow.defer(name, async () => {
+        try {
+          const { hasUpcomingWork } = await import("../jobs/upcoming-work.js");
+          return await hasUpcomingWork();
+        } catch {
+          increment("idle_check_failures_total", {});
+          return true;
+        }
+      })) return false;
+      try { await task(); return true; }
       catch (error) { report(error,"job",name); throw error; }
-    })).then(() => {
+    })).then(ran => {
+      if (!ran) { deferred = true; return; }
       state.lastSuccess = Date.now();
       state.failed = false;
       failures = 0;
@@ -42,6 +54,10 @@ export function scheduleJob(name: string, intervalMs: number, task: () => Promis
       }
     }).finally(() => {
       state.running = false;
+      if (deferred) {
+        increment("job_deferred_total", { job: name });
+        return;
+      }
       const labels = { job: name, result: state.failed ? "error" : "ok" };
       increment("job_runs_total", labels);
       observe("job_duration_seconds", (performance.now() - start) / 1000, labels);

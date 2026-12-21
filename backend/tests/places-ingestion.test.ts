@@ -108,13 +108,18 @@ test("provider policy exposes prohibited and mixed use without substring false p
   assert.equal(providerPolicyIssue("overture", { taxonomy: { primary: "restaurant", alternates: ["wine_bar"] } }, []), "mixed_or_ambiguous");
   assert.equal(providerPolicyIssue("osm", { tags: { leisure: "amusement_arcade", name: "حانة" } }, []), "mixed_or_ambiguous");
 });
-test("dry brand planning uses explicit localized evidence without creating brands", async () => {
+test("brand resolution preserves localized evidence and requires a verified identity", async () => {
   const evidence = brandEvidence({ tags: { "brand:ar": "مثال", "brand:en": "Example Brand", "brand:wikidata": "Q42" } });
   assert.equal(evidence?.nameAr, "مثال");
   assert.equal(evidence?.nameEn, "Example Brand");
-  const tx = { brands: { findMany: async () => [], findUnique: async () => null } } as unknown as Prisma.TransactionClient;
-  const ID = await resolveBrand(tx,"country",evidence, async () => assert.fail("Unexpected ambiguity"),[],{dryRun:true});
-  assert.equal(ID,"proposed:brand:wikidata:Q42");
+  const tx = { brands: { findMany: async () => [{ id: "canonical" }] } } as unknown as Prisma.TransactionClient;
+  assert.equal(await resolveBrand(tx,"country",evidence, async () => assert.fail("Unexpected ambiguity")), "canonical");
+  const review: string[] = [];
+  const empty = { brands: { findMany: async () => [] } } as unknown as Prisma.TransactionClient;
+  const log = async (code: string) => { review.push(code); };
+  assert.equal(await resolveBrand(empty,"country",evidence,log),null);
+  assert.equal(await resolveBrand(tx,"country",brandEvidence({ tags: { brand: "Example Brand" } }),log),null);
+  assert.deepEqual(review,["brand_identity_review","brand_identity_review"]);
   assert.equal(brandEvidence({ tags: { name: "Independent branch" } }),null);
 });
 
@@ -151,6 +156,7 @@ function observationCatalog(existing?: Record<string, unknown>, writes?: {
       ...(writes && { upsert: async ({ update }: { update: unknown }) => writes.sourceUpdate(update) }),
     }),
     place_categories: find({ findUnique: async () => ({ id: "cafes" }) }),
+    branch: find({ findUnique: async () => null }),
     place_suppressions: find({ findFirst: async () => null }),
     place_eligibility_policies: find({ findFirst: async () => ({ version: 1, rules: { allowed_categories: ["cafes"] } }) }),
     ...(writes && { place_import_candidates: find({ upsert: async () => undefined }),

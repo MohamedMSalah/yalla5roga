@@ -5,7 +5,7 @@ import { discoverableCatalogIds } from "../users/location-privacy.repository.js"
 
 const cardFields = {
   id: true, name: true, name_ar: true, name_en: true, address: true,
-  category_id: true, latitude: true, longitude: true, branch_name: true, brand_id: true, area_id: true,
+  category_id: true, latitude: true, longitude: true, branch_name: true, area_id: true,
   areas_ref: { select: { name_en: true, governorates_ref: { select: {
     id: true, country_id: true, administrative_code: true, name_en: true, name_ar: true,
   } } } },
@@ -19,7 +19,7 @@ const cardFields = {
     orderBy: [{ image_role: "asc" }, { sort_order: "asc" }, { id: "asc" }], take: 1,
     select: { media_assets_ref: { select: { id: true, external_url: true } } },
   },
-  brands_ref: { select: { name: true, is_active: true } },
+  branch: { select: { brand_id: true, brand: { select: { name: true, is_active: true } } } },
   place_vibes_via_place_id: { where: { vibes_ref: { is_active: true } }, select: { vibe_id: true } },
   place_rating_statistics_via_place_id: true,
   place_budgets_via_place_id: { select: { budget_level: true } },
@@ -43,13 +43,14 @@ export class MeetupRecommendationRepository {
       },
     });
     const publicIds = await discoverableCatalogIds(tx, rows.map(row => row.place_id));
-    const brandIds = rows.flatMap(row => row.places_ref.brand_id ?? []);
+    const brandIds = [...new Set(rows.flatMap(row => row.places_ref.branch?.brand_id ?? []))];
     const counts = brandIds.length ? await tx.$queryRaw<Array<{ brand_id: string; country_id: string; count: number }>>`
-      SELECT p.brand_id,g.country_id,count(*)::integer AS count FROM discoverable_places p
+      SELECT br.brand_id,g.country_id,count(*)::integer AS count
+      FROM branches br JOIN discoverable_places p ON p.id=br.place_id
       JOIN areas a ON a.id=p.area_id JOIN governorates g ON g.id=a.governorate_id
-      JOIN brand_markets m ON m.brand_id=p.brand_id AND m.country_id=g.country_id AND m.is_active
-      WHERE p.brand_id=ANY(${brandIds}::uuid[]) AND p.operational_status IN ('open','unknown')
-      GROUP BY p.brand_id,g.country_id
+      JOIN brand_markets m ON m.brand_id=br.brand_id AND m.country_id=g.country_id AND m.is_active
+      WHERE br.brand_id=ANY(${brandIds}::uuid[]) AND p.operational_status IN ('open','unknown')
+      GROUP BY br.brand_id,g.country_id
     ` : [];
     const brands = new Map(counts.map(row => [`${row.brand_id}:${row.country_id}`,row.count]));
     return rows.flatMap(({ places_ref: row, ...recommendation }) => {
@@ -58,8 +59,9 @@ export class MeetupRecommendationRepository {
       const city = { id: region.administrative_code ?? region.id, name_en: region.name_en, name_ar: region.name_ar };
       const group = row.place_categories_ref.category_group_id;
       const image = row.place_images_via_place_id[0]?.media_assets_ref;
-      const branchCount = row.brand_id && row.brands_ref?.is_active ? brands.get(`${row.brand_id}:${region.country_id}`) ?? 0 : 0;
-      const brandId = branchCount > 0 ? row.brand_id : null;
+      const branch = row.branch;
+      const branchCount = branch?.brand.is_active ? brands.get(`${branch.brand_id}:${region.country_id}`) ?? 0 : 0;
+      const brandId = branchCount > 0 ? branch?.brand_id ?? null : null;
       const place = {
         id: row.id, name: row.name, name_ar: row.name_ar, name_en: row.name_en, area: row.areas_ref.name_en,
         address: row.address, vibe: group === "food_drinks" ? "food" : group === "outdoor" ? "outdoor" : row.category_id === "cinemas" ? "movie" : "activity",
@@ -67,7 +69,7 @@ export class MeetupRecommendationRepository {
         price_level: row.place_budgets_via_place_id?.budget_level ?? null, cover_image_url: image?.external_url ?? (image ? `media://${image.id}` : ""),
         source: row.place_sources_via_place_id[0]?.source_id ?? "manual", branch_name: row.branch_name,
         area_id: row.area_id, governorate_id: region.id, country_id: region.country_id,
-        brand_id: brandId, brand_name: brandId ? row.brands_ref!.name : null, branch_count: branchCount,
+        brand_id: brandId, brand_name: brandId ? branch?.brand.name ?? null : null, branch_count: branchCount,
         branch_id: row.id, vibes: row.place_vibes_via_place_id.map(vibe => vibe.vibe_id),
       };
       return [{ recommendation, place, rating: row.place_rating_statistics_via_place_id, city }];

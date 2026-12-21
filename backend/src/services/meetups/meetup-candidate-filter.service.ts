@@ -6,7 +6,8 @@ import { BayesianRatingService } from "../places/bayesian-rating.service.js";
 import { ResolvePlaceBudgetLevelService, type ComparablePlacePrice } from "./resolve-place-budget-level.service.js";
 
 const catalogFields = {
-  id: true, category_id: true, latitude: true, longitude: true, brand_id: true, area_id: true,
+  id: true, category_id: true, latitude: true, longitude: true, area_id: true,
+  branch: { select: { brand_id: true } },
   areas_ref: { select: { governorate_id: true, governorates_ref: { select: { country_id: true } } } },
   place_budgets_via_place_id: { select: { budget_level: true, currency: true } },
   place_prices_via_place_id: { select: { label: true, amount: true, currency: true, source: true, evidence: true, pricing_unit: true } },
@@ -106,7 +107,7 @@ export class MeetupCandidateFilterService {
       comparablePrice: this.budgets.comparablePrice(budget),
       averageRating: average,
       ratingCount: rating?.rating_count ?? 0,
-      brandId: place.brand_id,
+      brandId: place.branch?.brand_id ?? null,
       areaId: place.area_id,
       governorateId: place.areas_ref.governorate_id,
       countryId: place.areas_ref.governorates_ref.country_id,

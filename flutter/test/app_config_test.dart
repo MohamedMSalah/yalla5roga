@@ -6,50 +6,50 @@ void main() {
     AppConfig.initialize(AppConfig.testing());
   });
 
-  AppConfig productionConfig({
-    String apiBaseUrl = 'https://api.example.com',
-  }) {
+  AppConfig productionConfig({String apiBaseUrl = 'https://api.example.com'}) {
     return AppConfig.testing(
       environment: AppEnvironment.production,
       apiBaseUrl: apiBaseUrl,
     );
   }
 
-  test('debug fromEnvironment requires Firebase client options', () {
-    const projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
-    if (projectId.isNotEmpty) {
-      final config = AppConfig.fromEnvironment(debugMode: true);
-      expect(config.environment, AppEnvironment.development);
-      expect(config.firebase.projectId, isNotEmpty);
-      return;
-    }
-    expect(
-      () => AppConfig.fromEnvironment(debugMode: true),
-      throwsA(
-        isA<AppConfigException>().having(
-          (error) => error.message,
-          'message',
-          contains('FIREBASE'),
+  for (final debug in [true, false]) {
+    test('no implicit development origin (debug=$debug)', () {
+      const api = String.fromEnvironment('API_BASE_URL');
+      if (api.isNotEmpty) return;
+      expect(
+        () => AppConfig.fromEnvironment(debugMode: debug),
+        throwsA(
+          isA<AppConfigException>().having(
+            (error) => error.message,
+            'message',
+            contains('API_BASE_URL is required'),
+          ),
         ),
-      ),
-    );
-  });
+      );
+    });
+  }
 
-  test('release fromEnvironment requires APP_ENV when unset', () {
-    const rawEnv = String.fromEnvironment('APP_ENV');
-    if (rawEnv.isNotEmpty) {
-      return;
+  test('production rejects private, tunnel and non-origin URLs', () {
+    for (final url in [
+      'https://192.168.1.8',
+      'https://[::1]',
+      'https://host.docker.internal',
+      'https://backend',
+      'https://api.local',
+      'https://dev.ngrok-free.app',
+      'https://dev.trycloudflare.com',
+      'https://api.example.com:3000',
+      'https://api.example.com/api',
+      'https://api.example.com?key=x',
+      'https://api.example.com#fragment',
+    ]) {
+      expect(
+        productionConfig(apiBaseUrl: url).validate,
+        throwsA(isA<AppConfigException>()),
+        reason: url,
+      );
     }
-    expect(
-      () => AppConfig.fromEnvironment(debugMode: false),
-      throwsA(
-        isA<AppConfigException>().having(
-          (error) => error.message,
-          'message',
-          contains('APP_ENV is required'),
-        ),
-      ),
-    );
   });
 
   test('initialize binds instance for the rest of the app', () {

@@ -1,0 +1,2847 @@
+region,category,reason,followup,n
+EG-ALX,adventure_activities,edge,unconfirmed geography,1
+EG-ALX,adventure_activities,identity_evidence,needs fresh independent evidence,5
+EG-ALX,adventure_activities,low_confidence,needs fresh independent evidence,4
+EG-ALX,adventure_activities,unknown_area,unconfirmed geography,1
+EG-ALX,amusement_parks,edge,needs fresh independent evidence,1
+EG-ALX,amusement_parks,identity_collision,needs fresh independent evidence,3
+EG-ALX,amusement_parks,identity_evidence,needs fresh independent evidence,11
+EG-ALX,amusement_parks,low_confidence,needs fresh independent evidence,7
+EG-ALX,amusement_parks,unknown_area,unconfirmed geography,2
+EG-ALX,arcades,conflicting_type,needs fresh independent evidence,1
+EG-ALX,arcades,identity_evidence,needs fresh independent evidence,4
+EG-ALX,arcades,low_confidence,needs fresh independent evidence,3
+EG-ALX,art_galleries,conflicting_type,needs fresh independent evidence,2
+EG-ALX,art_galleries,identity_collision,compare existing branch,1
+EG-ALX,art_galleries,identity_evidence,compare existing branch,1
+EG-ALX,art_galleries,identity_evidence,needs fresh independent evidence,40
+EG-ALX,art_galleries,low_confidence,compare existing branch,1
+EG-ALX,art_galleries,low_confidence,needs fresh independent evidence,53
+EG-ALX,bakeries,identity_collision,compare existing branch,3
+EG-ALX,bakeries,identity_collision,needs fresh independent evidence,1
+EG-ALX,bakeries,mixed_activity,needs fresh independent evidence,162
+EG-ALX,bakeries,unknown_area,unconfirmed geography,6
+EG-ALX,beaches,boundary_conflict,needs fresh independent evidence,1
+EG-ALX,beaches,boundary_conflict,unconfirmed geography,2
+EG-ALX,beaches,edge,needs fresh independent evidence,9
+EG-ALX,beaches,identity_collision,needs fresh independent evidence,1
+EG-ALX,beaches,identity_evidence,needs fresh independent evidence,46
+EG-ALX,beaches,mixed_activity,needs fresh independent evidence,137
+EG-ALX,beaches,unknown_area,unconfirmed geography,27
+EG-ALX,billiards,identity_evidence,needs fresh independent evidence,4
+EG-ALX,billiards,low_confidence,needs fresh independent evidence,2
+EG-ALX,bookstores,conflicting_type,needs fresh independent evidence,13
+EG-ALX,bookstores,identity_collision,compare existing branch,1
+EG-ALX,bookstores,identity_evidence,compare existing branch,2
+EG-ALX,bookstores,identity_evidence,needs fresh independent evidence,153
+EG-ALX,bookstores,unknown_area,unconfirmed geography,2
+EG-ALX,bowling,identity_evidence,needs fresh independent evidence,1
+EG-ALX,bowling,low_confidence,needs fresh independent evidence,1
+EG-ALX,bowling,unknown_area,unconfirmed geography,3
+EG-ALX,cafes,access,retain restriction,2
+EG-ALX,cafes,address_gate,needs fresh independent evidence,5
+EG-ALX,cafes,boundary_conflict,unconfirmed geography,23
+EG-ALX,cafes,conflicting_type,needs fresh independent evidence,18
+EG-ALX,cafes,contact_gate,needs fresh independent evidence,18
+EG-ALX,cafes,edge,needs fresh independent evidence,37
+EG-ALX,cafes,edge,unconfirmed geography,3
+EG-ALX,cafes,identity_collision,compare existing branch,9
+EG-ALX,cafes,identity_collision,needs fresh independent evidence,287
+EG-ALX,cafes,identity_evidence,compare existing branch,10
+EG-ALX,cafes,identity_evidence,needs fresh independent evidence,958
+EG-ALX,cafes,low_confidence,compare existing branch,1
+EG-ALX,cafes,low_confidence,needs fresh independent evidence,668
+EG-ALX,cafes,mixed_activity,needs fresh independent evidence,6
+EG-ALX,cafes,prohibited,retain restriction,5
+EG-ALX,cafes,secondary_screen,needs fresh independent evidence,1
+EG-ALX,cafes,unknown_area,unconfirmed geography,115
+EG-ALX,cinemas,edge,needs fresh independent evidence,1
+EG-ALX,cinemas,identity_collision,needs fresh independent evidence,4
+EG-ALX,cinemas,identity_evidence,compare existing branch,2
+EG-ALX,cinemas,identity_evidence,needs fresh independent evidence,13
+EG-ALX,cinemas,low_confidence,needs fresh independent evidence,9
+EG-ALX,cinemas,unknown_area,unconfirmed geography,8
+EG-ALX,coworking_spaces,non_outing,needs fresh independent evidence,2
+EG-ALX,cultural_centers,conflicting_type,needs fresh independent evidence,1
+EG-ALX,cultural_centers,identity_collision,compare existing branch,3
+EG-ALX,cultural_centers,identity_collision,needs fresh independent evidence,4
+EG-ALX,cultural_centers,identity_evidence,compare existing branch,5
+EG-ALX,cultural_centers,identity_evidence,needs fresh independent evidence,15
+EG-ALX,cultural_centers,low_confidence,needs fresh independent evidence,7
+EG-ALX,cultural_centers,unknown_area,unconfirmed geography,2
+EG-ALX,dessert_shops,boundary_conflict,unconfirmed geography,4
+EG-ALX,dessert_shops,conflicting_type,compare existing branch,1
+EG-ALX,dessert_shops,conflicting_type,needs fresh independent evidence,1
+EG-ALX,dessert_shops,contact_gate,needs fresh independent evidence,2
+EG-ALX,dessert_shops,edge,needs fresh independent evidence,3
+EG-ALX,dessert_shops,identity_collision,needs fresh independent evidence,18
+EG-ALX,dessert_shops,identity_evidence,needs fresh independent evidence,124
+EG-ALX,dessert_shops,low_confidence,compare existing branch,1
+EG-ALX,dessert_shops,low_confidence,needs fresh independent evidence,124
+EG-ALX,dessert_shops,unknown_area,unconfirmed geography,14
+EG-ALX,fast_food,access,retain restriction,4
+EG-ALX,fast_food,boundary_conflict,unconfirmed geography,4
+EG-ALX,fast_food,conflicting_type,needs fresh independent evidence,6
+EG-ALX,fast_food,edge,needs fresh independent evidence,11
+EG-ALX,fast_food,identity_collision,compare existing branch,5
+EG-ALX,fast_food,identity_collision,needs fresh independent evidence,78
+EG-ALX,fast_food,identity_evidence,compare existing branch,6
+EG-ALX,fast_food,identity_evidence,needs fresh independent evidence,204
+EG-ALX,fast_food,low_confidence,compare existing branch,1
+EG-ALX,fast_food,low_confidence,needs fresh independent evidence,132
+EG-ALX,fast_food,secondary_screen,needs fresh independent evidence,1
+EG-ALX,fast_food,unknown_area,unconfirmed geography,24
+EG-ALX,football_fields,conflicting_type,needs fresh independent evidence,1
+EG-ALX,football_fields,identity_collision,compare existing branch,3
+EG-ALX,football_fields,identity_evidence,compare existing branch,6
+EG-ALX,football_fields,identity_evidence,needs fresh independent evidence,9
+EG-ALX,football_fields,low_confidence,needs fresh independent evidence,4
+EG-ALX,gaming_centers,mixed_activity,needs fresh independent evidence,43
+EG-ALX,gardens,edge,needs fresh independent evidence,1
+EG-ALX,gardens,identity_evidence,needs fresh independent evidence,3
+EG-ALX,gardens,unknown_area,unconfirmed geography,1
+EG-ALX,group_activities,mixed_activity,needs fresh independent evidence,13
+EG-ALX,historical_attractions,access,retain restriction,2
+EG-ALX,historical_attractions,boundary_conflict,unconfirmed geography,4
+EG-ALX,historical_attractions,conflicting_type,needs fresh independent evidence,48
+EG-ALX,historical_attractions,edge,unconfirmed geography,2
+EG-ALX,historical_attractions,identity_collision,needs fresh independent evidence,6
+EG-ALX,historical_attractions,identity_evidence,needs fresh independent evidence,216
+EG-ALX,historical_attractions,low_confidence,needs fresh independent evidence,130
+EG-ALX,historical_attractions,unknown_area,unconfirmed geography,48
+EG-ALX,horse_riding,identity_collision,needs fresh independent evidence,2
+EG-ALX,horse_riding,identity_evidence,needs fresh independent evidence,5
+EG-ALX,horse_riding,low_confidence,needs fresh independent evidence,3
+EG-ALX,ice_cream,conflicting_type,needs fresh independent evidence,1
+EG-ALX,ice_cream,contact_gate,needs fresh independent evidence,1
+EG-ALX,ice_cream,edge,needs fresh independent evidence,3
+EG-ALX,ice_cream,edge,unconfirmed geography,1
+EG-ALX,ice_cream,identity_collision,needs fresh independent evidence,2
+EG-ALX,ice_cream,identity_evidence,needs fresh independent evidence,32
+EG-ALX,ice_cream,low_confidence,needs fresh independent evidence,31
+EG-ALX,ice_cream,unknown_area,unconfirmed geography,3
+EG-ALX,juice_shops,edge,needs fresh independent evidence,1
+EG-ALX,juice_shops,identity_evidence,needs fresh independent evidence,53
+EG-ALX,juice_shops,unknown_area,unconfirmed geography,4
+EG-ALX,libraries,identity_evidence,needs fresh independent evidence,2
+EG-ALX,libraries,mixed_activity,needs fresh independent evidence,126
+EG-ALX,libraries,unknown_area,unconfirmed geography,3
+EG-ALX,markets,identity_evidence,needs fresh independent evidence,14
+EG-ALX,markets,mixed_activity,needs fresh independent evidence,3
+EG-ALX,markets,unknown_area,unconfirmed geography,1
+EG-ALX,museums,conflicting_type,needs fresh independent evidence,1
+EG-ALX,museums,identity_collision,compare existing branch,5
+EG-ALX,museums,identity_collision,needs fresh independent evidence,11
+EG-ALX,museums,identity_evidence,compare existing branch,5
+EG-ALX,museums,identity_evidence,needs fresh independent evidence,22
+EG-ALX,museums,low_confidence,needs fresh independent evidence,9
+EG-ALX,museums,unknown_area,unconfirmed geography,1
+EG-ALX,outdoor_attractions,edge,unconfirmed geography,1
+EG-ALX,outdoor_attractions,identity_evidence,needs fresh independent evidence,3
+EG-ALX,outdoor_attractions,unknown_area,unconfirmed geography,2
+EG-ALX,parks,boundary_conflict,unconfirmed geography,1
+EG-ALX,parks,conflicting_type,needs fresh independent evidence,5
+EG-ALX,parks,edge,needs fresh independent evidence,2
+EG-ALX,parks,identity_collision,compare existing branch,2
+EG-ALX,parks,identity_collision,needs fresh independent evidence,18
+EG-ALX,parks,identity_evidence,compare existing branch,2
+EG-ALX,parks,identity_evidence,needs fresh independent evidence,67
+EG-ALX,parks,low_confidence,needs fresh independent evidence,27
+EG-ALX,parks,unknown_area,unconfirmed geography,10
+EG-ALX,restaurants,address_gate,needs fresh independent evidence,11
+EG-ALX,restaurants,boundary_conflict,needs fresh independent evidence,3
+EG-ALX,restaurants,boundary_conflict,unconfirmed geography,29
+EG-ALX,restaurants,conflicting_type,needs fresh independent evidence,17
+EG-ALX,restaurants,contact_gate,needs fresh independent evidence,16
+EG-ALX,restaurants,edge,compare existing branch,2
+EG-ALX,restaurants,edge,needs fresh independent evidence,51
+EG-ALX,restaurants,edge,unconfirmed geography,5
+EG-ALX,restaurants,identity_collision,compare existing branch,11
+EG-ALX,restaurants,identity_collision,needs fresh independent evidence,285
+EG-ALX,restaurants,identity_collision,unconfirmed geography,1
+EG-ALX,restaurants,identity_evidence,compare existing branch,26
+EG-ALX,restaurants,identity_evidence,needs fresh independent evidence,1161
+EG-ALX,restaurants,low_confidence,compare existing branch,2
+EG-ALX,restaurants,low_confidence,needs fresh independent evidence,848
+EG-ALX,restaurants,mixed_activity,needs fresh independent evidence,5
+EG-ALX,restaurants,prohibited,retain restriction,14
+EG-ALX,restaurants,secondary_screen,needs fresh independent evidence,1
+EG-ALX,restaurants,unknown_area,unconfirmed geography,159
+EG-ALX,shopping_centers,non_outing,needs fresh independent evidence,2
+EG-ALX,shopping_malls,conflicting_type,needs fresh independent evidence,25
+EG-ALX,shopping_malls,identity_collision,needs fresh independent evidence,2
+EG-ALX,shopping_malls,identity_evidence,needs fresh independent evidence,50
+EG-ALX,shopping_malls,low_confidence,needs fresh independent evidence,92
+EG-ALX,shopping_malls,mixed_activity,needs fresh independent evidence,3
+EG-ALX,shopping_malls,prohibited,retain restriction,1
+EG-ALX,shopping_malls,unknown_area,unconfirmed geography,23
+EG-ALX,social_clubs,mixed_activity,needs fresh independent evidence,1
+EG-ALX,sports_centers,boundary_conflict,unconfirmed geography,2
+EG-ALX,sports_centers,conflicting_type,needs fresh independent evidence,4
+EG-ALX,sports_centers,contact_gate,needs fresh independent evidence,1
+EG-ALX,sports_centers,edge,compare existing branch,1
+EG-ALX,sports_centers,edge,needs fresh independent evidence,6
+EG-ALX,sports_centers,identity_collision,compare existing branch,2
+EG-ALX,sports_centers,identity_collision,needs fresh independent evidence,28
+EG-ALX,sports_centers,identity_evidence,compare existing branch,1
+EG-ALX,sports_centers,identity_evidence,needs fresh independent evidence,185
+EG-ALX,sports_centers,low_confidence,needs fresh independent evidence,152
+EG-ALX,sports_centers,unknown_area,unconfirmed geography,28
+EG-ALX,swimming_pools,identity_collision,needs fresh independent evidence,2
+EG-ALX,swimming_pools,identity_evidence,needs fresh independent evidence,7
+EG-ALX,swimming_pools,low_confidence,needs fresh independent evidence,2
+EG-ALX,swimming_pools,non_outing,needs fresh independent evidence,6
+EG-ALX,theaters,identity_collision,compare existing branch,1
+EG-ALX,theaters,identity_collision,needs fresh independent evidence,1
+EG-ALX,theaters,identity_evidence,compare existing branch,1
+EG-ALX,theaters,identity_evidence,needs fresh independent evidence,6
+EG-ALX,theaters,low_confidence,needs fresh independent evidence,4
+EG-ALX,tourist_attractions,boundary_conflict,unconfirmed geography,1
+EG-ALX,tourist_attractions,edge,needs fresh independent evidence,2
+EG-ALX,tourist_attractions,identity_evidence,needs fresh independent evidence,5
+EG-ALX,tourist_attractions,unknown_area,unconfirmed geography,1
+EG-ALX,water_parks,identity_evidence,needs fresh independent evidence,1
+EG-ALX,zoos,boundary_conflict,unconfirmed geography,1
+EG-ALX,zoos,identity_evidence,needs fresh independent evidence,1
+EG-ALX,zoos,unknown_area,unconfirmed geography,1
+EG-ALX,,access,retain restriction,4
+EG-ALX,,identity_collision,"missing identity, location or approved class",1
+EG-ALX,,ineligible_type,"missing identity, location or approved class",23097
+EG-ALX,,infrastructure,"missing identity, location or approved class",31866
+EG-ALX,,non_outing,"missing identity, location or approved class",19774
+EG-ALX,,office,"missing identity, location or approved class",1566
+EG-ALX,,permanently_closed,retain restriction,1
+EG-ALX,,prohibited,retain restriction,320
+EG-ALX,,residential,retain restriction,150
+EG-ALX,,temporarily_closed,retain restriction,3
+EG-ALX,,unknown_area,"missing identity, location or approved class",554
+EG-ALX,,unknown_type,"missing identity, location or approved class",19073
+EG-ASN,bakeries,mixed_activity,needs fresh independent evidence,4
+EG-ASN,beaches,mixed_activity,needs fresh independent evidence,1
+EG-ASN,beaches,unknown_area,unconfirmed geography,6
+EG-ASN,bookstores,identity_evidence,needs fresh independent evidence,1
+EG-ASN,bookstores,unknown_area,unconfirmed geography,1
+EG-ASN,cafes,edge,needs fresh independent evidence,3
+EG-ASN,cafes,identity_collision,needs fresh independent evidence,21
+EG-ASN,cafes,identity_evidence,needs fresh independent evidence,5
+EG-ASN,cafes,low_confidence,needs fresh independent evidence,26
+EG-ASN,cafes,mixed_activity,needs fresh independent evidence,8
+EG-ASN,cafes,unknown_area,unconfirmed geography,42
+EG-ASN,cinemas,low_confidence,needs fresh independent evidence,1
+EG-ASN,coffee_shops,non_outing,needs fresh independent evidence,1
+EG-ASN,cultural_centers,low_confidence,needs fresh independent evidence,1
+EG-ASN,dessert_shops,identity_collision,needs fresh independent evidence,5
+EG-ASN,dessert_shops,identity_evidence,needs fresh independent evidence,2
+EG-ASN,dessert_shops,low_confidence,needs fresh independent evidence,8
+EG-ASN,dessert_shops,unknown_area,unconfirmed geography,2
+EG-ASN,fast_food,conflicting_type,needs fresh independent evidence,1
+EG-ASN,fast_food,edge,needs fresh independent evidence,2
+EG-ASN,fast_food,identity_collision,needs fresh independent evidence,6
+EG-ASN,fast_food,identity_evidence,needs fresh independent evidence,4
+EG-ASN,fast_food,low_confidence,needs fresh independent evidence,9
+EG-ASN,fast_food,unknown_area,unconfirmed geography,4
+EG-ASN,gardens,unknown_area,unconfirmed geography,4
+EG-ASN,group_activities,unknown_area,unconfirmed geography,1
+EG-ASN,historical_attractions,access,retain restriction,1
+EG-ASN,historical_attractions,conflicting_type,needs fresh independent evidence,20
+EG-ASN,historical_attractions,edge,needs fresh independent evidence,2
+EG-ASN,historical_attractions,identity_collision,compare existing branch,1
+EG-ASN,historical_attractions,identity_collision,needs fresh independent evidence,28
+EG-ASN,historical_attractions,identity_evidence,needs fresh independent evidence,24
+EG-ASN,historical_attractions,low_confidence,needs fresh independent evidence,22
+EG-ASN,historical_attractions,unknown_area,unconfirmed geography,151
+EG-ASN,ice_cream,unknown_area,unconfirmed geography,1
+EG-ASN,libraries,mixed_activity,needs fresh independent evidence,11
+EG-ASN,libraries,unknown_area,unconfirmed geography,1
+EG-ASN,markets,identity_evidence,needs fresh independent evidence,1
+EG-ASN,markets,mixed_activity,needs fresh independent evidence,8
+EG-ASN,markets,unknown_area,unconfirmed geography,1
+EG-ASN,museums,identity_collision,compare existing branch,3
+EG-ASN,museums,identity_collision,needs fresh independent evidence,7
+EG-ASN,museums,identity_evidence,compare existing branch,1
+EG-ASN,museums,identity_evidence,needs fresh independent evidence,3
+EG-ASN,museums,low_confidence,needs fresh independent evidence,5
+EG-ASN,museums,unknown_area,unconfirmed geography,8
+EG-ASN,outdoor_attractions,conflicting_type,needs fresh independent evidence,1
+EG-ASN,outdoor_attractions,identity_evidence,needs fresh independent evidence,1
+EG-ASN,outdoor_attractions,unknown_area,unconfirmed geography,5
+EG-ASN,parks,identity_evidence,needs fresh independent evidence,1
+EG-ASN,parks,low_confidence,needs fresh independent evidence,4
+EG-ASN,parks,unknown_area,unconfirmed geography,5
+EG-ASN,restaurants,identity_collision,needs fresh independent evidence,45
+EG-ASN,restaurants,identity_evidence,needs fresh independent evidence,17
+EG-ASN,restaurants,low_confidence,needs fresh independent evidence,34
+EG-ASN,restaurants,unknown_area,unconfirmed geography,55
+EG-ASN,shopping_centers,non_outing,unconfirmed geography,1
+EG-ASN,shopping_malls,conflicting_type,needs fresh independent evidence,1
+EG-ASN,shopping_malls,low_confidence,needs fresh independent evidence,10
+EG-ASN,sports_centers,identity_collision,needs fresh independent evidence,2
+EG-ASN,sports_centers,low_confidence,needs fresh independent evidence,6
+EG-ASN,sports_centers,unknown_area,unconfirmed geography,4
+EG-ASN,theaters,low_confidence,needs fresh independent evidence,1
+EG-ASN,theaters,unknown_area,unconfirmed geography,2
+EG-ASN,tourist_attractions,identity_evidence,needs fresh independent evidence,1
+EG-ASN,tourist_attractions,infrastructure,needs fresh independent evidence,1
+EG-ASN,tourist_attractions,temporarily_closed,retain restriction,1
+EG-ASN,tourist_attractions,unknown_area,unconfirmed geography,18
+EG-ASN,,access,retain restriction,9
+EG-ASN,,ineligible_type,"missing identity, location or approved class",1880
+EG-ASN,,infrastructure,"missing identity, location or approved class",2563
+EG-ASN,,non_outing,"missing identity, location or approved class",583
+EG-ASN,,office,"missing identity, location or approved class",93
+EG-ASN,,prohibited,retain restriction,9
+EG-ASN,,unknown_area,"missing identity, location or approved class",174
+EG-ASN,,unknown_type,"missing identity, location or approved class",214
+EG-AST,amusement_parks,unknown_area,unconfirmed geography,2
+EG-AST,art_galleries,low_confidence,needs fresh independent evidence,1
+EG-AST,bakeries,mixed_activity,needs fresh independent evidence,8
+EG-AST,bakeries,unknown_area,unconfirmed geography,9
+EG-AST,bookstores,identity_evidence,needs fresh independent evidence,10
+EG-AST,bowling,boundary_conflict,unconfirmed geography,1
+EG-AST,bowling,unknown_area,unconfirmed geography,1
+EG-AST,cafes,boundary_conflict,unconfirmed geography,1
+EG-AST,cafes,conflicting_type,needs fresh independent evidence,2
+EG-AST,cafes,identity_collision,needs fresh independent evidence,27
+EG-AST,cafes,identity_evidence,needs fresh independent evidence,3
+EG-AST,cafes,low_confidence,needs fresh independent evidence,45
+EG-AST,cafes,mixed_activity,needs fresh independent evidence,2
+EG-AST,cafes,unknown_area,unconfirmed geography,19
+EG-AST,cinemas,low_confidence,needs fresh independent evidence,1
+EG-AST,cultural_centers,low_confidence,needs fresh independent evidence,1
+EG-AST,dessert_shops,low_confidence,needs fresh independent evidence,10
+EG-AST,dessert_shops,mixed_activity,needs fresh independent evidence,1
+EG-AST,dessert_shops,unknown_area,unconfirmed geography,2
+EG-AST,fast_food,conflicting_type,needs fresh independent evidence,3
+EG-AST,fast_food,identity_collision,needs fresh independent evidence,3
+EG-AST,fast_food,identity_evidence,needs fresh independent evidence,3
+EG-AST,fast_food,low_confidence,needs fresh independent evidence,9
+EG-AST,fast_food,out_of_scope,compare existing branch,1
+EG-AST,fast_food,unknown_area,unconfirmed geography,6
+EG-AST,football_fields,low_confidence,needs fresh independent evidence,2
+EG-AST,football_fields,unknown_area,unconfirmed geography,2
+EG-AST,gaming_centers,mixed_activity,needs fresh independent evidence,4
+EG-AST,gaming_centers,unknown_area,unconfirmed geography,1
+EG-AST,group_activities,identity_collision,compare existing branch,1
+EG-AST,group_activities,unknown_area,unconfirmed geography,1
+EG-AST,historical_attractions,boundary_conflict,unconfirmed geography,1
+EG-AST,historical_attractions,conflicting_type,needs fresh independent evidence,13
+EG-AST,historical_attractions,low_confidence,needs fresh independent evidence,14
+EG-AST,historical_attractions,unknown_area,unconfirmed geography,64
+EG-AST,horse_riding,edge,unconfirmed geography,1
+EG-AST,ice_cream,low_confidence,needs fresh independent evidence,1
+EG-AST,juice_shops,identity_evidence,needs fresh independent evidence,2
+EG-AST,libraries,mixed_activity,needs fresh independent evidence,21
+EG-AST,libraries,unknown_area,unconfirmed geography,1
+EG-AST,markets,identity_evidence,needs fresh independent evidence,1
+EG-AST,markets,mixed_activity,needs fresh independent evidence,7
+EG-AST,museums,unknown_area,unconfirmed geography,1
+EG-AST,outdoor_attractions,unknown_area,unconfirmed geography,2
+EG-AST,parks,identity_evidence,needs fresh independent evidence,2
+EG-AST,parks,low_confidence,needs fresh independent evidence,1
+EG-AST,restaurants,edge,needs fresh independent evidence,1
+EG-AST,restaurants,identity_collision,needs fresh independent evidence,33
+EG-AST,restaurants,identity_evidence,needs fresh independent evidence,2
+EG-AST,restaurants,low_confidence,needs fresh independent evidence,63
+EG-AST,restaurants,prohibited,retain restriction,1
+EG-AST,restaurants,unknown_area,unconfirmed geography,28
+EG-AST,shopping_centers,non_outing,needs fresh independent evidence,1
+EG-AST,shopping_malls,conflicting_type,needs fresh independent evidence,12
+EG-AST,shopping_malls,low_confidence,needs fresh independent evidence,9
+EG-AST,shopping_malls,unknown_area,unconfirmed geography,4
+EG-AST,sports_centers,boundary_conflict,unconfirmed geography,1
+EG-AST,sports_centers,identity_collision,needs fresh independent evidence,4
+EG-AST,sports_centers,low_confidence,needs fresh independent evidence,17
+EG-AST,sports_centers,unknown_area,unconfirmed geography,5
+EG-AST,swimming_pools,boundary_conflict,unconfirmed geography,1
+EG-AST,swimming_pools,low_confidence,needs fresh independent evidence,1
+EG-AST,swimming_pools,unknown_area,unconfirmed geography,1
+EG-AST,tourist_attractions,boundary_conflict,unconfirmed geography,1
+EG-AST,tourist_attractions,conflicting_type,needs fresh independent evidence,1
+EG-AST,tourist_attractions,identity_evidence,needs fresh independent evidence,1
+EG-AST,tourist_attractions,unknown_area,unconfirmed geography,63
+EG-AST,,ineligible_type,"missing identity, location or approved class",3015
+EG-AST,,infrastructure,"missing identity, location or approved class",3920
+EG-AST,,non_outing,"missing identity, location or approved class",518
+EG-AST,,office,"missing identity, location or approved class",199
+EG-AST,,prohibited,retain restriction,6
+EG-AST,,residential,retain restriction,48
+EG-AST,,unknown_area,"missing identity, location or approved class",94
+EG-AST,,unknown_type,"missing identity, location or approved class",370
+EG-BA,adventure_activities,boundary_conflict,needs fresh independent evidence,1
+EG-BA,adventure_activities,boundary_conflict,unconfirmed geography,5
+EG-BA,adventure_activities,edge,compare existing branch,1
+EG-BA,adventure_activities,edge,needs fresh independent evidence,17
+EG-BA,adventure_activities,identity_collision,needs fresh independent evidence,53
+EG-BA,adventure_activities,identity_collision,unconfirmed geography,1
+EG-BA,adventure_activities,low_confidence,needs fresh independent evidence,34
+EG-BA,adventure_activities,mixed_activity,needs fresh independent evidence,1
+EG-BA,adventure_activities,temporarily_closed,retain restriction,1
+EG-BA,adventure_activities,unknown_area,unconfirmed geography,6
+EG-BA,amusement_parks,identity_collision,needs fresh independent evidence,1
+EG-BA,amusement_parks,identity_evidence,needs fresh independent evidence,1
+EG-BA,amusement_parks,low_confidence,needs fresh independent evidence,2
+EG-BA,art_galleries,low_confidence,needs fresh independent evidence,1
+EG-BA,bakeries,mixed_activity,needs fresh independent evidence,24
+EG-BA,beaches,access,retain restriction,9
+EG-BA,beaches,boundary_conflict,unconfirmed geography,3
+EG-BA,beaches,edge,needs fresh independent evidence,6
+EG-BA,beaches,identity_collision,needs fresh independent evidence,2
+EG-BA,beaches,identity_evidence,needs fresh independent evidence,30
+EG-BA,beaches,mixed_activity,needs fresh independent evidence,158
+EG-BA,beaches,non_outing,needs fresh independent evidence,4
+EG-BA,beaches,non_outing,unconfirmed geography,1
+EG-BA,beaches,unknown_area,unconfirmed geography,25
+EG-BA,bookstores,identity_evidence,needs fresh independent evidence,9
+EG-BA,bookstores,unknown_area,unconfirmed geography,2
+EG-BA,bowling,identity_collision,needs fresh independent evidence,3
+EG-BA,cafes,boundary_conflict,unconfirmed geography,1
+EG-BA,cafes,conflicting_type,needs fresh independent evidence,1
+EG-BA,cafes,edge,needs fresh independent evidence,32
+EG-BA,cafes,identity_collision,compare existing branch,1
+EG-BA,cafes,identity_collision,needs fresh independent evidence,79
+EG-BA,cafes,identity_evidence,needs fresh independent evidence,36
+EG-BA,cafes,low_confidence,needs fresh independent evidence,84
+EG-BA,cafes,mixed_activity,needs fresh independent evidence,12
+EG-BA,cafes,prohibited,retain restriction,1
+EG-BA,cafes,unknown_area,unconfirmed geography,10
+EG-BA,cinemas,identity_collision,needs fresh independent evidence,2
+EG-BA,coffee_shops,non_outing,needs fresh independent evidence,1
+EG-BA,cultural_centers,low_confidence,needs fresh independent evidence,2
+EG-BA,dessert_shops,edge,needs fresh independent evidence,4
+EG-BA,dessert_shops,identity_collision,needs fresh independent evidence,5
+EG-BA,dessert_shops,identity_evidence,needs fresh independent evidence,2
+EG-BA,dessert_shops,low_confidence,needs fresh independent evidence,7
+EG-BA,family_entertainment,boundary_conflict,unconfirmed geography,1
+EG-BA,family_entertainment,low_confidence,needs fresh independent evidence,1
+EG-BA,fast_food,conflicting_type,needs fresh independent evidence,1
+EG-BA,fast_food,edge,needs fresh independent evidence,2
+EG-BA,fast_food,identity_collision,compare existing branch,1
+EG-BA,fast_food,identity_collision,needs fresh independent evidence,29
+EG-BA,fast_food,identity_evidence,compare existing branch,1
+EG-BA,fast_food,identity_evidence,needs fresh independent evidence,11
+EG-BA,fast_food,low_confidence,needs fresh independent evidence,12
+EG-BA,fast_food,mixed_activity,needs fresh independent evidence,12
+EG-BA,football_fields,identity_collision,needs fresh independent evidence,2
+EG-BA,football_fields,identity_evidence,needs fresh independent evidence,2
+EG-BA,football_fields,low_confidence,needs fresh independent evidence,1
+EG-BA,gaming_centers,mixed_activity,needs fresh independent evidence,3
+EG-BA,gardens,identity_collision,needs fresh independent evidence,2
+EG-BA,gardens,identity_evidence,needs fresh independent evidence,3
+EG-BA,group_activities,mixed_activity,needs fresh independent evidence,1
+EG-BA,historical_attractions,boundary_conflict,unconfirmed geography,1
+EG-BA,historical_attractions,conflicting_type,needs fresh independent evidence,57
+EG-BA,historical_attractions,identity_collision,compare existing branch,1
+EG-BA,historical_attractions,identity_collision,needs fresh independent evidence,1
+EG-BA,historical_attractions,identity_evidence,needs fresh independent evidence,6
+EG-BA,historical_attractions,low_confidence,needs fresh independent evidence,32
+EG-BA,historical_attractions,unknown_area,unconfirmed geography,9
+EG-BA,horse_riding,edge,needs fresh independent evidence,1
+EG-BA,horse_riding,identity_collision,needs fresh independent evidence,4
+EG-BA,horse_riding,identity_evidence,needs fresh independent evidence,1
+EG-BA,horse_riding,low_confidence,needs fresh independent evidence,6
+EG-BA,ice_cream,edge,needs fresh independent evidence,2
+EG-BA,ice_cream,identity_collision,compare existing branch,1
+EG-BA,ice_cream,identity_collision,needs fresh independent evidence,3
+EG-BA,ice_cream,identity_evidence,needs fresh independent evidence,1
+EG-BA,ice_cream,low_confidence,needs fresh independent evidence,6
+EG-BA,ice_cream,unknown_area,unconfirmed geography,2
+EG-BA,ice_skating,identity_collision,needs fresh independent evidence,2
+EG-BA,ice_skating,identity_evidence,needs fresh independent evidence,1
+EG-BA,juice_shops,identity_evidence,needs fresh independent evidence,3
+EG-BA,juice_shops,mixed_activity,needs fresh independent evidence,3
+EG-BA,karting,edge,needs fresh independent evidence,1
+EG-BA,karting,identity_evidence,needs fresh independent evidence,2
+EG-BA,karting,infrastructure,needs fresh independent evidence,1
+EG-BA,libraries,mixed_activity,needs fresh independent evidence,15
+EG-BA,markets,identity_evidence,needs fresh independent evidence,1
+EG-BA,markets,mixed_activity,needs fresh independent evidence,9
+EG-BA,markets,unknown_area,unconfirmed geography,1
+EG-BA,museums,edge,needs fresh independent evidence,1
+EG-BA,museums,identity_collision,compare existing branch,2
+EG-BA,museums,identity_collision,needs fresh independent evidence,5
+EG-BA,museums,identity_evidence,compare existing branch,2
+EG-BA,museums,identity_evidence,needs fresh independent evidence,3
+EG-BA,museums,low_confidence,needs fresh independent evidence,2
+EG-BA,museums,status_check,needs fresh independent evidence,1
+EG-BA,outdoor_attractions,identity_collision,needs fresh independent evidence,1
+EG-BA,outdoor_attractions,identity_evidence,needs fresh independent evidence,15
+EG-BA,outdoor_attractions,ineligible_type,needs fresh independent evidence,2
+EG-BA,parks,access,retain restriction,4
+EG-BA,parks,boundary_conflict,unconfirmed geography,1
+EG-BA,parks,identity_collision,needs fresh independent evidence,3
+EG-BA,parks,identity_evidence,needs fresh independent evidence,4
+EG-BA,parks,low_confidence,needs fresh independent evidence,5
+EG-BA,parks,unknown_area,unconfirmed geography,1
+EG-BA,restaurants,access,retain restriction,2
+EG-BA,restaurants,boundary_conflict,unconfirmed geography,2
+EG-BA,restaurants,conflicting_type,needs fresh independent evidence,3
+EG-BA,restaurants,edge,compare existing branch,2
+EG-BA,restaurants,edge,needs fresh independent evidence,55
+EG-BA,restaurants,edge,unconfirmed geography,3
+EG-BA,restaurants,identity_collision,compare existing branch,8
+EG-BA,restaurants,identity_collision,needs fresh independent evidence,490
+EG-BA,restaurants,identity_evidence,compare existing branch,3
+EG-BA,restaurants,identity_evidence,needs fresh independent evidence,251
+EG-BA,restaurants,low_confidence,needs fresh independent evidence,160
+EG-BA,restaurants,mixed_activity,needs fresh independent evidence,59
+EG-BA,restaurants,prohibited,retain restriction,6
+EG-BA,restaurants,unknown_area,unconfirmed geography,34
+EG-BA,shopping_centers,non_outing,needs fresh independent evidence,2
+EG-BA,shopping_malls,conflicting_type,needs fresh independent evidence,19
+EG-BA,shopping_malls,edge,needs fresh independent evidence,1
+EG-BA,shopping_malls,identity_collision,needs fresh independent evidence,11
+EG-BA,shopping_malls,identity_evidence,needs fresh independent evidence,5
+EG-BA,shopping_malls,low_confidence,needs fresh independent evidence,18
+EG-BA,sports_centers,boundary_conflict,unconfirmed geography,6
+EG-BA,sports_centers,conflicting_type,needs fresh independent evidence,4
+EG-BA,sports_centers,edge,needs fresh independent evidence,11
+EG-BA,sports_centers,identity_collision,needs fresh independent evidence,32
+EG-BA,sports_centers,identity_collision,unconfirmed geography,1
+EG-BA,sports_centers,identity_evidence,needs fresh independent evidence,22
+EG-BA,sports_centers,low_confidence,needs fresh independent evidence,42
+EG-BA,sports_centers,unknown_area,unconfirmed geography,11
+EG-BA,swimming_pools,access,retain restriction,3
+EG-BA,swimming_pools,edge,needs fresh independent evidence,1
+EG-BA,swimming_pools,identity_collision,needs fresh independent evidence,18
+EG-BA,swimming_pools,identity_evidence,needs fresh independent evidence,19
+EG-BA,swimming_pools,low_confidence,needs fresh independent evidence,12
+EG-BA,swimming_pools,mixed_activity,needs fresh independent evidence,3
+EG-BA,theaters,identity_collision,needs fresh independent evidence,4
+EG-BA,theaters,identity_evidence,needs fresh independent evidence,2
+EG-BA,theaters,low_confidence,needs fresh independent evidence,2
+EG-BA,theaters,unknown_area,unconfirmed geography,1
+EG-BA,tourist_attractions,boundary_conflict,needs fresh independent evidence,6
+EG-BA,tourist_attractions,boundary_conflict,unconfirmed geography,34
+EG-BA,tourist_attractions,edge,needs fresh independent evidence,1
+EG-BA,tourist_attractions,identity_collision,needs fresh independent evidence,1
+EG-BA,tourist_attractions,identity_evidence,needs fresh independent evidence,10
+EG-BA,tourist_attractions,mixed_activity,needs fresh independent evidence,1
+EG-BA,tourist_attractions,unknown_area,unconfirmed geography,36
+EG-BA,water_parks,identity_collision,compare existing branch,1
+EG-BA,water_parks,identity_collision,needs fresh independent evidence,8
+EG-BA,water_parks,identity_evidence,needs fresh independent evidence,6
+EG-BA,water_parks,low_confidence,needs fresh independent evidence,5
+EG-BA,,access,retain restriction,2
+EG-BA,,identity_collision,"missing identity, location or approved class",1
+EG-BA,,ineligible_type,"missing identity, location or approved class",6088
+EG-BA,,infrastructure,"missing identity, location or approved class",880
+EG-BA,,non_outing,"missing identity, location or approved class",1907
+EG-BA,,office,"missing identity, location or approved class",72
+EG-BA,,prohibited,retain restriction,502
+EG-BA,,residential,retain restriction,88
+EG-BA,,unknown_area,"missing identity, location or approved class",97
+EG-BA,,unknown_type,"missing identity, location or approved class",1083
+EG-BH,amusement_parks,unknown_area,unconfirmed geography,1
+EG-BH,arcades,low_confidence,needs fresh independent evidence,1
+EG-BH,art_galleries,low_confidence,needs fresh independent evidence,4
+EG-BH,bakeries,mixed_activity,needs fresh independent evidence,12
+EG-BH,beaches,unknown_area,unconfirmed geography,2
+EG-BH,billiards,low_confidence,needs fresh independent evidence,2
+EG-BH,billiards,unknown_area,unconfirmed geography,3
+EG-BH,bookstores,identity_evidence,needs fresh independent evidence,12
+EG-BH,bookstores,unknown_area,unconfirmed geography,3
+EG-BH,cafes,edge,needs fresh independent evidence,7
+EG-BH,cafes,identity_collision,needs fresh independent evidence,49
+EG-BH,cafes,identity_evidence,needs fresh independent evidence,2
+EG-BH,cafes,low_confidence,needs fresh independent evidence,113
+EG-BH,cafes,out_of_scope,needs fresh independent evidence,1
+EG-BH,cafes,out_of_scope,unconfirmed geography,1
+EG-BH,cafes,unknown_area,unconfirmed geography,20
+EG-BH,cinemas,low_confidence,needs fresh independent evidence,1
+EG-BH,dessert_shops,low_confidence,needs fresh independent evidence,16
+EG-BH,dessert_shops,unknown_area,unconfirmed geography,3
+EG-BH,fast_food,identity_collision,needs fresh independent evidence,7
+EG-BH,fast_food,identity_evidence,needs fresh independent evidence,4
+EG-BH,fast_food,low_confidence,needs fresh independent evidence,27
+EG-BH,fast_food,out_of_scope,needs fresh independent evidence,1
+EG-BH,fast_food,out_of_scope,unconfirmed geography,2
+EG-BH,fast_food,unknown_area,unconfirmed geography,3
+EG-BH,football_fields,low_confidence,needs fresh independent evidence,1
+EG-BH,football_fields,unknown_area,unconfirmed geography,5
+EG-BH,gaming_centers,mixed_activity,needs fresh independent evidence,4
+EG-BH,gardens,low_confidence,needs fresh independent evidence,2
+EG-BH,group_activities,mixed_activity,needs fresh independent evidence,1
+EG-BH,historical_attractions,boundary_conflict,unconfirmed geography,1
+EG-BH,historical_attractions,conflicting_type,needs fresh independent evidence,8
+EG-BH,historical_attractions,identity_evidence,needs fresh independent evidence,7
+EG-BH,historical_attractions,low_confidence,needs fresh independent evidence,36
+EG-BH,historical_attractions,unknown_area,unconfirmed geography,22
+EG-BH,ice_cream,low_confidence,needs fresh independent evidence,13
+EG-BH,libraries,mixed_activity,needs fresh independent evidence,35
+EG-BH,libraries,unknown_area,unconfirmed geography,5
+EG-BH,markets,identity_evidence,needs fresh independent evidence,7
+EG-BH,museums,conflicting_type,needs fresh independent evidence,1
+EG-BH,museums,identity_collision,needs fresh independent evidence,3
+EG-BH,museums,identity_evidence,needs fresh independent evidence,2
+EG-BH,museums,low_confidence,needs fresh independent evidence,1
+EG-BH,museums,status_check,needs fresh independent evidence,1
+EG-BH,museums,unknown_area,unconfirmed geography,3
+EG-BH,parks,identity_collision,needs fresh independent evidence,3
+EG-BH,parks,identity_evidence,needs fresh independent evidence,2
+EG-BH,parks,low_confidence,needs fresh independent evidence,3
+EG-BH,parks,unknown_area,unconfirmed geography,3
+EG-BH,restaurants,conflicting_type,needs fresh independent evidence,2
+EG-BH,restaurants,edge,needs fresh independent evidence,1
+EG-BH,restaurants,edge,unconfirmed geography,1
+EG-BH,restaurants,identity_collision,needs fresh independent evidence,19
+EG-BH,restaurants,identity_evidence,needs fresh independent evidence,1
+EG-BH,restaurants,low_confidence,needs fresh independent evidence,124
+EG-BH,restaurants,mixed_activity,needs fresh independent evidence,2
+EG-BH,restaurants,prohibited,retain restriction,7
+EG-BH,restaurants,unknown_area,unconfirmed geography,28
+EG-BH,shopping_centers,non_outing,needs fresh independent evidence,1
+EG-BH,shopping_malls,conflicting_type,needs fresh independent evidence,15
+EG-BH,shopping_malls,low_confidence,needs fresh independent evidence,27
+EG-BH,shopping_malls,unknown_area,unconfirmed geography,10
+EG-BH,sports_centers,identity_collision,needs fresh independent evidence,11
+EG-BH,sports_centers,identity_evidence,needs fresh independent evidence,1
+EG-BH,sports_centers,low_confidence,needs fresh independent evidence,30
+EG-BH,sports_centers,unknown_area,unconfirmed geography,7
+EG-BH,swimming_pools,low_confidence,needs fresh independent evidence,1
+EG-BH,swimming_pools,non_outing,needs fresh independent evidence,1
+EG-BH,tourist_attractions,non_outing,needs fresh independent evidence,1
+EG-BH,tourist_attractions,unknown_area,unconfirmed geography,4
+EG-BH,,ineligible_type,"missing identity, location or approved class",4818
+EG-BH,,infrastructure,"missing identity, location or approved class",6178
+EG-BH,,non_outing,"missing identity, location or approved class",792
+EG-BH,,office,"missing identity, location or approved class",271
+EG-BH,,prohibited,retain restriction,10
+EG-BH,,residential,retain restriction,1
+EG-BH,,unknown_area,"missing identity, location or approved class",118
+EG-BH,,unknown_type,"missing identity, location or approved class",743
+EG-BNS,adventure_activities,unknown_area,unconfirmed geography,1
+EG-BNS,art_galleries,low_confidence,needs fresh independent evidence,1
+EG-BNS,bakeries,mixed_activity,needs fresh independent evidence,9
+EG-BNS,beaches,unknown_area,unconfirmed geography,2
+EG-BNS,billiards,low_confidence,needs fresh independent evidence,1
+EG-BNS,bookstores,identity_evidence,needs fresh independent evidence,3
+EG-BNS,bookstores,unknown_area,unconfirmed geography,1
+EG-BNS,cafes,edge,needs fresh independent evidence,7
+EG-BNS,cafes,identity_collision,needs fresh independent evidence,12
+EG-BNS,cafes,low_confidence,needs fresh independent evidence,39
+EG-BNS,cafes,mixed_activity,needs fresh independent evidence,1
+EG-BNS,cafes,unknown_area,unconfirmed geography,17
+EG-BNS,dessert_shops,identity_collision,needs fresh independent evidence,2
+EG-BNS,dessert_shops,low_confidence,needs fresh independent evidence,4
+EG-BNS,dessert_shops,unknown_area,unconfirmed geography,1
+EG-BNS,fast_food,edge,needs fresh independent evidence,2
+EG-BNS,fast_food,low_confidence,needs fresh independent evidence,16
+EG-BNS,fast_food,out_of_scope,needs fresh independent evidence,1
+EG-BNS,fast_food,unknown_area,unconfirmed geography,4
+EG-BNS,football_fields,low_confidence,needs fresh independent evidence,1
+EG-BNS,gaming_centers,mixed_activity,needs fresh independent evidence,4
+EG-BNS,group_activities,mixed_activity,needs fresh independent evidence,7
+EG-BNS,historical_attractions,conflicting_type,needs fresh independent evidence,10
+EG-BNS,historical_attractions,edge,needs fresh independent evidence,1
+EG-BNS,historical_attractions,identity_evidence,needs fresh independent evidence,3
+EG-BNS,historical_attractions,low_confidence,needs fresh independent evidence,19
+EG-BNS,historical_attractions,unknown_area,unconfirmed geography,17
+EG-BNS,ice_cream,edge,needs fresh independent evidence,1
+EG-BNS,ice_cream,low_confidence,needs fresh independent evidence,1
+EG-BNS,juice_shops,identity_evidence,needs fresh independent evidence,1
+EG-BNS,juice_shops,unknown_area,unconfirmed geography,1
+EG-BNS,libraries,mixed_activity,needs fresh independent evidence,16
+EG-BNS,libraries,unknown_area,unconfirmed geography,2
+EG-BNS,markets,identity_evidence,needs fresh independent evidence,1
+EG-BNS,museums,low_confidence,needs fresh independent evidence,1
+EG-BNS,museums,unknown_area,unconfirmed geography,1
+EG-BNS,parks,conflicting_type,needs fresh independent evidence,2
+EG-BNS,parks,low_confidence,needs fresh independent evidence,2
+EG-BNS,parks,unknown_area,unconfirmed geography,2
+EG-BNS,picnic_areas,unknown_area,unconfirmed geography,2
+EG-BNS,restaurants,edge,needs fresh independent evidence,12
+EG-BNS,restaurants,edge,unconfirmed geography,1
+EG-BNS,restaurants,identity_collision,needs fresh independent evidence,30
+EG-BNS,restaurants,identity_evidence,needs fresh independent evidence,5
+EG-BNS,restaurants,low_confidence,needs fresh independent evidence,55
+EG-BNS,restaurants,prohibited,retain restriction,1
+EG-BNS,restaurants,unknown_area,unconfirmed geography,20
+EG-BNS,shopping_centers,non_outing,needs fresh independent evidence,1
+EG-BNS,shopping_malls,conflicting_type,needs fresh independent evidence,5
+EG-BNS,shopping_malls,low_confidence,needs fresh independent evidence,17
+EG-BNS,shopping_malls,unknown_area,unconfirmed geography,3
+EG-BNS,sports_centers,edge,needs fresh independent evidence,3
+EG-BNS,sports_centers,identity_collision,needs fresh independent evidence,2
+EG-BNS,sports_centers,low_confidence,needs fresh independent evidence,9
+EG-BNS,sports_centers,unknown_area,unconfirmed geography,1
+EG-BNS,swimming_pools,low_confidence,needs fresh independent evidence,2
+EG-BNS,swimming_pools,unknown_area,unconfirmed geography,2
+EG-BNS,tourist_attractions,edge,unconfirmed geography,1
+EG-BNS,tourist_attractions,unknown_area,unconfirmed geography,3
+EG-BNS,zoos,low_confidence,needs fresh independent evidence,1
+EG-BNS,,ineligible_type,"missing identity, location or approved class",2174
+EG-BNS,,infrastructure,"missing identity, location or approved class",3784
+EG-BNS,,non_outing,"missing identity, location or approved class",376
+EG-BNS,,office,"missing identity, location or approved class",115
+EG-BNS,,prohibited,retain restriction,7
+EG-BNS,,unknown_area,"missing identity, location or approved class",75
+EG-BNS,,unknown_type,"missing identity, location or approved class",286
+EG-C,adventure_activities,conflicting_type,needs fresh independent evidence,1
+EG-C,adventure_activities,identity_collision,needs fresh independent evidence,2
+EG-C,adventure_activities,identity_evidence,needs fresh independent evidence,4
+EG-C,adventure_activities,low_confidence,needs fresh independent evidence,2
+EG-C,amusement_parks,edge,needs fresh independent evidence,1
+EG-C,amusement_parks,identity_collision,compare existing branch,1
+EG-C,amusement_parks,identity_collision,needs fresh independent evidence,2
+EG-C,amusement_parks,identity_evidence,compare existing branch,1
+EG-C,amusement_parks,identity_evidence,needs fresh independent evidence,8
+EG-C,amusement_parks,low_confidence,needs fresh independent evidence,7
+EG-C,amusement_parks,secondary_screen,needs fresh independent evidence,3
+EG-C,arcades,conflicting_type,needs fresh independent evidence,1
+EG-C,arcades,contact_gate,needs fresh independent evidence,1
+EG-C,arcades,identity_evidence,needs fresh independent evidence,14
+EG-C,arcades,low_confidence,needs fresh independent evidence,12
+EG-C,arcades,secondary_screen,needs fresh independent evidence,1
+EG-C,art_galleries,address_gate,needs fresh independent evidence,3
+EG-C,art_galleries,boundary_conflict,needs fresh independent evidence,9
+EG-C,art_galleries,conflicting_type,needs fresh independent evidence,1
+EG-C,art_galleries,contact_gate,needs fresh independent evidence,5
+EG-C,art_galleries,edge,needs fresh independent evidence,1
+EG-C,art_galleries,identity_collision,compare existing branch,3
+EG-C,art_galleries,identity_collision,needs fresh independent evidence,4
+EG-C,art_galleries,identity_evidence,compare existing branch,3
+EG-C,art_galleries,identity_evidence,needs fresh independent evidence,99
+EG-C,art_galleries,low_confidence,needs fresh independent evidence,115
+EG-C,art_galleries,secondary_screen,needs fresh independent evidence,4
+EG-C,art_galleries,unknown_area,unconfirmed geography,3
+EG-C,bakeries,access,retain restriction,1
+EG-C,bakeries,identity_collision,compare existing branch,11
+EG-C,bakeries,identity_collision,needs fresh independent evidence,5
+EG-C,bakeries,mixed_activity,compare existing branch,1
+EG-C,bakeries,mixed_activity,needs fresh independent evidence,282
+EG-C,bakeries,unknown_area,unconfirmed geography,6
+EG-C,beaches,identity_evidence,needs fresh independent evidence,4
+EG-C,beaches,mixed_activity,needs fresh independent evidence,12
+EG-C,beaches,unknown_area,unconfirmed geography,1
+EG-C,billiards,identity_evidence,needs fresh independent evidence,3
+EG-C,billiards,low_confidence,needs fresh independent evidence,3
+EG-C,billiards,unknown_area,unconfirmed geography,2
+EG-C,bookstores,boundary_conflict,compare existing branch,1
+EG-C,bookstores,boundary_conflict,needs fresh independent evidence,6
+EG-C,bookstores,conflicting_type,needs fresh independent evidence,33
+EG-C,bookstores,identity_collision,compare existing branch,2
+EG-C,bookstores,identity_collision,needs fresh independent evidence,25
+EG-C,bookstores,identity_evidence,compare existing branch,3
+EG-C,bookstores,identity_evidence,needs fresh independent evidence,574
+EG-C,bookstores,unknown_area,unconfirmed geography,3
+EG-C,bowling,contact_gate,needs fresh independent evidence,1
+EG-C,bowling,identity_collision,needs fresh independent evidence,3
+EG-C,bowling,identity_evidence,needs fresh independent evidence,5
+EG-C,bowling,low_confidence,needs fresh independent evidence,1
+EG-C,cafes,access,retain restriction,1
+EG-C,cafes,address_gate,compare existing branch,2
+EG-C,cafes,address_gate,needs fresh independent evidence,39
+EG-C,cafes,boundary_conflict,needs fresh independent evidence,19
+EG-C,cafes,boundary_conflict,unconfirmed geography,23
+EG-C,cafes,conflicting_type,compare existing branch,1
+EG-C,cafes,conflicting_type,needs fresh independent evidence,48
+EG-C,cafes,contact_gate,compare existing branch,5
+EG-C,cafes,contact_gate,needs fresh independent evidence,159
+EG-C,cafes,edge,compare existing branch,1
+EG-C,cafes,edge,needs fresh independent evidence,19
+EG-C,cafes,edge,unconfirmed geography,1
+EG-C,cafes,identity_collision,compare existing branch,29
+EG-C,cafes,identity_collision,needs fresh independent evidence,313
+EG-C,cafes,identity_collision,unconfirmed geography,1
+EG-C,cafes,identity_evidence,compare existing branch,33
+EG-C,cafes,identity_evidence,needs fresh independent evidence,1505
+EG-C,cafes,low_confidence,compare existing branch,3
+EG-C,cafes,low_confidence,needs fresh independent evidence,1297
+EG-C,cafes,mixed_activity,compare existing branch,1
+EG-C,cafes,mixed_activity,needs fresh independent evidence,13
+EG-C,cafes,prohibited,retain restriction,12
+EG-C,cafes,secondary_screen,needs fresh independent evidence,7
+EG-C,cafes,unknown_area,unconfirmed geography,64
+EG-C,cinemas,boundary_conflict,needs fresh independent evidence,2
+EG-C,cinemas,contact_gate,needs fresh independent evidence,1
+EG-C,cinemas,edge,needs fresh independent evidence,1
+EG-C,cinemas,identity_collision,compare existing branch,2
+EG-C,cinemas,identity_collision,needs fresh independent evidence,19
+EG-C,cinemas,identity_evidence,compare existing branch,6
+EG-C,cinemas,identity_evidence,needs fresh independent evidence,58
+EG-C,cinemas,low_confidence,needs fresh independent evidence,29
+EG-C,cinemas,secondary_screen,needs fresh independent evidence,1
+EG-C,cinemas,unknown_area,unconfirmed geography,4
+EG-C,coffee_shops,non_outing,needs fresh independent evidence,2
+EG-C,coworking_spaces,non_outing,needs fresh independent evidence,9
+EG-C,cultural_centers,boundary_conflict,unconfirmed geography,5
+EG-C,cultural_centers,conflicting_type,needs fresh independent evidence,4
+EG-C,cultural_centers,edge,needs fresh independent evidence,1
+EG-C,cultural_centers,identity_collision,needs fresh independent evidence,1
+EG-C,cultural_centers,identity_evidence,needs fresh independent evidence,36
+EG-C,cultural_centers,low_confidence,needs fresh independent evidence,22
+EG-C,cultural_centers,unknown_area,unconfirmed geography,5
+EG-C,dessert_shops,address_gate,needs fresh independent evidence,12
+EG-C,dessert_shops,boundary_conflict,compare existing branch,1
+EG-C,dessert_shops,boundary_conflict,needs fresh independent evidence,1
+EG-C,dessert_shops,boundary_conflict,unconfirmed geography,2
+EG-C,dessert_shops,conflicting_type,needs fresh independent evidence,6
+EG-C,dessert_shops,contact_gate,needs fresh independent evidence,13
+EG-C,dessert_shops,edge,needs fresh independent evidence,2
+EG-C,dessert_shops,identity_collision,compare existing branch,3
+EG-C,dessert_shops,identity_collision,needs fresh independent evidence,22
+EG-C,dessert_shops,identity_evidence,compare existing branch,4
+EG-C,dessert_shops,identity_evidence,needs fresh independent evidence,225
+EG-C,dessert_shops,low_confidence,needs fresh independent evidence,215
+EG-C,dessert_shops,mixed_activity,needs fresh independent evidence,3
+EG-C,dessert_shops,prohibited,retain restriction,2
+EG-C,dessert_shops,secondary_screen,needs fresh independent evidence,2
+EG-C,dessert_shops,unknown_area,unconfirmed geography,5
+EG-C,escape_rooms,identity_evidence,needs fresh independent evidence,2
+EG-C,escape_rooms,low_confidence,needs fresh independent evidence,3
+EG-C,fast_food,access,retain restriction,6
+EG-C,fast_food,address_gate,needs fresh independent evidence,8
+EG-C,fast_food,boundary_conflict,compare existing branch,1
+EG-C,fast_food,boundary_conflict,needs fresh independent evidence,5
+EG-C,fast_food,boundary_conflict,unconfirmed geography,9
+EG-C,fast_food,conflicting_type,needs fresh independent evidence,4
+EG-C,fast_food,contact_gate,needs fresh independent evidence,14
+EG-C,fast_food,edge,needs fresh independent evidence,8
+EG-C,fast_food,edge,unconfirmed geography,1
+EG-C,fast_food,identity_collision,compare existing branch,19
+EG-C,fast_food,identity_collision,needs fresh independent evidence,139
+EG-C,fast_food,identity_evidence,compare existing branch,17
+EG-C,fast_food,identity_evidence,needs fresh independent evidence,472
+EG-C,fast_food,low_confidence,compare existing branch,1
+EG-C,fast_food,low_confidence,needs fresh independent evidence,368
+EG-C,fast_food,mixed_activity,needs fresh independent evidence,2
+EG-C,fast_food,prohibited,retain restriction,4
+EG-C,fast_food,residential,retain restriction,4
+EG-C,fast_food,secondary_screen,needs fresh independent evidence,2
+EG-C,fast_food,unknown_area,unconfirmed geography,23
+EG-C,football_fields,access,retain restriction,1
+EG-C,football_fields,conflicting_type,needs fresh independent evidence,2
+EG-C,football_fields,identity_collision,compare existing branch,1
+EG-C,football_fields,identity_collision,needs fresh independent evidence,1
+EG-C,football_fields,identity_evidence,compare existing branch,2
+EG-C,football_fields,identity_evidence,needs fresh independent evidence,27
+EG-C,football_fields,low_confidence,needs fresh independent evidence,17
+EG-C,gaming_centers,mixed_activity,needs fresh independent evidence,58
+EG-C,gardens,boundary_conflict,compare existing branch,1
+EG-C,gardens,boundary_conflict,unconfirmed geography,1
+EG-C,gardens,identity_collision,needs fresh independent evidence,1
+EG-C,gardens,identity_evidence,compare existing branch,2
+EG-C,gardens,identity_evidence,needs fresh independent evidence,4
+EG-C,gardens,low_confidence,compare existing branch,1
+EG-C,gardens,low_confidence,needs fresh independent evidence,4
+EG-C,gardens,unknown_area,unconfirmed geography,2
+EG-C,group_activities,identity_collision,compare existing branch,1
+EG-C,group_activities,mixed_activity,compare existing branch,1
+EG-C,group_activities,mixed_activity,needs fresh independent evidence,33
+EG-C,group_activities,unknown_area,unconfirmed geography,1
+EG-C,historical_attractions,boundary_conflict,needs fresh independent evidence,2
+EG-C,historical_attractions,boundary_conflict,unconfirmed geography,1
+EG-C,historical_attractions,conflicting_type,needs fresh independent evidence,90
+EG-C,historical_attractions,edge,needs fresh independent evidence,1
+EG-C,historical_attractions,edge,unconfirmed geography,1
+EG-C,historical_attractions,identity_collision,compare existing branch,5
+EG-C,historical_attractions,identity_collision,needs fresh independent evidence,13
+EG-C,historical_attractions,identity_collision,unconfirmed geography,1
+EG-C,historical_attractions,identity_evidence,compare existing branch,13
+EG-C,historical_attractions,identity_evidence,needs fresh independent evidence,838
+EG-C,historical_attractions,low_confidence,needs fresh independent evidence,410
+EG-C,historical_attractions,unknown_area,unconfirmed geography,27
+EG-C,horse_riding,conflicting_type,needs fresh independent evidence,1
+EG-C,horse_riding,identity_evidence,needs fresh independent evidence,3
+EG-C,horse_riding,low_confidence,needs fresh independent evidence,1
+EG-C,ice_cream,boundary_conflict,needs fresh independent evidence,2
+EG-C,ice_cream,boundary_conflict,unconfirmed geography,1
+EG-C,ice_cream,conflicting_type,needs fresh independent evidence,1
+EG-C,ice_cream,contact_gate,compare existing branch,1
+EG-C,ice_cream,contact_gate,needs fresh independent evidence,4
+EG-C,ice_cream,edge,needs fresh independent evidence,1
+EG-C,ice_cream,identity_collision,compare existing branch,1
+EG-C,ice_cream,identity_collision,needs fresh independent evidence,13
+EG-C,ice_cream,identity_evidence,needs fresh independent evidence,45
+EG-C,ice_cream,low_confidence,compare existing branch,1
+EG-C,ice_cream,low_confidence,needs fresh independent evidence,33
+EG-C,ice_cream,mixed_activity,needs fresh independent evidence,1
+EG-C,ice_cream,unknown_area,unconfirmed geography,4
+EG-C,ice_skating,identity_collision,needs fresh independent evidence,1
+EG-C,ice_skating,identity_evidence,needs fresh independent evidence,2
+EG-C,juice_shops,boundary_conflict,needs fresh independent evidence,1
+EG-C,juice_shops,identity_evidence,needs fresh independent evidence,175
+EG-C,juice_shops,mixed_activity,needs fresh independent evidence,2
+EG-C,karting,contact_gate,needs fresh independent evidence,1
+EG-C,kids_entertainment,contact_gate,needs fresh independent evidence,2
+EG-C,libraries,conflicting_type,needs fresh independent evidence,1
+EG-C,libraries,edge,needs fresh independent evidence,1
+EG-C,libraries,identity_collision,compare existing branch,5
+EG-C,libraries,identity_collision,needs fresh independent evidence,2
+EG-C,libraries,identity_evidence,needs fresh independent evidence,28
+EG-C,libraries,mixed_activity,needs fresh independent evidence,280
+EG-C,libraries,unknown_area,unconfirmed geography,3
+EG-C,markets,conflicting_type,needs fresh independent evidence,2
+EG-C,markets,identity_evidence,compare existing branch,1
+EG-C,markets,identity_evidence,needs fresh independent evidence,65
+EG-C,markets,mixed_activity,needs fresh independent evidence,2
+EG-C,museums,boundary_conflict,needs fresh independent evidence,3
+EG-C,museums,boundary_conflict,unconfirmed geography,2
+EG-C,museums,conflicting_type,needs fresh independent evidence,3
+EG-C,museums,edge,needs fresh independent evidence,2
+EG-C,museums,edge,unconfirmed geography,1
+EG-C,museums,identity_collision,compare existing branch,13
+EG-C,museums,identity_collision,needs fresh independent evidence,33
+EG-C,museums,identity_collision,unconfirmed geography,5
+EG-C,museums,identity_evidence,compare existing branch,7
+EG-C,museums,identity_evidence,needs fresh independent evidence,83
+EG-C,museums,low_confidence,needs fresh independent evidence,30
+EG-C,museums,status_check,needs fresh independent evidence,2
+EG-C,museums,unknown_area,unconfirmed geography,14
+EG-C,outdoor_attractions,identity_evidence,needs fresh independent evidence,15
+EG-C,parks,boundary_conflict,compare existing branch,1
+EG-C,parks,boundary_conflict,needs fresh independent evidence,1
+EG-C,parks,boundary_conflict,unconfirmed geography,4
+EG-C,parks,conflicting_type,needs fresh independent evidence,9
+EG-C,parks,edge,compare existing branch,2
+EG-C,parks,edge,needs fresh independent evidence,1
+EG-C,parks,identity_collision,compare existing branch,10
+EG-C,parks,identity_collision,needs fresh independent evidence,23
+EG-C,parks,identity_evidence,compare existing branch,16
+EG-C,parks,identity_evidence,needs fresh independent evidence,155
+EG-C,parks,low_confidence,compare existing branch,1
+EG-C,parks,low_confidence,needs fresh independent evidence,55
+EG-C,parks,unknown_area,unconfirmed geography,7
+EG-C,restaurants,address_gate,needs fresh independent evidence,63
+EG-C,restaurants,boundary_conflict,compare existing branch,4
+EG-C,restaurants,boundary_conflict,needs fresh independent evidence,43
+EG-C,restaurants,boundary_conflict,unconfirmed geography,52
+EG-C,restaurants,conflicting_type,needs fresh independent evidence,27
+EG-C,restaurants,contact_gate,compare existing branch,5
+EG-C,restaurants,contact_gate,needs fresh independent evidence,146
+EG-C,restaurants,edge,compare existing branch,2
+EG-C,restaurants,edge,needs fresh independent evidence,52
+EG-C,restaurants,edge,unconfirmed geography,4
+EG-C,restaurants,identity_collision,compare existing branch,39
+EG-C,restaurants,identity_collision,needs fresh independent evidence,672
+EG-C,restaurants,identity_collision,unconfirmed geography,8
+EG-C,restaurants,identity_evidence,compare existing branch,56
+EG-C,restaurants,identity_evidence,needs fresh independent evidence,2944
+EG-C,restaurants,low_confidence,compare existing branch,3
+EG-C,restaurants,low_confidence,needs fresh independent evidence,2359
+EG-C,restaurants,mixed_activity,needs fresh independent evidence,19
+EG-C,restaurants,prohibited,retain restriction,48
+EG-C,restaurants,secondary_screen,needs fresh independent evidence,10
+EG-C,restaurants,unknown_area,unconfirmed geography,100
+EG-C,shopping_centers,non_outing,needs fresh independent evidence,11
+EG-C,shopping_malls,conflicting_type,needs fresh independent evidence,96
+EG-C,shopping_malls,edge,needs fresh independent evidence,3
+EG-C,shopping_malls,identity_collision,compare existing branch,7
+EG-C,shopping_malls,identity_collision,needs fresh independent evidence,44
+EG-C,shopping_malls,identity_evidence,compare existing branch,10
+EG-C,shopping_malls,identity_evidence,needs fresh independent evidence,315
+EG-C,shopping_malls,low_confidence,needs fresh independent evidence,293
+EG-C,shopping_malls,mixed_activity,needs fresh independent evidence,1
+EG-C,shopping_malls,unknown_area,unconfirmed geography,2
+EG-C,social_clubs,mixed_activity,needs fresh independent evidence,2
+EG-C,sports_centers,access,retain restriction,1
+EG-C,sports_centers,address_gate,needs fresh independent evidence,1
+EG-C,sports_centers,boundary_conflict,needs fresh independent evidence,12
+EG-C,sports_centers,boundary_conflict,unconfirmed geography,8
+EG-C,sports_centers,conflicting_type,compare existing branch,1
+EG-C,sports_centers,conflicting_type,needs fresh independent evidence,9
+EG-C,sports_centers,contact_gate,needs fresh independent evidence,6
+EG-C,sports_centers,edge,needs fresh independent evidence,9
+EG-C,sports_centers,identity_collision,compare existing branch,3
+EG-C,sports_centers,identity_collision,needs fresh independent evidence,74
+EG-C,sports_centers,identity_evidence,compare existing branch,4
+EG-C,sports_centers,identity_evidence,needs fresh independent evidence,523
+EG-C,sports_centers,low_confidence,compare existing branch,3
+EG-C,sports_centers,low_confidence,needs fresh independent evidence,386
+EG-C,sports_centers,mixed_activity,needs fresh independent evidence,2
+EG-C,sports_centers,prohibited,retain restriction,2
+EG-C,sports_centers,unknown_area,unconfirmed geography,19
+EG-C,swimming_pools,boundary_conflict,needs fresh independent evidence,1
+EG-C,swimming_pools,conflicting_type,needs fresh independent evidence,2
+EG-C,swimming_pools,edge,needs fresh independent evidence,1
+EG-C,swimming_pools,identity_collision,needs fresh independent evidence,2
+EG-C,swimming_pools,identity_evidence,needs fresh independent evidence,32
+EG-C,swimming_pools,low_confidence,needs fresh independent evidence,21
+EG-C,swimming_pools,non_outing,needs fresh independent evidence,56
+EG-C,theaters,boundary_conflict,needs fresh independent evidence,3
+EG-C,theaters,boundary_conflict,unconfirmed geography,2
+EG-C,theaters,conflicting_type,needs fresh independent evidence,1
+EG-C,theaters,identity_collision,compare existing branch,1
+EG-C,theaters,identity_collision,needs fresh independent evidence,6
+EG-C,theaters,identity_evidence,compare existing branch,1
+EG-C,theaters,identity_evidence,needs fresh independent evidence,46
+EG-C,theaters,low_confidence,needs fresh independent evidence,23
+EG-C,theaters,mixed_activity,needs fresh independent evidence,1
+EG-C,theaters,unknown_area,unconfirmed geography,2
+EG-C,tourist_attractions,boundary_conflict,needs fresh independent evidence,1
+EG-C,tourist_attractions,boundary_conflict,unconfirmed geography,1
+EG-C,tourist_attractions,conflicting_type,needs fresh independent evidence,2
+EG-C,tourist_attractions,edge,unconfirmed geography,1
+EG-C,tourist_attractions,identity_collision,needs fresh independent evidence,3
+EG-C,tourist_attractions,identity_evidence,needs fresh independent evidence,15
+EG-C,tourist_attractions,mixed_activity,needs fresh independent evidence,1
+EG-C,tourist_attractions,unknown_area,unconfirmed geography,3
+EG-C,water_parks,identity_evidence,needs fresh independent evidence,1
+EG-C,zoos,identity_collision,compare existing branch,1
+EG-C,zoos,identity_evidence,compare existing branch,1
+EG-C,zoos,identity_evidence,needs fresh independent evidence,1
+EG-C,zoos,low_confidence,needs fresh independent evidence,1
+EG-C,,access,retain restriction,35
+EG-C,,identity_collision,"missing identity, location or approved class",9
+EG-C,,ineligible_type,"missing identity, location or approved class",76075
+EG-C,,infrastructure,"missing identity, location or approved class",76635
+EG-C,,missing_name,"missing identity, location or approved class",2
+EG-C,,non_outing,"missing identity, location or approved class",60157
+EG-C,,office,"missing identity, location or approved class",4658
+EG-C,,permanently_closed,retain restriction,3
+EG-C,,prohibited,retain restriction,926
+EG-C,,residential,retain restriction,268
+EG-C,,temporarily_closed,retain restriction,4
+EG-C,,unknown_area,"missing identity, location or approved class",529
+EG-C,,unknown_type,"missing identity, location or approved class",63522
+EG-DK,amusement_parks,identity_collision,needs fresh independent evidence,2
+EG-DK,amusement_parks,low_confidence,needs fresh independent evidence,5
+EG-DK,amusement_parks,unknown_area,unconfirmed geography,2
+EG-DK,arcades,low_confidence,needs fresh independent evidence,1
+EG-DK,art_galleries,low_confidence,needs fresh independent evidence,5
+EG-DK,art_galleries,unknown_area,unconfirmed geography,2
+EG-DK,bakeries,identity_collision,compare existing branch,1
+EG-DK,bakeries,identity_collision,needs fresh independent evidence,1
+EG-DK,bakeries,mixed_activity,needs fresh independent evidence,48
+EG-DK,bakeries,unknown_area,unconfirmed geography,7
+EG-DK,beaches,mixed_activity,needs fresh independent evidence,3
+EG-DK,beaches,unknown_area,unconfirmed geography,5
+EG-DK,billiards,unknown_area,unconfirmed geography,2
+EG-DK,bookstores,identity_evidence,needs fresh independent evidence,38
+EG-DK,bookstores,unknown_area,unconfirmed geography,4
+EG-DK,cafes,conflicting_type,needs fresh independent evidence,3
+EG-DK,cafes,edge,needs fresh independent evidence,13
+EG-DK,cafes,identity_collision,needs fresh independent evidence,86
+EG-DK,cafes,identity_evidence,needs fresh independent evidence,9
+EG-DK,cafes,low_confidence,compare existing branch,1
+EG-DK,cafes,low_confidence,needs fresh independent evidence,234
+EG-DK,cafes,mixed_activity,needs fresh independent evidence,4
+EG-DK,cafes,out_of_scope,needs fresh independent evidence,1
+EG-DK,cafes,unknown_area,unconfirmed geography,85
+EG-DK,cinemas,low_confidence,needs fresh independent evidence,1
+EG-DK,cultural_centers,low_confidence,needs fresh independent evidence,2
+EG-DK,dessert_shops,conflicting_type,needs fresh independent evidence,1
+EG-DK,dessert_shops,edge,needs fresh independent evidence,1
+EG-DK,dessert_shops,identity_collision,needs fresh independent evidence,6
+EG-DK,dessert_shops,identity_evidence,needs fresh independent evidence,4
+EG-DK,dessert_shops,low_confidence,needs fresh independent evidence,46
+EG-DK,dessert_shops,unknown_area,unconfirmed geography,16
+EG-DK,escape_rooms,identity_collision,needs fresh independent evidence,1
+EG-DK,fast_food,conflicting_type,needs fresh independent evidence,1
+EG-DK,fast_food,edge,needs fresh independent evidence,2
+EG-DK,fast_food,identity_collision,needs fresh independent evidence,21
+EG-DK,fast_food,identity_evidence,needs fresh independent evidence,2
+EG-DK,fast_food,low_confidence,needs fresh independent evidence,44
+EG-DK,fast_food,mixed_activity,needs fresh independent evidence,1
+EG-DK,fast_food,out_of_scope,compare existing branch,1
+EG-DK,fast_food,out_of_scope,needs fresh independent evidence,3
+EG-DK,fast_food,unknown_area,unconfirmed geography,6
+EG-DK,football_fields,low_confidence,needs fresh independent evidence,4
+EG-DK,football_fields,unknown_area,unconfirmed geography,1
+EG-DK,gaming_centers,mixed_activity,needs fresh independent evidence,9
+EG-DK,gardens,low_confidence,needs fresh independent evidence,1
+EG-DK,group_activities,mixed_activity,compare existing branch,1
+EG-DK,group_activities,mixed_activity,needs fresh independent evidence,3
+EG-DK,historical_attractions,conflicting_type,needs fresh independent evidence,39
+EG-DK,historical_attractions,identity_collision,needs fresh independent evidence,2
+EG-DK,historical_attractions,identity_evidence,needs fresh independent evidence,4
+EG-DK,historical_attractions,low_confidence,needs fresh independent evidence,40
+EG-DK,historical_attractions,unknown_area,unconfirmed geography,31
+EG-DK,ice_cream,low_confidence,needs fresh independent evidence,3
+EG-DK,ice_cream,unknown_area,unconfirmed geography,1
+EG-DK,juice_shops,identity_evidence,needs fresh independent evidence,14
+EG-DK,juice_shops,unknown_area,unconfirmed geography,2
+EG-DK,kids_entertainment,unknown_area,unconfirmed geography,1
+EG-DK,libraries,identity_evidence,needs fresh independent evidence,1
+EG-DK,libraries,mixed_activity,needs fresh independent evidence,67
+EG-DK,libraries,unknown_area,unconfirmed geography,19
+EG-DK,markets,identity_evidence,needs fresh independent evidence,7
+EG-DK,markets,mixed_activity,needs fresh independent evidence,2
+EG-DK,markets,unknown_area,unconfirmed geography,1
+EG-DK,museums,conflicting_type,needs fresh independent evidence,1
+EG-DK,museums,low_confidence,needs fresh independent evidence,2
+EG-DK,museums,unknown_area,unconfirmed geography,1
+EG-DK,parks,edge,unconfirmed geography,1
+EG-DK,parks,identity_collision,needs fresh independent evidence,3
+EG-DK,parks,identity_collision,unconfirmed geography,2
+EG-DK,parks,identity_evidence,needs fresh independent evidence,5
+EG-DK,parks,low_confidence,needs fresh independent evidence,7
+EG-DK,parks,unknown_area,unconfirmed geography,4
+EG-DK,restaurants,conflicting_type,needs fresh independent evidence,2
+EG-DK,restaurants,edge,compare existing branch,1
+EG-DK,restaurants,edge,needs fresh independent evidence,12
+EG-DK,restaurants,identity_collision,needs fresh independent evidence,137
+EG-DK,restaurants,identity_evidence,needs fresh independent evidence,35
+EG-DK,restaurants,low_confidence,needs fresh independent evidence,264
+EG-DK,restaurants,prohibited,retain restriction,7
+EG-DK,restaurants,unknown_area,unconfirmed geography,61
+EG-DK,shopping_centers,non_outing,needs fresh independent evidence,3
+EG-DK,shopping_malls,conflicting_type,needs fresh independent evidence,36
+EG-DK,shopping_malls,identity_collision,needs fresh independent evidence,2
+EG-DK,shopping_malls,identity_evidence,needs fresh independent evidence,1
+EG-DK,shopping_malls,low_confidence,needs fresh independent evidence,66
+EG-DK,shopping_malls,unknown_area,unconfirmed geography,19
+EG-DK,sports_centers,conflicting_type,needs fresh independent evidence,1
+EG-DK,sports_centers,edge,needs fresh independent evidence,1
+EG-DK,sports_centers,identity_collision,needs fresh independent evidence,17
+EG-DK,sports_centers,identity_evidence,needs fresh independent evidence,5
+EG-DK,sports_centers,low_confidence,needs fresh independent evidence,70
+EG-DK,sports_centers,unknown_area,unconfirmed geography,27
+EG-DK,swimming_pools,low_confidence,needs fresh independent evidence,6
+EG-DK,swimming_pools,non_outing,needs fresh independent evidence,2
+EG-DK,swimming_pools,unknown_area,unconfirmed geography,1
+EG-DK,theaters,edge,unconfirmed geography,1
+EG-DK,theaters,low_confidence,needs fresh independent evidence,3
+EG-DK,theaters,unknown_area,unconfirmed geography,4
+EG-DK,tourist_attractions,unknown_area,unconfirmed geography,2
+EG-DK,,identity_collision,"missing identity, location or approved class",1
+EG-DK,,ineligible_type,"missing identity, location or approved class",10614
+EG-DK,,infrastructure,"missing identity, location or approved class",12679
+EG-DK,,non_outing,"missing identity, location or approved class",1672
+EG-DK,,office,"missing identity, location or approved class",518
+EG-DK,,prohibited,retain restriction,37
+EG-DK,,residential,retain restriction,18
+EG-DK,,unknown_area,"missing identity, location or approved class",216
+EG-DK,,unknown_type,"missing identity, location or approved class",1397
+EG-DT,amusement_parks,low_confidence,needs fresh independent evidence,1
+EG-DT,amusement_parks,unknown_area,unconfirmed geography,2
+EG-DT,arcades,low_confidence,needs fresh independent evidence,1
+EG-DT,art_galleries,edge,needs fresh independent evidence,1
+EG-DT,art_galleries,low_confidence,needs fresh independent evidence,3
+EG-DT,bakeries,mixed_activity,needs fresh independent evidence,16
+EG-DT,bakeries,unknown_area,unconfirmed geography,3
+EG-DT,beaches,edge,needs fresh independent evidence,1
+EG-DT,beaches,identity_evidence,needs fresh independent evidence,1
+EG-DT,beaches,mixed_activity,needs fresh independent evidence,18
+EG-DT,beaches,unknown_area,unconfirmed geography,2
+EG-DT,bookstores,identity_evidence,needs fresh independent evidence,8
+EG-DT,bookstores,unknown_area,unconfirmed geography,2
+EG-DT,cafes,boundary_conflict,unconfirmed geography,1
+EG-DT,cafes,conflicting_type,needs fresh independent evidence,3
+EG-DT,cafes,edge,needs fresh independent evidence,5
+EG-DT,cafes,edge,unconfirmed geography,4
+EG-DT,cafes,identity_collision,needs fresh independent evidence,36
+EG-DT,cafes,identity_evidence,needs fresh independent evidence,4
+EG-DT,cafes,low_confidence,needs fresh independent evidence,86
+EG-DT,cafes,mixed_activity,needs fresh independent evidence,5
+EG-DT,cafes,unknown_area,unconfirmed geography,26
+EG-DT,cinemas,identity_collision,needs fresh independent evidence,1
+EG-DT,cinemas,low_confidence,needs fresh independent evidence,2
+EG-DT,cultural_centers,low_confidence,needs fresh independent evidence,2
+EG-DT,dessert_shops,edge,unconfirmed geography,1
+EG-DT,dessert_shops,low_confidence,needs fresh independent evidence,11
+EG-DT,dessert_shops,unknown_area,unconfirmed geography,4
+EG-DT,fast_food,conflicting_type,needs fresh independent evidence,1
+EG-DT,fast_food,identity_collision,needs fresh independent evidence,9
+EG-DT,fast_food,identity_evidence,needs fresh independent evidence,1
+EG-DT,fast_food,low_confidence,needs fresh independent evidence,22
+EG-DT,fast_food,mixed_activity,needs fresh independent evidence,1
+EG-DT,fast_food,out_of_scope,needs fresh independent evidence,1
+EG-DT,fast_food,unknown_area,unconfirmed geography,5
+EG-DT,football_fields,low_confidence,needs fresh independent evidence,2
+EG-DT,football_fields,unknown_area,unconfirmed geography,2
+EG-DT,gaming_centers,mixed_activity,needs fresh independent evidence,7
+EG-DT,gaming_centers,unknown_area,unconfirmed geography,1
+EG-DT,group_activities,unknown_area,unconfirmed geography,1
+EG-DT,historical_attractions,conflicting_type,needs fresh independent evidence,12
+EG-DT,historical_attractions,low_confidence,needs fresh independent evidence,10
+EG-DT,historical_attractions,mixed_activity,needs fresh independent evidence,1
+EG-DT,historical_attractions,unknown_area,unconfirmed geography,13
+EG-DT,ice_cream,low_confidence,needs fresh independent evidence,5
+EG-DT,juice_shops,identity_evidence,needs fresh independent evidence,7
+EG-DT,libraries,mixed_activity,needs fresh independent evidence,37
+EG-DT,libraries,unknown_area,unconfirmed geography,5
+EG-DT,markets,identity_evidence,needs fresh independent evidence,5
+EG-DT,markets,mixed_activity,needs fresh independent evidence,8
+EG-DT,markets,unknown_area,unconfirmed geography,1
+EG-DT,museums,low_confidence,needs fresh independent evidence,3
+EG-DT,parks,identity_collision,needs fresh independent evidence,1
+EG-DT,parks,low_confidence,needs fresh independent evidence,2
+EG-DT,parks,unknown_area,unconfirmed geography,1
+EG-DT,restaurants,boundary_conflict,unconfirmed geography,1
+EG-DT,restaurants,edge,needs fresh independent evidence,5
+EG-DT,restaurants,edge,unconfirmed geography,6
+EG-DT,restaurants,identity_collision,compare existing branch,2
+EG-DT,restaurants,identity_collision,needs fresh independent evidence,62
+EG-DT,restaurants,identity_evidence,needs fresh independent evidence,12
+EG-DT,restaurants,low_confidence,needs fresh independent evidence,103
+EG-DT,restaurants,mixed_activity,needs fresh independent evidence,3
+EG-DT,restaurants,prohibited,retain restriction,5
+EG-DT,restaurants,unknown_area,unconfirmed geography,20
+EG-DT,shopping_malls,conflicting_type,needs fresh independent evidence,15
+EG-DT,shopping_malls,edge,needs fresh independent evidence,1
+EG-DT,shopping_malls,identity_collision,compare existing branch,1
+EG-DT,shopping_malls,identity_collision,needs fresh independent evidence,1
+EG-DT,shopping_malls,low_confidence,needs fresh independent evidence,36
+EG-DT,shopping_malls,unknown_area,unconfirmed geography,13
+EG-DT,sports_centers,conflicting_type,needs fresh independent evidence,1
+EG-DT,sports_centers,identity_collision,needs fresh independent evidence,5
+EG-DT,sports_centers,low_confidence,needs fresh independent evidence,24
+EG-DT,sports_centers,unknown_area,unconfirmed geography,15
+EG-DT,tourist_attractions,conflicting_type,needs fresh independent evidence,1
+EG-DT,tourist_attractions,edge,needs fresh independent evidence,2
+EG-DT,tourist_attractions,identity_evidence,needs fresh independent evidence,3
+EG-DT,water_parks,unknown_area,unconfirmed geography,1
+EG-DT,,ineligible_type,"missing identity, location or approved class",4718
+EG-DT,,infrastructure,"missing identity, location or approved class",3559
+EG-DT,,non_outing,"missing identity, location or approved class",627
+EG-DT,,office,"missing identity, location or approved class",161
+EG-DT,,prohibited,retain restriction,25
+EG-DT,,residential,retain restriction,1
+EG-DT,,unknown_area,"missing identity, location or approved class",143
+EG-DT,,unknown_type,"missing identity, location or approved class",661
+EG-FYM,arcades,low_confidence,needs fresh independent evidence,1
+EG-FYM,bakeries,mixed_activity,needs fresh independent evidence,1
+EG-FYM,beaches,unknown_area,unconfirmed geography,2
+EG-FYM,bookstores,identity_evidence,needs fresh independent evidence,8
+EG-FYM,cafes,identity_collision,needs fresh independent evidence,12
+EG-FYM,cafes,identity_evidence,needs fresh independent evidence,1
+EG-FYM,cafes,low_confidence,needs fresh independent evidence,45
+EG-FYM,cafes,unknown_area,unconfirmed geography,9
+EG-FYM,cultural_centers,identity_evidence,needs fresh independent evidence,1
+EG-FYM,cultural_centers,low_confidence,needs fresh independent evidence,1
+EG-FYM,dessert_shops,low_confidence,needs fresh independent evidence,8
+EG-FYM,fast_food,low_confidence,needs fresh independent evidence,14
+EG-FYM,fast_food,unknown_area,unconfirmed geography,3
+EG-FYM,football_fields,low_confidence,needs fresh independent evidence,2
+EG-FYM,gaming_centers,mixed_activity,needs fresh independent evidence,3
+EG-FYM,historical_attractions,conflicting_type,needs fresh independent evidence,16
+EG-FYM,historical_attractions,identity_collision,needs fresh independent evidence,3
+EG-FYM,historical_attractions,identity_evidence,needs fresh independent evidence,3
+EG-FYM,historical_attractions,low_confidence,needs fresh independent evidence,15
+EG-FYM,historical_attractions,unknown_area,unconfirmed geography,63
+EG-FYM,ice_cream,low_confidence,needs fresh independent evidence,1
+EG-FYM,juice_shops,identity_evidence,needs fresh independent evidence,2
+EG-FYM,libraries,mixed_activity,needs fresh independent evidence,20
+EG-FYM,markets,identity_evidence,needs fresh independent evidence,1
+EG-FYM,markets,unknown_area,unconfirmed geography,1
+EG-FYM,museums,low_confidence,needs fresh independent evidence,2
+EG-FYM,museums,unknown_area,unconfirmed geography,4
+EG-FYM,outdoor_attractions,unknown_area,unconfirmed geography,15
+EG-FYM,parks,low_confidence,needs fresh independent evidence,4
+EG-FYM,parks,unknown_area,unconfirmed geography,4
+EG-FYM,restaurants,conflicting_type,needs fresh independent evidence,1
+EG-FYM,restaurants,edge,unconfirmed geography,1
+EG-FYM,restaurants,identity_collision,needs fresh independent evidence,17
+EG-FYM,restaurants,low_confidence,needs fresh independent evidence,61
+EG-FYM,restaurants,prohibited,retain restriction,1
+EG-FYM,restaurants,unknown_area,unconfirmed geography,12
+EG-FYM,shopping_centers,non_outing,needs fresh independent evidence,1
+EG-FYM,shopping_malls,conflicting_type,needs fresh independent evidence,4
+EG-FYM,shopping_malls,low_confidence,needs fresh independent evidence,7
+EG-FYM,shopping_malls,unknown_area,unconfirmed geography,5
+EG-FYM,sports_centers,identity_collision,needs fresh independent evidence,4
+EG-FYM,sports_centers,low_confidence,needs fresh independent evidence,9
+EG-FYM,sports_centers,unknown_area,unconfirmed geography,3
+EG-FYM,swimming_pools,low_confidence,needs fresh independent evidence,1
+EG-FYM,swimming_pools,unknown_area,unconfirmed geography,1
+EG-FYM,tourist_attractions,unknown_area,unconfirmed geography,28
+EG-FYM,,ineligible_type,"missing identity, location or approved class",2169
+EG-FYM,,infrastructure,"missing identity, location or approved class",2279
+EG-FYM,,non_outing,"missing identity, location or approved class",358
+EG-FYM,,office,"missing identity, location or approved class",110
+EG-FYM,,prohibited,retain restriction,1
+EG-FYM,,residential,retain restriction,2
+EG-FYM,,unknown_area,"missing identity, location or approved class",81
+EG-FYM,,unknown_type,"missing identity, location or approved class",315
+EG-GH,amusement_parks,unknown_area,unconfirmed geography,1
+EG-GH,arcades,low_confidence,needs fresh independent evidence,1
+EG-GH,arcades,unknown_area,unconfirmed geography,1
+EG-GH,art_galleries,low_confidence,needs fresh independent evidence,6
+EG-GH,art_galleries,unknown_area,unconfirmed geography,1
+EG-GH,bakeries,mixed_activity,needs fresh independent evidence,35
+EG-GH,bakeries,unknown_area,unconfirmed geography,3
+EG-GH,bookstores,identity_evidence,needs fresh independent evidence,28
+EG-GH,bookstores,unknown_area,unconfirmed geography,3
+EG-GH,cafes,edge,needs fresh independent evidence,3
+EG-GH,cafes,identity_collision,compare existing branch,1
+EG-GH,cafes,identity_collision,needs fresh independent evidence,59
+EG-GH,cafes,identity_evidence,needs fresh independent evidence,2
+EG-GH,cafes,low_confidence,needs fresh independent evidence,175
+EG-GH,cafes,mixed_activity,needs fresh independent evidence,7
+EG-GH,cafes,unknown_area,unconfirmed geography,31
+EG-GH,cinemas,low_confidence,needs fresh independent evidence,1
+EG-GH,cultural_centers,low_confidence,needs fresh independent evidence,1
+EG-GH,dessert_shops,conflicting_type,needs fresh independent evidence,2
+EG-GH,dessert_shops,edge,needs fresh independent evidence,1
+EG-GH,dessert_shops,identity_collision,needs fresh independent evidence,4
+EG-GH,dessert_shops,low_confidence,needs fresh independent evidence,39
+EG-GH,dessert_shops,unknown_area,unconfirmed geography,3
+EG-GH,fast_food,identity_collision,needs fresh independent evidence,13
+EG-GH,fast_food,identity_evidence,needs fresh independent evidence,1
+EG-GH,fast_food,low_confidence,needs fresh independent evidence,59
+EG-GH,fast_food,mixed_activity,needs fresh independent evidence,1
+EG-GH,fast_food,out_of_scope,compare existing branch,2
+EG-GH,fast_food,out_of_scope,needs fresh independent evidence,2
+EG-GH,fast_food,unknown_area,unconfirmed geography,9
+EG-GH,football_fields,low_confidence,needs fresh independent evidence,3
+EG-GH,football_fields,unknown_area,unconfirmed geography,4
+EG-GH,gaming_centers,identity_collision,compare existing branch,1
+EG-GH,gaming_centers,mixed_activity,needs fresh independent evidence,16
+EG-GH,gaming_centers,unknown_area,unconfirmed geography,2
+EG-GH,gardens,unknown_area,unconfirmed geography,2
+EG-GH,group_activities,unknown_area,unconfirmed geography,2
+EG-GH,historical_attractions,conflicting_type,needs fresh independent evidence,22
+EG-GH,historical_attractions,low_confidence,needs fresh independent evidence,30
+EG-GH,historical_attractions,unknown_area,unconfirmed geography,22
+EG-GH,ice_cream,conflicting_type,needs fresh independent evidence,1
+EG-GH,ice_cream,low_confidence,needs fresh independent evidence,5
+EG-GH,ice_cream,unknown_area,unconfirmed geography,2
+EG-GH,juice_shops,conflicting_type,needs fresh independent evidence,2
+EG-GH,juice_shops,identity_evidence,needs fresh independent evidence,8
+EG-GH,libraries,mixed_activity,needs fresh independent evidence,51
+EG-GH,libraries,unknown_area,unconfirmed geography,7
+EG-GH,markets,identity_evidence,needs fresh independent evidence,12
+EG-GH,markets,unknown_area,unconfirmed geography,2
+EG-GH,museums,identity_collision,needs fresh independent evidence,1
+EG-GH,museums,low_confidence,needs fresh independent evidence,2
+EG-GH,outdoor_attractions,identity_evidence,needs fresh independent evidence,2
+EG-GH,outdoor_attractions,prohibited,retain restriction,1
+EG-GH,parks,conflicting_type,needs fresh independent evidence,1
+EG-GH,parks,identity_collision,needs fresh independent evidence,1
+EG-GH,parks,identity_evidence,needs fresh independent evidence,4
+EG-GH,parks,low_confidence,needs fresh independent evidence,4
+EG-GH,parks,unknown_area,unconfirmed geography,5
+EG-GH,restaurants,edge,compare existing branch,1
+EG-GH,restaurants,edge,needs fresh independent evidence,1
+EG-GH,restaurants,identity_collision,needs fresh independent evidence,71
+EG-GH,restaurants,identity_evidence,needs fresh independent evidence,3
+EG-GH,restaurants,low_confidence,needs fresh independent evidence,249
+EG-GH,restaurants,mixed_activity,needs fresh independent evidence,1
+EG-GH,restaurants,prohibited,retain restriction,4
+EG-GH,restaurants,unknown_area,unconfirmed geography,40
+EG-GH,shopping_centers,non_outing,needs fresh independent evidence,1
+EG-GH,shopping_malls,conflicting_type,needs fresh independent evidence,12
+EG-GH,shopping_malls,identity_collision,needs fresh independent evidence,2
+EG-GH,shopping_malls,identity_evidence,needs fresh independent evidence,4
+EG-GH,shopping_malls,low_confidence,needs fresh independent evidence,52
+EG-GH,shopping_malls,unknown_area,unconfirmed geography,15
+EG-GH,sports_centers,conflicting_type,needs fresh independent evidence,1
+EG-GH,sports_centers,edge,needs fresh independent evidence,1
+EG-GH,sports_centers,identity_collision,compare existing branch,1
+EG-GH,sports_centers,identity_collision,needs fresh independent evidence,4
+EG-GH,sports_centers,low_confidence,needs fresh independent evidence,39
+EG-GH,sports_centers,unknown_area,unconfirmed geography,13
+EG-GH,swimming_pools,edge,needs fresh independent evidence,1
+EG-GH,swimming_pools,low_confidence,needs fresh independent evidence,1
+EG-GH,theaters,identity_collision,compare existing branch,1
+EG-GH,theaters,low_confidence,needs fresh independent evidence,3
+EG-GH,tourist_attractions,unknown_area,unconfirmed geography,2
+EG-GH,,ineligible_type,"missing identity, location or approved class",7485
+EG-GH,,infrastructure,"missing identity, location or approved class",7627
+EG-GH,,non_outing,"missing identity, location or approved class",1042
+EG-GH,,office,"missing identity, location or approved class",382
+EG-GH,,prohibited,retain restriction,43
+EG-GH,,residential,retain restriction,6
+EG-GH,,unknown_area,"missing identity, location or approved class",135
+EG-GH,,unknown_type,"missing identity, location or approved class",1172
+EG-GZ,adventure_activities,identity_collision,needs fresh independent evidence,2
+EG-GZ,adventure_activities,identity_evidence,needs fresh independent evidence,2
+EG-GZ,adventure_activities,unknown_area,unconfirmed geography,2
+EG-GZ,amusement_parks,edge,needs fresh independent evidence,1
+EG-GZ,amusement_parks,identity_collision,needs fresh independent evidence,1
+EG-GZ,amusement_parks,identity_evidence,needs fresh independent evidence,7
+EG-GZ,amusement_parks,low_confidence,needs fresh independent evidence,5
+EG-GZ,amusement_parks,unknown_area,unconfirmed geography,17
+EG-GZ,arcades,conflicting_type,needs fresh independent evidence,1
+EG-GZ,arcades,identity_evidence,needs fresh independent evidence,4
+EG-GZ,arcades,low_confidence,needs fresh independent evidence,3
+EG-GZ,arcades,secondary_screen,needs fresh independent evidence,1
+EG-GZ,arcades,unknown_area,unconfirmed geography,2
+EG-GZ,art_galleries,conflicting_type,needs fresh independent evidence,1
+EG-GZ,art_galleries,identity_collision,needs fresh independent evidence,3
+EG-GZ,art_galleries,identity_evidence,needs fresh independent evidence,26
+EG-GZ,art_galleries,low_confidence,needs fresh independent evidence,28
+EG-GZ,art_galleries,secondary_screen,needs fresh independent evidence,1
+EG-GZ,art_galleries,unknown_area,unconfirmed geography,2
+EG-GZ,bakeries,identity_collision,compare existing branch,5
+EG-GZ,bakeries,mixed_activity,compare existing branch,2
+EG-GZ,bakeries,mixed_activity,needs fresh independent evidence,143
+EG-GZ,bakeries,unknown_area,unconfirmed geography,12
+EG-GZ,beaches,mixed_activity,needs fresh independent evidence,6
+EG-GZ,billiards,identity_collision,needs fresh independent evidence,1
+EG-GZ,billiards,identity_evidence,needs fresh independent evidence,1
+EG-GZ,billiards,low_confidence,needs fresh independent evidence,2
+EG-GZ,bookstores,conflicting_type,needs fresh independent evidence,8
+EG-GZ,bookstores,identity_collision,compare existing branch,1
+EG-GZ,bookstores,identity_evidence,compare existing branch,1
+EG-GZ,bookstores,identity_evidence,needs fresh independent evidence,151
+EG-GZ,bookstores,unknown_area,unconfirmed geography,15
+EG-GZ,cafes,address_gate,needs fresh independent evidence,11
+EG-GZ,cafes,conflicting_type,needs fresh independent evidence,27
+EG-GZ,cafes,contact_gate,needs fresh independent evidence,48
+EG-GZ,cafes,edge,needs fresh independent evidence,49
+EG-GZ,cafes,edge,unconfirmed geography,2
+EG-GZ,cafes,identity_collision,compare existing branch,8
+EG-GZ,cafes,identity_collision,needs fresh independent evidence,192
+EG-GZ,cafes,identity_evidence,compare existing branch,5
+EG-GZ,cafes,identity_evidence,needs fresh independent evidence,792
+EG-GZ,cafes,low_confidence,compare existing branch,3
+EG-GZ,cafes,low_confidence,needs fresh independent evidence,583
+EG-GZ,cafes,mixed_activity,needs fresh independent evidence,8
+EG-GZ,cafes,prohibited,retain restriction,13
+EG-GZ,cafes,secondary_screen,needs fresh independent evidence,8
+EG-GZ,cafes,unknown_area,unconfirmed geography,239
+EG-GZ,cinemas,identity_collision,compare existing branch,1
+EG-GZ,cinemas,identity_collision,needs fresh independent evidence,3
+EG-GZ,cinemas,identity_evidence,compare existing branch,2
+EG-GZ,cinemas,identity_evidence,needs fresh independent evidence,18
+EG-GZ,cinemas,low_confidence,needs fresh independent evidence,13
+EG-GZ,cinemas,unknown_area,unconfirmed geography,17
+EG-GZ,coffee_shops,non_outing,needs fresh independent evidence,1
+EG-GZ,coworking_spaces,non_outing,needs fresh independent evidence,4
+EG-GZ,coworking_spaces,non_outing,unconfirmed geography,1
+EG-GZ,cultural_centers,identity_collision,needs fresh independent evidence,7
+EG-GZ,cultural_centers,identity_evidence,needs fresh independent evidence,19
+EG-GZ,cultural_centers,low_confidence,needs fresh independent evidence,10
+EG-GZ,dessert_shops,address_gate,needs fresh independent evidence,1
+EG-GZ,dessert_shops,conflicting_type,needs fresh independent evidence,3
+EG-GZ,dessert_shops,contact_gate,needs fresh independent evidence,9
+EG-GZ,dessert_shops,edge,needs fresh independent evidence,6
+EG-GZ,dessert_shops,edge,unconfirmed geography,2
+EG-GZ,dessert_shops,identity_collision,compare existing branch,1
+EG-GZ,dessert_shops,identity_collision,needs fresh independent evidence,12
+EG-GZ,dessert_shops,identity_evidence,compare existing branch,2
+EG-GZ,dessert_shops,identity_evidence,needs fresh independent evidence,88
+EG-GZ,dessert_shops,low_confidence,needs fresh independent evidence,86
+EG-GZ,dessert_shops,secondary_screen,needs fresh independent evidence,2
+EG-GZ,dessert_shops,unknown_area,unconfirmed geography,51
+EG-GZ,escape_rooms,edge,needs fresh independent evidence,1
+EG-GZ,escape_rooms,identity_evidence,needs fresh independent evidence,4
+EG-GZ,escape_rooms,low_confidence,needs fresh independent evidence,4
+EG-GZ,fast_food,access,retain restriction,2
+EG-GZ,fast_food,address_gate,needs fresh independent evidence,1
+EG-GZ,fast_food,boundary_conflict,needs fresh independent evidence,1
+EG-GZ,fast_food,conflicting_type,needs fresh independent evidence,5
+EG-GZ,fast_food,contact_gate,needs fresh independent evidence,6
+EG-GZ,fast_food,edge,compare existing branch,1
+EG-GZ,fast_food,edge,needs fresh independent evidence,18
+EG-GZ,fast_food,edge,unconfirmed geography,1
+EG-GZ,fast_food,identity_collision,compare existing branch,6
+EG-GZ,fast_food,identity_collision,needs fresh independent evidence,107
+EG-GZ,fast_food,identity_evidence,compare existing branch,5
+EG-GZ,fast_food,identity_evidence,needs fresh independent evidence,252
+EG-GZ,fast_food,low_confidence,needs fresh independent evidence,124
+EG-GZ,fast_food,mixed_activity,needs fresh independent evidence,1
+EG-GZ,fast_food,secondary_screen,needs fresh independent evidence,1
+EG-GZ,fast_food,unknown_area,unconfirmed geography,102
+EG-GZ,football_fields,conflicting_type,needs fresh independent evidence,4
+EG-GZ,football_fields,identity_evidence,needs fresh independent evidence,15
+EG-GZ,football_fields,low_confidence,needs fresh independent evidence,4
+EG-GZ,football_fields,unknown_area,unconfirmed geography,10
+EG-GZ,gaming_centers,mixed_activity,needs fresh independent evidence,36
+EG-GZ,gaming_centers,unknown_area,unconfirmed geography,1
+EG-GZ,gardens,access,retain restriction,2
+EG-GZ,gardens,identity_collision,needs fresh independent evidence,9
+EG-GZ,gardens,identity_evidence,needs fresh independent evidence,18
+EG-GZ,gardens,low_confidence,needs fresh independent evidence,1
+EG-GZ,group_activities,mixed_activity,needs fresh independent evidence,11
+EG-GZ,group_activities,unknown_area,unconfirmed geography,2
+EG-GZ,historical_attractions,access,retain restriction,4
+EG-GZ,historical_attractions,conflicting_type,needs fresh independent evidence,81
+EG-GZ,historical_attractions,edge,needs fresh independent evidence,1
+EG-GZ,historical_attractions,identity_collision,compare existing branch,4
+EG-GZ,historical_attractions,identity_collision,needs fresh independent evidence,25
+EG-GZ,historical_attractions,identity_evidence,compare existing branch,6
+EG-GZ,historical_attractions,identity_evidence,needs fresh independent evidence,364
+EG-GZ,historical_attractions,low_confidence,needs fresh independent evidence,194
+EG-GZ,historical_attractions,status_check,needs fresh independent evidence,1
+EG-GZ,historical_attractions,unknown_area,unconfirmed geography,167
+EG-GZ,horse_riding,edge,needs fresh independent evidence,1
+EG-GZ,horse_riding,identity_evidence,needs fresh independent evidence,11
+EG-GZ,horse_riding,low_confidence,needs fresh independent evidence,8
+EG-GZ,horse_riding,unknown_area,unconfirmed geography,4
+EG-GZ,ice_cream,address_gate,needs fresh independent evidence,3
+EG-GZ,ice_cream,contact_gate,needs fresh independent evidence,2
+EG-GZ,ice_cream,edge,needs fresh independent evidence,2
+EG-GZ,ice_cream,identity_collision,needs fresh independent evidence,2
+EG-GZ,ice_cream,identity_evidence,needs fresh independent evidence,24
+EG-GZ,ice_cream,low_confidence,needs fresh independent evidence,23
+EG-GZ,ice_cream,secondary_screen,needs fresh independent evidence,1
+EG-GZ,ice_cream,unknown_area,unconfirmed geography,5
+EG-GZ,juice_shops,identity_evidence,needs fresh independent evidence,46
+EG-GZ,juice_shops,mixed_activity,needs fresh independent evidence,2
+EG-GZ,juice_shops,unknown_area,unconfirmed geography,5
+EG-GZ,karting,identity_collision,needs fresh independent evidence,1
+EG-GZ,karting,identity_evidence,needs fresh independent evidence,1
+EG-GZ,kids_entertainment,contact_gate,needs fresh independent evidence,1
+EG-GZ,kids_entertainment,unknown_area,unconfirmed geography,4
+EG-GZ,libraries,edge,needs fresh independent evidence,2
+EG-GZ,libraries,identity_collision,needs fresh independent evidence,1
+EG-GZ,libraries,identity_evidence,needs fresh independent evidence,7
+EG-GZ,libraries,mixed_activity,needs fresh independent evidence,104
+EG-GZ,libraries,unknown_area,unconfirmed geography,7
+EG-GZ,markets,conflicting_type,needs fresh independent evidence,2
+EG-GZ,markets,identity_evidence,needs fresh independent evidence,20
+EG-GZ,markets,mixed_activity,needs fresh independent evidence,7
+EG-GZ,markets,residential,retain restriction,1
+EG-GZ,markets,unknown_area,unconfirmed geography,3
+EG-GZ,museums,boundary_conflict,unconfirmed geography,4
+EG-GZ,museums,conflicting_type,needs fresh independent evidence,1
+EG-GZ,museums,edge,needs fresh independent evidence,4
+EG-GZ,museums,identity_collision,compare existing branch,6
+EG-GZ,museums,identity_collision,needs fresh independent evidence,16
+EG-GZ,museums,identity_evidence,compare existing branch,3
+EG-GZ,museums,identity_evidence,needs fresh independent evidence,58
+EG-GZ,museums,low_confidence,needs fresh independent evidence,17
+EG-GZ,museums,missing_name,"missing identity, location or approved class",1
+EG-GZ,museums,status_check,needs fresh independent evidence,7
+EG-GZ,museums,unknown_area,unconfirmed geography,36
+EG-GZ,outdoor_attractions,identity_evidence,needs fresh independent evidence,3
+EG-GZ,outdoor_attractions,unknown_area,unconfirmed geography,12
+EG-GZ,parks,access,retain restriction,2
+EG-GZ,parks,boundary_conflict,unconfirmed geography,2
+EG-GZ,parks,edge,needs fresh independent evidence,2
+EG-GZ,parks,identity_collision,compare existing branch,2
+EG-GZ,parks,identity_collision,needs fresh independent evidence,9
+EG-GZ,parks,identity_collision,unconfirmed geography,2
+EG-GZ,parks,identity_evidence,compare existing branch,1
+EG-GZ,parks,identity_evidence,needs fresh independent evidence,66
+EG-GZ,parks,low_confidence,needs fresh independent evidence,24
+EG-GZ,parks,status_check,needs fresh independent evidence,1
+EG-GZ,parks,unknown_area,unconfirmed geography,46
+EG-GZ,restaurants,address_gate,needs fresh independent evidence,21
+EG-GZ,restaurants,boundary_conflict,unconfirmed geography,1
+EG-GZ,restaurants,conflicting_type,compare existing branch,1
+EG-GZ,restaurants,conflicting_type,needs fresh independent evidence,13
+EG-GZ,restaurants,contact_gate,compare existing branch,2
+EG-GZ,restaurants,contact_gate,needs fresh independent evidence,54
+EG-GZ,restaurants,edge,needs fresh independent evidence,60
+EG-GZ,restaurants,edge,unconfirmed geography,20
+EG-GZ,restaurants,identity_collision,compare existing branch,8
+EG-GZ,restaurants,identity_collision,needs fresh independent evidence,399
+EG-GZ,restaurants,identity_evidence,compare existing branch,12
+EG-GZ,restaurants,identity_evidence,needs fresh independent evidence,1394
+EG-GZ,restaurants,low_confidence,compare existing branch,4
+EG-GZ,restaurants,low_confidence,needs fresh independent evidence,933
+EG-GZ,restaurants,mixed_activity,needs fresh independent evidence,13
+EG-GZ,restaurants,prohibited,retain restriction,21
+EG-GZ,restaurants,secondary_screen,needs fresh independent evidence,8
+EG-GZ,restaurants,unknown_area,unconfirmed geography,542
+EG-GZ,shopping_centers,non_outing,needs fresh independent evidence,16
+EG-GZ,shopping_centers,non_outing,unconfirmed geography,3
+EG-GZ,shopping_malls,conflicting_type,needs fresh independent evidence,48
+EG-GZ,shopping_malls,edge,compare existing branch,1
+EG-GZ,shopping_malls,edge,needs fresh independent evidence,2
+EG-GZ,shopping_malls,edge,unconfirmed geography,1
+EG-GZ,shopping_malls,identity_collision,compare existing branch,3
+EG-GZ,shopping_malls,identity_collision,needs fresh independent evidence,17
+EG-GZ,shopping_malls,identity_evidence,compare existing branch,1
+EG-GZ,shopping_malls,identity_evidence,needs fresh independent evidence,131
+EG-GZ,shopping_malls,low_confidence,needs fresh independent evidence,122
+EG-GZ,shopping_malls,mixed_activity,needs fresh independent evidence,2
+EG-GZ,shopping_malls,prohibited,retain restriction,1
+EG-GZ,shopping_malls,unknown_area,unconfirmed geography,63
+EG-GZ,social_clubs,unknown_area,unconfirmed geography,1
+EG-GZ,sports_centers,address_gate,needs fresh independent evidence,1
+EG-GZ,sports_centers,boundary_conflict,unconfirmed geography,1
+EG-GZ,sports_centers,conflicting_type,needs fresh independent evidence,9
+EG-GZ,sports_centers,contact_gate,compare existing branch,1
+EG-GZ,sports_centers,contact_gate,needs fresh independent evidence,1
+EG-GZ,sports_centers,edge,needs fresh independent evidence,15
+EG-GZ,sports_centers,edge,unconfirmed geography,2
+EG-GZ,sports_centers,identity_collision,compare existing branch,2
+EG-GZ,sports_centers,identity_collision,needs fresh independent evidence,37
+EG-GZ,sports_centers,identity_evidence,compare existing branch,3
+EG-GZ,sports_centers,identity_evidence,needs fresh independent evidence,246
+EG-GZ,sports_centers,low_confidence,compare existing branch,1
+EG-GZ,sports_centers,low_confidence,needs fresh independent evidence,165
+EG-GZ,sports_centers,prohibited,retain restriction,1
+EG-GZ,sports_centers,unknown_area,unconfirmed geography,110
+EG-GZ,swimming_pools,identity_collision,needs fresh independent evidence,2
+EG-GZ,swimming_pools,identity_evidence,needs fresh independent evidence,16
+EG-GZ,swimming_pools,low_confidence,needs fresh independent evidence,13
+EG-GZ,swimming_pools,non_outing,needs fresh independent evidence,14
+EG-GZ,swimming_pools,non_outing,unconfirmed geography,1
+EG-GZ,swimming_pools,unknown_area,unconfirmed geography,6
+EG-GZ,theaters,conflicting_type,needs fresh independent evidence,2
+EG-GZ,theaters,identity_collision,needs fresh independent evidence,6
+EG-GZ,theaters,identity_evidence,compare existing branch,2
+EG-GZ,theaters,identity_evidence,needs fresh independent evidence,27
+EG-GZ,theaters,low_confidence,needs fresh independent evidence,10
+EG-GZ,theaters,unknown_area,unconfirmed geography,6
+EG-GZ,tourist_attractions,edge,needs fresh independent evidence,1
+EG-GZ,tourist_attractions,edge,unconfirmed geography,1
+EG-GZ,tourist_attractions,identity_collision,needs fresh independent evidence,14
+EG-GZ,tourist_attractions,identity_evidence,needs fresh independent evidence,25
+EG-GZ,tourist_attractions,mixed_activity,needs fresh independent evidence,1
+EG-GZ,tourist_attractions,unknown_area,unconfirmed geography,39
+EG-GZ,water_parks,identity_evidence,needs fresh independent evidence,1
+EG-GZ,water_parks,low_confidence,needs fresh independent evidence,1
+EG-GZ,zoos,identity_collision,needs fresh independent evidence,2
+EG-GZ,zoos,identity_evidence,compare existing branch,1
+EG-GZ,zoos,identity_evidence,needs fresh independent evidence,5
+EG-GZ,zoos,low_confidence,needs fresh independent evidence,2
+EG-GZ,,access,retain restriction,28
+EG-GZ,,identity_collision,"missing identity, location or approved class",3
+EG-GZ,,ineligible_type,"missing identity, location or approved class",31693
+EG-GZ,,infrastructure,"missing identity, location or approved class",80742
+EG-GZ,,non_outing,"missing identity, location or approved class",25977
+EG-GZ,,office,"missing identity, location or approved class",2068
+EG-GZ,,permanently_closed,retain restriction,2
+EG-GZ,,prohibited,retain restriction,400
+EG-GZ,,residential,retain restriction,173
+EG-GZ,,unknown_area,"missing identity, location or approved class",2800
+EG-GZ,,unknown_type,"missing identity, location or approved class",25424
+EG-IS,art_galleries,low_confidence,needs fresh independent evidence,3
+EG-IS,bakeries,mixed_activity,needs fresh independent evidence,9
+EG-IS,bakeries,unknown_area,unconfirmed geography,2
+EG-IS,beaches,mixed_activity,needs fresh independent evidence,34
+EG-IS,beaches,unknown_area,unconfirmed geography,9
+EG-IS,billiards,low_confidence,needs fresh independent evidence,1
+EG-IS,bookstores,identity_evidence,needs fresh independent evidence,6
+EG-IS,cafes,boundary_conflict,unconfirmed geography,1
+EG-IS,cafes,edge,needs fresh independent evidence,4
+EG-IS,cafes,identity_collision,needs fresh independent evidence,29
+EG-IS,cafes,identity_evidence,needs fresh independent evidence,2
+EG-IS,cafes,low_confidence,needs fresh independent evidence,84
+EG-IS,cafes,missing_name,needs fresh independent evidence,1
+EG-IS,cafes,mixed_activity,needs fresh independent evidence,2
+EG-IS,cafes,unknown_area,unconfirmed geography,15
+EG-IS,cinemas,identity_collision,needs fresh independent evidence,2
+EG-IS,cinemas,unknown_area,unconfirmed geography,1
+EG-IS,cultural_centers,edge,needs fresh independent evidence,1
+EG-IS,cultural_centers,identity_evidence,needs fresh independent evidence,1
+EG-IS,dessert_shops,low_confidence,needs fresh independent evidence,12
+EG-IS,dessert_shops,unknown_area,unconfirmed geography,1
+EG-IS,escape_rooms,low_confidence,needs fresh independent evidence,1
+EG-IS,fast_food,conflicting_type,needs fresh independent evidence,1
+EG-IS,fast_food,identity_collision,needs fresh independent evidence,1
+EG-IS,fast_food,low_confidence,needs fresh independent evidence,9
+EG-IS,fast_food,out_of_scope,needs fresh independent evidence,1
+EG-IS,fast_food,unknown_area,unconfirmed geography,2
+EG-IS,football_fields,low_confidence,needs fresh independent evidence,1
+EG-IS,gaming_centers,mixed_activity,needs fresh independent evidence,4
+EG-IS,group_activities,mixed_activity,needs fresh independent evidence,1
+EG-IS,historical_attractions,conflicting_type,needs fresh independent evidence,7
+EG-IS,historical_attractions,edge,needs fresh independent evidence,1
+EG-IS,historical_attractions,identity_evidence,needs fresh independent evidence,1
+EG-IS,historical_attractions,low_confidence,needs fresh independent evidence,16
+EG-IS,historical_attractions,unknown_area,unconfirmed geography,13
+EG-IS,ice_cream,low_confidence,needs fresh independent evidence,1
+EG-IS,juice_shops,identity_evidence,needs fresh independent evidence,4
+EG-IS,libraries,identity_evidence,needs fresh independent evidence,1
+EG-IS,libraries,mixed_activity,needs fresh independent evidence,13
+EG-IS,markets,mixed_activity,needs fresh independent evidence,1
+EG-IS,markets,unknown_area,unconfirmed geography,1
+EG-IS,museums,identity_collision,compare existing branch,1
+EG-IS,museums,identity_collision,needs fresh independent evidence,4
+EG-IS,museums,identity_evidence,needs fresh independent evidence,3
+EG-IS,museums,low_confidence,needs fresh independent evidence,2
+EG-IS,outdoor_attractions,identity_evidence,needs fresh independent evidence,1
+EG-IS,parks,boundary_conflict,unconfirmed geography,1
+EG-IS,parks,identity_evidence,needs fresh independent evidence,2
+EG-IS,parks,low_confidence,needs fresh independent evidence,6
+EG-IS,parks,unknown_area,unconfirmed geography,2
+EG-IS,restaurants,conflicting_type,needs fresh independent evidence,2
+EG-IS,restaurants,edge,needs fresh independent evidence,5
+EG-IS,restaurants,identity_collision,needs fresh independent evidence,31
+EG-IS,restaurants,identity_evidence,needs fresh independent evidence,6
+EG-IS,restaurants,low_confidence,needs fresh independent evidence,94
+EG-IS,restaurants,prohibited,retain restriction,1
+EG-IS,restaurants,unknown_area,unconfirmed geography,18
+EG-IS,shopping_centers,non_outing,needs fresh independent evidence,2
+EG-IS,shopping_malls,conflicting_type,needs fresh independent evidence,7
+EG-IS,shopping_malls,identity_collision,needs fresh independent evidence,2
+EG-IS,shopping_malls,low_confidence,needs fresh independent evidence,14
+EG-IS,shopping_malls,mixed_activity,needs fresh independent evidence,1
+EG-IS,shopping_malls,unknown_area,unconfirmed geography,4
+EG-IS,sports_centers,identity_collision,needs fresh independent evidence,7
+EG-IS,sports_centers,identity_evidence,needs fresh independent evidence,3
+EG-IS,sports_centers,low_confidence,needs fresh independent evidence,18
+EG-IS,sports_centers,unknown_area,unconfirmed geography,9
+EG-IS,swimming_pools,identity_collision,needs fresh independent evidence,3
+EG-IS,swimming_pools,non_outing,needs fresh independent evidence,1
+EG-IS,water_parks,identity_collision,needs fresh independent evidence,1
+EG-IS,,ineligible_type,"missing identity, location or approved class",2643
+EG-IS,,infrastructure,"missing identity, location or approved class",3078
+EG-IS,,non_outing,"missing identity, location or approved class",458
+EG-IS,,office,"missing identity, location or approved class",127
+EG-IS,,prohibited,retain restriction,11
+EG-IS,,residential,retain restriction,2
+EG-IS,,unknown_area,"missing identity, location or approved class",99
+EG-IS,,unknown_type,"missing identity, location or approved class",391
+EG-JS,adventure_activities,boundary_conflict,unconfirmed geography,2
+EG-JS,adventure_activities,conflicting_type,needs fresh independent evidence,1
+EG-JS,adventure_activities,edge,needs fresh independent evidence,9
+EG-JS,adventure_activities,identity_collision,needs fresh independent evidence,58
+EG-JS,adventure_activities,low_confidence,needs fresh independent evidence,22
+EG-JS,adventure_activities,mixed_activity,needs fresh independent evidence,5
+EG-JS,adventure_activities,unknown_area,unconfirmed geography,20
+EG-JS,amusement_parks,identity_collision,needs fresh independent evidence,2
+EG-JS,amusement_parks,identity_evidence,needs fresh independent evidence,1
+EG-JS,arcades,low_confidence,needs fresh independent evidence,1
+EG-JS,arcades,unknown_area,unconfirmed geography,1
+EG-JS,art_galleries,low_confidence,needs fresh independent evidence,5
+EG-JS,art_galleries,unknown_area,unconfirmed geography,1
+EG-JS,bakeries,mixed_activity,needs fresh independent evidence,17
+EG-JS,beaches,access,retain restriction,1
+EG-JS,beaches,edge,needs fresh independent evidence,12
+EG-JS,beaches,edge,unconfirmed geography,1
+EG-JS,beaches,identity_collision,needs fresh independent evidence,4
+EG-JS,beaches,identity_evidence,needs fresh independent evidence,27
+EG-JS,beaches,mixed_activity,needs fresh independent evidence,152
+EG-JS,beaches,non_outing,needs fresh independent evidence,5
+EG-JS,beaches,unknown_area,unconfirmed geography,29
+EG-JS,bookstores,identity_evidence,needs fresh independent evidence,3
+EG-JS,bookstores,unknown_area,unconfirmed geography,2
+EG-JS,bowling,identity_collision,needs fresh independent evidence,3
+EG-JS,bowling,identity_evidence,needs fresh independent evidence,1
+EG-JS,cafes,conflicting_type,needs fresh independent evidence,2
+EG-JS,cafes,edge,needs fresh independent evidence,12
+EG-JS,cafes,identity_collision,compare existing branch,2
+EG-JS,cafes,identity_collision,needs fresh independent evidence,66
+EG-JS,cafes,identity_evidence,needs fresh independent evidence,23
+EG-JS,cafes,low_confidence,needs fresh independent evidence,54
+EG-JS,cafes,mixed_activity,needs fresh independent evidence,5
+EG-JS,cafes,unknown_area,unconfirmed geography,37
+EG-JS,cinemas,identity_collision,needs fresh independent evidence,2
+EG-JS,dessert_shops,edge,needs fresh independent evidence,1
+EG-JS,dessert_shops,identity_evidence,needs fresh independent evidence,1
+EG-JS,family_entertainment,identity_collision,needs fresh independent evidence,1
+EG-JS,family_entertainment,low_confidence,needs fresh independent evidence,2
+EG-JS,fast_food,conflicting_type,needs fresh independent evidence,1
+EG-JS,fast_food,identity_collision,needs fresh independent evidence,17
+EG-JS,fast_food,identity_evidence,needs fresh independent evidence,9
+EG-JS,fast_food,low_confidence,needs fresh independent evidence,7
+EG-JS,fast_food,mixed_activity,needs fresh independent evidence,2
+EG-JS,fast_food,unknown_area,unconfirmed geography,6
+EG-JS,gardens,access,retain restriction,1
+EG-JS,gardens,edge,needs fresh independent evidence,1
+EG-JS,gardens,identity_evidence,needs fresh independent evidence,1
+EG-JS,group_activities,identity_evidence,needs fresh independent evidence,2
+EG-JS,group_activities,mixed_activity,compare existing branch,1
+EG-JS,group_activities,mixed_activity,needs fresh independent evidence,1
+EG-JS,historical_attractions,boundary_conflict,unconfirmed geography,1
+EG-JS,historical_attractions,conflicting_type,needs fresh independent evidence,46
+EG-JS,historical_attractions,identity_collision,compare existing branch,1
+EG-JS,historical_attractions,identity_collision,needs fresh independent evidence,29
+EG-JS,historical_attractions,identity_evidence,needs fresh independent evidence,29
+EG-JS,historical_attractions,low_confidence,needs fresh independent evidence,30
+EG-JS,historical_attractions,unknown_area,unconfirmed geography,5
+EG-JS,horse_riding,low_confidence,needs fresh independent evidence,1
+EG-JS,horse_riding,unknown_area,unconfirmed geography,1
+EG-JS,ice_cream,identity_collision,needs fresh independent evidence,1
+EG-JS,ice_cream,low_confidence,needs fresh independent evidence,4
+EG-JS,ice_cream,unknown_area,unconfirmed geography,3
+EG-JS,ice_skating,identity_collision,needs fresh independent evidence,1
+EG-JS,ice_skating,low_confidence,needs fresh independent evidence,1
+EG-JS,ice_skating,unknown_area,unconfirmed geography,1
+EG-JS,juice_shops,identity_evidence,needs fresh independent evidence,2
+EG-JS,juice_shops,mixed_activity,needs fresh independent evidence,1
+EG-JS,juice_shops,unknown_area,unconfirmed geography,1
+EG-JS,libraries,edge,needs fresh independent evidence,1
+EG-JS,libraries,identity_evidence,needs fresh independent evidence,1
+EG-JS,libraries,mixed_activity,needs fresh independent evidence,3
+EG-JS,markets,identity_evidence,needs fresh independent evidence,35
+EG-JS,markets,mixed_activity,needs fresh independent evidence,20
+EG-JS,museums,identity_collision,needs fresh independent evidence,7
+EG-JS,museums,identity_evidence,needs fresh independent evidence,6
+EG-JS,museums,status_check,needs fresh independent evidence,1
+EG-JS,outdoor_attractions,boundary_conflict,unconfirmed geography,1
+EG-JS,outdoor_attractions,identity_evidence,needs fresh independent evidence,11
+EG-JS,outdoor_attractions,unknown_area,unconfirmed geography,13
+EG-JS,parks,boundary_conflict,unconfirmed geography,2
+EG-JS,parks,conflicting_type,needs fresh independent evidence,1
+EG-JS,parks,edge,needs fresh independent evidence,1
+EG-JS,parks,identity_collision,needs fresh independent evidence,3
+EG-JS,parks,identity_evidence,needs fresh independent evidence,5
+EG-JS,parks,low_confidence,needs fresh independent evidence,4
+EG-JS,parks,unknown_area,unconfirmed geography,4
+EG-JS,restaurants,access,retain restriction,1
+EG-JS,restaurants,boundary_conflict,unconfirmed geography,1
+EG-JS,restaurants,edge,needs fresh independent evidence,33
+EG-JS,restaurants,identity_collision,needs fresh independent evidence,301
+EG-JS,restaurants,identity_evidence,needs fresh independent evidence,124
+EG-JS,restaurants,low_confidence,needs fresh independent evidence,116
+EG-JS,restaurants,mixed_activity,needs fresh independent evidence,29
+EG-JS,restaurants,prohibited,retain restriction,11
+EG-JS,restaurants,unknown_area,unconfirmed geography,78
+EG-JS,shopping_centers,non_outing,needs fresh independent evidence,6
+EG-JS,shopping_malls,conflicting_type,needs fresh independent evidence,8
+EG-JS,shopping_malls,edge,needs fresh independent evidence,1
+EG-JS,shopping_malls,identity_collision,needs fresh independent evidence,10
+EG-JS,shopping_malls,identity_evidence,needs fresh independent evidence,4
+EG-JS,shopping_malls,low_confidence,needs fresh independent evidence,12
+EG-JS,shopping_malls,unknown_area,unconfirmed geography,1
+EG-JS,sports_centers,boundary_conflict,unconfirmed geography,1
+EG-JS,sports_centers,edge,needs fresh independent evidence,2
+EG-JS,sports_centers,identity_collision,needs fresh independent evidence,22
+EG-JS,sports_centers,identity_evidence,needs fresh independent evidence,9
+EG-JS,sports_centers,low_confidence,needs fresh independent evidence,31
+EG-JS,sports_centers,unknown_area,unconfirmed geography,13
+EG-JS,swimming_pools,access,retain restriction,3
+EG-JS,swimming_pools,identity_collision,needs fresh independent evidence,32
+EG-JS,swimming_pools,identity_evidence,needs fresh independent evidence,31
+EG-JS,swimming_pools,low_confidence,needs fresh independent evidence,17
+EG-JS,swimming_pools,mixed_activity,needs fresh independent evidence,1
+EG-JS,swimming_pools,unknown_area,unconfirmed geography,6
+EG-JS,theaters,low_confidence,needs fresh independent evidence,2
+EG-JS,tourist_attractions,boundary_conflict,needs fresh independent evidence,6
+EG-JS,tourist_attractions,boundary_conflict,unconfirmed geography,29
+EG-JS,tourist_attractions,edge,needs fresh independent evidence,3
+EG-JS,tourist_attractions,identity_collision,needs fresh independent evidence,1
+EG-JS,tourist_attractions,identity_evidence,needs fresh independent evidence,10
+EG-JS,tourist_attractions,mixed_activity,needs fresh independent evidence,2
+EG-JS,tourist_attractions,unknown_area,unconfirmed geography,41
+EG-JS,water_parks,edge,needs fresh independent evidence,2
+EG-JS,water_parks,identity_collision,needs fresh independent evidence,4
+EG-JS,water_parks,identity_evidence,needs fresh independent evidence,3
+EG-JS,water_parks,low_confidence,needs fresh independent evidence,1
+EG-JS,zoos,edge,needs fresh independent evidence,1
+EG-JS,,access,retain restriction,8
+EG-JS,,ineligible_type,"missing identity, location or approved class",3624
+EG-JS,,infrastructure,"missing identity, location or approved class",919
+EG-JS,,non_outing,"missing identity, location or approved class",1586
+EG-JS,,office,"missing identity, location or approved class",38
+EG-JS,,prohibited,retain restriction,263
+EG-JS,,residential,retain restriction,516
+EG-JS,,unknown_area,"missing identity, location or approved class",35
+EG-JS,,unknown_type,"missing identity, location or approved class",767
+EG-KB,adventure_activities,unknown_area,unconfirmed geography,1
+EG-KB,amusement_parks,low_confidence,needs fresh independent evidence,1
+EG-KB,amusement_parks,unknown_area,unconfirmed geography,3
+EG-KB,arcades,low_confidence,needs fresh independent evidence,2
+EG-KB,art_galleries,identity_collision,needs fresh independent evidence,1
+EG-KB,art_galleries,low_confidence,needs fresh independent evidence,9
+EG-KB,art_galleries,unknown_area,unconfirmed geography,1
+EG-KB,bakeries,mixed_activity,needs fresh independent evidence,41
+EG-KB,bakeries,unknown_area,unconfirmed geography,15
+EG-KB,beaches,unknown_area,unconfirmed geography,2
+EG-KB,billiards,low_confidence,needs fresh independent evidence,1
+EG-KB,bookstores,identity_evidence,needs fresh independent evidence,26
+EG-KB,bookstores,unknown_area,unconfirmed geography,8
+EG-KB,cafes,conflicting_type,needs fresh independent evidence,1
+EG-KB,cafes,edge,needs fresh independent evidence,9
+EG-KB,cafes,edge,unconfirmed geography,4
+EG-KB,cafes,identity_collision,needs fresh independent evidence,38
+EG-KB,cafes,identity_evidence,needs fresh independent evidence,2
+EG-KB,cafes,low_confidence,needs fresh independent evidence,177
+EG-KB,cafes,mixed_activity,needs fresh independent evidence,1
+EG-KB,cafes,out_of_scope,compare existing branch,1
+EG-KB,cafes,out_of_scope,needs fresh independent evidence,2
+EG-KB,cafes,unknown_area,unconfirmed geography,126
+EG-KB,cinemas,identity_collision,needs fresh independent evidence,2
+EG-KB,cinemas,identity_evidence,needs fresh independent evidence,1
+EG-KB,cinemas,low_confidence,needs fresh independent evidence,1
+EG-KB,cinemas,missing_name,"missing identity, location or approved class",1
+EG-KB,cinemas,unknown_area,unconfirmed geography,2
+EG-KB,dessert_shops,conflicting_type,needs fresh independent evidence,1
+EG-KB,dessert_shops,edge,needs fresh independent evidence,1
+EG-KB,dessert_shops,edge,unconfirmed geography,2
+EG-KB,dessert_shops,identity_collision,needs fresh independent evidence,2
+EG-KB,dessert_shops,identity_evidence,needs fresh independent evidence,1
+EG-KB,dessert_shops,low_confidence,needs fresh independent evidence,29
+EG-KB,dessert_shops,unknown_area,unconfirmed geography,19
+EG-KB,escape_rooms,unknown_area,unconfirmed geography,1
+EG-KB,fast_food,edge,needs fresh independent evidence,1
+EG-KB,fast_food,edge,unconfirmed geography,2
+EG-KB,fast_food,identity_collision,needs fresh independent evidence,8
+EG-KB,fast_food,identity_collision,unconfirmed geography,2
+EG-KB,fast_food,identity_evidence,needs fresh independent evidence,1
+EG-KB,fast_food,low_confidence,needs fresh independent evidence,34
+EG-KB,fast_food,out_of_scope,compare existing branch,3
+EG-KB,fast_food,out_of_scope,needs fresh independent evidence,3
+EG-KB,fast_food,out_of_scope,unconfirmed geography,2
+EG-KB,fast_food,unknown_area,unconfirmed geography,37
+EG-KB,football_fields,low_confidence,needs fresh independent evidence,3
+EG-KB,gaming_centers,mixed_activity,needs fresh independent evidence,9
+EG-KB,gardens,low_confidence,needs fresh independent evidence,1
+EG-KB,group_activities,mixed_activity,needs fresh independent evidence,2
+EG-KB,historical_attractions,conflicting_type,needs fresh independent evidence,20
+EG-KB,historical_attractions,edge,needs fresh independent evidence,1
+EG-KB,historical_attractions,identity_evidence,needs fresh independent evidence,1
+EG-KB,historical_attractions,low_confidence,needs fresh independent evidence,59
+EG-KB,historical_attractions,unknown_area,unconfirmed geography,30
+EG-KB,horse_riding,unknown_area,unconfirmed geography,1
+EG-KB,ice_cream,low_confidence,needs fresh independent evidence,7
+EG-KB,ice_cream,unknown_area,unconfirmed geography,5
+EG-KB,juice_shops,identity_collision,unconfirmed geography,1
+EG-KB,juice_shops,identity_evidence,needs fresh independent evidence,7
+EG-KB,juice_shops,unknown_area,unconfirmed geography,3
+EG-KB,libraries,mixed_activity,needs fresh independent evidence,43
+EG-KB,libraries,unknown_area,unconfirmed geography,7
+EG-KB,markets,identity_evidence,needs fresh independent evidence,9
+EG-KB,markets,unknown_area,unconfirmed geography,5
+EG-KB,museums,low_confidence,needs fresh independent evidence,3
+EG-KB,museums,unknown_area,unconfirmed geography,1
+EG-KB,outdoor_attractions,identity_evidence,needs fresh independent evidence,2
+EG-KB,outdoor_attractions,unknown_area,unconfirmed geography,1
+EG-KB,parks,conflicting_type,needs fresh independent evidence,6
+EG-KB,parks,edge,unconfirmed geography,1
+EG-KB,parks,identity_collision,needs fresh independent evidence,2
+EG-KB,parks,identity_evidence,needs fresh independent evidence,10
+EG-KB,parks,low_confidence,needs fresh independent evidence,1
+EG-KB,parks,unknown_area,unconfirmed geography,17
+EG-KB,restaurants,edge,needs fresh independent evidence,13
+EG-KB,restaurants,edge,unconfirmed geography,10
+EG-KB,restaurants,identity_collision,needs fresh independent evidence,50
+EG-KB,restaurants,identity_evidence,needs fresh independent evidence,3
+EG-KB,restaurants,low_confidence,needs fresh independent evidence,252
+EG-KB,restaurants,mixed_activity,needs fresh independent evidence,2
+EG-KB,restaurants,prohibited,retain restriction,3
+EG-KB,restaurants,unknown_area,unconfirmed geography,164
+EG-KB,shopping_malls,conflicting_type,needs fresh independent evidence,30
+EG-KB,shopping_malls,edge,needs fresh independent evidence,1
+EG-KB,shopping_malls,identity_collision,needs fresh independent evidence,4
+EG-KB,shopping_malls,identity_evidence,needs fresh independent evidence,1
+EG-KB,shopping_malls,low_confidence,needs fresh independent evidence,55
+EG-KB,shopping_malls,unknown_area,unconfirmed geography,24
+EG-KB,sports_centers,conflicting_type,needs fresh independent evidence,1
+EG-KB,sports_centers,edge,needs fresh independent evidence,2
+EG-KB,sports_centers,edge,unconfirmed geography,4
+EG-KB,sports_centers,identity_collision,needs fresh independent evidence,8
+EG-KB,sports_centers,identity_evidence,needs fresh independent evidence,3
+EG-KB,sports_centers,low_confidence,needs fresh independent evidence,54
+EG-KB,sports_centers,mixed_activity,needs fresh independent evidence,1
+EG-KB,sports_centers,unknown_area,unconfirmed geography,44
+EG-KB,swimming_pools,access,retain restriction,1
+EG-KB,swimming_pools,low_confidence,needs fresh independent evidence,2
+EG-KB,swimming_pools,non_outing,needs fresh independent evidence,5
+EG-KB,swimming_pools,non_outing,unconfirmed geography,1
+EG-KB,swimming_pools,unknown_area,unconfirmed geography,1
+EG-KB,theaters,low_confidence,needs fresh independent evidence,2
+EG-KB,theaters,unknown_area,unconfirmed geography,1
+EG-KB,water_parks,unknown_area,unconfirmed geography,2
+EG-KB,zoos,low_confidence,needs fresh independent evidence,1
+EG-KB,zoos,unknown_area,unconfirmed geography,1
+EG-KB,,ineligible_type,"missing identity, location or approved class",10990
+EG-KB,,infrastructure,"missing identity, location or approved class",52904
+EG-KB,,non_outing,"missing identity, location or approved class",1394
+EG-KB,,office,"missing identity, location or approved class",506
+EG-KB,,prohibited,retain restriction,34
+EG-KB,,residential,retain restriction,10
+EG-KB,,unknown_area,"missing identity, location or approved class",477
+EG-KB,,unknown_type,"missing identity, location or approved class",1574
+EG-KFS,amusement_parks,edge,needs fresh independent evidence,1
+EG-KFS,amusement_parks,identity_evidence,needs fresh independent evidence,1
+EG-KFS,art_galleries,low_confidence,needs fresh independent evidence,4
+EG-KFS,bakeries,mixed_activity,needs fresh independent evidence,15
+EG-KFS,bakeries,unknown_area,unconfirmed geography,3
+EG-KFS,beaches,mixed_activity,needs fresh independent evidence,3
+EG-KFS,beaches,unknown_area,unconfirmed geography,1
+EG-KFS,bookstores,edge,needs fresh independent evidence,1
+EG-KFS,bookstores,identity_evidence,needs fresh independent evidence,4
+EG-KFS,cafes,edge,needs fresh independent evidence,6
+EG-KFS,cafes,identity_collision,needs fresh independent evidence,35
+EG-KFS,cafes,identity_evidence,needs fresh independent evidence,1
+EG-KFS,cafes,low_confidence,needs fresh independent evidence,44
+EG-KFS,cafes,unknown_area,unconfirmed geography,21
+EG-KFS,cultural_centers,low_confidence,needs fresh independent evidence,1
+EG-KFS,dessert_shops,low_confidence,needs fresh independent evidence,23
+EG-KFS,dessert_shops,unknown_area,unconfirmed geography,6
+EG-KFS,escape_rooms,low_confidence,needs fresh independent evidence,1
+EG-KFS,fast_food,edge,needs fresh independent evidence,3
+EG-KFS,fast_food,identity_collision,needs fresh independent evidence,2
+EG-KFS,fast_food,low_confidence,needs fresh independent evidence,13
+EG-KFS,fast_food,mixed_activity,needs fresh independent evidence,1
+EG-KFS,fast_food,unknown_area,unconfirmed geography,2
+EG-KFS,football_fields,unknown_area,unconfirmed geography,6
+EG-KFS,gaming_centers,mixed_activity,needs fresh independent evidence,3
+EG-KFS,gardens,identity_collision,needs fresh independent evidence,1
+EG-KFS,gardens,identity_evidence,needs fresh independent evidence,1
+EG-KFS,historical_attractions,conflicting_type,needs fresh independent evidence,20
+EG-KFS,historical_attractions,low_confidence,needs fresh independent evidence,23
+EG-KFS,historical_attractions,unknown_area,unconfirmed geography,26
+EG-KFS,ice_cream,low_confidence,needs fresh independent evidence,2
+EG-KFS,ice_cream,unknown_area,unconfirmed geography,2
+EG-KFS,juice_shops,identity_evidence,needs fresh independent evidence,3
+EG-KFS,libraries,mixed_activity,needs fresh independent evidence,29
+EG-KFS,libraries,unknown_area,unconfirmed geography,2
+EG-KFS,markets,identity_evidence,needs fresh independent evidence,4
+EG-KFS,markets,mixed_activity,needs fresh independent evidence,1
+EG-KFS,markets,unknown_area,unconfirmed geography,1
+EG-KFS,museums,edge,needs fresh independent evidence,1
+EG-KFS,parks,edge,needs fresh independent evidence,1
+EG-KFS,parks,edge,unconfirmed geography,1
+EG-KFS,parks,identity_collision,compare existing branch,1
+EG-KFS,parks,identity_collision,needs fresh independent evidence,8
+EG-KFS,parks,identity_evidence,compare existing branch,1
+EG-KFS,parks,identity_evidence,needs fresh independent evidence,11
+EG-KFS,parks,low_confidence,needs fresh independent evidence,4
+EG-KFS,parks,unknown_area,unconfirmed geography,1
+EG-KFS,picnic_areas,edge,needs fresh independent evidence,1
+EG-KFS,picnic_areas,identity_evidence,needs fresh independent evidence,1
+EG-KFS,restaurants,conflicting_type,needs fresh independent evidence,2
+EG-KFS,restaurants,edge,needs fresh independent evidence,2
+EG-KFS,restaurants,identity_collision,needs fresh independent evidence,6
+EG-KFS,restaurants,low_confidence,needs fresh independent evidence,88
+EG-KFS,restaurants,prohibited,retain restriction,1
+EG-KFS,restaurants,unknown_area,unconfirmed geography,14
+EG-KFS,shopping_malls,conflicting_type,needs fresh independent evidence,10
+EG-KFS,shopping_malls,identity_evidence,needs fresh independent evidence,2
+EG-KFS,shopping_malls,low_confidence,needs fresh independent evidence,19
+EG-KFS,shopping_malls,unknown_area,unconfirmed geography,5
+EG-KFS,sports_centers,conflicting_type,needs fresh independent evidence,2
+EG-KFS,sports_centers,edge,needs fresh independent evidence,1
+EG-KFS,sports_centers,low_confidence,needs fresh independent evidence,21
+EG-KFS,sports_centers,unknown_area,unconfirmed geography,6
+EG-KFS,swimming_pools,non_outing,needs fresh independent evidence,1
+EG-KFS,theaters,low_confidence,needs fresh independent evidence,2
+EG-KFS,theaters,unknown_area,unconfirmed geography,6
+EG-KFS,,identity_collision,"missing identity, location or approved class",1
+EG-KFS,,ineligible_type,"missing identity, location or approved class",3657
+EG-KFS,,infrastructure,"missing identity, location or approved class",5227
+EG-KFS,,non_outing,"missing identity, location or approved class",560
+EG-KFS,,office,"missing identity, location or approved class",177
+EG-KFS,,prohibited,retain restriction,7
+EG-KFS,,residential,retain restriction,42
+EG-KFS,,unknown_area,"missing identity, location or approved class",99
+EG-KFS,,unknown_type,"missing identity, location or approved class",512
+EG-KN,arcades,unknown_area,unconfirmed geography,1
+EG-KN,art_galleries,unknown_area,unconfirmed geography,1
+EG-KN,bakeries,mixed_activity,needs fresh independent evidence,3
+EG-KN,bakeries,unknown_area,unconfirmed geography,3
+EG-KN,bookstores,identity_evidence,needs fresh independent evidence,6
+EG-KN,bookstores,unknown_area,unconfirmed geography,2
+EG-KN,cafes,boundary_conflict,unconfirmed geography,5
+EG-KN,cafes,low_confidence,needs fresh independent evidence,14
+EG-KN,cafes,mixed_activity,needs fresh independent evidence,2
+EG-KN,cafes,unknown_area,unconfirmed geography,29
+EG-KN,cultural_centers,unknown_area,unconfirmed geography,1
+EG-KN,dessert_shops,low_confidence,needs fresh independent evidence,6
+EG-KN,dessert_shops,unknown_area,unconfirmed geography,4
+EG-KN,fast_food,boundary_conflict,unconfirmed geography,3
+EG-KN,fast_food,conflicting_type,needs fresh independent evidence,1
+EG-KN,fast_food,identity_collision,needs fresh independent evidence,8
+EG-KN,fast_food,identity_evidence,needs fresh independent evidence,5
+EG-KN,fast_food,low_confidence,needs fresh independent evidence,4
+EG-KN,fast_food,unknown_area,unconfirmed geography,9
+EG-KN,football_fields,unknown_area,unconfirmed geography,1
+EG-KN,group_activities,unknown_area,unconfirmed geography,1
+EG-KN,historical_attractions,boundary_conflict,unconfirmed geography,4
+EG-KN,historical_attractions,conflicting_type,needs fresh independent evidence,2
+EG-KN,historical_attractions,low_confidence,needs fresh independent evidence,7
+EG-KN,historical_attractions,unknown_area,unconfirmed geography,56
+EG-KN,ice_cream,low_confidence,needs fresh independent evidence,2
+EG-KN,juice_shops,identity_evidence,needs fresh independent evidence,3
+EG-KN,juice_shops,unknown_area,unconfirmed geography,1
+EG-KN,libraries,mixed_activity,needs fresh independent evidence,12
+EG-KN,libraries,unknown_area,unconfirmed geography,14
+EG-KN,markets,identity_collision,compare existing branch,1
+EG-KN,markets,identity_evidence,needs fresh independent evidence,1
+EG-KN,markets,mixed_activity,needs fresh independent evidence,4
+EG-KN,markets,unknown_area,unconfirmed geography,1
+EG-KN,museums,low_confidence,needs fresh independent evidence,1
+EG-KN,museums,unknown_area,unconfirmed geography,3
+EG-KN,restaurants,boundary_conflict,unconfirmed geography,2
+EG-KN,restaurants,identity_collision,needs fresh independent evidence,18
+EG-KN,restaurants,low_confidence,needs fresh independent evidence,16
+EG-KN,restaurants,prohibited,retain restriction,1
+EG-KN,restaurants,unknown_area,unconfirmed geography,29
+EG-KN,shopping_malls,conflicting_type,needs fresh independent evidence,1
+EG-KN,shopping_malls,identity_collision,needs fresh independent evidence,1
+EG-KN,shopping_malls,low_confidence,needs fresh independent evidence,9
+EG-KN,shopping_malls,unknown_area,unconfirmed geography,9
+EG-KN,sports_centers,boundary_conflict,unconfirmed geography,2
+EG-KN,sports_centers,identity_collision,needs fresh independent evidence,2
+EG-KN,sports_centers,low_confidence,needs fresh independent evidence,2
+EG-KN,sports_centers,unknown_area,unconfirmed geography,11
+EG-KN,swimming_pools,non_outing,needs fresh independent evidence,1
+EG-KN,swimming_pools,unknown_area,unconfirmed geography,1
+EG-KN,,ineligible_type,"missing identity, location or approved class",1906
+EG-KN,,infrastructure,"missing identity, location or approved class",3015
+EG-KN,,non_outing,"missing identity, location or approved class",334
+EG-KN,,office,"missing identity, location or approved class",118
+EG-KN,,prohibited,retain restriction,2
+EG-KN,,residential,retain restriction,1
+EG-KN,,unknown_area,"missing identity, location or approved class",162
+EG-KN,,unknown_type,"missing identity, location or approved class",158
+EG-LX,adventure_activities,low_confidence,needs fresh independent evidence,1
+EG-LX,art_galleries,identity_collision,needs fresh independent evidence,2
+EG-LX,art_galleries,low_confidence,needs fresh independent evidence,2
+EG-LX,bakeries,mixed_activity,needs fresh independent evidence,4
+EG-LX,bakeries,unknown_area,unconfirmed geography,1
+EG-LX,beaches,identity_evidence,needs fresh independent evidence,2
+EG-LX,beaches,unknown_area,unconfirmed geography,1
+EG-LX,bookstores,identity_collision,needs fresh independent evidence,2
+EG-LX,bookstores,identity_evidence,needs fresh independent evidence,1
+EG-LX,cafes,boundary_conflict,unconfirmed geography,4
+EG-LX,cafes,edge,needs fresh independent evidence,10
+EG-LX,cafes,edge,unconfirmed geography,1
+EG-LX,cafes,identity_collision,compare existing branch,1
+EG-LX,cafes,identity_collision,needs fresh independent evidence,19
+EG-LX,cafes,identity_evidence,needs fresh independent evidence,9
+EG-LX,cafes,low_confidence,needs fresh independent evidence,33
+EG-LX,cafes,mixed_activity,needs fresh independent evidence,4
+EG-LX,cafes,unknown_area,unconfirmed geography,11
+EG-LX,cinemas,identity_collision,needs fresh independent evidence,2
+EG-LX,cultural_centers,unknown_area,unconfirmed geography,1
+EG-LX,dessert_shops,edge,needs fresh independent evidence,3
+EG-LX,dessert_shops,identity_evidence,needs fresh independent evidence,2
+EG-LX,dessert_shops,low_confidence,needs fresh independent evidence,7
+EG-LX,fast_food,boundary_conflict,unconfirmed geography,1
+EG-LX,fast_food,edge,needs fresh independent evidence,2
+EG-LX,fast_food,identity_collision,needs fresh independent evidence,9
+EG-LX,fast_food,identity_evidence,needs fresh independent evidence,7
+EG-LX,fast_food,low_confidence,needs fresh independent evidence,6
+EG-LX,fast_food,unknown_area,unconfirmed geography,2
+EG-LX,historical_attractions,boundary_conflict,unconfirmed geography,2
+EG-LX,historical_attractions,conflicting_type,needs fresh independent evidence,28
+EG-LX,historical_attractions,edge,needs fresh independent evidence,10
+EG-LX,historical_attractions,identity_collision,compare existing branch,2
+EG-LX,historical_attractions,identity_collision,needs fresh independent evidence,103
+EG-LX,historical_attractions,identity_evidence,needs fresh independent evidence,90
+EG-LX,historical_attractions,infrastructure,needs fresh independent evidence,1
+EG-LX,historical_attractions,low_confidence,needs fresh independent evidence,41
+EG-LX,historical_attractions,unknown_area,unconfirmed geography,47
+EG-LX,horse_riding,identity_collision,needs fresh independent evidence,2
+EG-LX,horse_riding,unknown_area,unconfirmed geography,1
+EG-LX,ice_cream,identity_collision,needs fresh independent evidence,2
+EG-LX,ice_cream,identity_evidence,needs fresh independent evidence,1
+EG-LX,libraries,identity_collision,compare existing branch,1
+EG-LX,libraries,mixed_activity,needs fresh independent evidence,6
+EG-LX,libraries,unknown_area,unconfirmed geography,2
+EG-LX,markets,identity_evidence,needs fresh independent evidence,2
+EG-LX,markets,mixed_activity,needs fresh independent evidence,4
+EG-LX,markets,unknown_area,unconfirmed geography,1
+EG-LX,museums,boundary_conflict,unconfirmed geography,2
+EG-LX,museums,edge,compare existing branch,1
+EG-LX,museums,edge,needs fresh independent evidence,1
+EG-LX,museums,identity_collision,needs fresh independent evidence,4
+EG-LX,museums,identity_evidence,compare existing branch,1
+EG-LX,museums,identity_evidence,needs fresh independent evidence,3
+EG-LX,museums,low_confidence,needs fresh independent evidence,4
+EG-LX,museums,status_check,needs fresh independent evidence,1
+EG-LX,outdoor_attractions,identity_evidence,needs fresh independent evidence,1
+EG-LX,parks,edge,needs fresh independent evidence,1
+EG-LX,parks,identity_collision,needs fresh independent evidence,22
+EG-LX,parks,identity_evidence,needs fresh independent evidence,23
+EG-LX,parks,low_confidence,needs fresh independent evidence,1
+EG-LX,parks,unknown_area,unconfirmed geography,62
+EG-LX,restaurants,boundary_conflict,unconfirmed geography,3
+EG-LX,restaurants,edge,needs fresh independent evidence,21
+EG-LX,restaurants,edge,unconfirmed geography,3
+EG-LX,restaurants,identity_collision,compare existing branch,1
+EG-LX,restaurants,identity_collision,needs fresh independent evidence,85
+EG-LX,restaurants,identity_evidence,needs fresh independent evidence,48
+EG-LX,restaurants,low_confidence,needs fresh independent evidence,28
+EG-LX,restaurants,mixed_activity,compare existing branch,1
+EG-LX,restaurants,mixed_activity,needs fresh independent evidence,4
+EG-LX,restaurants,unknown_area,unconfirmed geography,14
+EG-LX,shopping_malls,conflicting_type,needs fresh independent evidence,2
+EG-LX,shopping_malls,low_confidence,needs fresh independent evidence,7
+EG-LX,shopping_malls,unknown_area,unconfirmed geography,2
+EG-LX,sports_centers,identity_evidence,needs fresh independent evidence,1
+EG-LX,sports_centers,low_confidence,needs fresh independent evidence,5
+EG-LX,sports_centers,unknown_area,unconfirmed geography,4
+EG-LX,swimming_pools,non_outing,needs fresh independent evidence,2
+EG-LX,swimming_pools,unknown_area,unconfirmed geography,2
+EG-LX,theaters,identity_collision,needs fresh independent evidence,1
+EG-LX,theaters,identity_evidence,needs fresh independent evidence,1
+EG-LX,theaters,unknown_area,unconfirmed geography,1
+EG-LX,tourist_attractions,boundary_conflict,unconfirmed geography,41
+EG-LX,tourist_attractions,edge,needs fresh independent evidence,2
+EG-LX,tourist_attractions,identity_collision,needs fresh independent evidence,7
+EG-LX,tourist_attractions,identity_evidence,compare existing branch,1
+EG-LX,tourist_attractions,identity_evidence,needs fresh independent evidence,12
+EG-LX,tourist_attractions,infrastructure,needs fresh independent evidence,2
+EG-LX,tourist_attractions,missing_name,unconfirmed geography,1
+EG-LX,tourist_attractions,unknown_area,unconfirmed geography,77
+EG-LX,zoos,unknown_area,unconfirmed geography,1
+EG-LX,,identity_collision,"missing identity, location or approved class",1
+EG-LX,,ineligible_type,"missing identity, location or approved class",1992
+EG-LX,,infrastructure,"missing identity, location or approved class",1261
+EG-LX,,non_outing,"missing identity, location or approved class",514
+EG-LX,,office,"missing identity, location or approved class",82
+EG-LX,,prohibited,retain restriction,20
+EG-LX,,residential,retain restriction,8
+EG-LX,,unknown_area,"missing identity, location or approved class",163
+EG-LX,,unknown_type,"missing identity, location or approved class",276
+EG-MN,arcades,low_confidence,needs fresh independent evidence,1
+EG-MN,art_galleries,low_confidence,needs fresh independent evidence,2
+EG-MN,bakeries,mixed_activity,needs fresh independent evidence,12
+EG-MN,bookstores,identity_evidence,needs fresh independent evidence,6
+EG-MN,cafes,identity_collision,needs fresh independent evidence,13
+EG-MN,cafes,identity_evidence,needs fresh independent evidence,3
+EG-MN,cafes,low_confidence,needs fresh independent evidence,57
+EG-MN,cafes,mixed_activity,needs fresh independent evidence,1
+EG-MN,cafes,unknown_area,unconfirmed geography,10
+EG-MN,coffee_shops,non_outing,unconfirmed geography,1
+EG-MN,coworking_spaces,non_outing,needs fresh independent evidence,1
+EG-MN,cultural_centers,low_confidence,needs fresh independent evidence,1
+EG-MN,dessert_shops,identity_collision,needs fresh independent evidence,2
+EG-MN,dessert_shops,low_confidence,needs fresh independent evidence,11
+EG-MN,dessert_shops,unknown_area,unconfirmed geography,1
+EG-MN,fast_food,identity_collision,needs fresh independent evidence,7
+EG-MN,fast_food,identity_evidence,needs fresh independent evidence,2
+EG-MN,fast_food,low_confidence,needs fresh independent evidence,7
+EG-MN,fast_food,out_of_scope,needs fresh independent evidence,1
+EG-MN,fast_food,unknown_area,unconfirmed geography,2
+EG-MN,football_fields,low_confidence,needs fresh independent evidence,1
+EG-MN,gaming_centers,mixed_activity,needs fresh independent evidence,4
+EG-MN,group_activities,mixed_activity,needs fresh independent evidence,1
+EG-MN,group_activities,unknown_area,unconfirmed geography,1
+EG-MN,historical_attractions,conflicting_type,needs fresh independent evidence,8
+EG-MN,historical_attractions,identity_evidence,needs fresh independent evidence,5
+EG-MN,historical_attractions,low_confidence,needs fresh independent evidence,23
+EG-MN,historical_attractions,unknown_area,unconfirmed geography,33
+EG-MN,ice_cream,low_confidence,needs fresh independent evidence,1
+EG-MN,juice_shops,identity_evidence,needs fresh independent evidence,2
+EG-MN,libraries,mixed_activity,needs fresh independent evidence,20
+EG-MN,libraries,unknown_area,unconfirmed geography,2
+EG-MN,markets,identity_evidence,needs fresh independent evidence,2
+EG-MN,markets,mixed_activity,needs fresh independent evidence,1
+EG-MN,museums,identity_collision,compare existing branch,2
+EG-MN,museums,low_confidence,needs fresh independent evidence,1
+EG-MN,parks,low_confidence,needs fresh independent evidence,4
+EG-MN,parks,unknown_area,unconfirmed geography,2
+EG-MN,restaurants,identity_collision,needs fresh independent evidence,19
+EG-MN,restaurants,identity_evidence,needs fresh independent evidence,5
+EG-MN,restaurants,low_confidence,needs fresh independent evidence,67
+EG-MN,restaurants,prohibited,retain restriction,3
+EG-MN,restaurants,unknown_area,unconfirmed geography,22
+EG-MN,shopping_malls,conflicting_type,needs fresh independent evidence,4
+EG-MN,shopping_malls,edge,unconfirmed geography,1
+EG-MN,shopping_malls,identity_collision,needs fresh independent evidence,2
+EG-MN,shopping_malls,identity_evidence,needs fresh independent evidence,1
+EG-MN,shopping_malls,low_confidence,needs fresh independent evidence,12
+EG-MN,sports_centers,identity_collision,needs fresh independent evidence,4
+EG-MN,sports_centers,identity_evidence,needs fresh independent evidence,2
+EG-MN,sports_centers,low_confidence,needs fresh independent evidence,11
+EG-MN,sports_centers,unknown_area,unconfirmed geography,8
+EG-MN,swimming_pools,low_confidence,needs fresh independent evidence,1
+EG-MN,theaters,low_confidence,needs fresh independent evidence,2
+EG-MN,tourist_attractions,unknown_area,unconfirmed geography,4
+EG-MN,,ineligible_type,"missing identity, location or approved class",2857
+EG-MN,,infrastructure,"missing identity, location or approved class",5163
+EG-MN,,non_outing,"missing identity, location or approved class",556
+EG-MN,,office,"missing identity, location or approved class",143
+EG-MN,,prohibited,retain restriction,3
+EG-MN,,residential,retain restriction,12
+EG-MN,,unknown_area,"missing identity, location or approved class",53
+EG-MN,,unknown_type,"missing identity, location or approved class",357
+EG-MNF,amusement_parks,unknown_area,unconfirmed geography,3
+EG-MNF,art_galleries,low_confidence,needs fresh independent evidence,1
+EG-MNF,art_galleries,unknown_area,unconfirmed geography,1
+EG-MNF,bakeries,identity_collision,compare existing branch,1
+EG-MNF,bakeries,mixed_activity,needs fresh independent evidence,14
+EG-MNF,bakeries,unknown_area,unconfirmed geography,2
+EG-MNF,beaches,mixed_activity,needs fresh independent evidence,1
+EG-MNF,billiards,low_confidence,needs fresh independent evidence,1
+EG-MNF,bookstores,identity_evidence,needs fresh independent evidence,15
+EG-MNF,bookstores,unknown_area,unconfirmed geography,2
+EG-MNF,cafes,boundary_conflict,unconfirmed geography,7
+EG-MNF,cafes,edge,needs fresh independent evidence,4
+EG-MNF,cafes,identity_collision,compare existing branch,1
+EG-MNF,cafes,identity_collision,needs fresh independent evidence,25
+EG-MNF,cafes,low_confidence,needs fresh independent evidence,85
+EG-MNF,cafes,mixed_activity,needs fresh independent evidence,2
+EG-MNF,cafes,unknown_area,unconfirmed geography,65
+EG-MNF,cinemas,low_confidence,needs fresh independent evidence,2
+EG-MNF,coffee_shops,non_outing,needs fresh independent evidence,1
+EG-MNF,cultural_centers,unknown_area,unconfirmed geography,1
+EG-MNF,dessert_shops,low_confidence,needs fresh independent evidence,18
+EG-MNF,dessert_shops,unknown_area,unconfirmed geography,1
+EG-MNF,escape_rooms,low_confidence,needs fresh independent evidence,3
+EG-MNF,fast_food,boundary_conflict,unconfirmed geography,2
+EG-MNF,fast_food,edge,needs fresh independent evidence,1
+EG-MNF,fast_food,identity_collision,needs fresh independent evidence,3
+EG-MNF,fast_food,low_confidence,needs fresh independent evidence,23
+EG-MNF,fast_food,out_of_scope,needs fresh independent evidence,1
+EG-MNF,fast_food,unknown_area,unconfirmed geography,6
+EG-MNF,football_fields,identity_collision,needs fresh independent evidence,4
+EG-MNF,football_fields,identity_evidence,needs fresh independent evidence,4
+EG-MNF,football_fields,unknown_area,unconfirmed geography,1
+EG-MNF,gaming_centers,mixed_activity,needs fresh independent evidence,3
+EG-MNF,gaming_centers,unknown_area,unconfirmed geography,1
+EG-MNF,group_activities,identity_collision,needs fresh independent evidence,1
+EG-MNF,group_activities,unknown_area,unconfirmed geography,2
+EG-MNF,historical_attractions,access,retain restriction,1
+EG-MNF,historical_attractions,conflicting_type,needs fresh independent evidence,16
+EG-MNF,historical_attractions,identity_evidence,needs fresh independent evidence,1
+EG-MNF,historical_attractions,low_confidence,needs fresh independent evidence,11
+EG-MNF,historical_attractions,non_outing,unconfirmed geography,1
+EG-MNF,historical_attractions,unknown_area,unconfirmed geography,13
+EG-MNF,ice_cream,low_confidence,needs fresh independent evidence,4
+EG-MNF,juice_shops,identity_collision,needs fresh independent evidence,1
+EG-MNF,juice_shops,identity_evidence,needs fresh independent evidence,4
+EG-MNF,juice_shops,unknown_area,unconfirmed geography,1
+EG-MNF,libraries,mixed_activity,needs fresh independent evidence,32
+EG-MNF,libraries,unknown_area,unconfirmed geography,4
+EG-MNF,markets,identity_evidence,needs fresh independent evidence,3
+EG-MNF,markets,mixed_activity,needs fresh independent evidence,8
+EG-MNF,markets,unknown_area,unconfirmed geography,3
+EG-MNF,museums,identity_collision,compare existing branch,1
+EG-MNF,museums,identity_collision,needs fresh independent evidence,1
+EG-MNF,museums,low_confidence,needs fresh independent evidence,1
+EG-MNF,museums,unknown_area,unconfirmed geography,2
+EG-MNF,outdoor_attractions,identity_evidence,needs fresh independent evidence,4
+EG-MNF,outdoor_attractions,unknown_area,unconfirmed geography,3
+EG-MNF,parks,conflicting_type,needs fresh independent evidence,1
+EG-MNF,parks,low_confidence,needs fresh independent evidence,6
+EG-MNF,parks,unknown_area,unconfirmed geography,5
+EG-MNF,restaurants,boundary_conflict,unconfirmed geography,6
+EG-MNF,restaurants,edge,needs fresh independent evidence,2
+EG-MNF,restaurants,identity_collision,needs fresh independent evidence,32
+EG-MNF,restaurants,identity_evidence,needs fresh independent evidence,2
+EG-MNF,restaurants,low_confidence,needs fresh independent evidence,102
+EG-MNF,restaurants,prohibited,retain restriction,3
+EG-MNF,restaurants,unknown_area,unconfirmed geography,44
+EG-MNF,shopping_malls,conflicting_type,needs fresh independent evidence,19
+EG-MNF,shopping_malls,edge,needs fresh independent evidence,1
+EG-MNF,shopping_malls,identity_collision,needs fresh independent evidence,14
+EG-MNF,shopping_malls,identity_evidence,needs fresh independent evidence,7
+EG-MNF,shopping_malls,low_confidence,needs fresh independent evidence,20
+EG-MNF,shopping_malls,unknown_area,unconfirmed geography,12
+EG-MNF,social_clubs,unknown_area,unconfirmed geography,1
+EG-MNF,sports_centers,identity_collision,needs fresh independent evidence,20
+EG-MNF,sports_centers,identity_evidence,needs fresh independent evidence,9
+EG-MNF,sports_centers,low_confidence,needs fresh independent evidence,33
+EG-MNF,sports_centers,unknown_area,unconfirmed geography,18
+EG-MNF,swimming_pools,low_confidence,needs fresh independent evidence,1
+EG-MNF,theaters,conflicting_type,needs fresh independent evidence,3
+EG-MNF,theaters,identity_evidence,needs fresh independent evidence,3
+EG-MNF,tourist_attractions,unknown_area,unconfirmed geography,6
+EG-MNF,,ineligible_type,"missing identity, location or approved class",4318
+EG-MNF,,infrastructure,"missing identity, location or approved class",6155
+EG-MNF,,non_outing,"missing identity, location or approved class",685
+EG-MNF,,office,"missing identity, location or approved class",233
+EG-MNF,,prohibited,retain restriction,15
+EG-MNF,,residential,retain restriction,7
+EG-MNF,,unknown_area,"missing identity, location or approved class",104
+EG-MNF,,unknown_type,"missing identity, location or approved class",533
+EG-MT,amusement_parks,low_confidence,needs fresh independent evidence,1
+EG-MT,arcades,low_confidence,needs fresh independent evidence,1
+EG-MT,bakeries,mixed_activity,compare existing branch,1
+EG-MT,bakeries,mixed_activity,needs fresh independent evidence,20
+EG-MT,bakeries,unknown_area,unconfirmed geography,2
+EG-MT,beaches,identity_evidence,needs fresh independent evidence,10
+EG-MT,beaches,mixed_activity,needs fresh independent evidence,210
+EG-MT,beaches,non_outing,needs fresh independent evidence,6
+EG-MT,beaches,non_outing,unconfirmed geography,3
+EG-MT,beaches,unknown_area,unconfirmed geography,77
+EG-MT,bookstores,identity_evidence,needs fresh independent evidence,2
+EG-MT,cafes,boundary_conflict,unconfirmed geography,3
+EG-MT,cafes,edge,needs fresh independent evidence,4
+EG-MT,cafes,edge,unconfirmed geography,2
+EG-MT,cafes,identity_collision,needs fresh independent evidence,22
+EG-MT,cafes,identity_evidence,needs fresh independent evidence,1
+EG-MT,cafes,low_confidence,needs fresh independent evidence,70
+EG-MT,cafes,mixed_activity,needs fresh independent evidence,1
+EG-MT,cafes,out_of_scope,needs fresh independent evidence,3
+EG-MT,cafes,out_of_scope,unconfirmed geography,5
+EG-MT,cafes,unknown_area,unconfirmed geography,28
+EG-MT,cinemas,edge,needs fresh independent evidence,1
+EG-MT,cinemas,identity_collision,needs fresh independent evidence,1
+EG-MT,cinemas,low_confidence,needs fresh independent evidence,1
+EG-MT,cinemas,unknown_area,unconfirmed geography,1
+EG-MT,dessert_shops,edge,unconfirmed geography,1
+EG-MT,dessert_shops,identity_collision,needs fresh independent evidence,3
+EG-MT,dessert_shops,low_confidence,needs fresh independent evidence,3
+EG-MT,dessert_shops,unknown_area,unconfirmed geography,2
+EG-MT,fast_food,identity_collision,needs fresh independent evidence,6
+EG-MT,fast_food,identity_evidence,needs fresh independent evidence,3
+EG-MT,fast_food,low_confidence,needs fresh independent evidence,16
+EG-MT,fast_food,out_of_scope,compare existing branch,3
+EG-MT,fast_food,out_of_scope,needs fresh independent evidence,10
+EG-MT,fast_food,out_of_scope,unconfirmed geography,1
+EG-MT,fast_food,unknown_area,unconfirmed geography,8
+EG-MT,football_fields,low_confidence,needs fresh independent evidence,1
+EG-MT,gaming_centers,mixed_activity,needs fresh independent evidence,3
+EG-MT,group_activities,mixed_activity,needs fresh independent evidence,1
+EG-MT,historical_attractions,boundary_conflict,unconfirmed geography,1
+EG-MT,historical_attractions,conflicting_type,needs fresh independent evidence,34
+EG-MT,historical_attractions,conflicting_type,single Siwa destination,1
+EG-MT,historical_attractions,identity_collision,compare existing branch,1
+EG-MT,historical_attractions,identity_collision,single Siwa destination,1
+EG-MT,historical_attractions,identity_evidence,needs fresh independent evidence,2
+EG-MT,historical_attractions,identity_evidence,single Siwa destination,1
+EG-MT,historical_attractions,low_confidence,needs fresh independent evidence,19
+EG-MT,historical_attractions,unknown_area,unconfirmed geography,11
+EG-MT,ice_cream,identity_collision,needs fresh independent evidence,2
+EG-MT,ice_cream,low_confidence,needs fresh independent evidence,8
+EG-MT,ice_cream,unknown_area,unconfirmed geography,2
+EG-MT,juice_shops,identity_evidence,needs fresh independent evidence,1
+EG-MT,libraries,identity_collision,compare existing branch,1
+EG-MT,libraries,mixed_activity,needs fresh independent evidence,9
+EG-MT,museums,identity_collision,compare existing branch,2
+EG-MT,museums,identity_collision,needs fresh independent evidence,3
+EG-MT,museums,identity_evidence,compare existing branch,1
+EG-MT,museums,identity_evidence,needs fresh independent evidence,1
+EG-MT,museums,low_confidence,needs fresh independent evidence,1
+EG-MT,outdoor_attractions,conflicting_type,needs fresh independent evidence,1
+EG-MT,outdoor_attractions,identity_evidence,needs fresh independent evidence,12
+EG-MT,outdoor_attractions,unknown_area,unconfirmed geography,2
+EG-MT,parks,identity_collision,needs fresh independent evidence,2
+EG-MT,parks,identity_evidence,needs fresh independent evidence,1
+EG-MT,parks,low_confidence,needs fresh independent evidence,8
+EG-MT,parks,unknown_area,unconfirmed geography,6
+EG-MT,restaurants,boundary_conflict,unconfirmed geography,2
+EG-MT,restaurants,edge,needs fresh independent evidence,5
+EG-MT,restaurants,edge,unconfirmed geography,2
+EG-MT,restaurants,identity_collision,needs fresh independent evidence,82
+EG-MT,restaurants,identity_evidence,needs fresh independent evidence,15
+EG-MT,restaurants,low_confidence,needs fresh independent evidence,95
+EG-MT,restaurants,mixed_activity,needs fresh independent evidence,3
+EG-MT,restaurants,prohibited,retain restriction,2
+EG-MT,restaurants,unknown_area,unconfirmed geography,43
+EG-MT,shopping_centers,non_outing,needs fresh independent evidence,1
+EG-MT,shopping_malls,conflicting_type,needs fresh independent evidence,9
+EG-MT,shopping_malls,identity_collision,needs fresh independent evidence,2
+EG-MT,shopping_malls,identity_evidence,needs fresh independent evidence,1
+EG-MT,shopping_malls,low_confidence,needs fresh independent evidence,8
+EG-MT,shopping_malls,unknown_area,unconfirmed geography,7
+EG-MT,sports_centers,edge,needs fresh independent evidence,1
+EG-MT,sports_centers,low_confidence,needs fresh independent evidence,10
+EG-MT,sports_centers,unknown_area,unconfirmed geography,7
+EG-MT,swimming_pools,access,retain restriction,3
+EG-MT,swimming_pools,identity_collision,needs fresh independent evidence,4
+EG-MT,swimming_pools,identity_evidence,needs fresh independent evidence,4
+EG-MT,swimming_pools,low_confidence,needs fresh independent evidence,2
+EG-MT,swimming_pools,unknown_area,unconfirmed geography,4
+EG-MT,tourist_attractions,conflicting_type,needs fresh independent evidence,6
+EG-MT,tourist_attractions,edge,unconfirmed geography,1
+EG-MT,tourist_attractions,identity_collision,single Siwa destination,1
+EG-MT,tourist_attractions,identity_evidence,needs fresh independent evidence,6
+EG-MT,tourist_attractions,identity_evidence,single Siwa destination,1
+EG-MT,tourist_attractions,unknown_area,unconfirmed geography,19
+EG-MT,water_parks,low_confidence,needs fresh independent evidence,1
+EG-MT,water_parks,unknown_area,unconfirmed geography,2
+EG-MT,,ineligible_type,"missing identity, location or approved class",3404
+EG-MT,,infrastructure,"missing identity, location or approved class",1408
+EG-MT,,non_outing,"missing identity, location or approved class",694
+EG-MT,,office,"missing identity, location or approved class",59
+EG-MT,,prohibited,retain restriction,32
+EG-MT,,residential,retain restriction,36
+EG-MT,,unknown_area,"missing identity, location or approved class",50
+EG-MT,,unknown_type,"missing identity, location or approved class",541
+EG-PTS,amusement_parks,low_confidence,needs fresh independent evidence,1
+EG-PTS,amusement_parks,unknown_area,unconfirmed geography,1
+EG-PTS,arcades,low_confidence,needs fresh independent evidence,1
+EG-PTS,art_galleries,low_confidence,needs fresh independent evidence,3
+EG-PTS,bakeries,mixed_activity,needs fresh independent evidence,14
+EG-PTS,bakeries,unknown_area,unconfirmed geography,1
+EG-PTS,beaches,identity_evidence,needs fresh independent evidence,4
+EG-PTS,beaches,mixed_activity,needs fresh independent evidence,29
+EG-PTS,beaches,unknown_area,unconfirmed geography,5
+EG-PTS,bookstores,identity_evidence,needs fresh independent evidence,3
+EG-PTS,bookstores,unknown_area,unconfirmed geography,1
+EG-PTS,cafes,boundary_conflict,unconfirmed geography,1
+EG-PTS,cafes,conflicting_type,needs fresh independent evidence,2
+EG-PTS,cafes,edge,needs fresh independent evidence,7
+EG-PTS,cafes,edge,unconfirmed geography,1
+EG-PTS,cafes,identity_collision,needs fresh independent evidence,65
+EG-PTS,cafes,identity_evidence,needs fresh independent evidence,7
+EG-PTS,cafes,low_confidence,needs fresh independent evidence,101
+EG-PTS,cafes,mixed_activity,needs fresh independent evidence,2
+EG-PTS,cafes,unknown_area,unconfirmed geography,10
+EG-PTS,cinemas,identity_collision,needs fresh independent evidence,2
+EG-PTS,cultural_centers,identity_evidence,needs fresh independent evidence,2
+EG-PTS,dessert_shops,edge,needs fresh independent evidence,3
+EG-PTS,dessert_shops,identity_collision,needs fresh independent evidence,6
+EG-PTS,dessert_shops,low_confidence,needs fresh independent evidence,16
+EG-PTS,dessert_shops,unknown_area,unconfirmed geography,1
+EG-PTS,fast_food,edge,needs fresh independent evidence,3
+EG-PTS,fast_food,identity_collision,needs fresh independent evidence,4
+EG-PTS,fast_food,low_confidence,needs fresh independent evidence,14
+EG-PTS,fast_food,out_of_scope,compare existing branch,2
+EG-PTS,fast_food,unknown_area,unconfirmed geography,3
+EG-PTS,football_fields,low_confidence,needs fresh independent evidence,2
+EG-PTS,gaming_centers,mixed_activity,needs fresh independent evidence,6
+EG-PTS,gardens,identity_evidence,needs fresh independent evidence,2
+EG-PTS,historical_attractions,conflicting_type,needs fresh independent evidence,9
+EG-PTS,historical_attractions,edge,needs fresh independent evidence,1
+EG-PTS,historical_attractions,identity_evidence,needs fresh independent evidence,1
+EG-PTS,historical_attractions,low_confidence,needs fresh independent evidence,14
+EG-PTS,historical_attractions,unknown_area,unconfirmed geography,13
+EG-PTS,ice_cream,edge,needs fresh independent evidence,1
+EG-PTS,ice_cream,identity_collision,needs fresh independent evidence,1
+EG-PTS,ice_cream,low_confidence,needs fresh independent evidence,1
+EG-PTS,juice_shops,identity_evidence,needs fresh independent evidence,5
+EG-PTS,libraries,mixed_activity,needs fresh independent evidence,12
+EG-PTS,markets,mixed_activity,needs fresh independent evidence,2
+EG-PTS,museums,conflicting_type,needs fresh independent evidence,1
+EG-PTS,museums,identity_collision,needs fresh independent evidence,4
+EG-PTS,museums,identity_evidence,needs fresh independent evidence,4
+EG-PTS,museums,unknown_area,unconfirmed geography,1
+EG-PTS,parks,edge,needs fresh independent evidence,1
+EG-PTS,parks,identity_collision,compare existing branch,2
+EG-PTS,parks,identity_collision,needs fresh independent evidence,3
+EG-PTS,parks,identity_evidence,compare existing branch,1
+EG-PTS,parks,identity_evidence,needs fresh independent evidence,7
+EG-PTS,parks,low_confidence,needs fresh independent evidence,2
+EG-PTS,restaurants,boundary_conflict,unconfirmed geography,1
+EG-PTS,restaurants,edge,needs fresh independent evidence,8
+EG-PTS,restaurants,edge,unconfirmed geography,1
+EG-PTS,restaurants,identity_collision,needs fresh independent evidence,64
+EG-PTS,restaurants,identity_evidence,needs fresh independent evidence,8
+EG-PTS,restaurants,low_confidence,needs fresh independent evidence,122
+EG-PTS,restaurants,prohibited,retain restriction,3
+EG-PTS,restaurants,unknown_area,unconfirmed geography,6
+EG-PTS,shopping_malls,conflicting_type,needs fresh independent evidence,12
+EG-PTS,shopping_malls,edge,needs fresh independent evidence,1
+EG-PTS,shopping_malls,low_confidence,needs fresh independent evidence,26
+EG-PTS,sports_centers,identity_collision,needs fresh independent evidence,9
+EG-PTS,sports_centers,identity_evidence,needs fresh independent evidence,1
+EG-PTS,sports_centers,low_confidence,needs fresh independent evidence,12
+EG-PTS,swimming_pools,non_outing,needs fresh independent evidence,1
+EG-PTS,swimming_pools,unknown_area,unconfirmed geography,2
+EG-PTS,theaters,conflicting_type,needs fresh independent evidence,1
+EG-PTS,theaters,low_confidence,needs fresh independent evidence,2
+EG-PTS,theaters,unknown_area,unconfirmed geography,1
+EG-PTS,tourist_attractions,unknown_area,unconfirmed geography,2
+EG-PTS,,identity_collision,"missing identity, location or approved class",1
+EG-PTS,,ineligible_type,"missing identity, location or approved class",2861
+EG-PTS,,infrastructure,"missing identity, location or approved class",1225
+EG-PTS,,non_outing,"missing identity, location or approved class",474
+EG-PTS,,office,"missing identity, location or approved class",129
+EG-PTS,,prohibited,retain restriction,17
+EG-PTS,,residential,retain restriction,4
+EG-PTS,,unknown_area,"missing identity, location or approved class",47
+EG-PTS,,unknown_type,"missing identity, location or approved class",535
+EG-SHG,amusement_parks,edge,needs fresh independent evidence,1
+EG-SHG,amusement_parks,low_confidence,needs fresh independent evidence,1
+EG-SHG,art_galleries,low_confidence,needs fresh independent evidence,2
+EG-SHG,bakeries,mixed_activity,needs fresh independent evidence,1
+EG-SHG,bakeries,unknown_area,unconfirmed geography,1
+EG-SHG,beaches,unknown_area,unconfirmed geography,1
+EG-SHG,bookstores,identity_evidence,needs fresh independent evidence,5
+EG-SHG,bookstores,unknown_area,unconfirmed geography,1
+EG-SHG,cafes,edge,needs fresh independent evidence,4
+EG-SHG,cafes,edge,unconfirmed geography,4
+EG-SHG,cafes,identity_collision,needs fresh independent evidence,17
+EG-SHG,cafes,low_confidence,needs fresh independent evidence,34
+EG-SHG,cafes,mixed_activity,needs fresh independent evidence,2
+EG-SHG,cafes,unknown_area,unconfirmed geography,38
+EG-SHG,cultural_centers,low_confidence,needs fresh independent evidence,1
+EG-SHG,cultural_centers,unknown_area,unconfirmed geography,1
+EG-SHG,dessert_shops,low_confidence,needs fresh independent evidence,7
+EG-SHG,dessert_shops,unknown_area,unconfirmed geography,2
+EG-SHG,fast_food,conflicting_type,needs fresh independent evidence,1
+EG-SHG,fast_food,identity_collision,needs fresh independent evidence,2
+EG-SHG,fast_food,identity_evidence,needs fresh independent evidence,1
+EG-SHG,fast_food,low_confidence,needs fresh independent evidence,5
+EG-SHG,fast_food,unknown_area,unconfirmed geography,7
+EG-SHG,football_fields,unknown_area,unconfirmed geography,4
+EG-SHG,gaming_centers,mixed_activity,needs fresh independent evidence,2
+EG-SHG,gaming_centers,unknown_area,unconfirmed geography,1
+EG-SHG,group_activities,mixed_activity,needs fresh independent evidence,4
+EG-SHG,group_activities,unknown_area,unconfirmed geography,1
+EG-SHG,historical_attractions,access,retain restriction,1
+EG-SHG,historical_attractions,conflicting_type,needs fresh independent evidence,5
+EG-SHG,historical_attractions,identity_collision,needs fresh independent evidence,2
+EG-SHG,historical_attractions,low_confidence,needs fresh independent evidence,24
+EG-SHG,historical_attractions,unknown_area,unconfirmed geography,52
+EG-SHG,ice_cream,edge,needs fresh independent evidence,1
+EG-SHG,ice_cream,low_confidence,needs fresh independent evidence,1
+EG-SHG,juice_shops,identity_evidence,needs fresh independent evidence,3
+EG-SHG,libraries,mixed_activity,needs fresh independent evidence,22
+EG-SHG,libraries,unknown_area,unconfirmed geography,4
+EG-SHG,markets,identity_evidence,needs fresh independent evidence,1
+EG-SHG,markets,mixed_activity,needs fresh independent evidence,5
+EG-SHG,markets,unknown_area,unconfirmed geography,2
+EG-SHG,museums,identity_evidence,needs fresh independent evidence,1
+EG-SHG,museums,low_confidence,needs fresh independent evidence,1
+EG-SHG,parks,low_confidence,needs fresh independent evidence,3
+EG-SHG,parks,unknown_area,unconfirmed geography,4
+EG-SHG,restaurants,edge,needs fresh independent evidence,4
+EG-SHG,restaurants,identity_collision,needs fresh independent evidence,2
+EG-SHG,restaurants,low_confidence,needs fresh independent evidence,39
+EG-SHG,restaurants,prohibited,retain restriction,1
+EG-SHG,restaurants,unknown_area,unconfirmed geography,34
+EG-SHG,shopping_centers,non_outing,unconfirmed geography,1
+EG-SHG,shopping_malls,conflicting_type,needs fresh independent evidence,4
+EG-SHG,shopping_malls,low_confidence,needs fresh independent evidence,11
+EG-SHG,shopping_malls,unknown_area,unconfirmed geography,5
+EG-SHG,sports_centers,edge,needs fresh independent evidence,1
+EG-SHG,sports_centers,identity_collision,needs fresh independent evidence,5
+EG-SHG,sports_centers,low_confidence,needs fresh independent evidence,14
+EG-SHG,sports_centers,unknown_area,unconfirmed geography,18
+EG-SHG,swimming_pools,non_outing,needs fresh independent evidence,1
+EG-SHG,swimming_pools,unknown_area,unconfirmed geography,2
+EG-SHG,tourist_attractions,unknown_area,unconfirmed geography,38
+EG-SHG,,ineligible_type,"missing identity, location or approved class",2678
+EG-SHG,,infrastructure,"missing identity, location or approved class",3812
+EG-SHG,,non_outing,"missing identity, location or approved class",622
+EG-SHG,,office,"missing identity, location or approved class",176
+EG-SHG,,prohibited,retain restriction,7
+EG-SHG,,residential,retain restriction,39
+EG-SHG,,unknown_area,"missing identity, location or approved class",127
+EG-SHG,,unknown_type,"missing identity, location or approved class",294
+EG-SHR,amusement_parks,unknown_area,unconfirmed geography,1
+EG-SHR,arcades,unknown_area,unconfirmed geography,1
+EG-SHR,art_galleries,edge,unconfirmed geography,1
+EG-SHR,art_galleries,low_confidence,needs fresh independent evidence,1
+EG-SHR,art_galleries,unknown_area,unconfirmed geography,2
+EG-SHR,bakeries,mixed_activity,needs fresh independent evidence,38
+EG-SHR,bakeries,unknown_area,unconfirmed geography,10
+EG-SHR,beaches,unknown_area,unconfirmed geography,1
+EG-SHR,bookstores,identity_evidence,needs fresh independent evidence,15
+EG-SHR,bookstores,unknown_area,unconfirmed geography,5
+EG-SHR,cafes,conflicting_type,needs fresh independent evidence,1
+EG-SHR,cafes,edge,needs fresh independent evidence,7
+EG-SHR,cafes,edge,unconfirmed geography,7
+EG-SHR,cafes,identity_collision,needs fresh independent evidence,83
+EG-SHR,cafes,identity_evidence,needs fresh independent evidence,8
+EG-SHR,cafes,low_confidence,needs fresh independent evidence,163
+EG-SHR,cafes,unknown_area,unconfirmed geography,100
+EG-SHR,cinemas,edge,needs fresh independent evidence,1
+EG-SHR,cinemas,identity_collision,needs fresh independent evidence,2
+EG-SHR,cinemas,identity_evidence,needs fresh independent evidence,1
+EG-SHR,coffee_shops,non_outing,needs fresh independent evidence,2
+EG-SHR,dessert_shops,conflicting_type,needs fresh independent evidence,1
+EG-SHR,dessert_shops,edge,unconfirmed geography,1
+EG-SHR,dessert_shops,identity_collision,needs fresh independent evidence,1
+EG-SHR,dessert_shops,low_confidence,needs fresh independent evidence,24
+EG-SHR,dessert_shops,unknown_area,unconfirmed geography,13
+EG-SHR,escape_rooms,low_confidence,needs fresh independent evidence,2
+EG-SHR,fast_food,conflicting_type,needs fresh independent evidence,1
+EG-SHR,fast_food,edge,unconfirmed geography,2
+EG-SHR,fast_food,identity_collision,needs fresh independent evidence,11
+EG-SHR,fast_food,identity_evidence,needs fresh independent evidence,3
+EG-SHR,fast_food,low_confidence,needs fresh independent evidence,30
+EG-SHR,fast_food,out_of_scope,compare existing branch,1
+EG-SHR,fast_food,unknown_area,unconfirmed geography,19
+EG-SHR,football_fields,low_confidence,needs fresh independent evidence,1
+EG-SHR,football_fields,unknown_area,unconfirmed geography,2
+EG-SHR,gaming_centers,mixed_activity,needs fresh independent evidence,5
+EG-SHR,gaming_centers,unknown_area,unconfirmed geography,3
+EG-SHR,gardens,identity_collision,needs fresh independent evidence,3
+EG-SHR,gardens,identity_evidence,needs fresh independent evidence,3
+EG-SHR,group_activities,mixed_activity,needs fresh independent evidence,2
+EG-SHR,historical_attractions,conflicting_type,compare existing branch,1
+EG-SHR,historical_attractions,conflicting_type,needs fresh independent evidence,21
+EG-SHR,historical_attractions,identity_evidence,needs fresh independent evidence,1
+EG-SHR,historical_attractions,low_confidence,needs fresh independent evidence,43
+EG-SHR,historical_attractions,unknown_area,unconfirmed geography,76
+EG-SHR,ice_cream,identity_collision,needs fresh independent evidence,2
+EG-SHR,ice_cream,identity_evidence,needs fresh independent evidence,1
+EG-SHR,ice_cream,low_confidence,needs fresh independent evidence,7
+EG-SHR,ice_cream,unknown_area,unconfirmed geography,4
+EG-SHR,juice_shops,identity_evidence,needs fresh independent evidence,7
+EG-SHR,juice_shops,unknown_area,unconfirmed geography,3
+EG-SHR,libraries,mixed_activity,needs fresh independent evidence,39
+EG-SHR,libraries,unknown_area,unconfirmed geography,16
+EG-SHR,markets,identity_evidence,needs fresh independent evidence,4
+EG-SHR,markets,mixed_activity,needs fresh independent evidence,13
+EG-SHR,markets,unknown_area,unconfirmed geography,1
+EG-SHR,museums,identity_evidence,needs fresh independent evidence,2
+EG-SHR,museums,low_confidence,needs fresh independent evidence,1
+EG-SHR,museums,unknown_area,unconfirmed geography,1
+EG-SHR,outdoor_attractions,identity_evidence,needs fresh independent evidence,1
+EG-SHR,outdoor_attractions,unknown_area,unconfirmed geography,2
+EG-SHR,parks,identity_evidence,needs fresh independent evidence,3
+EG-SHR,parks,low_confidence,needs fresh independent evidence,5
+EG-SHR,parks,unknown_area,unconfirmed geography,2
+EG-SHR,restaurants,edge,needs fresh independent evidence,7
+EG-SHR,restaurants,edge,unconfirmed geography,10
+EG-SHR,restaurants,identity_collision,needs fresh independent evidence,66
+EG-SHR,restaurants,identity_evidence,needs fresh independent evidence,17
+EG-SHR,restaurants,low_confidence,needs fresh independent evidence,157
+EG-SHR,restaurants,prohibited,retain restriction,2
+EG-SHR,restaurants,unknown_area,unconfirmed geography,119
+EG-SHR,shopping_centers,non_outing,needs fresh independent evidence,1
+EG-SHR,shopping_centers,non_outing,unconfirmed geography,1
+EG-SHR,shopping_malls,conflicting_type,needs fresh independent evidence,20
+EG-SHR,shopping_malls,low_confidence,needs fresh independent evidence,42
+EG-SHR,shopping_malls,unknown_area,unconfirmed geography,34
+EG-SHR,sports_centers,conflicting_type,needs fresh independent evidence,1
+EG-SHR,sports_centers,edge,needs fresh independent evidence,1
+EG-SHR,sports_centers,edge,unconfirmed geography,2
+EG-SHR,sports_centers,identity_collision,compare existing branch,1
+EG-SHR,sports_centers,identity_collision,needs fresh independent evidence,14
+EG-SHR,sports_centers,identity_evidence,needs fresh independent evidence,3
+EG-SHR,sports_centers,low_confidence,needs fresh independent evidence,47
+EG-SHR,sports_centers,unknown_area,unconfirmed geography,30
+EG-SHR,swimming_pools,non_outing,needs fresh independent evidence,1
+EG-SHR,swimming_pools,non_outing,unconfirmed geography,2
+EG-SHR,swimming_pools,unknown_area,unconfirmed geography,2
+EG-SHR,tourist_attractions,conflicting_type,needs fresh independent evidence,1
+EG-SHR,tourist_attractions,identity_collision,needs fresh independent evidence,3
+EG-SHR,tourist_attractions,identity_evidence,needs fresh independent evidence,4
+EG-SHR,tourist_attractions,unknown_area,unconfirmed geography,6
+EG-SHR,zoos,unknown_area,unconfirmed geography,1
+EG-SHR,,ineligible_type,"missing identity, location or approved class",8166
+EG-SHR,,infrastructure,"missing identity, location or approved class",20489
+EG-SHR,,non_outing,"missing identity, location or approved class",1175
+EG-SHR,,office,"missing identity, location or approved class",337
+EG-SHR,,prohibited,retain restriction,24
+EG-SHR,,residential,retain restriction,15
+EG-SHR,,unknown_area,"missing identity, location or approved class",308
+EG-SHR,,unknown_type,"missing identity, location or approved class",869
+EG-SIN,adventure_activities,unknown_area,unconfirmed geography,1
+EG-SIN,beaches,identity_evidence,needs fresh independent evidence,1
+EG-SIN,beaches,mixed_activity,needs fresh independent evidence,5
+EG-SIN,bookstores,identity_evidence,needs fresh independent evidence,1
+EG-SIN,cafes,identity_collision,needs fresh independent evidence,5
+EG-SIN,cafes,low_confidence,needs fresh independent evidence,18
+EG-SIN,cafes,mixed_activity,needs fresh independent evidence,2
+EG-SIN,cultural_centers,low_confidence,needs fresh independent evidence,1
+EG-SIN,dessert_shops,low_confidence,needs fresh independent evidence,3
+EG-SIN,fast_food,identity_collision,needs fresh independent evidence,1
+EG-SIN,fast_food,low_confidence,needs fresh independent evidence,1
+EG-SIN,gaming_centers,mixed_activity,needs fresh independent evidence,2
+EG-SIN,historical_attractions,conflicting_type,needs fresh independent evidence,9
+EG-SIN,historical_attractions,identity_collision,needs fresh independent evidence,1
+EG-SIN,historical_attractions,identity_evidence,needs fresh independent evidence,1
+EG-SIN,historical_attractions,low_confidence,needs fresh independent evidence,5
+EG-SIN,historical_attractions,status_check,needs fresh independent evidence,1
+EG-SIN,historical_attractions,unknown_area,unconfirmed geography,5
+EG-SIN,libraries,mixed_activity,needs fresh independent evidence,8
+EG-SIN,markets,identity_evidence,needs fresh independent evidence,3
+EG-SIN,museums,low_confidence,needs fresh independent evidence,1
+EG-SIN,museums,status_check,needs fresh independent evidence,1
+EG-SIN,outdoor_attractions,identity_evidence,needs fresh independent evidence,76
+EG-SIN,outdoor_attractions,unknown_area,unconfirmed geography,76
+EG-SIN,parks,conflicting_type,needs fresh independent evidence,1
+EG-SIN,parks,identity_evidence,needs fresh independent evidence,4
+EG-SIN,parks,low_confidence,needs fresh independent evidence,1
+EG-SIN,restaurants,identity_collision,needs fresh independent evidence,5
+EG-SIN,restaurants,low_confidence,needs fresh independent evidence,17
+EG-SIN,shopping_malls,conflicting_type,needs fresh independent evidence,1
+EG-SIN,shopping_malls,low_confidence,needs fresh independent evidence,6
+EG-SIN,sports_centers,identity_collision,needs fresh independent evidence,2
+EG-SIN,sports_centers,low_confidence,needs fresh independent evidence,3
+EG-SIN,tourist_attractions,identity_collision,needs fresh independent evidence,1
+EG-SIN,tourist_attractions,identity_evidence,needs fresh independent evidence,1
+EG-SIN,,access,retain restriction,1
+EG-SIN,,ineligible_type,"missing identity, location or approved class",898
+EG-SIN,,infrastructure,"missing identity, location or approved class",188
+EG-SIN,,non_outing,"missing identity, location or approved class",122
+EG-SIN,,office,"missing identity, location or approved class",32
+EG-SIN,,prohibited,retain restriction,1
+EG-SIN,,unknown_area,"missing identity, location or approved class",58
+EG-SIN,,unknown_type,"missing identity, location or approved class",413
+EG-SUZ,amusement_parks,unknown_area,unconfirmed geography,1
+EG-SUZ,art_galleries,low_confidence,needs fresh independent evidence,2
+EG-SUZ,bakeries,mixed_activity,needs fresh independent evidence,16
+EG-SUZ,bakeries,unknown_area,unconfirmed geography,1
+EG-SUZ,beaches,identity_evidence,needs fresh independent evidence,4
+EG-SUZ,beaches,mixed_activity,needs fresh independent evidence,37
+EG-SUZ,beaches,unknown_area,unconfirmed geography,1
+EG-SUZ,bookstores,identity_evidence,needs fresh independent evidence,5
+EG-SUZ,cafes,edge,needs fresh independent evidence,2
+EG-SUZ,cafes,identity_collision,needs fresh independent evidence,22
+EG-SUZ,cafes,identity_evidence,needs fresh independent evidence,2
+EG-SUZ,cafes,low_confidence,needs fresh independent evidence,72
+EG-SUZ,cafes,mixed_activity,needs fresh independent evidence,2
+EG-SUZ,cafes,unknown_area,unconfirmed geography,10
+EG-SUZ,cinemas,identity_collision,needs fresh independent evidence,4
+EG-SUZ,cinemas,identity_evidence,needs fresh independent evidence,1
+EG-SUZ,dessert_shops,low_confidence,needs fresh independent evidence,6
+EG-SUZ,dessert_shops,unknown_area,unconfirmed geography,1
+EG-SUZ,escape_rooms,low_confidence,needs fresh independent evidence,1
+EG-SUZ,fast_food,edge,needs fresh independent evidence,1
+EG-SUZ,fast_food,identity_collision,needs fresh independent evidence,10
+EG-SUZ,fast_food,identity_evidence,needs fresh independent evidence,4
+EG-SUZ,fast_food,low_confidence,needs fresh independent evidence,11
+EG-SUZ,fast_food,out_of_scope,compare existing branch,1
+EG-SUZ,fast_food,out_of_scope,needs fresh independent evidence,1
+EG-SUZ,fast_food,unknown_area,unconfirmed geography,1
+EG-SUZ,football_fields,low_confidence,needs fresh independent evidence,1
+EG-SUZ,gaming_centers,mixed_activity,needs fresh independent evidence,3
+EG-SUZ,gardens,access,retain restriction,1
+EG-SUZ,group_activities,mixed_activity,needs fresh independent evidence,2
+EG-SUZ,historical_attractions,boundary_conflict,unconfirmed geography,1
+EG-SUZ,historical_attractions,conflicting_type,needs fresh independent evidence,19
+EG-SUZ,historical_attractions,low_confidence,needs fresh independent evidence,16
+EG-SUZ,historical_attractions,unknown_area,unconfirmed geography,2
+EG-SUZ,ice_cream,low_confidence,needs fresh independent evidence,2
+EG-SUZ,juice_shops,identity_evidence,needs fresh independent evidence,3
+EG-SUZ,libraries,mixed_activity,needs fresh independent evidence,17
+EG-SUZ,markets,identity_evidence,needs fresh independent evidence,3
+EG-SUZ,museums,identity_collision,compare existing branch,3
+EG-SUZ,museums,identity_evidence,compare existing branch,2
+EG-SUZ,museums,low_confidence,needs fresh independent evidence,1
+EG-SUZ,outdoor_attractions,identity_evidence,needs fresh independent evidence,20
+EG-SUZ,parks,conflicting_type,needs fresh independent evidence,1
+EG-SUZ,parks,identity_collision,needs fresh independent evidence,2
+EG-SUZ,parks,identity_evidence,needs fresh independent evidence,3
+EG-SUZ,parks,low_confidence,needs fresh independent evidence,1
+EG-SUZ,restaurants,boundary_conflict,unconfirmed geography,1
+EG-SUZ,restaurants,edge,needs fresh independent evidence,5
+EG-SUZ,restaurants,identity_collision,needs fresh independent evidence,42
+EG-SUZ,restaurants,identity_evidence,needs fresh independent evidence,7
+EG-SUZ,restaurants,low_confidence,compare existing branch,1
+EG-SUZ,restaurants,low_confidence,needs fresh independent evidence,102
+EG-SUZ,restaurants,mixed_activity,needs fresh independent evidence,2
+EG-SUZ,restaurants,prohibited,retain restriction,4
+EG-SUZ,restaurants,unknown_area,unconfirmed geography,8
+EG-SUZ,shopping_centers,non_outing,needs fresh independent evidence,1
+EG-SUZ,shopping_malls,conflicting_type,needs fresh independent evidence,8
+EG-SUZ,shopping_malls,identity_collision,needs fresh independent evidence,3
+EG-SUZ,shopping_malls,identity_evidence,needs fresh independent evidence,1
+EG-SUZ,shopping_malls,low_confidence,needs fresh independent evidence,15
+EG-SUZ,shopping_malls,unknown_area,unconfirmed geography,1
+EG-SUZ,sports_centers,edge,needs fresh independent evidence,3
+EG-SUZ,sports_centers,low_confidence,needs fresh independent evidence,16
+EG-SUZ,sports_centers,unknown_area,unconfirmed geography,2
+EG-SUZ,swimming_pools,identity_collision,needs fresh independent evidence,5
+EG-SUZ,swimming_pools,identity_evidence,needs fresh independent evidence,5
+EG-SUZ,swimming_pools,low_confidence,needs fresh independent evidence,3
+EG-SUZ,swimming_pools,non_outing,needs fresh independent evidence,1
+EG-SUZ,,ineligible_type,"missing identity, location or approved class",2341
+EG-SUZ,,infrastructure,"missing identity, location or approved class",3477
+EG-SUZ,,non_outing,"missing identity, location or approved class",467
+EG-SUZ,,office,"missing identity, location or approved class",97
+EG-SUZ,,prohibited,retain restriction,7
+EG-SUZ,,residential,retain restriction,88
+EG-SUZ,,unknown_area,"missing identity, location or approved class",22
+EG-SUZ,,unknown_type,"missing identity, location or approved class",671
+EG-WAD,art_galleries,low_confidence,needs fresh independent evidence,2
+EG-WAD,bakeries,mixed_activity,needs fresh independent evidence,5
+EG-WAD,bakeries,unknown_area,unconfirmed geography,1
+EG-WAD,beaches,mixed_activity,needs fresh independent evidence,1
+EG-WAD,bookstores,identity_evidence,needs fresh independent evidence,5
+EG-WAD,cafes,conflicting_type,needs fresh independent evidence,1
+EG-WAD,cafes,edge,needs fresh independent evidence,1
+EG-WAD,cafes,edge,unconfirmed geography,1
+EG-WAD,cafes,identity_collision,needs fresh independent evidence,4
+EG-WAD,cafes,identity_evidence,needs fresh independent evidence,3
+EG-WAD,cafes,low_confidence,needs fresh independent evidence,6
+EG-WAD,cafes,unknown_area,unconfirmed geography,9
+EG-WAD,dessert_shops,low_confidence,needs fresh independent evidence,4
+EG-WAD,dessert_shops,unknown_area,unconfirmed geography,2
+EG-WAD,fast_food,edge,needs fresh independent evidence,1
+EG-WAD,fast_food,low_confidence,needs fresh independent evidence,7
+EG-WAD,fast_food,unknown_area,unconfirmed geography,2
+EG-WAD,group_activities,mixed_activity,needs fresh independent evidence,2
+EG-WAD,historical_attractions,boundary_conflict,unconfirmed geography,3
+EG-WAD,historical_attractions,conflicting_type,needs fresh independent evidence,15
+EG-WAD,historical_attractions,identity_collision,needs fresh independent evidence,8
+EG-WAD,historical_attractions,identity_evidence,needs fresh independent evidence,11
+EG-WAD,historical_attractions,low_confidence,needs fresh independent evidence,2
+EG-WAD,historical_attractions,residential,retain restriction,1
+EG-WAD,historical_attractions,unknown_area,unconfirmed geography,113
+EG-WAD,ice_cream,identity_collision,needs fresh independent evidence,2
+EG-WAD,libraries,identity_evidence,needs fresh independent evidence,1
+EG-WAD,libraries,mixed_activity,needs fresh independent evidence,7
+EG-WAD,libraries,unknown_area,unconfirmed geography,2
+EG-WAD,museums,identity_collision,needs fresh independent evidence,2
+EG-WAD,museums,low_confidence,needs fresh independent evidence,1
+EG-WAD,museums,unknown_area,unconfirmed geography,2
+EG-WAD,outdoor_attractions,identity_evidence,needs fresh independent evidence,3
+EG-WAD,outdoor_attractions,unknown_area,unconfirmed geography,3
+EG-WAD,parks,identity_collision,needs fresh independent evidence,1
+EG-WAD,parks,identity_evidence,needs fresh independent evidence,2
+EG-WAD,parks,low_confidence,needs fresh independent evidence,3
+EG-WAD,parks,unknown_area,unconfirmed geography,6
+EG-WAD,restaurants,conflicting_type,needs fresh independent evidence,1
+EG-WAD,restaurants,edge,needs fresh independent evidence,1
+EG-WAD,restaurants,edge,unconfirmed geography,1
+EG-WAD,restaurants,identity_collision,needs fresh independent evidence,2
+EG-WAD,restaurants,identity_evidence,needs fresh independent evidence,4
+EG-WAD,restaurants,low_confidence,needs fresh independent evidence,18
+EG-WAD,restaurants,prohibited,retain restriction,1
+EG-WAD,restaurants,unknown_area,unconfirmed geography,8
+EG-WAD,shopping_centers,non_outing,needs fresh independent evidence,1
+EG-WAD,shopping_malls,low_confidence,needs fresh independent evidence,8
+EG-WAD,shopping_malls,unknown_area,unconfirmed geography,5
+EG-WAD,sports_centers,edge,unconfirmed geography,1
+EG-WAD,sports_centers,low_confidence,needs fresh independent evidence,7
+EG-WAD,sports_centers,unknown_area,unconfirmed geography,3
+EG-WAD,swimming_pools,unknown_area,unconfirmed geography,1
+EG-WAD,theaters,low_confidence,needs fresh independent evidence,1
+EG-WAD,tourist_attractions,identity_evidence,needs fresh independent evidence,2
+EG-WAD,tourist_attractions,unknown_area,unconfirmed geography,2
+EG-WAD,,ineligible_type,"missing identity, location or approved class",1494
+EG-WAD,,infrastructure,"missing identity, location or approved class",1463
+EG-WAD,,non_outing,"missing identity, location or approved class",227
+EG-WAD,,office,"missing identity, location or approved class",120
+EG-WAD,,residential,retain restriction,5
+EG-WAD,,unknown_area,"missing identity, location or approved class",69
+EG-WAD,,unknown_type,"missing identity, location or approved class",336
+,historical_attractions,unknown_governorate,unconfirmed geography,1
+,museums,unknown_governorate,unconfirmed geography,1
+,,out_of_scope,"missing identity, location or approved class",1

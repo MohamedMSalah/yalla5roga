@@ -1,3 +1,4 @@
+import { databaseWindow, idleEnabled } from "../monitoring/idle-window.js";
 import { span } from "./tracing.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { channel } from "node:diagnostics_channel";
@@ -17,6 +18,12 @@ const extension = Prisma.defineExtension({
   query: {
     async $allOperations({ model, operation, args, query }) {
       const context = currentRequest();
+      const foreground = idleEnabled && !context?.job && !databaseStage.getStore();
+      if (foreground) databaseWindow.wake();
+      if (!enabled) {
+        try { return await query(args); }
+        finally { if (foreground) databaseWindow.wake(); }
+      }
       const start = performance.now();
       let failure: string | undefined;
       try {
@@ -27,6 +34,7 @@ const extension = Prisma.defineExtension({
         throw error;
       }
       finally {
+        if (foreground) databaseWindow.wake();
         const elapsed = performance.now() - start;
         const band = elapsed >= queryCriticalMs ? "critical" : elapsed >= queryWarningMs ? "warning" : "normal";
         const label = `${model ?? "raw"}.${operation}`;
@@ -68,7 +76,7 @@ const extension = Prisma.defineExtension({
 });
 
 export function instrumentPrisma(client: PrismaClient): PrismaClient {
-  if (!enabled) return client;
+  if (!enabled && !idleEnabled) return client;
   // The extension only observes calls and preserves the base client's model surface.
   const extended = client.$extends(extension) as unknown as PrismaClient;
   return new Proxy(extended, {

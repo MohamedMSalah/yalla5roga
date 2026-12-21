@@ -24,8 +24,9 @@ services:
         mode: non-blocking
         max-buffer-size: "1m"
     restart: unless-stopped
-    stop_grace_period: 45s
+    stop_grace_period: 70s
     environment:
+      NODE_ENV: development
       YALLA5ROGA_DOCKER_HEALTH: "1"
     ports:
       - "127.0.0.1:${YALLA_DOCKER_PORT:-3000}:3000"

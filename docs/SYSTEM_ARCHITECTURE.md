@@ -4,6 +4,8 @@ The main backend requires V2 migrations and hosts HTTP, realtime and jobs in one
 
 ## 1. Major components
 
+On the [Oracle Ubuntu deployment](../VPS_DEPLOYMENT.md), host Nginx proxies to one Docker container. The Express process owns Socket.IO and jobs. Its supervisor also manages a loopback-only Valhalla process with the read-only Egyptian graph. Neon and external providers remain separate.
+
 | Component | Location | Role |
 |-----------|----------|------|
 | Flutter app | `flutter/` | Mobile client |

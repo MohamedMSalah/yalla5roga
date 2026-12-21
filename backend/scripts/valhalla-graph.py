@@ -88,7 +88,12 @@ def config_file(work, artifacts, *, building=False, local=False, exploration=Fal
         limits["max_matrix_distance"] = 2_000_000
         limits["max_matrix_location_pairs"] = 2500
     if not building:
-        config["httpd"]["service"]["timeout_seconds"] = 20
+        # Do not keep expensive abandoned matrix searches running well beyond
+        # the 15-second matrix budget. Keep the device default unchanged.
+        seconds = int(os.environ.get("YALLA_VALHALLA_HTTP_SECONDS", "20"))
+        if not 1 <= seconds <= 20:
+            raise ValueError("Invalid Valhalla HTTP timeout")
+        config["httpd"]["service"]["timeout_seconds"] = seconds
         if local:
             config["httpd"]["service"]["listen"] = "tcp://127.0.0.1:8002"
         if not local or quiet:
@@ -301,10 +306,13 @@ def select(release_id):
 
 def serve(exploration=False, loopback=False):
     release, manifest = verified_release(state()["active"])
+    workers = "1" if exploration else os.environ.get("YALLA_VALHALLA_WORKERS", "2")
+    if workers not in {"1", "2", "3", "4", "5", "6"}:
+        raise ValueError("Invalid Valhalla worker count")
     with TemporaryDirectory(prefix="valhalla-", dir="/tmp") as temporary:
         cfg = config_file(Path(temporary), release, local=loopback, exploration=exploration, quiet=True)
         print(f"Serving graph {manifest['release']} with Valhalla {VERSION}", flush=True)
-        os.execlp("valhalla_service", "valhalla_service", cfg, "1" if exploration else "2")
+        os.execlp("valhalla_service", "valhalla_service", cfg, workers)
 
 
 def main(args):

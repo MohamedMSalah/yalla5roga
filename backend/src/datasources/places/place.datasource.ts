@@ -3,7 +3,7 @@ import { Prisma, type operational_status, type places } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../config/database.js";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../utils/errors.js";
-import { assertActiveCategory, assertBrandMarket, locatePlaceArea, prepareBranch } from "../../services/places/branch-write.js";
+import { assertActiveCategory, assertBrandMarket, locatePlaceArea, prepareBranch, setPlaceBranch } from "../../services/places/branch-write.js";
 import { notifyCatalogChanged } from "../../services/places/catalog-notifications.js";
 import { normalizedName } from "../../services/places/import-normalization.js";
 import { parseHours } from "../../services/places/import-ancillary.js";
@@ -178,11 +178,14 @@ async function curateProjection(tx: Prisma.TransactionClient, row: places): Prom
     const { rating_row: _rating, ...result } = visible;
     return result;
   }
-  const area = await tx.areas.findUniqueOrThrow({ where: { id: row.area_id }, select: {
-    name_en: true, governorates_ref: { select: { id: true, name_en: true, country_id: true } },
-  } });
+  const [area, branch] = await Promise.all([
+    tx.areas.findUniqueOrThrow({ where: { id: row.area_id }, select: {
+      name_en: true, governorates_ref: { select: { id: true, name_en: true, country_id: true } },
+    } }),
+    tx.branch.findUnique({ where: { place_id: row.id }, select: { brand_id: true } }),
+  ]);
   return {
-    id: row.id, branch_id: row.id, brand_id: row.brand_id, branch_name: row.branch_name,
+    id: row.id, branch_id: row.id, brand_id: branch?.brand_id ?? null, branch_name: row.branch_name,
     name: row.name, name_ar: row.name_ar, name_en: row.name_en, address: row.address, description: row.description ?? "",
     area: area.name_en, city: area.governorates_ref.name_en, district: area.name_en,
     area_id: row.area_id, governorate_id: area.governorates_ref.id, country_id: area.governorates_ref.country_id,
@@ -235,6 +238,7 @@ export class PlaceDatasource {
         name: input.name, normalized_name: normalizedName(input.name), manually_managed: true,
         eligibility_policy_version: policyVersion, geography_verified_at: new Date(),
       } });
+      if (branch.brandId) await setPlaceBranch(tx, row.id, branch.brandId);
       if (input.source_id) await recordManualSource(tx, row.id, input.source_id);
       await writeAncillary(tx, row.id, input, country.default_currency, curatorId);
       await notifyCatalogChanged(tx);
@@ -245,7 +249,10 @@ export class PlaceDatasource {
   update(id: string, input: UpdatePlaceInput, curatorId?: string): Promise<Place> {
     return prisma.$transaction(async tx => {
       await lockPlace(tx, id);
-      const old = await tx.places.findUniqueOrThrow({ where: { id } });
+      const old = await tx.places.findUniqueOrThrow({ where: { id }, include: {
+        branch: { select: { brand_id: true } },
+        areas_ref: { select: { governorates_ref: { select: { country_id: true } } } },
+      } });
       const latitude = input.latitude === undefined ? old.latitude : input.latitude;
       const longitude = input.longitude === undefined ? old.longitude : input.longitude;
       if (latitude == null || longitude == null) throw new ValidationError("A physical branch requires coordinates");
@@ -257,17 +264,23 @@ export class PlaceDatasource {
       });
       if (!area) throw new ValidationError("Select a verified area that covers the branch coordinates");
       const category_id = await assertActiveCategory(tx, input.category_id ?? old.category_id);
-      const brand_id = input.brand_id === undefined ? old.brand_id : input.brand_id;
-      if (brand_id) await assertBrandMarket(tx, brand_id, area.country_id);
+      const oldBrandId = old.branch?.brand_id ?? null;
+      const brandId = input.brand_id === undefined ? oldBrandId : input.brand_id;
+      if (brandId) await assertBrandMarket(tx, brandId, area.country_id);
       const statuses = input.status ? mapStatus(input.status, old) : undefined;
       if (statuses?.publication_status === "published" && statuses.eligibility_status !== "eligible")
         throw new ConflictError("Excluded venues require a policy review before publication");
       const country = await tx.countries.findUniqueOrThrow({ where: { id: area.country_id }, select: { default_currency: true } });
       const eligibility_policy_version = await getPolicy(tx, area.country_id, category_id);
+      // The old projection must clear before a simultaneous country/brand move.
+      const detached = oldBrandId !== null && oldBrandId !== brandId &&
+        old.areas_ref.governorates_ref.country_id !== area.country_id;
+      if (detached) await setPlaceBranch(tx, id, null);
       const row = await tx.places.update({ where: { id }, data: {
-        ...ownFields(input), ...statuses, area_id: area.id, category_id, brand_id, latitude, longitude,
+        ...ownFields(input), ...statuses, area_id: area.id, category_id, latitude, longitude,
         timezone: area.timezone, eligibility_policy_version, manually_managed: true,
       } });
+      if (brandId !== (detached ? null : oldBrandId)) await setPlaceBranch(tx, id, brandId);
       if (old.operational_status !== row.operational_status) await tx.place_status_history.create({ data: {
         place_id: id, old_status: old.operational_status, new_status: row.operational_status,
         reason: "curator", evidence: { curated: true },

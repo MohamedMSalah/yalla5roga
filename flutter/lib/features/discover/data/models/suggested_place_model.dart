@@ -57,6 +57,8 @@ abstract final class SuggestedPlaceModel {
           apiString(json['coverImageUrl']) ??
           apiString(json['imageUrl']) ??
           '',
+      descriptionAr: apiString(json['description_ar']) ?? '',
+      descriptionEn: apiString(json['description_en']) ?? '',
       description:
           apiString(json['description']) ??
           apiString(json['descriptionKey']) ??

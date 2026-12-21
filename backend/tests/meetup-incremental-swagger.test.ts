@@ -16,7 +16,7 @@ import { defaultMeetupPreferences } from "../src/types/meetups/meetup-preference
 import { discoveryStages, type DiscoveryEvent } from "../src/types/meetups/meetup-discovery.js";
 import type { PublicMeetupRecommendation } from "../src/types/meetups/meetup-result.js";
 import { isolatedDatabase } from "./support/isolated-database.js";
-import { clearFixtureAccounts, createFixtureGroups, createFixturePlaces } from "./support/meetups-v2-fixtures.js";
+import { clearFixtureAccounts, createFixtureGroups, createFixtureOutings, createFixturePlaces } from "./support/meetups-v2-fixtures.js";
 import { allowMeetupFixtureCategories, removeMeetupFixtureCategories }
   from "./support/meetup-routing-fixture.js";
 import { responseAssertion, withApi, type OpenApi } from "./support/http-fixture.js";
@@ -34,7 +34,14 @@ const search = searches + "/{searchId}";
 test("served Swagger shares canonical incremental results and keeps private search controls scoped", {
   skip: !isolatedDatabase, timeout: 120_000,
 }, async t => {
-  const ids = { owner: randomUUID(), observer: randomUUID(), outsider: randomUUID() };
+  process.env.RATE_MEETUP_BURST = "100";
+  process.env.RATE_SESSION_BURST = "100";
+  process.env.RATE_REST_BURST = "200";
+  const ids: Record<string, string> = { owner: randomUUID(), observer: randomUUID(), outsider: randomUUID() };
+  const peers = Array.from({ length: 8 }, (_, i) => "peer" + i);
+  for (const token of peers) ids[token] = randomUUID();
+  const members = ["owner", "observer", ...peers];
+  let scans = 0;
   const groupId = randomUUID();
   const categories = [randomUUID(), randomUUID(), randomUUID()];
   const [dense, sparse, tiny] = categories;
@@ -48,6 +55,7 @@ test("served Swagger shares canonical incremental results and keeps private sear
   t.mock.method(MeetupCandidateFilterService.prototype, "withinSharedArea", async function (
     this: MeetupCandidateFilterService, ...args: Parameters<typeof scan>
   ) {
+    scans++;
     const gate = scanGate;
     if (gate) {
       scanGate = undefined;
@@ -70,7 +78,7 @@ test("served Swagger shares canonical incremental results and keeps private sear
   ];
   try {
     await prisma.users.createMany({ data: Object.entries(ids).map(([name, id], index) => ({
-      id, name, phone: "+201" + index + randomInt(10000000, 99999999),
+      id, name, phone: "+201" + (index % 10) + randomInt(10000000, 99999999),
     })) });
     await createFixtureGroups([{ id: groupId, name: "Incremental fixture", owner: ids.owner, members: [ids.observer] }]);
     await prisma.place_categories.createMany({ data: categories.map(id => ({
@@ -151,11 +159,11 @@ test("served Swagger shares canonical incremental results and keeps private sear
         sessionId = (await call<{ id: string }>("POST", "/api/groups/{groupId}/smart-meetup")).id;
         await call("PUT", session + "/preferences", prefs(dense));
         const startLocation = session + "/my-starting-location";
-        const setPoint = async (latitude = 30.04, token: keyof typeof ids = "owner") => {
+        const setPoint = async (latitude = 30.04, token: keyof typeof ids = "owner", longitude = 31.22) => {
           const versions = await call<{ consent_policy_version: string; routing_consent_policy_version: string }>(
             "GET", startLocation, undefined, 200, token);
           return call("PUT", startLocation, {
-            location_source: "MANUAL_POINT", latitude, longitude: 31.22,
+            location_source: "MANUAL_POINT", latitude, longitude,
             consent_policy_version: versions.consent_policy_version,
             routing_consent_policy_version: versions.routing_consent_policy_version,
           }, 200, token);
@@ -385,6 +393,31 @@ test("served Swagger shares canonical incremental results and keeps private sear
         const expired = await prisma.meetup_discovery_searches.findUniqueOrThrow({ where: { id: searchId } });
         assert.ok(["superseded", "expired"].includes(expired.status));
         assert.equal(await prisma.meetup_discovery_results.count({ where: { search_id: searchId } }), 4);
+
+        await prisma.group_members.createMany({ data: peers.map(token => ({ group_id: groupId, user_id: ids[token] })) });
+        const [shared] = await createFixtureOutings([{ title: "Shared search", created_by: ids.owner, group_id: groupId,
+          members: members.slice(1).map(token => ids[token]) }]);
+        sessionId = (await call<{ id: string }>("POST", "/api/groups/{groupId}/smart-meetup", { outing_id: shared.id })).id;
+        await call("PUT", session + "/preferences", prefs(dense));
+        for (const token of members) await setPoint(30.0459, token, 31.236);
+        assert.equal((await observer.timeout(2000).emitWithAck("meetup:join", { sessionId })).ok, true);
+        const held = holdScan();
+        const before = scans;
+        const start = (token: string) => call("POST", searches, { idempotency_key: randomUUID() }, 202, token);
+        const requests = await Promise.all(members.map(start));
+        searchId = requests[0].searchId;
+        assert.equal(new Set(requests.map(row => row.searchId)).size, 1);
+        assert.equal(requests.filter(row => row.canManage).length, 1);
+        await held.waitForScan();
+        held.release();
+        const final = await terminal("COMPLETED");
+        const delivered = await Promise.all(members.map(token => call("GET", search + "/results", undefined, 200, token)));
+        for (const row of delivered) assert.deepEqual(row.recommendations.map(p => p.placeId), final.batch.placeIds);
+        assert.equal(final.batch.placeIds.length, 10);
+        assert.equal((await start(members[requests.findIndex(row => !row.canManage)])).searchId, searchId);
+        assert.equal(scans - before, 1);
+        assert.ok(observerEvents.some(e => e.searchId === searchId && e.stage === "recommendations_ranking"));
+        await call("GET", search + "/results", undefined, 403, "outsider");
       } finally {
         for (const socket of sockets) socket.disconnect();
         bindChatEmitter(null);

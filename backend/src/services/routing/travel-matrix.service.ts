@@ -15,7 +15,7 @@ export class TravelMatrixService {
   constructor(private readonly provider: RoutingProvider | null, private readonly health: RoutingHealthService | null,
     ttlSeconds: number) {
     this.cache = new RoutingCacheService(ttlSeconds * 1000, 4096,
-      ({ outcome }) => outcome.status === "REACHABLE" || outcome.status === "UNREACHABLE");
+      ({ outcome }) => outcome.status === "REACHABLE" || outcome.status === "UNREACHABLE", "matrix");
   }
 
   canEstimate({ routingAuthorized, origin, profile }: RoutingParticipant) {
@@ -57,7 +57,7 @@ export class TravelMatrixService {
         positions.set(key, indices);
       }
     }
-    await Promise.all([...groups.values()].map(async pairs => {
+    const resolveGroup = async (pairs: Pair[]) => {
       if (deadline.aborted) return;
       const unique = new Map(pairs.map(pair => [pair.key, pair]));
       const results = await this.cache.resolve([...unique.keys()], (keys, shared) =>
@@ -72,7 +72,22 @@ export class TravelMatrixService {
             ...this.measurementFields(result, graphVersion) };
         }
       }
-    }));
+    };
+    // Small pedestrian and bicycle matrices use a broad one-way search.
+    // For intercity spans, keep both from occupying the two cores while
+    // other profiles and foreground previews are still in flight. The span
+    // only orders work. All cells retain their original costing and deadlines.
+    const foreground: Pair[][] = [];
+    const broad: Pair[][] = [];
+    for (const pairs of groups.values()) {
+      const mode = pairs[0].profile.mode;
+      const long = (mode === "BICYCLE" || mode === "WALKING") && pairs.some(({ origin, destination }) =>
+        Math.abs(origin.latitude - destination.point.latitude) >= 1 ||
+        Math.abs(origin.longitude - destination.point.longitude) >= 1);
+      (long ? broad : foreground).push(pairs);
+    }
+    await Promise.all(foreground.map(resolveGroup));
+    for (const pairs of broad) await resolveGroup(pairs);
     signal?.throwIfAborted();
     return estimates;
   }
@@ -94,10 +109,10 @@ export class TravelMatrixService {
     // Form rectangular batches only for missing cells. Identical origins and destinations can share a calculation.
     const byOrigin = new Map<string, MatrixRow>();
     for (const pair of pairs) {
-      const source = JSON.stringify(pair.origin);
+      const source = JSON.stringify([pair.origin.latitude, pair.origin.longitude]);
       const row = byOrigin.get(source) ?? { origin: pair.origin, cells: new Map<string, Pair[]>() };
       byOrigin.set(source, row);
-      const target = JSON.stringify(pair.destination.point);
+      const target = JSON.stringify([pair.destination.point.latitude, pair.destination.point.longitude]);
       const cell = row.cells.get(target) ?? [];
       cell.push(pair);
       row.cells.set(target, cell);

@@ -97,6 +97,10 @@ export function extendPlacesOpenApi(spec: any) {
     map_pin_asset_key: { type: "string" },
   };
   Object.assign(spec.components.schemas.Place.properties, fields);
+  Object.assign(spec.components.schemas.Place.properties, {
+    description_ar: { type: "string", nullable: true },
+    description_en: { type: "string", nullable: true },
+  });
   Object.assign(spec.components.schemas.Place.properties, geography);
   Object.assign(spec.components.schemas.NearbyPlace.properties, geography);
   const rights = {

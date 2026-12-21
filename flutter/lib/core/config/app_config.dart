@@ -213,23 +213,11 @@ class AppConfig {
       'FIREBASE_WEB_CLIENT_ID',
     );
 
-    if (rawEnv.isEmpty && !debugMode) {
-      throw const AppConfigException(
-        'APP_ENV is required outside debug builds. '
-        'Use the repository build command for the selected environment.',
-      );
-    }
-
+    // Only an explicit device build may select a development server.
     final environment = AppEnvironment.parse(
-      rawEnv.isEmpty ? 'development' : rawEnv,
+      rawEnv.trim().isEmpty ? 'production' : rawEnv,
     );
-
-    var apiBaseUrl = rawApiBaseUrl.trim();
-    if (apiBaseUrl.isEmpty &&
-        debugMode &&
-        environment == AppEnvironment.development) {
-      apiBaseUrl = defaultDevelopmentApiBaseUrl;
-    }
+    final apiBaseUrl = rawApiBaseUrl.trim();
 
     final config = AppConfig(
       environment: environment,
@@ -293,7 +281,7 @@ class AppConfig {
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
       throw const AppConfigException(
         'API_BASE_URL must be an absolute URL with a host, '
-        'for example http://10.0.2.2:3000.',
+        'for example https://api.yalla5roga.com.',
       );
     }
     if (uri.userInfo.isNotEmpty) {
@@ -320,24 +308,33 @@ class AppConfig {
           'Production API_BASE_URL must use https.',
         );
       }
-      if (_isLoopbackHost(uri.host)) {
+      final host = uri.host.toLowerCase();
+      final dnsName = RegExp(
+        r'^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$',
+      );
+      const privateSuffixes = [
+        '.localhost',
+        '.local',
+        '.internal',
+        '.lan',
+        '.home.arpa',
+        '.ngrok.io',
+        '.ngrok.app',
+        '.ngrok-free.app',
+        '.ngrok-free.dev',
+        '.trycloudflare.com',
+        '.loca.lt',
+      ];
+      if (!dnsName.hasMatch(host) ||
+          privateSuffixes.any(host.endsWith) ||
+          uri.port != 443 ||
+          (uri.path.isNotEmpty && uri.path != '/') ||
+          uri.hasQuery ||
+          uri.hasFragment) {
         throw const AppConfigException(
-          'Production API_BASE_URL must not point at a loopback or emulator host.',
+          'Production API_BASE_URL must be a public HTTPS origin on port 443.',
         );
       }
-    }
-  }
-
-  static bool _isLoopbackHost(String host) {
-    switch (host.toLowerCase()) {
-      case 'localhost':
-      case '127.0.0.1':
-      case '::1':
-      case '0.0.0.0':
-      case '10.0.2.2':
-        return true;
-      default:
-        return false;
     }
   }
 

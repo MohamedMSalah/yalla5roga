@@ -57,6 +57,25 @@ class AuthInterceptor extends Interceptor {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    // A redirect or absolute URL must never carry Firebase credentials away
+    // from the server selected at app startup.
+    final api = _dio?.options.baseUrl;
+    if (api != null && api.isNotEmpty) {
+      final target = options.uri;
+      if (target.userInfo.isNotEmpty ||
+          (target.scheme != 'https' && target.scheme != 'http') ||
+          target.origin != Uri.parse(api).origin) {
+        handler.reject(
+          DioException(
+            requestOptions: options,
+            type: DioExceptionType.cancel,
+            error: const AuthException('Unexpected API origin'),
+          ),
+        );
+        return;
+      }
+      options.followRedirects = false;
+    }
     if (options.extra[publicReadKey] == true) {
       handler.next(options);
       return;
@@ -151,6 +170,11 @@ class AuthInterceptor extends Interceptor {
       return;
     }
     if (token == null || token.isEmpty) {
+      handler.next(err);
+      return;
+    }
+    // Refresh the session for the next request, but never replay a write.
+    if (options.method != 'GET' && options.method != 'HEAD') {
       handler.next(err);
       return;
     }

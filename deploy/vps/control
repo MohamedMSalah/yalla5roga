@@ -1,0 +1,242 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 077
+[[ $EUID == 0 ]] || { echo 'Run with sudo' >&2; exit 1; }
+cd /opt/yalla5roga
+upstream=/etc/nginx/yalla-upstream.inc
+data=/srv/yalla5roga
+envfile=/etc/yalla5roga/production.env
+graph=$data/graphs
+cmd=${0##*/}
+cmd=${cmd#yalla5roga-}
+if [[ $cmd == control ]]; then cmd=${1:?command}; shift; fi
+compose() { docker compose -f compose.production.yaml --profile '*' "$@"; }
+verify() {
+  local base=$1
+  [[ -d $base && ! -L $base ]] || return 1
+  [[ -z $(find "$base" ! -type d ! -type f -print -quit) ]] || return 1
+  (cd "$base" && sha256sum --strict -c /opt/yalla5roga/egypt.sha256)
+}
+check() {
+  [[ $(dpkg --print-architecture) == arm64 ]]
+  [[ -f $data/worker.lock && -f $upstream ]]
+  grep -qx 'VALHALLA_BASE_URL=http://valhalla:8002' "$envfile"
+  verify "$graph"
+  [[ $(stat -c '%u:%g:%a' "$envfile") == 0:1000:440 ]]
+  grep -qx 'DEPLOYMENT_ENV=production' "$envfile"
+  grep -qx 'EXPECTED_DATABASE_NAME=yalla5roga_database_v2' "$envfile"
+  grep -Eq '^EXPECTED_DATABASE_HOST=[a-zA-Z0-9.-]+\.neon\.tech$' "$envfile"
+  grep -Fxq 'TRUST_PROXY=172.29.53.1' "$envfile"
+  # Fail closed on missing, duplicated or conflicting production origins.
+  [[ $(grep '^API_BASE_URL=' "$envfile") == 'API_BASE_URL=https://api.yalla5roga.com' ]]
+  compose config -q
+}
+backup() {
+  verify "$graph"
+  local dest
+  dest=$(mktemp -d /var/backups/yalla5roga/graph.XXXXXXXX)
+  cp -a "$graph" "$dest/graphs"
+  verify "$dest/graphs"
+  echo "$dest/graphs"
+}
+active=backend-blue
+standby=backend-green
+if grep -qsx 'server 127.0.0.1:3001;' "$upstream"; then
+  active=backend-green
+  standby=backend-blue
+fi
+id() { compose ps -q "$1"; }
+port() { if [[ $1 == backend-blue ]]; then echo 3000; else echo 3001; fi; }
+healthy() {
+  local container
+  container=$(id "$1") || return 1
+  [[ -n $container && $(docker inspect -f '{{.State.Health.Status}}' "$container") == healthy ]]
+}
+deep() {
+  local n
+  for n in 1 2 3; do
+    if compose exec -T "$1" node /opt/yalla/health.mjs deep; then return 0; fi
+    sleep 3
+  done
+  return 1
+}
+workers() {
+  local n
+  for n in {1..12}; do
+    if compose exec -T "$1" test -s /tmp/worker-owner; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+up() {
+  compose up -d --no-build --no-deps --wait --wait-timeout 240 "$@" || return 1
+  if [[ $1 == valhalla ]]; then
+    compose exec -T valhalla python3 /opt/yalla/valhalla-graph.py smoke >/dev/null
+  else
+    deep "$1"
+  fi
+}
+probe() {
+  curl -fsS --max-time 8 -D - -o /dev/null http://127.0.0.1:3080/health/ready |
+    tr -d '\r' | grep -Fix "X-Yalla-Upstream: 127.0.0.1:$(port "$1")"
+}
+switch_to() {
+  local n
+  printf 'server 127.0.0.1:%s;\n' "$(port "$1")" > "$upstream.new" || return 1
+  mv -f "$upstream.new" "$upstream" || return 1
+  nginx -t && systemctl reload nginx || return 1
+  for n in {1..10}; do
+    sleep 1
+    if probe "$1"; then return 0; fi
+  done
+  return 1
+}
+retire() {
+  compose stop "$1" && compose rm -f "$1"
+}
+capacity() {
+  # Leave at least 2 GiB available after reserving the full additional API cap.
+  [[ $(awk '/^MemAvailable:/ {print $2}' /proc/meminfo) -ge 3670016 &&
+     $(nproc) -ge 2 && $(df -Pk /var/lib/docker | awk 'END{print $4}') -ge 3145728 ]] &&
+    awk -v cores="$(nproc)" '{exit !($1 < cores * 0.75)}' /proc/loadavg
+}
+release() {
+  local component=$1 ref=$2 image repo previous='' next old='' digest router='' svc=$active
+  [[ $component == backend || $component == valhalla ]] || return 64
+  image=yalla5roga-$component:production
+  repo=ghcr.io/mohamedmsalah/yalla5roga-$component
+  previous=yalla5roga-$component:recover
+  case $ref in
+    local) next=$image ;;
+    recover) next=$previous ;;
+    *)
+      [[ $ref =~ ^sha256:[0-9a-f]{64}$ ]] || return 64
+      next=$repo@$ref
+      docker pull --platform linux/arm64 "$next"
+      ;;
+  esac
+  [[ $(docker image inspect -f '{{.Os}}/{{.Architecture}} {{index .Config.Labels "io.yalla5roga.image"}}' "$next") == "linux/arm64 $component" ]]
+  digest=$(docker image inspect -f '{{.Id}}' "$next")
+  if [[ $component == valhalla ]]; then svc=valhalla; else
+    healthy valhalla
+    router=$(id valhalla)
+    [[ -z $(id "$standby") ]] || { echo 'Inspect the existing standby first' >&2; return 1; }
+  fi
+  local current candidate=$svc
+  current=$(compose ps -aq "$svc")
+  if [[ -n $current ]]; then
+    old=$(docker inspect -f '{{.Image}}' "$current")
+    # Docker's container image ID may be a config ID rather than an index.
+    docker image inspect "$old" >/dev/null
+    if [[ $component == backend ]] && healthy "$active" && capacity && [[ ${3:-} != replace ]]; then
+      candidate=$standby
+    fi
+  fi
+  # On manual rollback, :recover may be the last tag of the requested image.
+  # Keep it reachable while rotating the old service's recovery tag.
+  if [[ $ref == recover ]]; then docker tag "$digest" "$image"; fi
+  if [[ -n $old && $old != "$digest" ]]; then docker tag "$old" "$previous"; fi
+  if [[ $ref != recover ]]; then docker tag "$digest" "$image"; fi
+  local passed=0
+  if up "$candidate" --force-recreate; then
+    if [[ $component == valhalla ]]; then
+      if [[ -z $(id "$active") ]] || deep "$active"; then passed=1; fi
+    elif [[ $(id valhalla) == "$router" ]] && switch_to "$candidate"; then
+      if [[ $candidate != "$active" ]]; then
+        # Nginx reload drains existing requests. Socket.IO reconnects on API close.
+        sleep 5
+        if ! probe "$candidate" || ! deep "$candidate"; then
+          switch_to "$active" || echo 'Check Nginx rollback immediately' >&2
+        elif retire "$active" && workers "$candidate" && probe "$candidate"; then passed=1; fi
+      elif workers "$candidate" && probe "$candidate"; then passed=1; fi
+    fi
+  fi
+  if (( ! passed )); then
+    echo 'Health gate failed. Restoring previous service.' >&2
+    if [[ -n $old ]]; then
+      docker tag "$old" "$image"
+      if [[ $candidate == "$svc" ]] || ! healthy "$svc"; then
+        up "$svc" --force-recreate || { echo 'Previous service also failed validation' >&2; return 1; }
+      fi
+      if [[ $component == backend ]]; then switch_to "$svc"; fi
+    fi
+    if [[ -z $old || $candidate != "$svc" ]]; then retire "$candidate"; fi
+    if [[ -n $old && $component == backend ]]; then workers "$svc"; fi
+    return 1
+  fi
+  printf '%s %s %s %s %s\n' "$(date -u +%FT%TZ)" "$component" "$ref" "$digest" "$candidate" >> "$data/releases"
+}
+case "$cmd" in
+ logs)
+   case ${1:-both} in
+     backend) compose logs --tail 150 -f "$active" ;;
+     valhalla) compose logs --tail 150 -f valhalla ;;
+     both) compose logs --tail 150 -f ;;
+     *) exit 64 ;;
+   esac
+   exit ;;
+ status)
+   compose ps -a
+   df -h "$data" /var/lib/docker
+   docker system df
+   compose stats --no-stream
+   healthy valhalla && healthy "$active" || exit 1
+   workers "$active"
+   deep "$active"
+   probe "$active"
+   exit ;;
+esac
+
+exec 9>/run/lock/yalla5roga.lock
+flock -n 9 || exit 1
+case "$cmd" in
+ import|restore)
+   # Only copy allowlisted regular files. Never replace existing data.
+   if [[ -e $graph ]]; then verify "$graph"; exit; fi
+   src=$(realpath -e "${1:?source directory}")
+   verify "$src"
+   stage=$(mktemp -d "$data/.graph.XXXXXXXX")
+   while read -r hash file; do
+     install -D -m 0444 "$src/$file" "$stage/$file"
+   done < egypt.sha256
+   find "$stage" -type d -exec chmod 0755 {} +
+   verify "$stage"
+   mv -T "$stage" "$graph" ;;
+ backup) backup ;;
+ start)
+   check
+   [[ -z $(id "$standby") ]]
+   up valhalla
+   up "$active"
+   workers "$active"
+   switch_to "$active" ;;
+ restart)
+   check
+   case ${1:-} in
+     backend) release backend local ;;
+     valhalla) release valhalla local ;;
+     *) exit 64 ;;
+   esac ;;
+ stop) compose stop ;;
+ update|rollback) check; release "${1:?component}" "${2:?digest or local or recover}" "${3:-}" ;;
+ cleanup)
+   docker image ls -a
+   docker ps -a
+   docker volume ls -q | xargs -r docker volume inspect --format '{{.Name}} {{.Mountpoint}}'
+   docker system df
+   check
+   deep "$active"
+   backup
+   if [[ -n ${1:-} ]]; then
+     [[ $1 == backend || $1 == valhalla ]]
+     [[ $2 =~ ^sha256:[0-9a-f]{64}$ ]]
+     ref=ghcr.io/mohamedmsalah/yalla5roga-$1@$2
+     docker pull --platform linux/arm64 "$ref"
+     recover=$(docker image inspect -f '{{.Id}}' "$ref")
+     [[ $recover != "$(docker image inspect -f '{{.Id}}' "yalla5roga-$1:production")" ]]
+     [[ $recover == "$(docker image inspect -f '{{.Id}}' "yalla5roga-$1:recover")" ]]
+     docker image rm "yalla5roga-$1:recover" "$ref"
+   fi
+   docker system df ;;
+ *) exit 64 ;;
+esac

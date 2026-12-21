@@ -43,7 +43,7 @@ const optionalOutingImageUrl = optionalMediaImageUrlSchema;
 export const createVoteOptionBodySchema = z.object({
   category_id: z.string().trim().max(64).optional(),
   address: z.string().trim().max(500).optional(),
-  place_id: z.uuid().optional().nullable(),
+  place_id: z.guid().optional().nullable(),
   label: z.string().trim().min(1).max(100),
   area: z.string().trim().max(100).optional(),
   image_url: mediaImageUrlSchema.optional(),
@@ -64,7 +64,7 @@ export const createOutingBodySchema = z
     smart_meetup_selection: z.strictObject({
       session_id: z.uuid(),
       calculation_id: z.uuid(),
-      place_ids: z.array(z.uuid().transform(id => id.toLowerCase())).min(1).max(5)
+      place_ids: z.array(z.guid().transform(id => id.toLowerCase())).min(1).max(5)
         .refine(ids => new Set(ids).size === ids.length, "Select distinct venues"),
     }).optional(),
     initial_vote_options: z.array(createVoteOptionBodySchema.extend({
@@ -78,7 +78,7 @@ export const createOutingBodySchema = z
     ends_at: z.coerce.date().optional().nullable(),
     location_category_id: z.string().trim().max(64).optional().nullable(),
     location_address: z.string().trim().max(500).optional().nullable(),
-    location_place_id: z.uuid().optional().nullable(),
+    location_place_id: z.guid().optional().nullable(),
     location_name: z.string().trim().max(100).optional().nullable(),
     location_area: z.string().trim().max(100).optional().nullable(),
     location_latitude: z.number().min(-90).max(90).optional().nullable(),
@@ -110,7 +110,7 @@ export const updateOutingBodySchema = z.object({
   ends_at: z.coerce.date().optional().nullable(),
   location_category_id: z.string().trim().max(64).optional().nullable(),
   location_address: z.string().trim().max(500).optional().nullable(),
-  location_place_id: z.uuid().optional().nullable(),
+  location_place_id: z.guid().optional().nullable(),
   location_name: z.string().trim().max(100).optional().nullable(),
   location_area: z.string().trim().max(100).optional().nullable(),
   location_latitude: z.number().min(-90).max(90).optional().nullable(),

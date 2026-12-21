@@ -9,7 +9,7 @@ const point=z.tuple([lat,lng]);
 const cell=z.tuple([z.number().int().min(0).max(11),z.number().int().min(-18000).max(18000),z.number().int().min(-9000).max(9000)]);
 const filters={
  categories:z.array(z.string().regex(/^[a-z_]{1,64}$/)).max(60).optional(),
- governorate:z.uuid().optional(), area:z.uuid().optional(),brand:z.uuid().optional(),
+ governorate:z.uuid().optional(), area:z.guid().optional(),brand:z.guid().optional(),
  groups:z.array(z.string().max(64)).max(20).optional(), vibes:z.array(z.string().max(64)).max(32).optional(),
 };
 export const compactRequest=z.discriminatedUnion("mode",[
@@ -30,11 +30,12 @@ let bytes=0;
 export const compactMetrics={headReads:0,queries:0,hits:0,joins:0};
 const digest=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const sql=Prisma.sql;
-const columns=sql`p.id,p.name,p.name_ar,p.name_en,p.category_id,p.area_id,p.brand_id,a.governorate_id,g.country_id,
+const columns=sql`p.id,p.name,p.name_ar,p.name_en,p.category_id,p.area_id,br.brand_id,a.governorate_id,g.country_id,
  k.category_group_id,k.map_pin_asset_key,p.latitude::float8,p.longitude::float8,p.operational_status::text,
  ARRAY(SELECT vibe_id FROM place_vibes WHERE place_id=p.id ORDER BY vibe_id) vibes`;
 const from=sql`FROM discoverable_places p JOIN areas a ON a.id=p.area_id JOIN governorates g ON g.id=a.governorate_id
- JOIN place_categories k ON k.id=p.category_id WHERE p.operational_status IN ('open','unknown')`;
+ JOIN place_categories k ON k.id=p.category_id LEFT JOIN branches br ON br.place_id=p.id
+ WHERE p.operational_status IN ('open','unknown')`;
 type CatalogueRead = Pick<Prisma.TransactionClient,"$queryRaw"|"catalog_state">;
 async function read(q:Input,box?:number[],db:CatalogueRead=prisma):Promise<Page>{
  const where=[sql`TRUE`];
@@ -45,7 +46,7 @@ async function read(q:Input,box?:number[],db:CatalogueRead=prisma):Promise<Page>
    if(q.vibes?.length)where.push(sql`EXISTS(SELECT FROM place_vibes v WHERE v.place_id=p.id AND v.vibe_id IN (${Prisma.join(q.vibes)}))`);
    if(q.governorate)where.push(sql`a.governorate_id=${q.governorate}::uuid`);
    if(q.area)where.push(sql`p.area_id=${q.area}::uuid`);
-   if(q.brand)where.push(sql`p.brand_id=${q.brand}::uuid`);
+   if(q.brand)where.push(sql`br.brand_id=${q.brand}::uuid`);
  }
  if(box)where.push(sql`p.location && ST_MakeEnvelope(${box[0]},${box[1]},${box[2]},${box[3]},4326)`);
  if(q.mode==="search" && q.text){
@@ -73,16 +74,23 @@ async function read(q:Input,box?:number[],db:CatalogueRead=prisma):Promise<Page>
 }
 
 async function cached(q:Extract<Input,{mode:"cells"}>,c:z.infer<typeof cell>,revision:string,db:CatalogueRead){
- const key=revision+digest({...q,cells:c}),entry=cells.get(key);
+ const [level,x,y]=c, step=.01*2**level;
+ if(x*step>37 || (x+1)*step<24 || y*step>33 || (y+1)*step<21)return {limited:false,rows:[]};
+ const load=()=>read(q,[x*step,y*step,(x+1)*step,(y+1)*step],db);
+ if(db!==prisma)return load();
+ return sharedPage(revision+digest({...q,cells:c}),60000,load);
+}
+
+// Public results share one byte budget. Never cache a transaction's private view.
+async function sharedPage(key:string,ttl:number,load:()=>Promise<Page>){
+ const entry=cells.get(key);
  if(entry && entry.expires>Date.now()){compactMetrics.hits++;return entry.page;}
  if(entry){bytes-=entry.size;cells.delete(key);}
  const existing=flying.get(key);
  if(existing){compactMetrics.joins++;return existing;}
- const [level,x,y]=c, step=.01*2**level;
- if(x*step>37 || (x+1)*step<24 || y*step>33 || (y+1)*step<21)return {limited:false,rows:[]};
- const task=read(q,[x*step,y*step,(x+1)*step,(y+1)*step],db).then(page=>{
+ const task=load().then(page=>{
    const size=2*Buffer.byteLength(JSON.stringify(page))+512;
-   cells.set(key,{page,expires:Date.now()+60000,size});bytes+=size;
+   cells.set(key,{page,expires:Date.now()+ttl,size});bytes+=size;
    while(bytes>16000000 || cells.size>512){
      const [old,value]=cells.entries().next().value!;
      bytes-=value.size;cells.delete(old);
@@ -104,7 +112,14 @@ export async function compactDiscovery(q:Input, db:CatalogueRead=prisma){
    for(const c of q.cells)pages.push(await cached(q,c,revision,db));
    return {revision,pages};
  }
- if(q.mode==="search")return {revision,...await read(q,q.text ? undefined : q.bounds,db)};
+ if(q.mode==="search"){
+   const load=()=>read(q,q.text ? undefined : q.bounds,db);
+   // The viewport is deliberately ignored for nonempty nationwide queries.
+   const page=q.text && db===prisma
+     ? await sharedPage(revision+digest({...q,bounds:undefined}),30000,load)
+     : await load();
+   return {revision,...page};
+ }
  // Store only an opaque scope digest and ID fingerprints. Eviction forces a bounded reset.
  const scope=digest({...q,cursor:undefined});
  const prior=q.cursor && bases.get(q.cursor);
@@ -138,10 +153,11 @@ export async function personalDiscovery(uid:string,cursor?:string, db:Pick<Prism
  SELECT id,max(stamp) latest,bool_or(outing) outing,bool_or(visited) visited,bool_or(upcoming) upcoming,
  bool_or(saved) saved,bool_or(referenced) referenced FROM reasons GROUP BY id
  ORDER BY upcoming DESC,saved DESC,latest DESC,id LIMIT 1001)
- SELECT h.id,h.outing,h.visited,h.upcoming,h.saved,h.referenced,p.name,p.name_ar,p.name_en,p.category_id,p.area_id,p.brand_id,a.governorate_id,g.country_id,
+ SELECT h.id,h.outing,h.visited,h.upcoming,h.saved,h.referenced,p.name,p.name_ar,p.name_en,p.category_id,p.area_id,br.brand_id,a.governorate_id,g.country_id,
  p.latitude::float8,p.longitude::float8,p.id IS NOT NULL available,
  k.category_group_id,k.map_pin_asset_key,ARRAY(SELECT vibe_id FROM place_vibes WHERE place_id=p.id ORDER BY vibe_id) vibes
  FROM history h LEFT JOIN discoverable_places p ON p.id=h.id AND p.operational_status IN ('open','unknown')
+ LEFT JOIN branches br ON br.place_id=p.id
  LEFT JOIN areas a ON a.id=p.area_id LEFT JOIN governorates g ON g.id=a.governorate_id LEFT JOIN place_categories k ON k.id=p.category_id ORDER BY h.upcoming DESC,h.saved DESC,h.latest DESC,h.id`);
  const scope=digest(uid);
  const previous=cursor&&personalBases.get(cursor);

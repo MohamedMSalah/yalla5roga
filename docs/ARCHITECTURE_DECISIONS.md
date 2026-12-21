@@ -255,3 +255,7 @@ See [security evidence and limits](audit/SECURITY_HARDENING_2026_12.md) and [ope
 ## ADR-031 — Local Pino logs and Sentry Cloud Developer (2026-12-14)
 
 Pino, Pino HTTP and Pretty own application logs. Docker bounds local retention. The two Sentry Cloud projects receive selected diagnostic summaries, sanitized exceptions and sampled traces. Sentry supplies the OpenTelemetry provider. The existing Flutter error adapter selects one reporter. The API issues support references independently of callers. Keep telemetry separate from domain data, private audit records and application user permissions. See [operations and rollout](development/SENTRY_CLOUD.md).
+
+## ADR-032 — Independent Oracle ARM64 services (2026-12-20)
+
+Compose runs an API and a private Valhalla process in separate containers with independent init, health checks and restart policies. Each service receives only its own read-only host files. Host Nginx owns TLS and directs traffic to one API slot. A second slot can start temporarily during a deployment. A Linux advisory lock serializes background work through shutdown. A constrained host uses replacement with downtime. Router updates interrupt routing while other endpoints remain available. Database changes require a separate release operation. The supervised combined target remains for local device use. See [deployment and rollback](../VPS_DEPLOYMENT.md).

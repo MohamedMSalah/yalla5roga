@@ -31,6 +31,18 @@ const processingStages = new Set<DiscoveryStage>([
 ]);
 
 export class SmartMeetupRealtimeService {
+  private readonly followers = new Map<string, Set<string>>();
+
+  follow(batch: string, uid: string) {
+    let members = this.followers.get(batch);
+    if (!members) {
+      members = new Set();
+      this.followers.set(batch, members);
+      setTimeout(() => this.followers.delete(batch), 120000).unref();
+    }
+    members.add(uid);
+  }
+
   constructor(private readonly policy = new MeetupSubscriptionAuthorizationPolicy()) {}
 
   register(io: Server): void {
@@ -130,7 +142,8 @@ export class SmartMeetupRealtimeService {
     const committed = stage === "batch_results_ready";
     for (const id of ids) {
       const socket = io.sockets.sockets.get(id);
-      if (socket?.rooms.has(room) && this.policy.permits(state, socket.data.uid) && (committed || socket.data.uid === actor)) {
+      if (socket?.rooms.has(room) && this.policy.permits(state, socket.data.uid) &&
+          (committed || socket.data.uid === actor || this.followers.get(batchId)?.has(socket.data.uid))) {
         socket.emit("smart_meetup:" + stage, payload);
       }
     }

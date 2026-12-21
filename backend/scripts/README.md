@@ -27,7 +27,7 @@ historical reports and development commands stay usable.
 | Purpose | Scripts / evidence |
 |---|---|
 | Live FCM readiness | `fcm-validate-only-probe.ts`; Firebase Admin OAuth plus FCM HTTP v1 `validate_only` for the newest registered token. Non-delivering; token acceptance is not delivery. |
-| Live R2 and catalog readiness | `r2-service-verification.ts`; isolated signed/presigned object checks, anonymous access boundaries, public archive integrity, ETag and resumed Range, with cleanup |
+| R2 media readiness | `r2-service-verification.ts` checks media object access. Places discovery uses the database-backed API. |
 | Current no-data HTTP audit | `phase7-openapi-verification.ts`; serves Swagger locally, probes missing/malformed authentication, forces an unreachable DB target, starts no jobs/socket server |
 | Route/contract consistency | `validate-api-docs.ts`; checks operation IDs, refs and Express/OpenAPI parity; explicitly classifies the two local media binary transports |
 | Feature HTTP verification | `*-openapi-verification.ts`, `phase*-openapi-*.ts`; read each before use—older scripts may create authenticated fixtures or disposable database schemas |

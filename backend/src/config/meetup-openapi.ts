@@ -136,7 +136,8 @@ export function extendMeetupOpenApi(spec: {
     description: "Null when no shared area can be displayed or location privacy prevents display.",
   };
   spec.components.schemas.MeetupPlaceSummary = object({
-    id: uuid, branch_id: uuid, brand_id: { ...uuid, nullable: true }, brand_name: nullableString,
+    id: uuid, branch_id: { ...uuid, description: "Canonical physical place UUID, equal to id" },
+    brand_id: { ...uuid, nullable: true }, brand_name: nullableString,
     branch_name: nullableString, branch_count: count, name: { type: "string" }, name_ar: nullableString,
     name_en: nullableString, area: { type: "string" }, address: nullableString, category_id: nullableString,
     vibe: { type: "string" }, vibes: unique({ type: "string" }), status: choices(["active"]),

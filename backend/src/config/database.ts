@@ -100,6 +100,10 @@ const requiredV2Migrations = [
   "20261213000000_optimize_discoverable_place_suppressions",
   "20261214000000_whatsapp_reverse",
   "20261214000100_outing_phone_invites",
+  "20261216000000_place_contributions",
+  "20261216010000_compact_discovery_search",
+  "20261218000000_place_translations",
+  "20261218130000_catalog_branches",
 ];
 
 export async function assertDatabaseV2(): Promise<void> {

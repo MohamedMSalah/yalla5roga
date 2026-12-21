@@ -1,0 +1,20 @@
+batch,subtype,category,requires,reason,observations,example
+cities-overture,bakery,bakeries,customer storefront,unknown_area,20,place:278e0b48-871a-4401-b0f5-e40df7326088
+cities-overture,bakery,bakeries,customer storefront,unknown_type,590,place:020b2db9-20c1-466a-a706-cf196684217f
+cities-overture,library,libraries,institution evidence,unknown_area,12,place:25b99c7d-96e8-4deb-af3c-762425b5bd05
+cities-overture,library,libraries,institution evidence,unknown_type,596,place:000ecd02-833c-4b6d-a4fd-2b6e728c53a7
+original-osm,amenity=fountain,tourist_attractions,"historical mapping, review access",ineligible_type,32,node:13327722401
+original-osm,amenity=fountain,tourist_attractions,"historical mapping, review access",unknown_type,1,node:1947176165
+original-osm,amenity=grave_yard,historical_attractions,"historical mapping, review access",ineligible_type,494,node:10309364035
+original-osm,amenity=restaurant,restaurants,"historical mapping, review access",mixed_activity,1,way:1382219087
+original-osm,leisure=nature_reserve,tourist_attractions,"historical mapping, review access",ineligible_type,6,relation:7585478
+original-osm,leisure=pitch,football_fields,"historical mapping, review access",access,1,way:378110953
+original-osm,leisure=pitch,football_fields,"historical mapping, review access",ineligible_type,60,node:11332084442
+original-osm,leisure=pitch,football_fields,"historical mapping, review access",unknown_area,1,node:894198728
+original-osm,leisure=pitch,football_fields,"historical mapping, review access",unknown_type,4,node:6864068256
+original-osm,shop=scuba_diving,sports_centers,"historical mapping, review access",ineligible_type,28,node:1069674121
+original-osm,shop=sports,parks,"historical mapping, review access",ineligible_type,114,node:10134930217
+original-osm,shop=sports,parks,"historical mapping, review access",non_outing,1,node:7973572185
+original-osm,shop=sports,parks,"historical mapping, review access",unknown_type,2,node:5604510723
+original-osm,tourism=artwork,historical_attractions,"historical mapping, review access",ineligible_type,185,node:10158135917
+original-osm,tourism=artwork,historical_attractions,"historical mapping, review access",unknown_type,1,node:12286993001

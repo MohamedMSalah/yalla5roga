@@ -1,0 +1,22 @@
+region,id,name,category,brand_id,action
+EG-ALX,04076545-99a5-547f-80ea-476decd65056,Cinnabon,bakeries,1f60a44d-67c2-45c3-b13d-74f3826ed640,recovery
+EG-ALX,e07faf51-9674-1d5c-c410-dd6cf2bf524f,Cinnabon,bakeries,1f60a44d-67c2-45c3-b13d-74f3826ed640,insert
+EG-C,1f57f1be-8664-5449-bc80-bb5da5226abf,Cinnabon,bakeries,1f60a44d-67c2-45c3-b13d-74f3826ed640,recovery
+EG-C,4e6a2bde-7109-5170-8783-cd8afd6e9a1f,The Bakery Shop (TBS),bakeries,714ac342-58d6-e440-5be9-410409283e42,recovery
+EG-C,5bba7ebf-fb7d-5907-a59d-80cecb7a618c,Paul,bakeries,0db89fa0-9b7b-5c25-afbc-74e01344b5e1,recovery
+EG-C,606f73c5-869a-5433-a920-6c93bb2e251c,Cinnabon,bakeries,1f60a44d-67c2-45c3-b13d-74f3826ed640,recovery
+EG-C,7d687cb9-f1fa-50c6-a48b-42608740ed2e,Paul,bakeries,0db89fa0-9b7b-5c25-afbc-74e01344b5e1,recovery
+EG-C,81cbf197-b0e0-536d-a96f-db7dc073e7c3,Cinnabon,bakeries,1f60a44d-67c2-45c3-b13d-74f3826ed640,recovery
+EG-C,8fd505b8-a417-ae08-f3bb-6fdee2f5e880,Cinnabon,bakeries,1f60a44d-67c2-45c3-b13d-74f3826ed640,insert
+EG-C,9eb80319-6755-5ddf-974a-6c71085549f6,The Bakery Shop (TBS),bakeries,714ac342-58d6-e440-5be9-410409283e42,recovery
+EG-C,a73b77e9-936f-58da-89d2-7ec6dec0f8ef,Cinnabon,bakeries,1f60a44d-67c2-45c3-b13d-74f3826ed640,recovery
+EG-C,c21376eb-fd12-5771-9fd3-5c2f7bcfd443,The Bakery Shop (TBS),bakeries,714ac342-58d6-e440-5be9-410409283e42,recovery
+EG-C,cfc7a4a6-bcc8-5c60-b0e8-2174d0649c28,The Bakery Shop (TBS),bakeries,714ac342-58d6-e440-5be9-410409283e42,recovery
+EG-C,d40494df-82ad-511b-90a5-e2f6c03ec267,Paul,bakeries,0db89fa0-9b7b-5c25-afbc-74e01344b5e1,recovery
+EG-C,f3b73d99-0bce-60b4-580f-9939cfc5ec23,Cinnabon,bakeries,1f60a44d-67c2-45c3-b13d-74f3826ed640,insert
+EG-GZ,1faec97d-8f11-6eaa-f4eb-5650664682ec,Cinnabon,bakeries,1f60a44d-67c2-45c3-b13d-74f3826ed640,insert
+EG-GZ,405e309d-ecce-1143-9940-78ca4f6320da,Cinnabon,bakeries,1f60a44d-67c2-45c3-b13d-74f3826ed640,insert
+EG-GZ,48cb440f-18ed-93b8-98b8-182bd0ef1474,Cinnabon,bakeries,1f60a44d-67c2-45c3-b13d-74f3826ed640,insert
+EG-GZ,da332618-9bbd-5362-a39d-d2ef59a72e52,Paul,bakeries,0db89fa0-9b7b-5c25-afbc-74e01344b5e1,recovery
+EG-GZ,dc692236-9b1f-50e4-a68f-bddef98f92db,The Bakery Shop (TBS),bakeries,714ac342-58d6-e440-5be9-410409283e42,recovery
+EG-GZ,f58cb7fd-cee9-55ff-843c-dd47766be15d,Starbucks,cafes,47b35c9d-a527-5728-9e5b-89babb148cbf,recovery

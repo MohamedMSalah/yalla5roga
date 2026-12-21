@@ -120,7 +120,7 @@ test("isochrones use one origin per request and preserve polygons, holes and dis
   const provider = new ValhallaRoutingProvider(client, 100);
   const service = new ReachableRegionService(provider, new RoutingHealthService(provider), 2);
   const results = await service.calculate(participants, 20, new AbortController().signal);
-  assert.equal(peak, 2);
+  assert.equal(peak, 1, "one of the two permits stays available to ordinary routing");
   assert.deepEqual([...costings].sort(), ["auto", "bicycle", "motor_scooter", "motorcycle", "pedestrian", "taxi"]);
   assert.equal(results.length, 12);
   for (const result of results) {

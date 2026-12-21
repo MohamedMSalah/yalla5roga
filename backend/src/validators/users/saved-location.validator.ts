@@ -17,7 +17,7 @@ const savedLocationFields = z.strictObject({
   longitude: z.number().min(-180).max(180),
   approximate_area: z.string().trim().min(1).max(100).nullable().optional(),
   address: z.string().trim().min(1).max(1000).nullable().optional(),
-  place_id: z.uuid().nullable().optional(),
+  place_id: z.guid().nullable().optional(),
   preferred_transportation_mode: nullableTransportationMode.optional(),
   privacy_mode: z.enum(savedLocationPrivacyModes).optional(),
   group_permissions: z

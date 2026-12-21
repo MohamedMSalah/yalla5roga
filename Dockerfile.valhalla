@@ -1,0 +1,22 @@
+ARG ROUTER_SOURCE=ghcr.io/valhalla/valhalla:3.9.3@sha256:cf618ccafdead96829282acc81a70aa00947c2f28ddcf118f0194acf2fbc7e9d
+FROM ${ROUTER_SOURCE} AS router
+FROM ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18 AS vps-base
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl libatomic1 login passwd \
+    && rm -rf /var/lib/apt/lists/*
+FROM vps-base AS valhalla
+ARG TARGETARCH
+ARG REVISION=local
+LABEL io.yalla5roga.image="valhalla" org.opencontainers.image.revision="${REVISION}"
+RUN test "$TARGETARCH" = arm64 && apt-get update && apt-get install -y --no-install-recommends \
+    python3 libgeotiff5 libcurl4t64 libczmq4 libprotobuf-lite32t64 libsqlite3-0 && rm -rf /var/lib/apt/lists/*
+COPY --from=router /usr/local/bin/valhalla_service /usr/local/bin/valhalla_build_config /usr/local/bin/
+COPY --from=router /usr/local/lib/libprime_server.so.* /usr/local/lib/
+COPY backend/scripts/valhalla-graph.py deploy/vps/egypt.sha256 /opt/yalla/
+RUN ldconfig && valhalla_service --version 2>&1 | grep -F 3.9.3 && valhalla_build_config >/dev/null
+ENV HOME=/tmp PYTHONDONTWRITEBYTECODE=1 YALLA_VALHALLA_WORKERS=6
+ENV YALLA_VALHALLA_HTTP_SECONDS=15 MALLOC_ARENA_MAX=2
+USER 1000:1000
+WORKDIR /graphs
+STOPSIGNAL SIGTERM
+HEALTHCHECK --interval=20s --timeout=10s --start-period=120s CMD ["python3","/opt/yalla/valhalla-graph.py","health"]
+ENTRYPOINT ["/bin/sh","-ec","sha256sum --strict -c /opt/yalla/egypt.sha256 && exec python3 /opt/yalla/valhalla-graph.py serve"]

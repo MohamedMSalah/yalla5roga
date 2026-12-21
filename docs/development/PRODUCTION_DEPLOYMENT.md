@@ -4,7 +4,7 @@ Before promotion complete the [security release gates and rollback rehearsal](..
 
 Use a long-lived Linux service or container with one Node process. The current Socket.IO adapter, replay window, rate limits and job orchestration are process-local. Select a host that supports WebSocket upgrades and HTTP long polling on the same listener. This runbook uses Node 24 and the pnpm version pinned in `backend/package.json`.
 
-For a portable Docker release with Caddy, private Valhalla, and optional monitoring, restore the private Docker deployment directory from the operator backup and follow its `deploy/docker/README.md`. Its application and migration images have separate targets. Use the staging acceptance criteria below before opening production ingress.
+For Oracle Ubuntu, follow [the two-service ARM64 runbook](../../VPS_DEPLOYMENT.md). Host Nginx handles TLS and WebSockets. Valhalla uses a private network and persistent read-only graph. During a backend update only one slot owns scheduled work. The older private Caddy bundle is retained for recovery only. Apply the staging acceptance criteria below before opening production ingress.
 
 ## Configure and build
 
