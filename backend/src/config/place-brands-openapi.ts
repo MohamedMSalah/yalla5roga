@@ -1,8 +1,10 @@
 export function extendPlaceBrandsOpenApi(spec: any) {
   const uuid = { type: "string", format: "uuid" };
   const fields = {
-    brand_id: { ...uuid, nullable: true }, brand_name: { type: "string", nullable: true },
-    branch_id: uuid, branch_name: { type: "string", nullable: true },
+    brand_id: { ...uuid, nullable: true, description: "Brand UUID from the physical place's branch membership" },
+    brand_name: { type: "string", nullable: true },
+    branch_id: { ...uuid, description: "Canonical physical place UUID, equal to id for branded and independent places" },
+    branch_name: { type: "string", nullable: true },
     branch_count: { type: "integer", description: "Active selectable physical branches of this brand" },
     external_source: { type: "string", description: "Existing source and type namespace, e.g. osm:node" },
     external_place_id: { type: "string", nullable: true },
@@ -24,7 +26,9 @@ export function extendPlaceBrandsOpenApi(spec: any) {
         latitude: { type: "number", minimum: -90, maximum: 90 }, longitude: { type: "number", minimum: -180, maximum: 180 },
         source: { type: "string", enum: ["manual"] },
         source_type: { type: "string", enum: ["place"] }, source_id: { type: "string", maxLength: 128 },
-        brand: { type: "object", required: ["name"], properties: {
+        brand: { type: "object", required: ["name"],
+          description: "Alternative to brand_id. Resolution requires a verified identity in the place's market.",
+          properties: {
           name: { type: "string", minLength: 2, maxLength: 100 },
           aliases: { type: "array", maxItems: 20, items: { type: "string", minLength: 2, maxLength: 100 } },
           identity: { type: "string", pattern: "^wikidata:Q[1-9][0-9]*$" },

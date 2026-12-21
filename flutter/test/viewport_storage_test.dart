@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqflite/sqflite.dart' show Sqflite;
 import 'package:geolocator/geolocator.dart';
 import 'package:yalla_5roga/core/error/exceptions.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
@@ -122,6 +123,33 @@ void main() {
     }
     await directory.delete(recursive: true);
   });
+  test('byte pressure evicts stale viewport data and keeps manual downloads', () async {
+    const budget = 1024 * 1024;
+    final store = PlacesLocalStore('pressure', publicCacheBytes: budget);
+    await store.seed('place', [_venue('manual')], detailed: true);
+    final db = (await store.open())!;
+    final timer = Stopwatch()..start();
+    final rows = List.generate(
+      310,
+      (i) => {..._venue('v$i'), 'description': 'a' * 5000},
+    );
+    final control = PlacesLocalStore('control');
+    await control.completeRegion(box, rows);
+    await store.completeRegion(box, rows);
+    Future<int> size(Database database) async =>
+        Sqflite.firstIntValue(await database.rawQuery('PRAGMA page_count'))! *
+        Sqflite.firstIntValue(await database.rawQuery('PRAGMA page_size'))!;
+    final before = await size((await control.open())!);
+    final after = await size(db);
+    debugPrint(
+      'Viewport pages $before -> $after bytes, paired writes ${timer.elapsedMilliseconds} ms',
+    );
+    expect(before, greaterThan(budget));
+    expect(after, lessThanOrEqualTo(budget));
+    expect(await store.place('manual'), isNotNull);
+    expect(await store.missing(box.key), isNotEmpty);
+  });
+
   test('upgrades version one without replacing the catalog', () async {
     final hash = sha256.convert(utf8.encode('old-origin')).toString();
     final path = '${directory.path}/places-v1-$hash.db';

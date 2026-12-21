@@ -1,0 +1,735 @@
+region,aid,kind,quality,n,nearby_canonical,example
+EG-ALX,16c7e9f7-2bae-68c0-5691-f217be447212,settlement,precise,3,0,727097
+EG-ALX,1d209c31-4f6d-5504-8b4b-58591455e0c1,settlement,precise,1,1,727131
+EG-ALX,6282fe47-e857-522f-a8a4-caa1ca4fa9cd,"architecturalcomplex, temple-2",precise,1,1,182618516
+EG-ALX,6282fe47-e857-522f-a8a4-caa1ca4fa9cd,cemetery,precise,1,1,115691576
+EG-ALX,6282fe47-e857-522f-a8a4-caa1ca4fa9cd,monument,precise,1,1,941771944
+EG-ALX,6360ff78-cd2d-53d8-9a75-ac612ffc3513,cemetery,precise,1,1,941771942
+EG-ALX,6360ff78-cd2d-53d8-9a75-ac612ffc3513,province-2,related,1,0,766
+EG-ALX,6360ff78-cd2d-53d8-9a75-ac612ffc3513,"settlement, port",precise,1,0,727070
+EG-ALX,6a45c9f0-cab2-79af-2a64-e8b44951d2ff,"sanctuary, bath, archaeological-site, church, settlement",precise,1,0,727105
+EG-ALX,be85f716-0262-56d0-a6aa-686406488427,"archaeological-site, bath",precise,1,1,845040004
+EG-ALX,be85f716-0262-56d0-a6aa-686406488427,temple-2,precise,1,1,464391493
+EG-ALX,be85f716-0262-56d0-a6aa-686406488427,theatre,precise,1,1,612452943
+EG-ALX,cc2c5214-1c6f-821c-29fd-0bd609d6de2a,"settlement, port",precise,1,1,727153
+EG-ALX,,"archipelago, island, label",precise,1,0,727109
+EG-ALX,,canal,rough,1,0,727822
+EG-ALX,,lake,precise,1,0,727154
+EG-ALX,,lighthouse,precise,1,1,727197
+EG-ALX,,settlement,precise,1,0,727250
+EG-ALX,,settlement,rough,1,0,211425281
+EG-ASN,2e3018c0-b7a0-0806-a9f3-a938046e8c68,island,precise,1,0,786107
+EG-ASN,2e3018c0-b7a0-0806-a9f3-a938046e8c68,"island, settlement",precise,1,0,451755914
+EG-ASN,46e9f006-a476-6675-8784-12da3e169b4b,cemetery,precise,1,0,786071
+EG-ASN,46e9f006-a476-6675-8784-12da3e169b4b,church,precise,1,0,786094
+EG-ASN,46e9f006-a476-6675-8784-12da3e169b4b,mountain,precise,1,1,674031361
+EG-ASN,46e9f006-a476-6675-8784-12da3e169b4b,"mountain, quarry",precise,1,0,39389133
+EG-ASN,46e9f006-a476-6675-8784-12da3e169b4b,settlement,precise,1,0,786118
+EG-ASN,603a5cea-51be-25e7-7ef4-3fb134262ecf,settlement,precise,1,0,786123
+EG-ASN,66bcefec-b325-8d71-26e3-5115749e0194,"settlement, architecturalcomplex, temple-2",precise,1,0,786079
+EG-ASN,66bcefec-b325-8d71-26e3-5115749e0194,temple,precise,1,0,786097
+EG-ASN,ab084c52-93e3-05d9-eb26-74b7098f181a,settlement,precise,2,0,786020
+EG-ASN,cacd5111-8f97-da80-dd49-547c88d102f4,cemetery,precise,1,0,683591497
+EG-ASN,cacd5111-8f97-da80-dd49-547c88d102f4,monument,precise,1,1,506010320
+EG-ASN,cacd5111-8f97-da80-dd49-547c88d102f4,settlement,precise,1,0,786126
+EG-ASN,cacd5111-8f97-da80-dd49-547c88d102f4,temple-2,precise,2,2,119445131
+EG-ASN,cacd5111-8f97-da80-dd49-547c88d102f4,"tomb, sanctuary",precise,1,0,785957
+EG-ASN,eef769e6-abd6-3e90-cfbb-4949b7e75fb5,"archaeological-site, temple-2",precise,1,1,721417202
+EG-ASN,eef769e6-abd6-3e90-cfbb-4949b7e75fb5,sanctuary,precise,1,0,795808
+EG-ASN,eef769e6-abd6-3e90-cfbb-4949b7e75fb5,temple-2,precise,2,2,115852119
+EG-ASN,fdc0321e-05d9-0795-3afd-749a562383e6,"settlement, archaeological-site",precise,1,1,785974
+EG-ASN,fdc0321e-05d9-0795-3afd-749a562383e6,temple-2,precise,1,1,903328167
+EG-ASN,,cemetery,precise,6,0,534612744
+EG-ASN,,"cemetery, temple-2",precise,1,0,795843
+EG-ASN,,church,precise,1,0,786043
+EG-ASN,,church-2,precise,1,0,884719317
+EG-ASN,,fort,precise,3,0,795795
+EG-ASN,,fortified-settlement,precise,1,0,327912086
+EG-ASN,,island,precise,1,1,633872579
+EG-ASN,,"island, sanctuary, temple-2",precise,1,0,786089
+EG-ASN,,"label, people",precise,1,0,795835
+EG-ASN,,monastery,precise,1,0,786106
+EG-ASN,,"production, tomb, settlement",precise,1,0,440947682
+EG-ASN,,quarry,precise,1,0,568902179
+EG-ASN,,rapid,precise,1,0,786004
+EG-ASN,,"region, label",precise,2,0,795801
+EG-ASN,,sanctuary,precise,2,0,357014505
+EG-ASN,,settlement,precise,24,0,786006
+EG-ASN,,"settlement, archaeological-site",precise,1,0,812747686
+EG-ASN,,"settlement, temple-2",precise,2,0,795784
+EG-ASN,,station,precise,2,0,785958
+EG-ASN,,"station, fort",precise,1,0,786040
+EG-ASN,,temple,precise,2,0,786056
+EG-ASN,,temple-2,precise,12,1,151986836
+EG-ASN,,tomb,precise,1,0,698148329
+EG-ASN,,"tomb, cemetery",precise,1,0,979588215
+EG-ASN,,"unlocated, settlement, island",precise,1,0,798093
+EG-ASN,,well,precise,1,0,785989
+EG-AST,2f0e1178-d4e7-7f27-f9e6-dd4583459197,settlement,precise,1,1,756536
+EG-AST,3017c6cc-d4d2-eeba-ef22-f71cc7c87870,fort,precise,1,0,756583
+EG-AST,3017c6cc-d4d2-eeba-ef22-f71cc7c87870,"province, label",precise,1,0,756594
+EG-AST,3017c6cc-d4d2-eeba-ef22-f71cc7c87870,settlement,precise,1,0,756576
+EG-AST,40b7a4f8-9225-1508-d328-e1e7cd66ffb9,church,precise,1,0,756560
+EG-AST,45bb8b9c-2172-2bb4-1dda-11a9009bbd8c,settlement,precise,1,0,756593
+EG-AST,84d58c63-5ab2-91dc-ff24-4d8d07ad3f08,church,precise,1,0,756663
+EG-AST,84d58c63-5ab2-91dc-ff24-4d8d07ad3f08,"province, label",precise,1,0,756575
+EG-AST,84d58c63-5ab2-91dc-ff24-4d8d07ad3f08,settlement,precise,6,0,756572
+EG-AST,98275310-120b-2ba4-8873-5a3fadc28ca0,settlement,precise,1,1,756598
+EG-AST,,cemetery,precise,1,0,602847770
+EG-AST,,church,precise,7,0,756525
+EG-AST,,"church-2, quarry",precise,1,0,180813702
+EG-AST,,fort,precise,1,0,756605
+EG-AST,,labeled feature,rough,1,0,756611
+EG-AST,,"monastery, church",precise,1,0,756521
+EG-AST,,"monastery, ruin, settlement",precise,1,0,756520
+EG-AST,,"nome-gr, label",precise,1,0,756579
+EG-AST,,province,rough,5,0,1001941
+EG-AST,,"province, label",precise,2,0,756535
+EG-AST,,province-2,rough,2,0,981506
+EG-AST,,quarry,precise,1,0,837133566
+EG-AST,,quarry,rough,1,0,757269
+EG-AST,,region,rough,1,0,756537
+EG-AST,,settlement,precise,7,0,756534
+EG-AST,,"settlement, urban, sanctuary, archaeological-site",precise,1,0,149576487
+EG-AST,,"temple-2, abbey",precise,1,0,851304643
+EG-BA,06402417-ae6b-4ef2-b4b5-56694f7acae4,"abbey, church",precise,1,0,746800
+EG-BA,06402417-ae6b-4ef2-b4b5-56694f7acae4,port,precise,1,0,420811320
+EG-BA,06402417-ae6b-4ef2-b4b5-56694f7acae4,unknown,rough,1,0,766430
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,church-2,precise,1,0,766426
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,fort,precise,5,0,491444300
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,fort-2,precise,1,0,766424
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,"fort-2, quarry",precise,1,0,766411
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,"fort-2, station",precise,2,0,766351
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,"fort-2, well",precise,1,0,766332
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,"mountain, quarry",precise,1,0,766391
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,ruin,precise,1,0,646045369
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,"ruin, archaeological-site",related,1,0,766366
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,settlement,precise,4,0,491444299
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,"settlement, archaeological-site",precise,1,0,766418
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,"settlement, mine-2",precise,1,0,766427
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,"settlement, quarry",precise,1,0,766379
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,station,precise,3,0,766338
+EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,"station, fort",precise,1,0,766341
+EG-BA,cf35e5b4-31c8-a06a-9334-68feb5bb8d38,cape,precise,1,0,766356
+EG-BA,cf35e5b4-31c8-a06a-9334-68feb5bb8d38,mine-2,precise,1,0,766365
+EG-BA,cf35e5b4-31c8-a06a-9334-68feb5bb8d38,settlement,precise,2,0,766383
+EG-BA,cf35e5b4-31c8-a06a-9334-68feb5bb8d38,station,precise,1,0,766333
+EG-BA,cf35e5b4-31c8-a06a-9334-68feb5bb8d38,"station, archaeological-site",precise,1,0,766350
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,"archaeological-site, fort",precise,1,0,786119
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,fort,precise,4,0,766394
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,fort-2,precise,1,0,786064
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,"fort-2, fort",precise,2,0,785971
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,"fort-2, quarry",precise,1,0,766353
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,"fort-2, station",precise,1,0,786032
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,mine,precise,1,0,786062
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,settlement,precise,7,0,766328
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,"settlement, archaeological-site, quarry",precise,1,0,786087
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,"settlement, mine-2",precise,3,0,766327
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,"settlement, mine-2",rough,1,0,766403
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,"settlement, port",precise,2,0,164651500
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,"settlement, quarry",precise,1,0,786086
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,"settlement, station, mine-2, fort",precise,1,0,766402
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,"settlement, well",precise,2,0,579872604
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,station,precise,3,0,766396
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,station,rough,1,0,788222
+EG-BA,d1f3dd31-76f3-0e61-6706-c7cb5b440da6,well,precise,4,0,785994
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,cape,precise,1,0,786060
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,cemetery,precise,1,0,795848
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,fort,precise,3,0,786048
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,fort-2,precise,1,0,786117
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,"fort-2, archaeological-site, fort",precise,1,0,795787
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,"label, people",precise,1,0,795874
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,"labeled feature, fort-2",precise,1,0,786049
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,mine,precise,1,0,795878
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,mine-2,precise,1,0,795773
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,"mountain, label",precise,1,0,795842
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,people,rough,1,0,795790
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,"ruin, settlement, archaeological-site",precise,1,0,795817
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,settlement,precise,6,0,466639527
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,"settlement, port, archaeological-site",precise,1,0,785986
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,"settlement, quarry",rough,1,0,795884
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,station,precise,1,0,786111
+EG-BA,d98481a1-4513-ff37-843a-0b9c7a731544,well,precise,1,0,795788
+EG-BA,dd8df44a-fd22-1b5f-a75d-a2f3a35ad923,fort,precise,1,0,766408
+EG-BA,dd8df44a-fd22-1b5f-a75d-a2f3a35ad923,"label, people",precise,1,0,766372
+EG-BA,dd8df44a-fd22-1b5f-a75d-a2f3a35ad923,labeled feature,rough,1,0,766376
+EG-BA,dd8df44a-fd22-1b5f-a75d-a2f3a35ad923,mountain,related,1,0,766348
+EG-BA,dd8df44a-fd22-1b5f-a75d-a2f3a35ad923,"quarry, fort",precise,1,0,766375
+EG-BA,dd8df44a-fd22-1b5f-a75d-a2f3a35ad923,settlement,precise,5,0,766343
+EG-BA,dd8df44a-fd22-1b5f-a75d-a2f3a35ad923,station,precise,6,0,766329
+EG-BA,dd8df44a-fd22-1b5f-a75d-a2f3a35ad923,"station, fort",precise,1,0,766334
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,"building, ruin",precise,1,1,398671586
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,"building, ruin, temple-2",precise,1,1,946255689
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,fort,precise,10,3,785959
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,fort-2,precise,2,2,785964
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,"fort-2, fort",precise,2,2,785961
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,"fort-2, station",precise,1,1,786076
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,labeled feature,rough,1,0,795883
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,mine,precise,4,0,785960
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,mine-2,precise,9,0,785980
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,"mountain, label",precise,1,0,785985
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,quarry,precise,1,0,786027
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,quarry,rough,2,0,786713
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,settlement,precise,8,1,785967
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,"settlement, archaeological-site",precise,1,1,786114
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,"settlement, mine",precise,1,0,786035
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,"settlement, mine-2",precise,4,0,786028
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,station,precise,13,0,785988
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,"station, fort",precise,2,2,786058
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,temple-2,precise,1,1,58370951
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,well,precise,3,0,785990
+EG-BA,fb93de39-22f7-bdb8-95d9-e8cc3d729b88,"well, fort",precise,1,0,786005
+EG-BA,,"archaeological-site, fort",precise,1,0,786054
+EG-BA,,island,precise,3,0,767858
+EG-BA,,labeled feature,rough,2,0,785991
+EG-BA,,"mine-2, fort",precise,1,0,785979
+EG-BA,,road,rough,3,0,797282
+EG-BA,,settlement,precise,1,0,786083
+EG-BA,,station,precise,3,0,737099
+EG-BA,,station,rough,1,0,786091
+EG-BA,,water-open,precise,2,0,746744
+EG-BA,,well,precise,1,0,785993
+EG-BH,090f480a-87ad-18d1-6190-59dd3850e8f7,settlement,precise,1,0,727123
+EG-BH,261db51c-f021-d5d0-d9c4-01a5ca1885ce,"nome-gr, label",precise,1,0,727115
+EG-BH,261db51c-f021-d5d0-d9c4-01a5ca1885ce,"province, label",precise,1,0,727072
+EG-BH,261db51c-f021-d5d0-d9c4-01a5ca1885ce,settlement,precise,2,2,286397929
+EG-BH,31fdcd0b-c019-a572-eb90-782ddd60a724,"nome-gr, label",precise,1,0,727161
+EG-BH,31fdcd0b-c019-a572-eb90-782ddd60a724,settlement,precise,4,0,727126
+EG-BH,43900ba0-60bc-ef6f-ebad-c46163dd6cef,canal,rough,1,0,727823
+EG-BH,43900ba0-60bc-ef6f-ebad-c46163dd6cef,labeled feature,rough,1,0,727185
+EG-BH,43900ba0-60bc-ef6f-ebad-c46163dd6cef,"province, label",rough,1,0,727166
+EG-BH,43900ba0-60bc-ef6f-ebad-c46163dd6cef,river,precise,1,0,727087
+EG-BH,43900ba0-60bc-ef6f-ebad-c46163dd6cef,river,rough,1,0,727248
+EG-BH,43900ba0-60bc-ef6f-ebad-c46163dd6cef,settlement,precise,2,0,727071
+EG-BH,475885aa-ccdd-9401-3fd9-0ba3a326cb9e,settlement,precise,1,0,727085
+EG-BH,78e35c7f-7003-64dd-e749-a8408b91ce71,"label, people",precise,1,0,727177
+EG-BH,78e35c7f-7003-64dd-e749-a8408b91ce71,"province, label",precise,1,0,727213
+EG-BH,9a17c36d-3575-aa3c-0d6b-6d4c16c19a95,river,rough,1,0,727068
+EG-BH,9a17c36d-3575-aa3c-0d6b-6d4c16c19a95,settlement,precise,1,0,727208
+EG-BH,cc9c5d5d-87d4-e80e-d494-fb96c9b06083,"province, label",precise,1,0,727170
+EG-BH,cc9c5d5d-87d4-e80e-d494-fb96c9b06083,settlement,precise,2,1,727114
+EG-BH,d16a11dd-da84-50bb-1687-56aaf8ff89ab,"province, label",precise,1,0,727083
+EG-BH,d16a11dd-da84-50bb-1687-56aaf8ff89ab,settlement,precise,2,0,177924141
+EG-BH,,cape,rough,1,0,727259
+EG-BH,,"church-2, monastery, church",precise,1,0,727108
+EG-BH,,"island, label",precise,1,0,727136
+EG-BH,,lake,precise,1,0,727139
+EG-BH,,"monastery, church",precise,3,0,727104
+EG-BH,,nome-gr,rough,1,0,727164
+EG-BH,,settlement,precise,3,0,727073
+EG-BH,,settlement,rough,2,0,641191182
+EG-BH,,"settlement, archaeological-site",precise,1,0,727120
+EG-BH,,"settlement, river",related,1,0,727138
+EG-BH,,"settlement, river",rough,1,0,619096567
+EG-BH,,"valley, label",precise,1,0,727232
+EG-BH,,water-open,precise,1,0,727140
+EG-BNS,339ebd86-92de-14ac-07da-3c6015825064,settlement,precise,4,0,736900
+EG-BNS,5bae5de2-f918-dab3-5fed-10086a3dcd4f,settlement,precise,5,0,736886
+EG-BNS,5e0cf51f-02ec-4934-5da1-8cca73a08136,settlement,precise,5,0,736933
+EG-BNS,5e0cf51f-02ec-4934-5da1-8cca73a08136,"settlement, archaeological-site",precise,1,0,736920
+EG-BNS,6b3738b6-c7d4-6d9e-5912-155492993f42,settlement,precise,1,0,737097
+EG-BNS,8a0a1c9b-3231-5cad-d957-196f11492010,province,related,1,0,736982
+EG-BNS,8a0a1c9b-3231-5cad-d957-196f11492010,settlement,precise,1,0,737005
+EG-BNS,,cemetery,precise,3,0,736913
+EG-BNS,,church,precise,2,0,736975
+EG-BNS,,"mountain, label",precise,1,0,736891
+EG-BNS,,"nome-gr, label",precise,1,0,736921
+EG-BNS,,"pyramid, cemetery",precise,1,0,736958
+EG-BNS,,settlement,precise,19,0,736888
+EG-C,0735b9f5-7ebb-51ca-a76f-1a5de94d08ae,settlement,precise,1,0,718296310
+EG-C,2a0aca17-6469-5380-aea3-a1308837ff34,quarry,precise,1,0,727253
+EG-C,33ac5157-e0f9-e834-4db7-dd047708a09d,cemetery,precise,1,0,818039726
+EG-C,89d69d75-d1aa-e961-479d-f7d2a10c94fb,"settlement, monument",precise,1,1,727117
+EG-C,94b59bc8-1040-511d-b045-9257bd0e6431,district,precise,1,1,58379543
+EG-C,d91d2a04-8cde-5d49-b379-6f8e02c809d5,fort-2,precise,1,1,758514868
+EG-C,d91d2a04-8cde-5d49-b379-6f8e02c809d5,"fortified-settlement, settlement",precise,1,1,727082
+EG-C,d91d2a04-8cde-5d49-b379-6f8e02c809d5,province-2,related,1,1,877078719
+EG-C,e6c1ec91-56aa-5317-a118-f5d43e05e868,"mountain, quarry",precise,1,0,737096
+EG-DK,1a120808-95fb-e446-e8d0-1d4a0765f558,"province, label",precise,1,0,727171
+EG-DK,1a120808-95fb-e446-e8d0-1d4a0765f558,settlement,precise,1,0,727184
+EG-DK,3c6b9099-d887-d644-a25f-23feac1e1ee2,settlement,precise,2,1,189900109
+EG-DK,596e9bee-40cd-c87d-3533-e3100b2396c3,settlement,precise,1,0,727168
+EG-DK,7d69c3ab-86e0-8967-d680-3bd39020b030,settlement,precise,1,1,727200
+EG-DK,8702d4db-a095-7d8d-49dd-667c77f59672,settlement,precise,1,0,727122
+EG-DK,ae501ae6-9db8-2912-81f2-a26d6985b26f,settlement,precise,1,0,727119
+EG-DK,ea86e34b-4424-ee99-3b97-7b9aad19e805,settlement,precise,1,0,727249
+EG-DK,ea86e34b-4424-ee99-3b97-7b9aad19e805,"settlement, archaeological-site",precise,1,0,727156
+EG-DK,ea86e34b-4424-ee99-3b97-7b9aad19e805,"settlement, tell",precise,1,0,17661158
+EG-DK,ed16bd98-01ad-ecd1-811b-b8e3662a0e44,river,related,1,0,727092
+EG-DK,f4e34508-62eb-1d0b-d3d1-8058a58338ab,"nome-egyptian, label",precise,1,0,727159
+EG-DK,f4e34508-62eb-1d0b-d3d1-8058a58338ab,"unlocated, nome-gr",related,1,0,730142
+EG-DK,f88c1f70-4e9c-092a-2fa1-443b2b46d86b,nome-egyptian,precise,1,0,429129177
+EG-DK,f88c1f70-4e9c-092a-2fa1-443b2b46d86b,"province, label",precise,1,0,727226
+EG-DK,ff8bafcc-b8e5-388e-7ea3-94e0b7c71912,"settlement, river",precise,1,0,434655354
+EG-DK,,mouth,related,1,0,727157
+EG-DK,,settlement,precise,3,0,727128
+EG-DK,,"settlement, archaeological-site",precise,1,0,727146
+EG-DK,,"settlement, lake, lagoon",precise,1,0,727238
+EG-DK,,"settlement, river",rough,2,0,727158
+EG-DT,76048efd-0b7f-771a-13f8-06c3a220fce9,labeled feature,rough,1,0,727210
+EG-DT,e5f16218-07f3-4fde-f7fc-045c3d1c4011,"river, mouth",precise,1,0,727198
+EG-DT,,"nome-gr, label",precise,1,0,727112
+EG-DT,,settlement,precise,1,0,727235
+EG-DT,,"settlement, archaeological-site, tell",precise,1,0,727111
+EG-DT,,"unlocated, archaeological-site",precise,1,0,730107
+EG-FYM,62e1f5df-396d-e3ed-1641-920eae33bf03,settlement,precise,7,0,736965
+EG-FYM,62e1f5df-396d-e3ed-1641-920eae33bf03,temple,precise,1,0,736887
+EG-FYM,665301a1-b521-a6a8-3e12-71af1b8be782,settlement,precise,1,0,736948
+EG-FYM,70bf45ef-f3d3-001b-b488-394737a473fb,canal,rough,3,0,736892
+EG-FYM,70bf45ef-f3d3-001b-b488-394737a473fb,dam,rough,1,0,739147
+EG-FYM,70bf45ef-f3d3-001b-b488-394737a473fb,"district, label",precise,1,0,737017
+EG-FYM,70bf45ef-f3d3-001b-b488-394737a473fb,"nome-gr, label",precise,1,0,736893
+EG-FYM,70bf45ef-f3d3-001b-b488-394737a473fb,settlement,precise,6,0,736934
+EG-FYM,70bf45ef-f3d3-001b-b488-394737a473fb,settlement,rough,1,0,736929
+EG-FYM,70bf45ef-f3d3-001b-b488-394737a473fb,"settlement, settlement-modern",precise,1,0,736936
+EG-FYM,70bf45ef-f3d3-001b-b488-394737a473fb,"settlement, temple-2",precise,1,0,736972
+EG-FYM,70bf45ef-f3d3-001b-b488-394737a473fb,unknown,rough,1,0,737024
+EG-FYM,70bf45ef-f3d3-001b-b488-394737a473fb,unlocated,related,3,0,741442
+EG-FYM,70bf45ef-f3d3-001b-b488-394737a473fb,"unlocated, settlement",rough,1,0,741531
+EG-FYM,70bf45ef-f3d3-001b-b488-394737a473fb,wall-2,rough,1,0,740657
+EG-FYM,889cc3e3-d3c4-c48e-b985-a7b3e3714171,"district, label",precise,1,0,737082
+EG-FYM,889cc3e3-d3c4-c48e-b985-a7b3e3714171,"oasis, region",precise,1,0,170198552
+EG-FYM,889cc3e3-d3c4-c48e-b985-a7b3e3714171,settlement,precise,1,0,737015
+EG-FYM,ba98eeac-7899-6b0e-f3ef-82581c810f9c,"district, label",precise,1,0,736919
+EG-FYM,ba98eeac-7899-6b0e-f3ef-82581c810f9c,settlement,precise,4,1,736932
+EG-FYM,ba98eeac-7899-6b0e-f3ef-82581c810f9c,"settlement, archaeological-site",precise,1,0,736896
+EG-FYM,e94f7534-143e-d450-6a25-166ce9626e3a,settlement,precise,3,0,736909
+EG-FYM,e94f7534-143e-d450-6a25-166ce9626e3a,"settlement, archaeological-site",precise,1,1,737010
+EG-FYM,fdb13431-28b6-d7d8-cf33-c8e55acf85a8,"settlement, archaeological-site",precise,1,1,737053
+EG-FYM,,"cemetery, archaeological-site",precise,1,0,913253768
+EG-FYM,,fort,precise,2,0,736882
+EG-FYM,,lake,precise,1,0,736967
+EG-FYM,,"pyramid, archaeological-site",precise,1,0,640732795
+EG-FYM,,"pyramid, cemetery, archaeological-site, tomb, settlement",precise,1,0,736953
+EG-FYM,,settlement,precise,9,0,736904
+EG-FYM,,"settlement, settlement-modern",precise,1,0,737069
+EG-FYM,,temple-2,precise,4,1,13850440
+EG-FYM,,"tomb, pyramid",precise,2,0,389338583
+EG-GH,054324ff-872a-f716-fcbd-0e9f8f35a57a,settlement,precise,1,0,727243
+EG-GH,8ac2cc1a-320c-937e-31ad-24004d63578a,"province, label",precise,1,0,727091
+EG-GH,b67bb309-a5a5-dfa4-0b33-13b0265c66e7,settlement,precise,1,0,727227
+EG-GH,c45d14ab-c1bf-608a-294f-a83bc8213edd,"nome-gr, label",precise,1,0,727202
+EG-GH,c45d14ab-c1bf-608a-294f-a83bc8213edd,settlement,precise,1,0,727110
+EG-GH,c7acb1af-5a79-05db-e5b8-b9f2d18f799c,road,rough,1,0,729332
+EG-GH,c7acb1af-5a79-05db-e5b8-b9f2d18f799c,settlement,precise,1,0,727180
+EG-GH,ccd8831e-68df-caa1-681b-b0c06ae2ee74,"province, label",precise,1,0,727218
+EG-GH,,"province, label",precise,1,0,727181
+EG-GH,,settlement,precise,3,0,727077
+EG-GZ,053eb495-44c7-1745-39d4-250c7c1e2733,"province, label",precise,1,0,736964
+EG-GZ,0fe0883f-1d08-20e2-470b-e0ae51b620e8,canal,rough,1,0,736994
+EG-GZ,12bb87ef-cb7d-05b0-12e6-61d48c006a87,settlement,precise,1,0,727149
+EG-GZ,17126644-df39-5dfa-a6a8-0aeb98785103,settlement,precise,1,0,736998
+EG-GZ,31426a8d-6a4b-5099-de94-1885df3a329a,abbey,precise,1,1,989554833
+EG-GZ,31426a8d-6a4b-5099-de94-1885df3a329a,cemetery,precise,1,1,737044
+EG-GZ,31426a8d-6a4b-5099-de94-1885df3a329a,cemetery,related,1,0,796289136
+EG-GZ,31426a8d-6a4b-5099-de94-1885df3a329a,pyramid,precise,4,2,108282408
+EG-GZ,31426a8d-6a4b-5099-de94-1885df3a329a,"pyramid, architecturalcomplex",precise,1,1,922537087
+EG-GZ,31426a8d-6a4b-5099-de94-1885df3a329a,"pyramid, cemetery",precise,1,1,509020499
+EG-GZ,31426a8d-6a4b-5099-de94-1885df3a329a,"tomb, pyramid",precise,3,3,393558281
+EG-GZ,31426a8d-6a4b-5099-de94-1885df3a329a,"tomb, pyramid, temple-2",precise,1,1,2367889
+EG-GZ,37e04732-c1f9-7c40-0abb-f2c004ae85d5,architecturalcomplex,precise,1,1,892575223
+EG-GZ,37e04732-c1f9-7c40-0abb-f2c004ae85d5,pyramid,precise,2,2,347826778
+EG-GZ,37e04732-c1f9-7c40-0abb-f2c004ae85d5,settlement,precise,1,0,737092
+EG-GZ,37e04732-c1f9-7c40-0abb-f2c004ae85d5,"settlement, cemetery",precise,1,1,616791789
+EG-GZ,37e04732-c1f9-7c40-0abb-f2c004ae85d5,temple-2,precise,1,0,367202371
+EG-GZ,37e04732-c1f9-7c40-0abb-f2c004ae85d5,tomb,precise,2,2,463431204
+EG-GZ,4f312f97-5054-fa0e-438a-82e918da1586,monument,precise,2,2,324631564
+EG-GZ,4f312f97-5054-fa0e-438a-82e918da1586,pyramid,precise,1,1,704360201
+EG-GZ,4f312f97-5054-fa0e-438a-82e918da1586,"temple, temple-2",precise,1,1,782688268
+EG-GZ,4f312f97-5054-fa0e-438a-82e918da1586,temple-2,precise,2,1,866038914
+EG-GZ,4f312f97-5054-fa0e-438a-82e918da1586,tomb,precise,1,1,875774713
+EG-GZ,63d9faaf-48b1-a1fb-a220-2a0d27645953,settlement,precise,1,0,736993
+EG-GZ,649bacbb-3104-4406-ed5e-9897a7fc3726,"province, label",precise,1,0,727150
+EG-GZ,683cb2e7-8d27-27d0-5cf8-22d001ebd375,settlement,precise,1,0,736889
+EG-GZ,6ef5d89c-1a5f-b89b-8da6-a0385efc8c57,cemetery,related,1,0,797229144
+EG-GZ,6ef5d89c-1a5f-b89b-8da6-a0385efc8c57,pyramid,precise,1,0,203499429
+EG-GZ,73a5b1c0-4611-1a88-86f8-e1c2d0ef10ff,settlement,precise,2,0,736935
+EG-GZ,77fef817-0b1e-1140-fffc-a1fe378e6ccf,"province, label",precise,1,0,736890
+EG-GZ,783c3b9c-62c9-44a6-9fae-b4be6f63a0bf,cemetery,precise,2,1,195443086
+EG-GZ,783c3b9c-62c9-44a6-9fae-b4be6f63a0bf,pyramid,precise,1,1,112501803
+EG-GZ,783c3b9c-62c9-44a6-9fae-b4be6f63a0bf,"pyramid, architecturalcomplex, causeway",precise,1,1,108282409
+EG-GZ,783c3b9c-62c9-44a6-9fae-b4be6f63a0bf,tomb,precise,1,1,309640805
+EG-GZ,783c3b9c-62c9-44a6-9fae-b4be6f63a0bf,"tomb, cemetery",precise,1,0,535977538
+EG-GZ,908a1bd7-c72e-5538-bce4-05841f303a3c,"oasis, label",precise,1,0,716654
+EG-GZ,9bd48e8f-46c3-b1af-5246-47e291a0cc6e,pyramid,precise,1,0,245762763
+EG-GZ,9f41cf72-7858-fb99-8ed3-006452def798,settlement,precise,1,0,736884
+EG-GZ,9fa3c647-8461-5938-2555-9c0719891e1e,cemetery,precise,1,0,243245493
+EG-GZ,9fa3c647-8461-5938-2555-9c0719891e1e,"province, label",precise,1,0,727186
+EG-GZ,9fa3c647-8461-5938-2555-9c0719891e1e,tomb,precise,1,0,520285929
+EG-GZ,b39402ae-6c95-3843-94c7-c31f831b35de,"urban, settlement, archaeological-site",precise,1,1,736963
+EG-GZ,b9982258-1f47-8b90-3d73-1ec5a5adc864,cemetery,precise,1,0,302741925
+EG-GZ,b9982258-1f47-8b90-3d73-1ec5a5adc864,"cemetery, archaeological-site",precise,1,0,979282842
+EG-GZ,b9982258-1f47-8b90-3d73-1ec5a5adc864,"province, label",precise,1,0,727155
+EG-GZ,b9982258-1f47-8b90-3d73-1ec5a5adc864,pyramid,precise,4,2,438874661
+EG-GZ,b9982258-1f47-8b90-3d73-1ec5a5adc864,"sanctuary, cemetery, pyramid, tomb, settlement, architecturalcomplex",precise,1,0,442962448
+EG-GZ,dff87eee-92e1-d826-4f7e-5d5dc5d0eb6b,pyramid,precise,1,0,149451361
+EG-GZ,e25dc5e9-0ec6-bcb8-d74c-3c285bfcd70c,settlement,precise,1,0,727142
+EG-GZ,ec16eaa0-6042-2029-6cb1-a59f0489cb94,settlement,precise,1,0,736989
+EG-GZ,,canal,rough,1,0,736906
+EG-GZ,,cemetery,precise,2,0,166663104
+EG-GZ,,fort,precise,1,0,737050
+EG-GZ,,"oasis, settlement",precise,1,0,716609
+EG-GZ,,people,rough,1,0,716611
+EG-GZ,,pyramid,precise,2,0,374122553
+EG-GZ,,settlement,precise,10,0,414082997
+EG-GZ,,"settlement, house",precise,1,0,697941311
+EG-GZ,,temple,precise,2,0,716530
+EG-GZ,,tomb,precise,1,0,945930914
+EG-GZ,,"tomb, pyramid",precise,1,0,412852518
+EG-GZ,,unknown,rough,2,0,736899
+EG-GZ,,wall-2,rough,1,0,740658
+EG-IS,5c8d81e5-3a27-6a21-ef6e-01e4fdb16a65,"nome-gr, label",precise,1,0,727125
+EG-IS,,"archaeological-site, findspot",precise,1,0,727228
+EG-IS,,lake,precise,2,0,727203
+EG-IS,,"province, label",precise,1,0,727074
+EG-IS,,settlement,precise,1,0,727231
+EG-JS,5780ca69-0f94-6507-2f95-4b2da4d4bc9f,station,precise,1,0,746833
+EG-JS,57b9bd95-f736-6b0c-a112-24c418a8d55a,"label, people",precise,1,0,746785
+EG-JS,57b9bd95-f736-6b0c-a112-24c418a8d55a,"peninsula, region",precise,1,0,746813
+EG-JS,57b9bd95-f736-6b0c-a112-24c418a8d55a,settlement,precise,1,0,746706
+EG-JS,74778640-a875-d748-06f5-00f23639cb8d,church,precise,11,0,746728
+EG-JS,74778640-a875-d748-06f5-00f23639cb8d,label,precise,1,0,746793
+EG-JS,74778640-a875-d748-06f5-00f23639cb8d,"label, people",precise,2,0,746739
+EG-JS,74778640-a875-d748-06f5-00f23639cb8d,labeled feature,rough,1,0,746795
+EG-JS,74778640-a875-d748-06f5-00f23639cb8d,"labeled feature, label",precise,1,0,746803
+EG-JS,74778640-a875-d748-06f5-00f23639cb8d,monastery,rough,1,0,746726
+EG-JS,74778640-a875-d748-06f5-00f23639cb8d,sanctuary,precise,1,0,746751
+EG-JS,74778640-a875-d748-06f5-00f23639cb8d,settlement,precise,3,0,746792
+EG-JS,74778640-a875-d748-06f5-00f23639cb8d,"settlement, archaeological-site",precise,1,1,746806
+EG-JS,8ce06350-f3bc-95cd-aec7-5283f8ff259f,settlement,precise,1,0,746788
+EG-JS,95f75d3b-c09b-9de7-4653-8de95e1e7ca8,"mountain, label",precise,1,0,746781
+EG-JS,95f75d3b-c09b-9de7-4653-8de95e1e7ca8,settlement,rough,1,0,746794
+EG-JS,95f75d3b-c09b-9de7-4653-8de95e1e7ca8,station,precise,1,0,746778
+EG-JS,95f75d3b-c09b-9de7-4653-8de95e1e7ca8,well,precise,1,0,345438602
+EG-JS,a3cf6669-0c4e-aef7-b805-fe6a6861f392,church,precise,7,0,746707
+EG-JS,a3cf6669-0c4e-aef7-b805-fe6a6861f392,"church-2, monastery, church",precise,1,1,746826
+EG-JS,a3cf6669-0c4e-aef7-b805-fe6a6861f392,mountain,related,1,0,746815
+EG-JS,a3cf6669-0c4e-aef7-b805-fe6a6861f392,settlement,precise,1,1,746819
+EG-JS,a81db63f-d63b-bc10-f8ee-249d88bd0edb,cape,precise,1,0,766392
+EG-JS,e8470939-60eb-62e0-3b97-1a499a93eb3d,fort-2,precise,1,1,555858016
+EG-JS,e8470939-60eb-62e0-3b97-1a499a93eb3d,"labeled feature, label",precise,1,0,746783
+EG-JS,e8470939-60eb-62e0-3b97-1a499a93eb3d,mine-2,precise,2,1,746811
+EG-JS,e8470939-60eb-62e0-3b97-1a499a93eb3d,sanctuary,precise,1,1,816186710
+EG-JS,e8470939-60eb-62e0-3b97-1a499a93eb3d,settlement,precise,1,0,746836
+EG-JS,e8470939-60eb-62e0-3b97-1a499a93eb3d,station,precise,3,0,746713
+EG-JS,f91ffc13-705b-0373-5014-778e9584f364,station,precise,1,0,746839
+EG-JS,,church,precise,1,0,746720
+EG-JS,,island,precise,1,0,746747
+EG-JS,,"water-open, gulf",precise,1,0,746701
+EG-KB,532cdf8d-b965-7da9-b764-510d082621ab,canal,rough,2,0,571454571
+EG-KB,532cdf8d-b965-7da9-b764-510d082621ab,settlement,rough,2,0,678934466
+EG-KB,df0d7435-4536-97b8-bccb-cd31fc5b5a19,"nome-gr, label",precise,1,0,727118
+EG-KB,e008e2dd-d323-e10e-8ef0-18a3bec7f64a,settlement,precise,1,0,727078
+EG-KB,f3f565d5-4b82-3175-9f3f-3e89a2042ff1,"settlement, archaeological-site",precise,1,0,727147
+EG-KFS,08f0b22b-e311-9e7d-39c8-48554da8c314,cape,precise,1,0,727069
+EG-KFS,08f0b22b-e311-9e7d-39c8-48554da8c314,station,precise,1,0,727193
+EG-KFS,27de701e-01d3-9949-d0de-deebc8d5636f,settlement,precise,1,0,727188
+EG-KFS,2ba9edae-9e6d-4b93-c8c7-d0b205acac1b,"province, label",precise,1,0,727222
+EG-KFS,4cb59116-48a7-a0a2-fb10-415d9d0f7f02,settlement,precise,1,0,727256
+EG-KFS,9056e2ce-79d4-d593-4154-66837dce0a90,"nome-gr, label",precise,1,0,727100
+EG-KFS,9056e2ce-79d4-d593-4154-66837dce0a90,"province, label",precise,1,0,727211
+EG-KFS,a622d97b-71f6-c651-54c9-61063b623342,settlement,precise,2,0,727183
+EG-KFS,c682460a-9c6b-46ac-c378-1a059413e0a9,"province, label",precise,1,0,727223
+EG-KFS,d07041f8-d4d4-7bc6-5755-77d92e624934,settlement,rough,1,0,890432542
+EG-KFS,,canal,related,1,0,727093
+EG-KFS,,lake,precise,1,0,727187
+EG-KFS,,"nome-gr, label",precise,1,0,727134
+EG-KFS,,"province, label",precise,1,0,727257
+EG-KFS,,settlement,precise,3,0,668288956
+EG-KFS,,settlement,rough,1,0,727099
+EG-KFS,,unknown,rough,1,0,727209
+EG-KN,08af816c-bb79-e05a-3877-de282706eb21,church,precise,1,0,786125
+EG-KN,b1d56f23-7fd2-788e-585e-220e625307bd,region,rough,1,0,786131
+EG-KN,,church,precise,4,0,756519
+EG-KN,,fort,precise,1,0,786095
+EG-KN,,"fort-2, fort",precise,1,0,786063
+EG-KN,,"mine-2, fort",precise,1,0,766330
+EG-KN,,palace,precise,2,0,317192891
+EG-KN,,quarry,rough,1,0,786712
+EG-KN,,settlement,precise,7,0,756541
+EG-KN,,"settlement, port, archaeological-site",precise,1,0,786010
+EG-KN,,"settlement, pyramid, cemetery",precise,1,0,948303834
+EG-KN,,"settlement, settlement-modern",precise,1,0,785975
+EG-KN,,station,precise,4,0,766331
+EG-KN,,"station, mine-2",precise,1,0,766367
+EG-KN,,temple-2,precise,1,0,786093
+EG-LX,02a51ddf-1366-01ee-670a-3f1941fc798a,temple-2,precise,1,1,477915982
+EG-LX,0b05d691-3b6f-ca17-ccc9-9c90e5f909bf,"archaeological-site, temple-2",precise,1,1,336140750
+EG-LX,0b05d691-3b6f-ca17-ccc9-9c90e5f909bf,cemetery,precise,1,1,318069073
+EG-LX,0b05d691-3b6f-ca17-ccc9-9c90e5f909bf,monument,precise,1,1,918126100
+EG-LX,0b05d691-3b6f-ca17-ccc9-9c90e5f909bf,pit,precise,1,1,746584647
+EG-LX,0b05d691-3b6f-ca17-ccc9-9c90e5f909bf,"sanctuary, architecturalcomplex, temple-2, archaeological-site",precise,1,1,786050
+EG-LX,0b05d691-3b6f-ca17-ccc9-9c90e5f909bf,settlement,precise,1,1,864388873
+EG-LX,0b05d691-3b6f-ca17-ccc9-9c90e5f909bf,temple-2,precise,11,11,264556019
+EG-LX,0b05d691-3b6f-ca17-ccc9-9c90e5f909bf,tomb,precise,6,6,21234998
+EG-LX,0b05d691-3b6f-ca17-ccc9-9c90e5f909bf,"tomb, abbey",precise,1,1,523134405
+EG-LX,0b05d691-3b6f-ca17-ccc9-9c90e5f909bf,treasury,precise,1,1,20890394
+EG-LX,2ccbc89b-621d-0d2c-8d60-17dd4b27e404,"sanctuary, temple-2",precise,1,1,71626430
+EG-LX,3c1f3a1f-685a-6e98-e303-652f3e53c8e3,cemetery,precise,1,1,786001
+EG-LX,3c1f3a1f-685a-6e98-e303-652f3e53c8e3,church,precise,1,0,785969
+EG-LX,3c1f3a1f-685a-6e98-e303-652f3e53c8e3,settlement,precise,1,0,786067
+EG-LX,3c1f3a1f-685a-6e98-e303-652f3e53c8e3,"settlement, settlement-modern",precise,1,1,786036
+EG-LX,3c1f3a1f-685a-6e98-e303-652f3e53c8e3,temple-2,precise,1,1,844972185
+EG-LX,5aadc6d6-f40b-619c-b575-8830b7b64c7e,cemetery,precise,2,1,384697574
+EG-LX,5aadc6d6-f40b-619c-b575-8830b7b64c7e,"cemetery, archaeological-site, architecturalcomplex",precise,1,0,512504673
+EG-LX,5aadc6d6-f40b-619c-b575-8830b7b64c7e,monument,precise,1,1,786066
+EG-LX,5aadc6d6-f40b-619c-b575-8830b7b64c7e,"sanctuary, architecturalcomplex, monastery",precise,1,0,785970
+EG-LX,5aadc6d6-f40b-619c-b575-8830b7b64c7e,"settlement, archaeological-site",precise,1,0,711142365
+EG-LX,5aadc6d6-f40b-619c-b575-8830b7b64c7e,temple-2,precise,5,2,188894567
+EG-LX,5aadc6d6-f40b-619c-b575-8830b7b64c7e,tomb,precise,8,1,201675359
+EG-LX,a293dc10-c018-9799-5ef2-faa6ca3f355f,cemetery,precise,2,0,373939545
+EG-LX,a293dc10-c018-9799-5ef2-faa6ca3f355f,lake,precise,1,0,691747970
+EG-LX,a293dc10-c018-9799-5ef2-faa6ca3f355f,palace-complex,precise,1,0,223974299
+EG-LX,a293dc10-c018-9799-5ef2-faa6ca3f355f,sanctuary,precise,1,0,177256694
+EG-LX,a293dc10-c018-9799-5ef2-faa6ca3f355f,temple-2,precise,3,0,321318358
+EG-LX,a293dc10-c018-9799-5ef2-faa6ca3f355f,"tomb, temple-2",precise,5,0,202520973
+EG-LX,a293dc10-c018-9799-5ef2-faa6ca3f355f,townhouse,precise,1,0,421420954
+EG-LX,d1c3f125-dfca-703a-bc4c-9f462fab810b,settlement,precise,1,0,786017
+EG-LX,,church,precise,2,0,786014
+EG-LX,,fort,precise,1,0,786051
+EG-LX,,"sanctuary, temple-2",precise,1,0,542461377
+EG-LX,,settlement,precise,6,0,748292753
+EG-LX,,"settlement, cemetery",precise,1,0,786084
+EG-LX,,"settlement-modern, temple-2, archaeological-site, findspot, settlement",precise,1,0,786132
+EG-LX,,temple,precise,1,0,786109
+EG-LX,,temple-2,precise,2,0,617165853
+EG-MN,09ab7136-d2d2-b630-c1fc-caa1e62247ac,quarry,precise,1,0,737034
+EG-MN,21a2ebd8-ffed-34cd-36b3-1af676efead9,cemetery,precise,1,0,737033
+EG-MN,21a2ebd8-ffed-34cd-36b3-1af676efead9,settlement,precise,8,0,736897
+EG-MN,5c2e2756-3437-d5e8-eb27-524bdc63bed8,settlement,precise,1,0,756599
+EG-MN,619e97ea-8876-3feb-26af-37bdcc58e044,"canal, river",precise,1,0,737093
+EG-MN,619e97ea-8876-3feb-26af-37bdcc58e044,settlement,precise,9,0,736949
+EG-MN,81166edc-d8dc-3ea3-b476-a2ec795a4e9e,church,precise,1,0,756547
+EG-MN,81166edc-d8dc-3ea3-b476-a2ec795a4e9e,labeled feature,rough,1,0,756608
+EG-MN,81166edc-d8dc-3ea3-b476-a2ec795a4e9e,quarry,rough,2,0,757267
+EG-MN,81166edc-d8dc-3ea3-b476-a2ec795a4e9e,river,rough,1,0,756668
+EG-MN,81166edc-d8dc-3ea3-b476-a2ec795a4e9e,settlement,precise,9,0,756569
+EG-MN,81166edc-d8dc-3ea3-b476-a2ec795a4e9e,"settlement, archaeological-site",precise,1,1,756574
+EG-MN,81166edc-d8dc-3ea3-b476-a2ec795a4e9e,unknown,rough,1,0,756543
+EG-MN,ab7c594f-c1f1-0f65-e04e-8d3f9d7e89e5,settlement,precise,3,0,736907
+EG-MN,abf2dedb-1763-e1f1-8d58-05312ca29cfd,cemetery,precise,2,0,736912
+EG-MN,abf2dedb-1763-e1f1-8d58-05312ca29cfd,"nome-gr, label",precise,1,0,736922
+EG-MN,abf2dedb-1763-e1f1-8d58-05312ca29cfd,pyramid,precise,1,0,474788358
+EG-MN,abf2dedb-1763-e1f1-8d58-05312ca29cfd,quarry,precise,1,0,737105
+EG-MN,abf2dedb-1763-e1f1-8d58-05312ca29cfd,settlement,precise,10,0,736917
+EG-MN,b8b4a279-8a0a-5ac2-0ccf-d47730a545c0,settlement,precise,4,0,736928
+EG-MN,d25152c0-3eb5-4172-1ebb-83c93cf9c88c,canal,rough,1,0,738393
+EG-MN,d25152c0-3eb5-4172-1ebb-83c93cf9c88c,dam,rough,1,0,739148
+EG-MN,d25152c0-3eb5-4172-1ebb-83c93cf9c88c,levee,rough,1,0,739149
+EG-MN,d25152c0-3eb5-4172-1ebb-83c93cf9c88c,settlement,precise,1,0,737056
+EG-MN,d25152c0-3eb5-4172-1ebb-83c93cf9c88c,unknown,rough,1,0,737026
+EG-MN,d3c48919-ce71-829c-eccf-a0484e260c61,settlement,precise,14,0,736894
+EG-MN,,cemetery,precise,4,0,112509596
+EG-MN,,church,precise,5,0,756549
+EG-MN,,circus,precise,1,0,478972356
+EG-MN,,fort,precise,1,0,756625
+EG-MN,,labeled feature,rough,1,0,736959
+EG-MN,,"monastery, church",precise,1,0,756523
+EG-MN,,"mountain, label",precise,1,0,736954
+EG-MN,,"province, label",precise,2,0,736950
+EG-MN,,quarry,precise,3,0,737038
+EG-MN,,settlement,precise,11,0,736885
+EG-MN,,station,precise,6,0,736898
+EG-MN,,tomb,precise,1,0,254173129
+EG-MN,,"tomb, archaeological-site",precise,1,0,98212882
+EG-MN,,unknown,rough,1,0,739150
+EG-MN,,"unlocated, station",rough,1,0,758022
+EG-MNF,0e111fad-c909-6404-4096-ef36d6beaf6a,settlement,precise,1,0,727174
+EG-MNF,6e44a72a-03bf-e901-3c1d-8dbf25819750,settlement,precise,1,0,727179
+EG-MNF,7457985d-cc29-92a4-55ad-c3afaaa7f354,settlement,precise,1,0,727244
+EG-MNF,8f3add12-4e22-5256-a87f-920c66773bab,"province, label",precise,1,0,727079
+EG-MNF,,"province, label",precise,1,0,727206
+EG-MT,1642dd59-2e2e-d91e-ef03-0880ccc38b4d,settlement,precise,1,0,716624
+EG-MT,1642dd59-2e2e-d91e-ef03-0880ccc38b4d,station,precise,2,0,716539
+EG-MT,1642dd59-2e2e-d91e-ef03-0880ccc38b4d,"station, port",precise,1,0,716621
+EG-MT,21c352c2-04f1-3136-44b1-e0100654c9fb,settlement,precise,1,0,716549
+EG-MT,21c352c2-04f1-3136-44b1-e0100654c9fb,station,precise,1,0,716546
+EG-MT,21c352c2-04f1-3136-44b1-e0100654c9fb,temple,precise,1,0,716631
+EG-MT,462b4e5a-c524-c48a-20da-a68101018394,settlement,precise,1,0,716615
+EG-MT,5787bfea-8fea-037c-48dc-a040e9e1af0f,cemetery,precise,7,0,716497
+EG-MT,5787bfea-8fea-037c-48dc-a040e9e1af0f,"label, people",precise,1,0,716522
+EG-MT,5787bfea-8fea-037c-48dc-a040e9e1af0f,labeled feature,rough,2,0,716500
+EG-MT,5787bfea-8fea-037c-48dc-a040e9e1af0f,lake,rough,1,0,716637
+EG-MT,5787bfea-8fea-037c-48dc-a040e9e1af0f,"oasis, settlement, temple-2",precise,1,1,716520
+EG-MT,5787bfea-8fea-037c-48dc-a040e9e1af0f,"province, label",precise,1,0,716570
+EG-MT,5787bfea-8fea-037c-48dc-a040e9e1af0f,settlement,precise,6,0,716501
+EG-MT,5787bfea-8fea-037c-48dc-a040e9e1af0f,"settlement, settlement-modern, temple-2",precise,1,0,716517
+EG-MT,5787bfea-8fea-037c-48dc-a040e9e1af0f,temple,precise,1,0,716644
+EG-MT,5ceb2824-85bf-6064-8875-9bf95e9be10f,cape,rough,1,0,716506
+EG-MT,5ceb2824-85bf-6064-8875-9bf95e9be10f,fort-2,precise,1,1,136714002
+EG-MT,5ceb2824-85bf-6064-8875-9bf95e9be10f,labeled feature,rough,1,0,716578
+EG-MT,5ceb2824-85bf-6064-8875-9bf95e9be10f,station,precise,1,0,716507
+EG-MT,5ceb2824-85bf-6064-8875-9bf95e9be10f,water-open,rough,1,0,716590
+EG-MT,63cde4fe-ca17-39d1-1880-515282873fc0,cape,rough,1,0,716564
+EG-MT,63cde4fe-ca17-39d1-1880-515282873fc0,fort,precise,1,0,716581
+EG-MT,63cde4fe-ca17-39d1-1880-515282873fc0,"label, people",precise,1,0,716567
+EG-MT,63cde4fe-ca17-39d1-1880-515282873fc0,"nome-gr, label",precise,1,0,716594
+EG-MT,63cde4fe-ca17-39d1-1880-515282873fc0,"settlement, archaeological-site",precise,1,1,716524
+EG-MT,63cde4fe-ca17-39d1-1880-515282873fc0,station,precise,2,0,716544
+EG-MT,63cde4fe-ca17-39d1-1880-515282873fc0,unknown,rough,1,0,716632
+EG-MT,7e5b102e-93eb-e0ba-7cba-1347202f1730,cemetery,precise,1,0,716515
+EG-MT,7e5b102e-93eb-e0ba-7cba-1347202f1730,"settlement, port",precise,1,0,716540
+EG-MT,92f6bd5a-7609-7b70-1e51-8a7c52963e63,settlement,precise,1,1,727241
+EG-MT,92f6bd5a-7609-7b70-1e51-8a7c52963e63,"settlement, archaeological-site",precise,1,1,727205
+EG-MT,92f6bd5a-7609-7b70-1e51-8a7c52963e63,tomb,precise,1,1,648980580
+EG-MT,9b727ab0-3754-fb0c-e24a-6fe2906e101d,cemetery,precise,3,0,716528
+EG-MT,9b727ab0-3754-fb0c-e24a-6fe2906e101d,"fort-2, settlement",precise,1,0,716526
+EG-MT,9b727ab0-3754-fb0c-e24a-6fe2906e101d,island,precise,1,0,716505
+EG-MT,9b727ab0-3754-fb0c-e24a-6fe2906e101d,"label, people",precise,4,0,716502
+EG-MT,9b727ab0-3754-fb0c-e24a-6fe2906e101d,"labeled feature, label",precise,1,0,716542
+EG-MT,9b727ab0-3754-fb0c-e24a-6fe2906e101d,pass,precise,1,0,716582
+EG-MT,9b727ab0-3754-fb0c-e24a-6fe2906e101d,"region, label",precise,1,0,716589
+EG-MT,9b727ab0-3754-fb0c-e24a-6fe2906e101d,road,rough,8,0,717252
+EG-MT,9b727ab0-3754-fb0c-e24a-6fe2906e101d,sanctuary,precise,1,0,716587
+EG-MT,9b727ab0-3754-fb0c-e24a-6fe2906e101d,settlement,precise,2,0,716518
+EG-MT,9b727ab0-3754-fb0c-e24a-6fe2906e101d,station,precise,7,0,716531
+EG-MT,d15d2289-c5a0-a7b1-7d65-f0a94b81f1d7,cape,precise,1,0,716626
+EG-MT,,"archipelago, label",precise,1,0,716622
+EG-MT,,cape,precise,1,0,716652
+EG-MT,,cape,rough,3,0,716550
+EG-MT,,island,precise,1,0,716642
+EG-MT,,"island, label",precise,1,0,716535
+EG-MT,,"island, label, reef",precise,1,0,716603
+EG-MT,,labeled feature,rough,1,0,716541
+EG-MT,,region,rough,1,0,716588
+EG-MT,,"settlement, station, bay",precise,1,0,716656
+EG-MT,,station,precise,2,0,716543
+EG-PTS,7b938a6e-1161-2a9e-e5bd-37adc64e0400,settlement,precise,1,0,727247
+EG-PTS,,"fort-2, church-2, temple-2, archaeological-site, settlement, port, fort",precise,1,0,727192
+EG-PTS,,"fort-2, settlement",precise,1,0,727152
+EG-PTS,,fort-group,precise,1,0,492336804
+EG-PTS,,settlement,rough,1,0,211425276
+EG-PTS,,temple-2,precise,1,0,969152262
+EG-PTS,,theatre,precise,1,0,854756317
+EG-SHG,1aa8ec95-7812-5b68-721e-6a667e3897ba,settlement,precise,1,0,756635
+EG-SHG,6a0f7d0a-3070-d654-e38a-03067f7ff820,monastery,precise,1,0,756531
+EG-SHG,6a0f7d0a-3070-d654-e38a-03067f7ff820,settlement,precise,3,0,756532
+EG-SHG,8fe66a85-11f2-9c3d-883a-9e4c0fa77ac3,settlement,precise,1,0,756667
+EG-SHG,b394c259-3a71-03fb-58ba-5b2057b927eb,church,precise,1,0,756524
+EG-SHG,f46150d0-d2b6-41db-87cf-018e2cc421f5,settlement,precise,1,0,756620
+EG-SHG,,cemetery,precise,1,0,825074423
+EG-SHG,,church,precise,7,0,756529
+EG-SHG,,fort,precise,1,0,756660
+EG-SHG,,monastery,precise,1,0,756562
+EG-SHG,,"province, label",precise,3,0,756516
+EG-SHG,,quarry,rough,1,0,757270
+EG-SHG,,road,related,1,0,632192759
+EG-SHG,,settlement,precise,10,0,756515
+EG-SHG,,"settlement, production, cemetery",precise,1,0,880129700
+EG-SHG,,unknown,rough,1,0,756553
+EG-SHR,03e89c32-5988-93e2-c711-cd1c2e68c058,settlement,precise,1,0,727196
+EG-SHR,16cd59b2-a6c1-b686-7235-8e2b6c9019c1,settlement,precise,2,0,727088
+EG-SHR,318045cd-7c53-3fbd-f2b6-e27b01957502,labeled feature,rough,1,0,727095
+EG-SHR,318045cd-7c53-3fbd-f2b6-e27b01957502,"province, label",precise,1,0,727195
+EG-SHR,318045cd-7c53-3fbd-f2b6-e27b01957502,river,rough,1,0,727240
+EG-SHR,318045cd-7c53-3fbd-f2b6-e27b01957502,settlement,precise,1,0,598387864
+EG-SHR,318045cd-7c53-3fbd-f2b6-e27b01957502,"settlement, archaeological-site",precise,1,0,727080
+EG-SHR,318045cd-7c53-3fbd-f2b6-e27b01957502,"settlement, settlement-modern",precise,1,0,905314398
+EG-SHR,318045cd-7c53-3fbd-f2b6-e27b01957502,unknown,rough,1,0,727129
+EG-SHR,42a5cc5c-c925-4562-1a77-3390d6c362bf,settlement,precise,1,0,727084
+EG-SHR,70b9764b-6c1a-3d69-9464-09268f187162,"settlement, settlement-modern, findspot",precise,1,0,727194
+EG-SHR,,archaeological-site,precise,1,0,48107156
+EG-SHR,,cemetery,precise,1,0,165926337
+EG-SHR,,"nome-egyptian, label",precise,1,0,727075
+EG-SHR,,"nome-gr, label",precise,1,0,727230
+EG-SHR,,"province, label",precise,3,0,727089
+EG-SHR,,settlement,precise,2,0,727135
+EG-SHR,,"settlement, archaeological-site",precise,2,0,727103
+EG-SHR,,"settlement, archaeological-site, findspot",precise,2,0,727124
+EG-SIN,26af0479-ae89-73c0-c5fd-30e3bf0d80a9,labeled feature,rough,1,0,746755
+EG-SIN,26af0479-ae89-73c0-c5fd-30e3bf0d80a9,station,precise,1,0,746741
+EG-SIN,c1857852-617f-e776-fbd7-15a1d793403c,"lake, lagoon",precise,1,0,688025
+EG-SIN,c1857852-617f-e776-fbd7-15a1d793403c,mountain,precise,1,0,687872
+EG-SIN,c1857852-617f-e776-fbd7-15a1d793403c,settlement,precise,3,0,687863
+EG-SIN,c1857852-617f-e776-fbd7-15a1d793403c,station,precise,1,0,687862
+EG-SIN,c2cd630f-47b8-106a-718d-6680d8e0e4de,settlement,precise,1,0,688016
+EG-SIN,c56c0e21-4984-826e-ce51-906484b41ef3,"region, estate",rough,1,0,688020
+EG-SIN,c56c0e21-4984-826e-ce51-906484b41ef3,settlement,precise,2,0,687850
+EG-SIN,d5952f84-bb31-e5b7-b7ba-7e1eea2ecfda,mouth,precise,1,0,727191
+EG-SIN,d5952f84-bb31-e5b7-b7ba-7e1eea2ecfda,settlement,precise,1,0,687909
+EG-SIN,def994ba-8b98-e45d-4b13-043abc554d4f,"labeled feature, label",precise,1,0,746810
+EG-SIN,def994ba-8b98-e45d-4b13-043abc554d4f,well,precise,1,0,963101177
+EG-SIN,,oasis,precise,1,0,687868
+EG-SIN,,road,rough,33,0,690072
+EG-SIN,,"sanctuary, shrine",precise,1,0,686550284
+EG-SIN,,settlement,precise,1,0,688012
+EG-SIN,,station,precise,1,0,687954
+EG-SIN,,water-open,precise,1,0,727190
+EG-SIN,,water-open,related,1,0,727067
+EG-SUZ,0c1053ef-398f-c6da-c729-1867a5b44193,findspot,precise,1,0,763801478
+EG-SUZ,0c1053ef-398f-c6da-c729-1867a5b44193,station,precise,1,0,746773
+EG-SUZ,0c1053ef-398f-c6da-c729-1867a5b44193,well,precise,1,0,963101178
+EG-SUZ,abbaba45-de1a-46b2-02eb-24d4bc433aed,"settlement, port",precise,1,0,727101
+EG-SUZ,fa2ecb6a-fb5e-309d-0031-ce8190528c61,church,precise,1,0,746804
+EG-SUZ,fa2ecb6a-fb5e-309d-0031-ce8190528c61,well,precise,1,0,345438603
+EG-SUZ,,findspot,precise,1,0,660417720
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,cemetery,precise,1,0,301492848
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,"cemetery, archaeological-site",precise,1,0,756300531
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,church,precise,1,0,756300529
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,church-2,precise,2,0,142298158
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,"church-2, monastery, settlement, archaeological-site",precise,1,0,667956220
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,hill,precise,1,0,786014015
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,mountain,rough,1,0,776233
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,nome-gr,related,1,1,776203
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,oasis,related,1,0,776172
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,"region, settlement, temple-2",precise,1,0,776223
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,road,related,1,0,466778575
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,"sanctuary, settlement",precise,1,0,624813669
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,settlement,precise,9,0,750429666
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,"settlement, archaeological-site",precise,3,1,551781152
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,"settlement, archaeological-site, temple-2",precise,1,0,776186
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,station,precise,2,0,776142
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,tomb,precise,1,0,497304866
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,townhouse,precise,1,0,303094941
+EG-WAD,6e91662c-6922-ade7-8217-09c007564553,well,rough,1,0,530540822
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,archaeological-site,precise,1,0,752636525
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,"archaeological-site, fort",precise,1,0,776224
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,church,precise,3,0,776175
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,"church-2, church",precise,1,0,160004729
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,"findspot, valley",precise,1,0,313840750
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,fort,precise,2,0,776168
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,fort-2,precise,1,0,776178
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,"fort-2, cemetery, fort",precise,1,0,776167
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,"fort-group, fort",precise,1,0,250396454
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,labeled feature,rough,4,0,776153
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,mountain,rough,1,0,776227
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,oasis,related,2,0,776173
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,oasis,rough,1,0,776159
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,"oasis, settlement",precise,1,0,776143
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,people,rough,1,0,776208
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,quarry,rough,1,0,776897
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,settlement,precise,23,0,776144
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,"settlement, archaeological-site",precise,1,0,776220
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,"settlement, cemetery",related,1,0,776196
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,"settlement, cemetery, archaeological-site",precise,1,0,894410373
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,"settlement, settlement-modern",precise,1,0,776201
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,"settlement, temple-2",precise,1,0,776228
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,temple-2,precise,2,0,556470727
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,unknown,rough,1,0,756629
+EG-WAD,ad23b9c3-6489-b221-02f8-99c457430668,well,precise,1,0,776158
+EG-WAD,b9161880-2e1a-65f0-bcf3-b73c9e4b9d71,province,rough,1,0,992080
+EG-WAD,bb2e440b-bdc9-0b40-1c3f-ec4047113eac,"fort-2, settlement",precise,1,1,776213
+EG-WAD,bb2e440b-bdc9-0b40-1c3f-ec4047113eac,"oasis, settlement, archaeological-site, temple-2",precise,1,1,776181
+EG-WAD,bb2e440b-bdc9-0b40-1c3f-ec4047113eac,province,related,1,1,776182
+EG-WAD,bb2e440b-bdc9-0b40-1c3f-ec4047113eac,"settlement, cemetery",precise,1,1,776156
+EG-WAD,bb2e440b-bdc9-0b40-1c3f-ec4047113eac,temple,precise,1,0,776206
+EG-WAD,bb2e440b-bdc9-0b40-1c3f-ec4047113eac,temple-2,precise,1,1,286718069
+EG-WAD,,canal,related,1,0,737637
+EG-WAD,,cemetery,precise,2,0,65773922
+EG-WAD,,"cemetery, archaeological-site",precise,1,0,438681814
+EG-WAD,,church,precise,3,0,756522
+EG-WAD,,"church-2, monastery, church",precise,1,0,756530
+EG-WAD,,monastery,precise,1,0,756676
+EG-WAD,,mouth,related,1,0,727086
+EG-WAD,,"nome-egyptian, label",precise,1,0,756565
+EG-WAD,,"nome-gr, label",precise,1,0,756658
+EG-WAD,,"province, label",precise,1,0,756656
+EG-WAD,,sanctuary,precise,1,0,819299274
+EG-WAD,,"sanctuary, settlement, archaeological-site, temple-2",precise,1,0,786127
+EG-WAD,,"sanctuary, settlement, cemetery",precise,1,0,756512
+EG-WAD,,settlement,precise,2,0,756566
+EG-WAD,,"settlement, cemetery",precise,1,0,868515125
+EG-WAD,,"settlement, temple-2",precise,1,0,756538
+EG-WAD,,temple-2,precise,4,0,184145664
+EG-WAD,,tomb,precise,2,0,270369684
+EG-WAD,,"unlocated, temple-2",related,1,0,98504069

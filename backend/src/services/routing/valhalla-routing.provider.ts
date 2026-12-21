@@ -121,7 +121,19 @@ export class ValhallaRoutingProvider implements RoutingProvider {
         for (let i = from; i < from + rows; i++) for (let j = to; j < to + cols; j++) output[i][j] = outcome;
       }
     };
-    const rowsPerBatch = Math.min(Math.max(1, origins.length), Math.floor(Math.sqrt(this.batchSize)));
+    // Fit tall, narrow matrices (e.g. 20 origins and one place) in a single call.
+    let rowsPerBatch = Math.min(Math.max(1, origins.length), Math.max(
+      Math.floor(Math.sqrt(this.batchSize)), Math.floor(this.batchSize / Math.max(1, destinations.length))));
+    // Minimize calls including the wider final strip. Keep the old shape on ties.
+    const calls = (height: number) => {
+      const full = Math.floor(origins.length / height);
+      const tail = origins.length % height;
+      const width = (rows: number) => Math.ceil(destinations.length / Math.floor(this.batchSize / rows));
+      return full * width(height) + (tail ? width(tail) : 0);
+    };
+    for (let height = 1; height <= Math.min(origins.length, this.batchSize); height++) {
+      if (calls(height) < calls(rowsPerBatch)) rowsPerBatch = height;
+    }
     for (let from = 0; from < origins.length; from += rowsPerBatch) {
       const rows = Math.min(rowsPerBatch, origins.length - from);
       const colsPerBatch = Math.floor(this.batchSize / rows);

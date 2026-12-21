@@ -1,0 +1,13 @@
+pid,region,aid,category,name,reason,k,brand_id,evidence
+241bbd86-5ef7-832f-bdf8-e58b308f9571,EG-ASN,2e3018c0-b7a0-0806-a9f3-a938046e8c68,museums,International Museum of Nubia,identity_collision,item:Q2354677,,item:Q2354677|place:a05481dc-d660-41ba-8eb1-828a50f18d1d|way:1128059224
+c9655908-dc3c-d25d-b081-1e2ef2eb55af,EG-ASN,cacd5111-8f97-da80-dd49-547c88d102f4,museums,Aswan Nile Museum,identity_collision,item:Q97750772,,item:Q97750772|node:4903927825|place:f8975c02-f4a2-43ca-a6bd-2ea27bccf93f
+7e10e3a6-71cd-db71-40a1-d88f6ad0726e,EG-BA,635932c3-c7de-e07d-7c04-844b817a5ea9,museums,Hurghada Museum,identity_collision,item:Q88975334,,item:Q88975334|place:40badc20-03e0-4a0f-888f-a9d1a15e8915|way:99756106
+68d2db4a-ebb7-a358-d203-e11863b96ce1,EG-C,89d69d75-d1aa-e961-479d-f7d2a10c94fb,museums,Farouk Corner Museum,identity_evidence,item:Q122689047,,item:Q122689047|node:664382855
+8a619308-9609-f68f-3fe2-3c33f8824c01,EG-C,36f2a5c6-4ce5-56f3-953c-8f22c83bfd30,cafes,ستاربكس,identity,starbucks_mena:locations.starbucks.eg/#15480024,47b35c9d-a527-5728-9e5b-89babb148cbf,starbucks_mena:locations.starbucks.eg/#15480024
+e4594448-2a9d-36c9-42e2-01451498f42e,EG-GZ,46f14039-5bf6-1c80-55fb-16eeafd009fe,museums,Adam Haneen Museum,identity_evidence,item:Q141911100,,item:Q141911100|node:12299523401|place:ae9eb2e2-42ba-4a19-93e7-376b0bf71de6
+b8484461-80df-7d6f-0cef-4ddad19e1d8b,EG-GZ,9fa3c647-8461-5938-2555-9c0719891e1e,restaurants,El Tabei El Domiaty   التابعي الدمياطي,contact_gate,place:2528c31c-c22e-4592-bcbc-27121baae592,,place:2528c31c-c22e-4592-bcbc-27121baae592
+2e5a1f3c-e1cc-6526-ae5f-446c2972b270,EG-IS,ae034bb1-6ebd-a1a3-cdbd-c6c65817b429,museums,Archaeological Museum of Ismailia,identity_collision,item:Q12238576,,item:Q12238576|way:429911115|way:429911116
+9559a263-5aa1-7946-6d04-2f93c27a94f8,EG-MN,5c2e2756-3437-d5e8-eb27-524bdc63bed8,museums,Mallawi Museum,identity_collision,item:Q16740836,,item:Q16740836|place:99c00d2f-73a0-4131-b3d5-974e9de6d0a9
+61d9298f-174e-e812-9ca6-bbd9701dbb8b,EG-MNF,875393c9-253c-e1d8-f48b-561059835ede,museums,Denshway Museum,identity_collision,item:Q4119527,,item:Q4119527|place:83675a4b-09c7-457c-9b01-44523c0ce666
+c927a8f5-44ab-0c00-3b78-00ccc80b9bb2,EG-MT,21c352c2-04f1-3136-44b1-e0100654c9fb,museums,Military museum El Alamein,identity_collision,item:Q12238614,,item:Q12238614|place:8a61ae2a-ba73-49d2-a217-50134bb2ac90|way:199298087
+386de5f9-fe1b-6fd5-782e-1952373140f6,EG-SUZ,abbaba45-de1a-46b2-02eb-24d4bc433aed,museums,Suez National Museum,identity_collision,item:Q63973129,,item:Q63973129|node:1947175187|way:1058766113

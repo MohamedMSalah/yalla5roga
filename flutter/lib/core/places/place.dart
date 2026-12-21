@@ -32,6 +32,7 @@ class Place {
 
   /// Stable id when known; otherwise [placeId] derives a slug from [name].
   final String id;
+  /// Brand membership is optional. The physical destination is keyed by [id].
   final String brandId, brandName, branchName;
   final int branchCount;
   final PlaceRatingStatistics? ratingStatistics;

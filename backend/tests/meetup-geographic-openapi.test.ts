@@ -75,6 +75,7 @@ test("served OpenAPI verifies geographic expansion and caller-only lazy transpor
   const radii: number[] = [];
   const visited = new Set<string>();
   const tx = {
+    catalog_state: { findUniqueOrThrow: async () => ({ generation_id: "fixture", revision: 1n }) },
     $queryRaw: async () => consent ? [{ allowed: true, revision: authorizationRevision }] : [],
     meetup_calculations: { update: async ({ data }: { data: { status: string } }) => {
       readiness = data.status.toUpperCase() as MeetupResult["status"];

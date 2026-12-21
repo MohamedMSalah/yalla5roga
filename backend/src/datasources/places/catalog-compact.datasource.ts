@@ -108,7 +108,8 @@ export async function projectCompactCatalog(
             ELSE 'activity' END AS vibe
         FROM discoverable_places p JOIN areas a ON a.id=p.area_id JOIN governorates g ON g.id=a.governorate_id
         JOIN place_categories k ON k.id=p.category_id
-        LEFT JOIN brand_markets m ON m.brand_id=p.brand_id AND m.country_id=g.country_id AND m.is_active
+        LEFT JOIN branches br ON br.place_id=p.id
+        LEFT JOIN brand_markets m ON m.brand_id=br.brand_id AND m.country_id=g.country_id AND m.is_active
         LEFT JOIN brands b ON b.id=m.brand_id AND b.is_active
         WHERE p.id IN (${Prisma.join(placeIds.map(id => Prisma.sql`${id}::uuid`))})
       ) ${includeDetails ? publicCatalogDetailPage : Prisma.empty}

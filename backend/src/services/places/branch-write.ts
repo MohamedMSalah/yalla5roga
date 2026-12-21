@@ -65,6 +65,10 @@ export async function assertBrandMarket(tx: Prisma.TransactionClient, brandId: s
   if (!market) throw new ValidationError("The brand is unavailable in this country");
 }
 
+export async function setPlaceBranch(tx: Prisma.TransactionClient, placeId: string, brandId: string | null) {
+  await tx.$executeRaw`SELECT public.v2_set_place_branch(${placeId}::uuid, ${brandId}::uuid)`;
+}
+
 export async function prepareBranch(tx: Prisma.TransactionClient, input: CreatePlaceInput) {
   const { latitude, longitude, source_id } = input;
   if (latitude == null || longitude == null || !Number.isFinite(latitude) || !Number.isFinite(longitude))
@@ -100,12 +104,12 @@ export async function prepareBranch(tx: Prisma.TransactionClient, input: CreateP
 
   let brandId = input.brand_id;
   if (brandId) await assertBrandMarket(tx, brandId, area.country_id);
-  if (brandId === undefined) {
-    brandId = await resolveBrand(tx, area.country_id, input.brand ?? null, async () => {
-      throw new ConflictError("Brand identity is ambiguous and needs review");
-    }, [input.name, input.name_ar, input.name_en].filter((name): name is string => Boolean(name)));
+  if (brandId === undefined && input.brand) {
+    brandId = await resolveBrand(tx, area.country_id, input.brand, async () => {
+      throw new ConflictError("Select a verified brand identity or provide an existing brand_id");
+    });
   }
-  return { area, fields: { area_id: area.id, category_id: categoryId, brand_id: brandId,
+  return { area, brandId, fields: { area_id: area.id, category_id: categoryId,
     latitude, longitude, timezone: area.timezone } satisfies
-      Pick<Prisma.placesUncheckedCreateInput, "area_id" | "category_id" | "brand_id" | "latitude" | "longitude" | "timezone"> };
+      Pick<Prisma.placesUncheckedCreateInput, "area_id" | "category_id" | "latitude" | "longitude" | "timezone"> };
 }

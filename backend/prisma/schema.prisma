@@ -330,7 +330,21 @@ model brands {
   brand_markets_via_brand_id           brand_markets[]           @relation("brand_markets_brand_id_brands")
   brand_category_defaults_via_brand_id brand_category_defaults[] @relation("brand_category_defaults_brand_id_brands")
   places_via_brand_id                  places[]                  @relation("places_brand_id_brands")
+  branches                             Branch[]
   brand_assets_via_brand_id            brand_assets[]            @relation("brand_assets_brand_id_brands")
+}
+
+model Branch {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  brand_id   String   @db.Uuid
+  place_id   String   @unique @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  brand      brands   @relation(fields: [brand_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  place      places   @relation(fields: [place_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([brand_id])
+  @@map("branches")
 }
 
 model brand_aliases {
@@ -388,7 +402,9 @@ model places {
   reported_duplicates                          place_contributions[]               @relation("contribution_duplicate")
   id                                           String                              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   area_id                                      String                              @db.Uuid
+  /// Compatibility projection. Write memberships through Branch.
   brand_id                                     String?                             @db.Uuid
+  branch                                       Branch?
   category_id                                  String                              @db.VarChar(64)
   name                                         String                              @db.VarChar(200)
   name_en                                      String?                             @db.VarChar(200)
@@ -396,6 +412,8 @@ model places {
   normalized_name                              String                              @db.VarChar(250)
   branch_name                                  String?                             @db.VarChar(150)
   description                                  String?                             @db.Text
+  description_ar                               String?                             @db.Text
+  description_en                               String?                             @db.Text
   address                                      String?                             @db.VarChar(1000)
   normalized_address                           String?                             @db.VarChar(1000)
   latitude                                     Float                               @db.DoublePrecision

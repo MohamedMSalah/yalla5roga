@@ -17,6 +17,7 @@ export function errorMiddleware(
   if (err instanceof ZodError) return res.status(400).json({ success: false, message: "Invalid request header" });
 
   if (err instanceof AppError) {
+    if ((err.statusCode === 429 || err.statusCode === 503) && !res.hasHeader("Retry-After")) res.setHeader("Retry-After", "2");
     if (err.statusCode >= 500) report(err,"http","app_error",err.statusCode);
     return res.status(err.statusCode).json({
       success: false,

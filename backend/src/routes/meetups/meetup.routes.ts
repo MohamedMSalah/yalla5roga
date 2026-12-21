@@ -37,7 +37,7 @@ export function createMeetupRoutes(auth: RequestHandler = authMiddleware) {
   }), limitSearch, controller.restartSearch);
   router.get(search, auth, validate({ params: searchParams, body: empty, query: empty }), controller.searchStatus);
   router.get(path + "/recommendations/:placeId/transportation", auth, validate({
-    params: params.extend({ placeId: z.uuid() }), body: empty,
+    params: params.extend({ placeId: z.guid() }), body: empty,
     query: z.strictObject({
       calculation_id: z.uuid(),
       input_version: z.string().regex(/^[1-9]\d*$/).refine(value => Number.isSafeInteger(Number(value))),

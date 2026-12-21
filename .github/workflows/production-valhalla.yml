@@ -1,0 +1,132 @@
+name: ARM64 valhalla
+on:
+  pull_request:
+    paths: ['Dockerfile.valhalla', 'backend/scripts/valhalla-graph.py', 'deploy/vps/egypt.sha256', 'deploy/vps/check-graph.py', 'deploy/vps/benchmark.py', 'scripts/build-production.mjs', '.dockerignore', '.github/workflows/production-valhalla.yml']
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+        description: Publish this reviewed ARM64 release
+      deploy:
+        type: boolean
+        default: false
+        description: Also promote the published digest via restricted SSH
+permissions:
+  contents: read
+concurrency:
+  group: build-valhalla-${{ github.sha }}
+  cancel-in-progress: false
+env:
+  IMAGE: ghcr.io/mohamedmsalah/yalla5roga-valhalla
+jobs:
+  image:
+    if: vars.YALLA_FREE_RUNNERS == 'verified' && github.event.repository.visibility == 'public'
+
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' && 'release' || 'validation' }}
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: '24' }
+      - name: Verify runner and build
+        run: |
+          test "$(uname -m)" = aarch64
+          test "$(nproc)" -ge 2
+          test "$(awk '/^MemTotal:/{print $2}' /proc/meminfo)" -ge 7000000
+          test "$(df -Pk . | awk 'END{print $4}')" -ge 6291456
+          node scripts/build-production.mjs valhalla
+          test "$(docker image inspect -f '{{.Architecture}}' yalla5roga-valhalla:production)" = arm64
+          docker run --rm --network none --entrypoint valhalla_service yalla5roga-valhalla:production --version |& grep -F 3.9.3
+          if docker run --rm --network none yalla5roga-valhalla:production; then exit 1; fi
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
+        with: { version: 12.6.0 }
+      - name: Routing unit tests
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://fixture@127.0.0.1:1/yalla_test
+        run: |
+          pnpm install --frozen-lockfile
+          node --import tsx --test --import ./tests/support/isolated-database.ts tests/valhalla.test.ts tests/routing-performance.test.ts
+      - name: Verify private graph before publishing
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+        env:
+          GRAPH_URL: ${{ secrets.GRAPH_ARCHIVE_URL }}
+        run: |
+          test -n "$GRAPH_URL"
+          curl -fsS --proto '=https' --max-filesize 900000000 --max-time 600 "$GRAPH_URL" -o "$RUNNER_TEMP/graph.tar"
+          python3 deploy/vps/check-graph.py "$RUNNER_TEMP/graph.tar" "$RUNNER_TEMP/graphs"
+          docker run --name router --init -d --network none --read-only --tmpfs /tmp -v "$RUNNER_TEMP/graphs:/graphs:ro" yalla5roga-valhalla:production
+          trap 'docker stop -t 45 router && docker rm router' EXIT
+          for i in {1..40}; do
+            if docker exec router python3 /opt/yalla/valhalla-graph.py health; then break; fi
+            sleep 3
+          done
+          docker exec router python3 /opt/yalla/valhalla-graph.py smoke
+          docker exec -i router python3 - --label native-arm64 --samples 5 --suite core < deploy/vps/benchmark.py | tee "$RUNNER_TEMP/core.jsonl"
+          python3 -c 'import json,sys; rows=[json.loads(r) for r in open(sys.argv[1])]; assert len(rows)==9 and all(not r.get("errors") for r in rows)' "$RUNNER_TEMP/core.jsonl"
+      - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
+        with:
+          image-ref: yalla5roga-valhalla:production
+          cache: false
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Require a verified private package destination
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+        env:
+          PRIVATE_PACKAGE: ${{ vars.YALLA_PRIVATE_GHCR }}
+        run: |
+          set -euo pipefail
+          test "$PRIVATE_PACKAGE" = verified
+          test "$GITHUB_REPOSITORY" = MohamedMSalah/yalla5roga
+      - id: push
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          tag="$IMAGE:$GITHUB_SHA"
+          if docker buildx imagetools inspect "$tag" > /dev/null 2> err; then exit 1; fi
+          grep -Ei 'not found|manifest unknown' err
+          docker tag yalla5roga-valhalla:production "$tag"
+          docker push "$tag" | tee push.log
+          digest=$(awk '/digest: sha256:/ {print $3}' push.log)
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker buildx imagetools inspect "$IMAGE@$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "$IMAGE@$digest" >> "$GITHUB_STEP_SUMMARY"
+  deploy:
+    needs: image
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    environment: production
+    concurrency:
+      group: yalla-vps-production
+      cancel-in-progress: false
+    permissions: {}
+    steps:
+      - name: Promote only valhalla
+        env:
+          DIGEST: ${{ needs.image.outputs.digest }}
+          KEY: ${{ secrets.DEPLOY_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -eu
+          [[ $DIGEST =~ ^sha256:[0-9a-f]{64}$ && $HOST =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$KNOWN" > "$RUNNER_TEMP/hosts"
+          trap 'rm -f "$RUNNER_TEMP/key" "$RUNNER_TEMP/hosts"' EXIT
+          ssh -o ConnectTimeout=15 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/hosts" -i "$RUNNER_TEMP/key" "yalla-release@$HOST" "valhalla $DIGEST"

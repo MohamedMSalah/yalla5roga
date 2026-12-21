@@ -13,8 +13,8 @@ The Android wrapper passes a temporary allowlisted client file to Flutter. Both 
 
 | Variable | Requirement, default or example |
 | --- | --- |
-| `APP_ENV` | Required by the build command. `development` in device and `production` in production. |
-| `API_BASE_URL` | Required for APKs. Use a bare origin such as `http://192.168.1.50:3000` or `https://api.example.org`. The API paths already include `/api`. The backend may use this to report its configured origin. |
+| `APP_ENV` | Build commands select `development` for device and `production` for production. Flutter defaults to production even in debug mode. A missing API origin stops startup. |
+| `API_BASE_URL` | Required for APKs. Use a bare origin such as `http://192.168.1.50:3000` or `https://api.yalla5roga.com`. Configure the production origin only after confirming DNS ownership, the certificate and deployment identity. REST and Socket.IO share this setting on port 443. The API paths already include `/api`. The backend may use this to report its configured origin. |
 | `API_CONNECT_TIMEOUT_MS`, `API_RECEIVE_TIMEOUT_MS` | Optional. Both default to 15000 ms, capped at 120000 ms. |
 | `APP_DOWNLOAD_URL` | Optional. Defaults to the existing Yalla 5roga site. Also used for invitations. Confirm the actual landing page and download availability. |
 | `FIREBASE_PROJECT_ID` | Required for mobile and backend Auth. Match the project's native app registration and the Admin service account. |

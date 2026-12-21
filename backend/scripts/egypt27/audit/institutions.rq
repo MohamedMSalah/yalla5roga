@@ -1,0 +1,6 @@
+SELECT DISTINCT ?item ?type ?coord ?en ?ar ?website ?osm WHERE {
+ VALUES ?type { wd:Q33506 wd:Q41253 wd:Q207694 wd:Q24354 wd:Q11707 wd:Q16560 wd:Q24699794 wd:Q22698 wd:Q1329623 wd:Q108325 wd:Q570116 wd:Q7075 wd:Q11315 wd:Q189004 wd:Q1060829 wd:Q860861 wd:Q11303 }
+ ?item wdt:P17 wd:Q79; wdt:P31 ?type; wdt:P625 ?coord; rdfs:label ?en . FILTER(lang(?en)="en")
+ OPTIONAL{?item rdfs:label ?ar FILTER(lang(?ar)="ar")}
+ OPTIONAL{?item wdt:P856 ?website} OPTIONAL{?item wdt:P402 ?osm} FILTER NOT EXISTS {?item wdt:P576 ?end}
+} ORDER BY ?item LIMIT 5000

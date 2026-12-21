@@ -163,10 +163,11 @@ export class CatalogDatasource {
   async brand(id: string) {
     const [brand] = await this.db.$queryRaw<Array<Record<string, unknown>>>`
       SELECT b.id,b.name,b.name_en,b.name_ar,b.normalized_name,b.description,b.website,b.created_at,b.updated_at,
-        (SELECT count(*)::int FROM discoverable_places p JOIN areas a ON a.id=p.area_id
+        (SELECT count(*)::int FROM branches br JOIN discoverable_places p ON p.id=br.place_id
+          JOIN areas a ON a.id=p.area_id
           JOIN governorates g ON g.id=a.governorate_id
           JOIN brand_markets m ON m.brand_id=b.id AND m.country_id=g.country_id AND m.is_active
-          WHERE p.brand_id=b.id AND ${activeVenue}) AS branch_count,
+          WHERE br.brand_id=b.id AND ${activeVenue}) AS branch_count,
         coalesce((SELECT jsonb_agg(jsonb_build_object('name', a.name) ORDER BY a.name)
           FROM brand_aliases a WHERE a.brand_id=b.id),'[]'::jsonb) AS aliases,
         ${publicBrandLogo} AS logo_url
@@ -336,21 +337,23 @@ export class CatalogDatasource {
         FROM discoverable_places p JOIN areas a ON a.id=p.area_id
         JOIN governorates g ON g.id=a.governorate_id JOIN countries c ON c.id=g.country_id
         JOIN place_categories k ON k.id=p.category_id
-        LEFT JOIN brand_markets m ON m.brand_id=p.brand_id AND m.country_id=g.country_id AND m.is_active
+        LEFT JOIN branches br ON br.place_id=p.id
+        LEFT JOIN brand_markets m ON m.brand_id=br.brand_id AND m.country_id=g.country_id AND m.is_active
         LEFT JOIN brands b ON b.id=m.brand_id AND b.is_active
         ${ratingJoin} ${rankingJoin}
         WHERE ${where} ORDER BY ${order} LIMIT ${q.limit + 1} OFFSET ${q.offset}
       ), brand_summaries AS MATERIALIZED (
-        SELECT p.brand_id,count(*)::int AS branch_count
-        FROM discoverable_places p JOIN areas a ON a.id=p.area_id JOIN governorates g ON g.id=a.governorate_id
-        JOIN brand_markets m ON m.brand_id=p.brand_id AND m.country_id=g.country_id AND m.is_active
-        WHERE ${activeVenue} AND p.brand_id IN (SELECT brand_id FROM page)
-        GROUP BY p.brand_id
+        SELECT br.brand_id,count(*)::int AS branch_count
+        FROM branches br JOIN discoverable_places p ON p.id=br.place_id
+        JOIN areas a ON a.id=p.area_id JOIN governorates g ON g.id=a.governorate_id
+        JOIN brand_markets m ON m.brand_id=br.brand_id AND m.country_id=g.country_id AND m.is_active
+        WHERE ${activeVenue} AND br.brand_id IN (SELECT brand_id FROM page)
+        GROUP BY br.brand_id
       )
       SELECT ${fields},p.id AS branch_id,p.branch_name,p.brand_id,
       p.brand_name,coalesce(b.branch_count,0) AS branch_count,p.area_id,p.governorate_id,p.country_id,p.map_pin_asset_key,
       p.governorate_name_en,p.governorate_name_ar,
-      ${q.details === "true" && !markers ? Prisma.sql`p.brand_logo_url,p.brand_verified,` : Prisma.empty}
+      ${q.details === "true" && !markers ? Prisma.sql`p.brand_logo_url,p.brand_verified,translations.description_ar,translations.description_en,` : Prisma.empty}
       ${compact || markers ? Prisma.empty : Prisma.sql`coalesce(source.source_id,'manual') || ':' ||
         coalesce(source.object_type,'') AS external_source,source.external_id AS external_place_id,`}
       to_char(p.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_updated_at,p.distance_km,
@@ -364,6 +367,7 @@ export class CatalogDatasource {
       ${bayesian ? Prisma.sql`,p.ranking_score::text AS cursor_rating_score, p.ranking_count,
         g.version AS ranking_version, g.rating_count > 0 AS rating_ranking_available` : Prisma.empty}
       FROM page p LEFT JOIN brand_summaries b ON b.brand_id=p.brand_id
+      ${q.details === "true" && !markers ? Prisma.sql`JOIN places translations ON translations.id=p.id` : Prisma.empty}
       ${markers ? Prisma.empty : Prisma.sql`LEFT JOIN place_budgets budget ON budget.place_id=p.id`}
       ${markers ? Prisma.empty : Prisma.sql`LEFT JOIN place_rating_statistics s ON s.place_id=p.id`}
       ${bayesian ? Prisma.sql`RIGHT JOIN rating_prior g ON true` : Prisma.empty}

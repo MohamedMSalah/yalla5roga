@@ -1,4 +1,6 @@
 import http from "node:http";
+import { spawnSync } from "node:child_process";
+import { openSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { once } from "node:events";
 import { performance } from "node:perf_hooks";
@@ -198,7 +200,7 @@ async function start() {
     setDependency("valhalla", result ? "ready" : "degraded");
     if (!result) throw new Error("Valhalla status unavailable");
   }));
-  const components = Object.entries({
+  const components: [string, () => () => void | Promise<void>][] = Object.entries({
     ...(sharedDevelopment ? {} : {
     outing_completion: () => startOutingCompletionJob(),
     voting_deadlines: () => startVotingDeadlineJob(),
@@ -210,19 +212,50 @@ async function start() {
     }),
     account_deletion: () => startAccountDeletionJob(),
     }),
-    catalog_listener: () => startDatabaseChangeListener(),
   });
+  // Every API needs its own cache invalidations. Only one process may run workers.
+  stops.push(startDatabaseChangeListener());
   if (sharedDevelopment) logger.warn("Shared production services: automatic mutation and cleanup jobs are disabled");
-  for (const [name, begin] of components) {
-    try {
-      stops.push(begin());
-      jobs++;
-    } catch (error) {
-      setDependency(name, "failed");
-      logger.error({ job: name, errorCode: errorCode(error) }, "Startup component failed");
+  function startWorkers() {
+    for (const [name, begin] of components) {
+      try {
+        stops.push(begin());
+        jobs++;
+      } catch (error) {
+        setDependency(name, "failed");
+        logger.error({ job: name, errorCode: errorCode(error) }, "Startup component failed");
+      }
     }
+    setDependency("jobs", jobs === components.length ? "ready" : "degraded");
   }
-  setDependency("jobs", jobs === components.length ? "ready" : "degraded");
+  if (process.env.YALLA_WORKER_LOCK === "1") {
+    // Linux flock belongs to the open file description. Keep the parent fd
+    // until process exit so shutdown drains every worker before handoff.
+    const lock = openSync("/run/yalla-worker.lock", "r");
+    const acquire = () => {
+      if (stopping) return;
+      const result = spawnSync("flock", ["-n", "-E", "75", "3"], {
+        stdio: ["ignore", "ignore", "ignore", lock], timeout: 3000,
+      });
+      if (result.status === 75) {
+        setDependency("worker_owner", "pending");
+        setDependency("jobs", "ready");
+        setTimeout(acquire, 2000).unref();
+        return;
+      }
+      if (result.status !== 0) {
+        setDependency("jobs", "failed");
+        logger.error("Worker lock unavailable");
+        return;
+      }
+      startWorkers();
+      if (jobs === components.length) {
+        setDependency("worker_owner", "ready");
+        writeFileSync("/tmp/worker-owner", String(process.pid), { mode: 0o600 });
+      }
+    };
+    acquire();
+  } else startWorkers();
   // Storage and LISTEN probes are asynchronous by design. Give the banner a
   // short bounded window to report their settled state instead of calling a
   // pending check "not configured".

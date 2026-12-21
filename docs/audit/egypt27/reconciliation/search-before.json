@@ -1,0 +1,65 @@
+[
+  {
+    "postgresCpuSeconds": 2.1875,
+    "postgresWorkingSet": 94932992,
+    "concurrency": 1,
+    "n": 48,
+    "p50": 30.36,
+    "p95": 153.07,
+    "p99": 343.76,
+    "rps": 20.161868722964453,
+    "errors": 0,
+    "bytes": 3113382,
+    "connectionsAfter": 1,
+    "rss": 62234624,
+    "counters": {
+      "headReads": 48,
+      "queries": 48,
+      "hits": 0,
+      "joins": 0
+    },
+    "ids": "ce8a1ee02c5e6a0a92a51b5b689a50418adc2b80e2916822529d772926fa51f5"
+  },
+  {
+    "postgresCpuSeconds": 3.078125,
+    "postgresWorkingSet": 256880640,
+    "concurrency": 4,
+    "n": 48,
+    "p50": 49.48,
+    "p95": 194.91,
+    "p99": 235.65,
+    "rps": 32.93239062535592,
+    "errors": 0,
+    "bytes": 3113382,
+    "connectionsAfter": 4,
+    "rss": 169410560,
+    "counters": {
+      "headReads": 48,
+      "queries": 48,
+      "hits": 0,
+      "joins": 0
+    },
+    "ids": "ce8a1ee02c5e6a0a92a51b5b689a50418adc2b80e2916822529d772926fa51f5"
+  },
+  {
+    "postgresCpuSeconds": 2.921875,
+    "postgresWorkingSet": 10489856,
+    "concurrency": 8,
+    "n": 48,
+    "p50": 61.93,
+    "p95": 180.31,
+    "p99": 184.43,
+    "rps": 45.32859548780275,
+    "errors": 0,
+    "bytes": 3113382,
+    "connectionsAfter": 5,
+    "rss": 2887680,
+    "counters": {
+      "headReads": 48,
+      "queries": 48,
+      "hits": 0,
+      "joins": 0
+    },
+    "ids": "ce8a1ee02c5e6a0a92a51b5b689a50418adc2b80e2916822529d772926fa51f5"
+  }
+]

@@ -33,6 +33,7 @@ class PlacesLocalStore {
     this.freshness = const Duration(hours: 24),
     this.nearbyOnly = false,
     this.maxViewportRows = 50000,
+    this.publicCacheBytes = 96 * 1024 * 1024,
     this.bufferFraction = .2,
     this.maxCoverageRegions = 2048,
     this.maxDetailRows = 2000,
@@ -41,6 +42,7 @@ class PlacesLocalStore {
   final Duration freshness;
   final bool nearbyOnly;
   final int maxViewportRows;
+  final int publicCacheBytes;
   final double bufferFraction;
   final int maxCoverageRegions;
   final int maxDetailRows;
@@ -279,6 +281,9 @@ class PlacesLocalStore {
       final tables = await db.rawQuery(
         "SELECT name FROM sqlite_master WHERE name IN ('catalog_rtree','catalog_fts')",
       );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS catalog_viewport_lru ON catalog(viewport_sync,id) WHERE viewport_sync IS NOT NULL',
+      );
       _useRTree =
           useIndexExtensions &&
           tables.any((row) => row['name'] == 'catalog_rtree');
@@ -340,8 +345,9 @@ class PlacesLocalStore {
             }
           }
         }
-      } else if (_compactState == null)
+      } else if (_compactState == null) {
         await _backfillIndexes(db);
+      }
       return db;
     } catch (_) {
       await handle?.close();
@@ -637,6 +643,44 @@ class PlacesLocalStore {
         [maxCoverageRegions],
       );
     });
+    await _trimPublicCache(db);
+  }
+
+  // Bound automatic downloads by actual SQLite pages, including search indexes.
+  // Explicit downloads, user records and complete offline packs are protected.
+  Future<void> _trimPublicCache(Database db) async {
+    if (_compactState != null) return;
+    Future<int> pages(DatabaseExecutor tx, String pragma) async =>
+        Sqflite.firstIntValue(await tx.rawQuery('PRAGMA $pragma')) ?? 0;
+    final pageSize = await pages(db, 'page_size');
+    if (pageSize <= 0) return;
+    final limit = publicCacheBytes ~/ pageSize;
+    if (await pages(db, 'page_count') <= limit) return;
+    final compact = await db.transaction((tx) async {
+      Future<int> live() async =>
+          await pages(tx, 'page_count') - await pages(tx, 'freelist_count');
+      if (await live() > limit) {
+        final low = limit * 9 ~/ 10;
+        while (await live() > low) {
+          final removed = await tx.rawDelete(
+            "DELETE FROM catalog WHERE kind='place' AND viewport_sync IS NOT NULL AND id IN "
+            "(SELECT id FROM catalog WHERE kind='place' AND viewport_sync IS NOT NULL ORDER BY viewport_sync,id LIMIT 256)",
+          );
+          if (removed == 0) break;
+          // Never mark an incomplete viewport as fully available offline.
+          await tx.delete('coverage');
+        }
+      }
+      return await pages(tx, 'freelist_count') > limit ~/ 20;
+    });
+    if (compact) {
+      try {
+        await db.execute('VACUUM');
+        await db.rawQuery('PRAGMA wal_checkpoint(TRUNCATE)');
+      } on DatabaseException {
+        // Deleted pages remain reusable if disk space is too low for VACUUM.
+      }
+    }
   }
 
   Future<void> evictOutside(String bounds) async {
@@ -823,6 +867,7 @@ class PlacesLocalStore {
       }
     });
     if (kind != 'place') _taxonomy = null;
+    if (kind == 'place') await _trimPublicCache(db);
   }
 
   Future<List<Map<String, dynamic>>> definitions(String kind) async {

@@ -1,0 +1,125 @@
+region,family,reasons,n,example
+EG-ALX,art_galleries,score below .77,3,place:07d8a4c7-7e4f-473c-b4dc-1e77d628ba17
+EG-ALX,art_galleries,score below .77|phone absent and no high score plus host,3,place:0d000c5e-2040-4246-8bc0-40ca1370f197
+EG-ALX,cafes,phone absent and no high score plus host,19,place:038d376b-d9b6-4888-abfd-7a152c215c9d
+EG-ALX,cafes,phone absent and no high score plus host|short address,1,place:102e534a-681a-4f61-9c9c-fac439ef6c63
+EG-ALX,cafes,score below .77,30,place:036b8a0a-c8b3-414a-bfba-8512a4daadc9
+EG-ALX,cafes,score below .77|phone absent and no high score plus host,9,place:1db85111-ced1-411a-ac47-7976ce538610
+EG-ALX,cafes,score below .77|phone absent and no high score plus host|short address,6,place:658a9968-4f49-454c-8993-cdc4ce82cca9
+EG-ALX,cafes,score below .77|short address,6,place:47092a84-d158-4dc2-934d-9c25b92753de
+EG-ALX,cafes,short address,4,place:4e7d79ff-1c6b-423a-8630-e84f478dc7ed
+EG-ALX,cinemas,score below .77,2,place:018d71a3-a2ce-41f5-a698-fcd2e3212527
+EG-ALX,cinemas,score below .77|phone absent and no high score plus host|short address,1,place:8ba01228-e73b-40bf-89c4-a42d28ec3ecb
+EG-ALX,dessert_shops,phone absent and no high score plus host,2,place:00f40293-a05c-4cfd-9907-7732b490113b
+EG-ALX,dessert_shops,score below .77,14,place:125aa2a4-8cc8-4611-99f3-5a28c3b92616
+EG-ALX,dessert_shops,score below .77|phone absent and no high score plus host,2,place:868753bf-2576-4dab-8d97-c5ec990f082a
+EG-ALX,dessert_shops,score below .77|phone absent and no high score plus host|short address,1,place:903f9f0a-34a8-484b-a48d-40fd4e129740
+EG-ALX,dessert_shops,score below .77|short address,1,place:0a89cd76-2257-46f6-bddf-65b1ee4feb1e
+EG-ALX,fast_food,score below .77,14,place:083517f7-22cf-4dce-8eed-5545cb9757ff
+EG-ALX,fast_food,score below .77|phone absent and no high score plus host,5,place:7327b39b-cab1-46f6-914d-ac313beeca1c
+EG-ALX,fast_food,score below .77|phone absent and no high score plus host|short address,3,place:4c970685-0a50-4dce-8940-088af540b100
+EG-ALX,fast_food,score below .77|short address,4,place:3421a2ba-5b77-4b8d-a525-2337ccc49f5d
+EG-ALX,ice_cream,phone absent and no high score plus host,1,place:544e9599-c70d-4729-a84b-b0d3ca136707
+EG-ALX,ice_cream,score below .77,5,place:68ad75b0-62ce-415b-b3cf-f787f296168b
+EG-ALX,ice_cream,score below .77|short address,1,place:2197a121-f614-44f7-a9d2-7133388d449a
+EG-ALX,restaurants,phone absent and no high score plus host,16,place:190bdff6-0cd0-4401-8c28-1e8a6f296e37
+EG-ALX,restaurants,phone absent and no high score plus host|short address,3,place:0788000c-5059-4a8f-bbaa-4be8f53e3e24
+EG-ALX,restaurants,score below .77,75,place:007016d6-f5bc-4ec3-9f76-3a7cdbb76bc1
+EG-ALX,restaurants,score below .77|phone absent and no high score plus host,19,place:1abbe4cd-7c43-4347-bacb-19021fbb19ca
+EG-ALX,restaurants,score below .77|phone absent and no high score plus host|short address,11,place:45bd4d5e-9a13-4201-8c75-c04cf0b2756c
+EG-ALX,restaurants,score below .77|short address,7,place:0bff7a99-c043-49d1-bf6b-13284e69d1f1
+EG-ALX,restaurants,short address,8,place:3fea67bc-7b65-4f9e-8556-104fb4ad2101
+EG-ALX,sports_centers,phone absent and no high score plus host,1,place:6ae1a40b-34cb-4512-8104-21d8f68cfb8e
+EG-ALX,sports_centers,score below .77,4,place:4d825795-db11-45a5-944d-d1b9e6d25f2c
+EG-ALX,sports_centers,score below .77|phone absent and no high score plus host,1,place:77077ee1-db5c-474d-bfb0-ede72900df55
+EG-ALX,sports_centers,score below .77|short address,2,place:50457f74-3172-43a4-9815-4690d093ac23
+EG-C,amusement_parks,score below .77|phone absent and no high score plus host,2,place:6a7b9d98-4803-47f5-9e02-da96e79acdc1
+EG-C,arcades,phone absent and no high score plus host,1,place:298e71c9-e7b1-4053-b189-b8f1ce60af4f
+EG-C,arcades,score below .77,1,place:5bbfb517-f344-4e71-9408-064ae5081973
+EG-C,art_galleries,phone absent and no high score plus host,5,place:086743c8-da21-4321-b574-60c88d32c322
+EG-C,art_galleries,score below .77,8,place:417a9f1f-2cf4-4b3a-8c5f-b8afc2bdbe5f
+EG-C,art_galleries,score below .77|phone absent and no high score plus host,1,place:89f8b647-d644-403b-ae5a-c94b35db51f0
+EG-C,art_galleries,score below .77|phone absent and no high score plus host|short address,1,place:1f5e6461-01a8-4a2e-8fae-cc6123d96eef
+EG-C,art_galleries,score below .77|short address,4,place:20193e2a-ae20-4fdb-b4b1-c00e66f9fea9
+EG-C,art_galleries,short address,3,place:0f66c076-066b-46d6-b911-1f34eb9e5de0
+EG-C,bowling,phone absent and no high score plus host,1,place:dd3fa3a5-c31b-4bf0-a4a0-63b5aff9be4c
+EG-C,cafes,phone absent and no high score plus host,171,place:02565f00-c78e-4ac6-ae7e-c93e6636a586
+EG-C,cafes,phone absent and no high score plus host|short address,30,place:01818ff4-8492-4ea6-9eef-a41e7bc5ef3b
+EG-C,cafes,score below .77,64,place:001287ef-42df-478f-a4bd-4e2cd2db0266
+EG-C,cafes,score below .77|phone absent and no high score plus host,22,place:120d9599-ea9b-4eda-99d6-ca7f81351616
+EG-C,cafes,score below .77|phone absent and no high score plus host|short address,25,place:0c13ba10-704a-4097-b404-7fe6a52ccffc
+EG-C,cafes,score below .77|short address,14,place:0e6f5238-4363-4890-b1fb-b6c3df745a9e
+EG-C,cafes,short address,11,place:10ad16fe-fbe2-4eb7-bfc8-d21d6ccd87a5
+EG-C,cinemas,phone absent and no high score plus host,1,place:df5d4109-1b50-4d56-9fc6-cfbd6239c79a
+EG-C,cinemas,score below .77,1,place:1b488194-edfe-41e4-8784-91b2ff74f335
+EG-C,cinemas,score below .77|phone absent and no high score plus host,1,place:80623abd-2153-45e8-aff5-b0e45525db00
+EG-C,dessert_shops,phone absent and no high score plus host,13,place:1eaae65d-7f5b-4e77-b3f1-4d5d22b1c127
+EG-C,dessert_shops,phone absent and no high score plus host|short address,6,place:0274893b-faa8-4497-aa69-89d5113b833a
+EG-C,dessert_shops,score below .77,14,place:0e48d750-d36b-4964-8f94-e327f16e19b3
+EG-C,dessert_shops,score below .77|phone absent and no high score plus host,3,place:75984082-ca5c-4b1c-9d7e-1a2c663f052f
+EG-C,dessert_shops,score below .77|phone absent and no high score plus host|short address,1,place:05096293-a79c-4d8d-b68b-cb0bc73a4f6f
+EG-C,dessert_shops,score below .77|short address,7,place:12d74fba-843a-45c4-8536-bf141b59c60c
+EG-C,dessert_shops,short address,6,place:43d434d4-0603-43a7-a203-228b5085ee62
+EG-C,escape_rooms,score below .77|phone absent and no high score plus host,1,place:ecd5e3ad-a0f1-4c46-9e91-d9aecb8e31b0
+EG-C,fast_food,phone absent and no high score plus host,14,place:2351f3b7-f54c-4c65-a6b1-191dd6a0a519
+EG-C,fast_food,phone absent and no high score plus host|short address,4,place:96788799-91f6-4da1-8417-4ce10cc3d5d3
+EG-C,fast_food,score below .77,41,place:0013d73c-ed89-48c8-baa1-09ff6e2669a6
+EG-C,fast_food,score below .77|phone absent and no high score plus host,16,place:05adb634-8c72-492b-a6af-e9633dc820fd
+EG-C,fast_food,score below .77|phone absent and no high score plus host|short address,4,place:423d1c3e-0c5b-40cd-9f8c-effaae3d7b56
+EG-C,fast_food,score below .77|short address,8,place:3abe6c72-294e-4081-960e-27c1d3545db4
+EG-C,fast_food,short address,4,place:2a6d8e6b-7b4d-4c00-a5fd-9e0f02b6aa05
+EG-C,ice_cream,phone absent and no high score plus host,5,place:1e441a74-8904-48cd-9a04-93c21dac2654
+EG-C,ice_cream,score below .77,2,place:67139e5d-1377-493c-8e95-78467fad9786
+EG-C,ice_cream,score below .77|phone absent and no high score plus host,3,place:159b02d0-b00b-457a-b45c-058142fb82a8
+EG-C,karting,phone absent and no high score plus host,1,place:faee96ef-3694-4887-b8db-7f2c545e6b80
+EG-C,kids_entertainment,phone absent and no high score plus host,2,place:5c87d1ee-dea8-4d22-8038-f8364575e617
+EG-C,restaurants,phone absent and no high score plus host,153,place:00cb0008-235c-4f1a-8a16-0ab77817bf18
+EG-C,restaurants,phone absent and no high score plus host|short address,35,place:08328125-1828-42a3-af0c-677bae260801
+EG-C,restaurants,score below .77,196,place:01922e59-342e-4e88-b9c6-c90c2ae7f88e
+EG-C,restaurants,score below .77|phone absent and no high score plus host,29,place:0bb9cae1-2166-4a69-83dd-8a19028f405b
+EG-C,restaurants,score below .77|phone absent and no high score plus host|short address,28,place:10ae2bc2-c2d6-4db2-aa4d-2f6aa39ebce9
+EG-C,restaurants,score below .77|short address,27,place:06886151-c2a0-4478-84db-c60f0e437cc7
+EG-C,restaurants,short address,31,place:002d57b7-2422-4e4b-b8f4-0283c7aa6b51
+EG-C,sports_centers,phone absent and no high score plus host,6,place:3bea99a7-8d3e-48fd-adb2-69d98220b8a2
+EG-C,sports_centers,phone absent and no high score plus host|short address,1,place:c46cac4a-b904-4d48-a3d6-a6e57376edd9
+EG-C,sports_centers,score below .77,6,place:11fa3089-9843-4e60-9594-72757bdc6ac7
+EG-C,sports_centers,score below .77|phone absent and no high score plus host,2,place:b94f8db3-b8b9-4b10-8ff3-1fd9acf531a3
+EG-C,sports_centers,score below .77|short address,4,place:197d6a35-9376-4b5f-b71b-a29e5cf6c34b
+EG-GZ,art_galleries,score below .77,1,place:078225d3-bc8d-4f9b-ae4a-8001f163aa00
+EG-GZ,art_galleries,score below .77|phone absent and no high score plus host|short address,1,place:6e860a26-df2d-44b5-9807-485093fc7ed4
+EG-GZ,art_galleries,score below .77|short address,2,place:022c9c37-f051-4276-96ea-5641b5485bf9
+EG-GZ,cafes,phone absent and no high score plus host,55,place:03542921-9caf-434b-9b96-9e3bdfff3fa0
+EG-GZ,cafes,phone absent and no high score plus host|short address,7,place:71800a18-2e82-4ea8-9bc8-999f7c6a64d3
+EG-GZ,cafes,score below .77,28,place:128c701d-8c9d-4350-adf0-176269059f10
+EG-GZ,cafes,score below .77|phone absent and no high score plus host,12,place:2064ba1c-5cd1-4877-824a-60a55da3b4c3
+EG-GZ,cafes,score below .77|phone absent and no high score plus host|short address,11,place:1b24b2b3-7dbc-499a-83a7-05e72846d91d
+EG-GZ,cafes,score below .77|short address,10,place:1e2dd058-d190-4847-b9f2-e3aedc7c4569
+EG-GZ,cafes,short address,5,place:501099b1-59f7-43c3-b5db-908e04d312dc
+EG-GZ,cinemas,score below .77|phone absent and no high score plus host,1,place:41aaa54e-dbc0-42d4-8a63-e369b3212e5e
+EG-GZ,cinemas,score below .77|short address,1,place:52ef28c3-9c92-45d9-b753-3adc337ff610
+EG-GZ,dessert_shops,phone absent and no high score plus host,9,place:1cb906ac-94f3-47e8-9eab-2137154dd771
+EG-GZ,dessert_shops,phone absent and no high score plus host|short address,1,place:f4316051-9dbc-406a-9082-fc81bba8ba08
+EG-GZ,dessert_shops,score below .77,8,place:3dbceb63-a572-4718-9f31-23a73bb12586
+EG-GZ,dessert_shops,score below .77|phone absent and no high score plus host,1,place:2fef918f-babe-447b-8652-5bb072299bb1
+EG-GZ,dessert_shops,score below .77|phone absent and no high score plus host|short address,1,place:7518caea-b47e-4f18-9f90-339960613fb7
+EG-GZ,dessert_shops,score below .77|short address,3,place:4698e668-4784-4b30-9991-1858dbf34c3a
+EG-GZ,fast_food,phone absent and no high score plus host,8,place:399363fb-a3c4-4b7e-a817-7ed62cabe158
+EG-GZ,fast_food,phone absent and no high score plus host|short address,1,place:483b6692-51f3-4dda-be12-772f0e9c84b6
+EG-GZ,fast_food,score below .77,15,place:00ba680b-52bb-4c83-ad12-ab6d72be8de0
+EG-GZ,ice_cream,phone absent and no high score plus host,2,place:0c1fc1f7-59dc-4ade-8976-5fa2e47b19d8
+EG-GZ,ice_cream,phone absent and no high score plus host|short address,1,place:301dc0f8-fa9d-43ff-93d1-d2624a610393
+EG-GZ,ice_cream,score below .77,2,place:4bc0a213-a767-4720-8303-031f82dbc9b3
+EG-GZ,ice_cream,score below .77|short address,1,place:15df8c3d-1b12-41ac-97a2-0b099c04935a
+EG-GZ,ice_cream,short address,2,place:799af486-6718-4c6d-9116-6aae1dbc3a0b
+EG-GZ,kids_entertainment,phone absent and no high score plus host,1,place:53b3df1d-7b68-407a-b566-d13fd53b44ae
+EG-GZ,restaurants,phone absent and no high score plus host,80,place:071a8e32-4432-4404-95f6-42fdb7abd996
+EG-GZ,restaurants,phone absent and no high score plus host|short address,8,place:0ea79e53-f2bc-477a-a361-33eeedb0a3e3
+EG-GZ,restaurants,score below .77,74,place:0369e68c-901d-42cd-a776-927921f05e34
+EG-GZ,restaurants,score below .77|phone absent and no high score plus host,16,place:05534d35-8887-4f9f-9916-c0f417b10124
+EG-GZ,restaurants,score below .77|phone absent and no high score plus host|short address,11,place:280c8cb4-acf9-4732-821e-e5c3bbcae633
+EG-GZ,restaurants,score below .77|short address,9,place:21d41a6f-fcc8-4e1b-bde5-21fd7e1b252a
+EG-GZ,restaurants,short address,14,place:0781b160-2a98-4123-aeb3-f23d20f2552c
+EG-GZ,sports_centers,phone absent and no high score plus host,2,place:1f397377-58dc-4772-bff8-46c8a0e89081
+EG-GZ,sports_centers,score below .77,6,place:26d8fc40-3571-4238-8e0d-cab1c4b89e37
+EG-GZ,sports_centers,score below .77|short address,1,place:538d45b5-7199-45d6-944f-9ab7a3a22aaa
+EG-GZ,sports_centers,short address,1,place:7633cccb-586e-40f3-894e-1635ede89410

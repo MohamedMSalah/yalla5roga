@@ -1,3 +1,4 @@
+import { databaseWindow, idleEnabled } from "../monitoring/idle-window.js";
 import type { Client } from "pg";
 import { createDirectDatabaseSession } from "../config/database.js";
 import { setDependency } from "../monitoring/health.js";
@@ -16,6 +17,13 @@ export function startDatabaseChangeListener() {
     if (stopped || timer) return;
     timer = setTimeout(() => {
       timer = undefined;
+      // A sleeping Neon endpoint closes idle sessions. Do not wake it just
+      // to re-subscribe. Reconnect and replay on traffic or the next sweep.
+      if (idleEnabled && databaseWindow.sleeping && !getChatIo()?.engine.clientsCount) {
+        attempt = 0;
+        reconnect();
+        return;
+      }
       void connect();
     }, Math.min(60_000, 1_000 * 2 ** Math.min(attempt++, 6)));
     timer.unref();
@@ -33,6 +41,7 @@ export function startDatabaseChangeListener() {
     session.on("error", disconnected);
     session.on("end", disconnected);
     session.on("notification", (message) => {
+      if (idleEnabled) databaseWindow.wake();
       if (message.channel === "places_catalog_changed") getChatIo()?.emit("catalog:changed", {});
       if (message.channel === "notification_inbox_changed") deliverCommittedNotifications(message.payload);
     });

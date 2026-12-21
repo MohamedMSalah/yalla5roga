@@ -1,0 +1,10 @@
+x,y,category,same_brand,meters,outcome
+06e1a339-12fd-5fef-9b77-a5c71aff5070,1e334724-0cc4-5a4e-a3b8-6d5708ba1fe9,restaurants,f,26,check address and physical unit
+07f74152-6eb8-574f-bebe-4aee646ed7f4,c36bd4a5-560a-5827-a266-70deeedb0e11,cafes,f,2,check address and physical unit
+0ac008f4-8522-5993-ba15-1b8c8e49aa31,550fa999-70c9-56d6-a6e0-3fa16273da23,restaurants,f,19,check address and physical unit
+1f2250a8-987a-5247-bf5c-d8b34e679776,8f589218-4e9c-57f2-ac71-59196f9a7e3e,fast_food,f,3,check address and physical unit
+25cc7bf6-ea48-51de-b777-6082afc80c9b,e8a19d14-4a37-5b6e-8bae-bf3827fa5539,restaurants,f,10,check address and physical unit
+297d5bce-a72a-5847-8807-fcd25204607a,79ee3756-f3ba-5c95-846f-df0bbbaa8a4d,restaurants,f,19,check address and physical unit
+2b3b6db1-72e6-5d61-8be6-4172ef9f3cef,c6b14518-acce-5b7c-af9a-d86b95cd5e7e,cafes,f,11,check address and physical unit
+50b026d5-476d-50ce-82e3-bc5594de64b9,ac06e41c-3fe3-576e-828a-2122c0e56a93,fast_food,f,24,check address and physical unit
+a4378f43-0a7f-5db7-88b9-2fa6b8affd10,cf4cc653-628f-5870-989b-51deae82a5a6,shopping_malls,f,62,check address and physical unit

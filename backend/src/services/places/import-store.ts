@@ -3,6 +3,7 @@ import { Prisma, type operational_status, type places } from "@prisma/client";
 import { z } from "zod";
 import { isEgyptGovernorateCode } from "../../config/egypt-governorates.js";
 import { brandEvidence, resolveBrand } from "./brand-resolution.js";
+import { setPlaceBranch } from "./branch-write.js";
 import { cleanText, distanceMeters, duplicateDecision, normalizedName, type VenueIdentity } from "./import-normalization.js";
 import { lifecycle } from "./osm.js";
 import { locatePlaceArea } from "./branch-write.js";
@@ -469,9 +470,13 @@ export async function commitObservation(
     if (run) await tx.place_sync_logs.create({ data: { run_id: run.id, level: "warning",
       code, external_id: place.source_id, details } });
   };
-  let brandId = current?.brand_id ?? undefined;
-  if (editable && !brandId) brandId = await resolveBrand(tx,countryId,brandEvidence(raw),logBrand,[],{dryRun:!run}) ?? undefined;
-  const changed = !current || (editable && ((current.brand_id ?? undefined) !== brandId ||
+  const existingBranch = current ? await tx.branch.findUnique({
+    where: { place_id: current.id }, select: { brand_id: true },
+  }) : null;
+  const existingBrandId = existingBranch?.brand_id;
+  let brandId = existingBrandId;
+  if (editable && !brandId) brandId = await resolveBrand(tx,countryId,brandEvidence(raw),logBrand) ?? undefined;
+  const changed = !current || (editable && (existingBrandId !== brandId ||
     Object.entries(fields).some(([key, val]) => !isDeepStrictEqual(current![key as keyof typeof fields], val))));
   const previousEvidence = separateEvidence(existingSource?.source_payload);
   const incomingEvidence = separateEvidence(raw);
@@ -488,10 +493,19 @@ export async function commitObservation(
     if (current && current.operational_status !== operational_status &&
         (operational_status === "temporarily_closed" || operational_status === "permanently_closed")) counters.closed++;
     if (run) {
-      const data = { ...fields, brand_id: brandId, last_verified_at: new Date(),
+      const data = { ...fields, last_verified_at: new Date(),
         ...(controlsCanonical && { geography_verified_at: new Date() }) };
       const venue = current ? await tx.places.update({ where: { id: current.id },data }) : await tx.places.create({ data });
       placeId = venue.id;
+      if (brandId && !existingBrandId) {
+        // The venue write holds the row lock. Keep any membership set by a
+        // curator between our initial read and the write.
+        const concurrent = current ? await tx.branch.findUnique({
+          where: { place_id: venue.id }, select: { brand_id: true },
+        }) : null;
+        if (concurrent) brandId = concurrent.brand_id;
+        else await setPlaceBranch(tx, venue.id, brandId);
+      }
       if (!current || current.operational_status !== operational_status) {
         await tx.place_status_history.create({ data: { place_id: venue.id, run_id: run.id,
           old_status: current?.operational_status, new_status: operational_status, reason: "source_observation",

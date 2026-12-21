@@ -37,7 +37,8 @@ const allowed = new Set((
   "correlationId source method endpoint status trigger retry aborted durationMs latencyBand processPhase " +
   "authMs authorizationSumMs dbOperations dbOperationSumMs dbErrors dbSlow repeatedDbOperations slowDbOperations " +
   "serviceSumMs transactionSumMs externalSumMs responseBytes cache potentialDuplicate operation band " +
-  "job phase attempt delayMs result cpuUs rssBytes stage count"
+  "job phase attempt delayMs result cpuUs rssBytes stage count " +
+  "databaseDisconnected socketCleanup failedCleanupTasks startupMs rssMiB"
 ).split(" "));
 const stream = output();
 const sink = stream ?? process.stdout;

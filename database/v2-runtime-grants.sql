@@ -11,8 +11,10 @@ SELECT current_database() = :'expected_database'
 \gset
 \if :valid_target
 \else
-  \echo 'Database V2 target or runtime role does not match.'
-  \quit 3
+  -- Fail the calling deployment too. psql 18 ignores arguments to \quit.
+  DO $$ BEGIN
+    RAISE EXCEPTION 'Database V2 target or runtime role does not match.';
+  END $$;
 \endif
 
 BEGIN;
@@ -54,7 +56,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
  public.chat_messages, public.chat_reads, public.notifications, public.notification_events,
  public.notification_delivery_logs, public.departure_reminders, public.account_deletions, public.account_deletion_media,
  public.brands, public.brand_aliases, public.brand_sources, public.brand_markets, public.brand_category_defaults,
- public.places, public.place_vibes, public.place_sources, public.place_import_candidates,
+ public.places, public.branches, public.place_vibes, public.place_sources, public.place_import_candidates,
  public.place_sync_runs, public.place_sync_regions, public.place_sync_logs, public.place_sync_locks,
  public.place_status_history, public.place_suppressions, public.place_eligibility_history,
  public.media_assets, public.media_provenance, public.place_images, public.brand_assets,

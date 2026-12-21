@@ -55,7 +55,7 @@ const compactPosition = z.strictObject({ generation: z.uuid(), revision, format:
   kind: z.enum(["", "area", "brand", "category", "category_group", "country", "governorate", "vibe", "place"]),
   id: position.id,
 }).refine(({ kind, id }) => ["area", "brand", "country", "governorate", "place"].includes(kind)
-  ? z.uuid().safeParse(id).success : kind === "" ? id.length === 0 : id.length > 0);
+  ? z.guid().safeParse(id).success : kind === "" ? id.length === 0 : id.length > 0);
 export type CompactChangeCursor = z.infer<typeof delta> |
   (z.infer<typeof delta> & CompactCatalogPosition & { format: "compact" });
 export type CatalogChangesCursor = ChangeCursor | CompactChangeCursor | "legacy" | null;

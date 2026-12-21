@@ -1,4 +1,5 @@
 import { increment } from "../monitoring/metrics.js";
+import { workloads } from "../middleware/workload.js";
 import { observeSocketAck, watchSocketServer } from "../monitoring/socket.js";
 import type { Server as HttpServer } from "node:http";
 import { Server } from "socket.io";
@@ -63,7 +64,7 @@ export function attachRealtime(httpServer: HttpServer, sessionRecheckMs?: number
   io.on("connection", socket => {
     const allow = eventBudget();
     socket.use(([event, ...args], next) => {
-      if (allow(event)) return next();
+      if (allow(event) && !workloads.retry("socket", socket.data.uid)) return next();
       increment("socket_rate_limited_total");
       const ack = args.at(-1);
       if (typeof ack === "function") ack({ ok: false, error: "RATE_LIMITED" });

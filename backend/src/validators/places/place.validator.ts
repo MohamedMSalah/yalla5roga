@@ -26,14 +26,14 @@ const imageRightsSchema = z.strictObject({
 });
 
 export const createPlaceBodySchema = z.object({
-  brand_id: z.uuid().nullable().optional(),
+  brand_id: z.guid().nullable().optional(),
   branch_name: z.string().trim().min(1).max(100).nullable().optional(),
   brand: z.object({ name: z.string().trim().min(2).max(100), aliases: z.array(z.string().trim().min(2).max(100)).max(20).default([]),
     identity: z.string().regex(/^wikidata:Q[1-9][0-9]*$/).optional() }).optional(),
   source: z.literal("manual").optional(),
   source_type: z.literal("place").optional(),
   source_id: z.string().trim().min(1).max(128).optional(),
-  area_id: z.uuid().optional(),
+  area_id: z.guid().optional(),
   category_id: z
     .string()
     .regex(/^[a-z0-9_]+$/)
@@ -76,8 +76,9 @@ export const createPlaceBodySchema = z.object({
 
 export const updatePlaceBodySchema = createPlaceBodySchema.omit({ brand: true, source: true, source_type: true, source_id: true }).partial();
 
+// Stable imported PostgreSQL UUIDs can have arbitrary version and variant bits.
 export const placeIdParamsSchema = z.object({
-  id: z.uuid(),
+  id: z.guid(),
 });
 
 export const listPlacesQuerySchema = z.object({
@@ -164,7 +165,7 @@ export const upsertPlaceHourBodySchema = z
   });
 
 export const placeHourIdParamsSchema = z.object({
-  id: z.uuid(),
+  id: z.guid(),
   hourId: z.uuid(),
 });
 
@@ -176,7 +177,7 @@ export const createPlaceImageBodySchema = z.object({
 });
 
 export const placeImageIdParamsSchema = z.object({
-  id: z.uuid(),
+  id: z.guid(),
   imageId: z.uuid(),
 });
 
@@ -188,6 +189,6 @@ export const createPlacePriceBodySchema = z.object({
 });
 
 export const placePriceIdParamsSchema = z.object({
-  id: z.uuid(),
+  id: z.guid(),
   priceId: z.uuid(),
 });

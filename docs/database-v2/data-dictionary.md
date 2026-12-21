@@ -346,6 +346,20 @@ Primary key `brand_id, category_id`.
 | `category_id` | `VARCHAR(64)` | Yes | — |
 | `sort_order` | `INTEGER` | Yes | `0` |
 
+## branches
+
+One optional brand membership per canonical place. The place UUID remains the public destination identifier.
+
+| Column | PostgreSQL type | Required | Default |
+| --- | --- | --- | --- |
+| `id` | UUID | Yes | `gen_random_uuid()` |
+| `brand_id` | UUID | Yes | — |
+| `place_id` | UUID | Yes | — |
+| `created_at` | TIMESTAMPTZ(6) | Yes | `CURRENT_TIMESTAMP` |
+| `updated_at` | TIMESTAMPTZ(6) | Yes | `CURRENT_TIMESTAMP` |
+
+`id` is the primary key. `place_id` is unique and `brand_id` is indexed. Brand deletion is restricted while referenced. An allowed place deletion removes its dependent membership. Updates of either referenced UUID use `NO ACTION`. A trigger maintains `updated_at`.
+
 ## places
 
 Primary key `id`.

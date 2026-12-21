@@ -1,5 +1,7 @@
 import { stage as monitor } from "../../monitoring/issues.js";
 import { requestContext } from "../../monitoring/context.js";
+import { monitoredQueue, QueueFull } from "./routing-queue.js";
+import { workloadOwner } from "../../middleware/workload.js";
 import { activeIds } from "../../monitoring/tracing.js";
 import type { MeetupTransitMode } from "../../types/meetups/transportation-recommendation.js";
 import { z } from "zod";
@@ -117,10 +119,11 @@ function decodeShape(shape: string) {
 }
 
 export class ValhallaClient {
-  private running = 0;
-  private readonly waiting = new Set<() => void>();
+  private readonly queue;
 
-  constructor(private readonly config: ValhallaConfig, private readonly fetcher = fetch) {}
+  constructor(private readonly config: ValhallaConfig, private readonly fetcher = fetch) {
+    this.queue = monitoredQueue("valhalla", config.maxConcurrentRequests);
+  }
 
   async status(signal: AbortSignal, verbose = false) {
     return statusResponse.parse(await this.request("status", verbose ? { verbose: true } : undefined, signal));
@@ -231,8 +234,10 @@ export class ValhallaClient {
     const timeout = AbortSignal.timeout(action === "isochrone" ? this.config.isochroneTimeoutMs ?? this.config.timeoutMs :
       this.config.timeoutMs);
     const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
-    await monitor("valhalla.acquire", () => this.acquire(requestSignal), 0, requestSignal).catch(error => {
+    const release = await monitor("valhalla.acquire", () =>
+      this.queue.acquire(action, workloadOwner.getStore() ?? "background", requestSignal), 0, requestSignal).catch(error => {
       signal?.throwIfAborted();
+      if (error instanceof QueueFull) throw new ValhallaError("limit");
       if (error instanceof ValhallaError) throw error;
       throw new ValhallaError("unavailable");
     });
@@ -255,32 +260,8 @@ export class ValhallaClient {
         }
       }
     } finally {
-      const next = this.waiting.values().next().value;
-      if (next) next();
-      else this.running--;
+      release();
     }
-  }
-
-  private async acquire(signal: AbortSignal): Promise<void> {
-    if (this.running < this.config.maxConcurrentRequests) {
-      this.running++;
-      return;
-    }
-    if (this.waiting.size >= this.config.maxConcurrentRequests * 4) throw new ValhallaError("limit");
-    await new Promise<void>((resolve, reject) => {
-      const enter = () => {
-        this.waiting.delete(enter);
-        signal.removeEventListener("abort", cancel);
-        resolve();
-      };
-      const cancel = () => {
-        this.waiting.delete(enter);
-        reject(signal.reason);
-      };
-      this.waiting.add(enter);
-      signal.addEventListener("abort", cancel, { once: true });
-      if (signal.aborted) cancel();
-    });
   }
 
   private async fetchResponse(action: Action, payload: object | undefined, signal: AbortSignal, maxBytes: number) {

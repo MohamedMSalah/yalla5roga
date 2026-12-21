@@ -1,4 +1,8 @@
 import { stage as monitor } from "../../monitoring/issues.js";
+import { createHmac, randomBytes } from "node:crypto";
+import { RoutingCacheService } from "../routing/routing-cache.service.js";
+import { monitoredQueue, QueueFull } from "../routing/routing-queue.js";
+import { workloadOwner } from "../../middleware/workload.js";
 import { meetupSearchPolicy } from "../../config/meetup-discovery.js";
 import type { GeographicArea, SharedAreaGeometry } from "../../repositories/meetups/meetup-spatial.repository.js";
 import type { DiscoveryStage } from "../../types/meetups/meetup-discovery.js";
@@ -32,7 +36,7 @@ type SearchOptions = {
   signal: AbortSignal;
   io: {
     routingParticipants?(): Promise<RoutingParticipant[]>;
-    coveringRadius(origins: Points): Promise<number>;
+    coveringRadius(origins: Points, signal: AbortSignal): Promise<number>;
     candidates(area: GeographicArea, limit: number): Promise<{
       candidates: GeographicCandidate[];
       limited: boolean;
@@ -52,9 +56,13 @@ export type MeetupSearchOutcome = {
   failureCode: "PARTICIPANT_LIMIT" | "LOCATION_INPUTS_REQUIRED" | "CATALOG_EMPTY" | null;
 };
 
-let activeSearches = 0;
+const searches = monitoredQueue("meetup", meetupSearchPolicy.maxConcurrentSearches);
 
 export class MeetupGeographicSearchService {
+  private readonly secret = randomBytes(32);
+  private readonly radii = new RoutingCacheService<number>(30_000, 128,
+    radius => Number.isFinite(radius) && radius >= 0);
+
   constructor(private readonly ranking = new MeetupCandidateRankingService(),
     private readonly matrix: () => Pick<TravelMatrixService, "canEstimate" | "estimate"> = getTravelMatrixService,
     private readonly routeRanking = meetupSearchPolicy.routeRanking) {}
@@ -82,9 +90,15 @@ export class MeetupGeographicSearchService {
     signal.throwIfAborted();
     // Do not score incomplete groups or mix partial provider data with geographic scores.
     const durations = new Map<string, number[]>();
+    const byPlace = new Map<string, Map<string, (typeof estimates)[number]>>();
+    for (const cell of estimates) {
+      const times = byPlace.get(cell.place_id) ?? new Map<string, typeof cell>();
+      times.set(cell.participant_id, cell);
+      byPlace.set(cell.place_id, times);
+    }
     for (const destination of destinations) {
-      const times = new Map(estimates.filter(cell => cell.place_id === destination.id)
-        .map(cell => [cell.participant_id, cell]));
+      const times = byPlace.get(destination.id);
+      if (!times) return fallback;
       const seconds: number[] = [];
       for (const person of authorized) {
         const cell = times.get(person.id);
@@ -98,14 +112,15 @@ export class MeetupGeographicSearchService {
   }
 
   async search(options: SearchOptions): Promise<MeetupSearchOutcome> {
-    if (activeSearches >= meetupSearchPolicy.maxConcurrentSearches) {
-      throw new AppError(429, "Smart Meetup is busy. Retry shortly.", "meetup_search_busy");
-    }
-    activeSearches++;
+    const release = await searches.acquire("meetup", workloadOwner.getStore() ?? "background", options.signal)
+      .catch(error => {
+        if (error instanceof QueueFull) throw new AppError(503, "Smart Meetup is busy. Retry shortly.", "meetup_search_busy");
+        throw error;
+      });
     try {
       return await this.run(options);
     } finally {
-      activeSearches--;
+      release();
     }
   }
 
@@ -115,7 +130,10 @@ export class MeetupGeographicSearchService {
       await io.stage?.(name, counts);
     };
     await stage("participant_validation");
-    const origins = await monitor("location_consent", () => eligibleLocationParticipants(participants).map(person => person.point));
+    const included = await monitor("location_consent", () => eligibleLocationParticipants(participants));
+    // Keep repeated locations in the centroid and fairness weights. Only cache
+    // the pure radius, never the candidate set, authorizations or saved results.
+    const origins = included.map(person => person.point);
     const result: MeetupSearchOutcome = { ranked: [], participantCount: origins.length, geometry: null,
       candidateCount: 0, iterations: 0, exhausted: false, failureCode: null };
     if (!origins.length) return { ...result, failureCode: "LOCATION_INPUTS_REQUIRED" };
@@ -123,7 +141,13 @@ export class MeetupGeographicSearchService {
     if (limit <= 0) return { ...result, exhausted: true };
 
     await stage("shared_area_calculating");
-    const base = await monitor("shared_area", () => io.coveringRadius(origins), 0, signal);
+    const key = createHmac("sha256", this.secret).update(JSON.stringify(included.map(({ id, point }) =>
+      [id, point.latitude, point.longitude]))).digest("hex");
+    const base = await monitor("shared_area", async () => {
+      const values = await this.radii.resolve([key], async (_, shared) =>
+        new Map([[key, await io.coveringRadius(origins, shared)]]), signal);
+      return values.get(key)!;
+    }, 0, signal);
     for (const padding of meetupSearchPolicy.expansionMeters) {
       if (result.iterations++) await stage("expansion_started");
       const { candidates, limited, geometry } = await monitor("postgis_filter", () => io.candidates({ origins, radiusMeters: base + padding },

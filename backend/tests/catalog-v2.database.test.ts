@@ -24,6 +24,8 @@ test("V2 catalog, reviews, curator media and import use the served API and isola
   skip: !isolatedDatabase || URL.parse(process.env.YALLA_TEST_DATABASE_URL ?? "")?.pathname !== "/yalla_test_v2_catalog",
   timeout: 90_000,
 }, async t => {
+  // The fixture deliberately paginates one record at a time.
+  process.env.RATE_DISCOVERY_BURST = "300";
   const [target] = await prisma.$queryRaw<{db:string}[]>`SELECT current_database() AS db`;
   assert.equal(target?.db,"yalla_test_v2_catalog");
   const country = await prisma.countries.findUniqueOrThrow({where:{iso2:"EG"}});
@@ -92,9 +94,14 @@ test("V2 catalog, reviews, curator media and import use the served API and isola
       const reviewTemplate=places+"/{placeId}";
       await call("POST",places,places,401,undefined,{name});
       await call("POST",places,places,403,"reviewer",{name});
+      const brand = await prisma.brands.create({data:{
+        name:brandName, normalized_name:brandName.toLowerCase(), identity_key:"fixture:"+id,
+        verification_status:"verified", brand_markets_via_brand_id:{create:{country_id:country.id}},
+        brand_aliases_via_brand_id:{create:{locale:"en",name:brandName,normalized_name:brandName.toLowerCase()}},
+      }});
       const created=record.parse(await call("POST",places,places,201,"moderator",{
         name,latitude:30.02,longitude:31.3,area_id:area,category_id:"cafes",source_id:sourceIdentity,
-        brand:{name:brandName,aliases:[]},price_level:"budget",price_min:20,price_max:40,
+        brand_id:brand.id,price_level:"budget",price_min:20,price_max:40,
       }));
       const placeId=uuid.parse(created.id);
       const place=places+"/"+placeId;
@@ -116,6 +123,7 @@ test("V2 catalog, reviews, curator media and import use the served API and isola
       await call("GET",places+"/recommendations?limit=2",places+"/recommendations",200);
       await call("GET",places+"/licenses",places+"/licenses",200);
       const brandId=uuid.parse(detail.brand_id);
+      assert.equal(brandId,brand.id);
       await call("GET","/api/place-brands/"+brandId,"/api/place-brands/{id}",200);
       await call("GET","/api/place-brands/"+brandId+"/branches","/api/place-brands/{id}/branches",200);
       const markerResponse=await fetch(base+places+"/geojson?bbox=31.29,30.01,31.31,30.03");

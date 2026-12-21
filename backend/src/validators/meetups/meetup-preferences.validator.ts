@@ -11,7 +11,7 @@ function distinctArray<T extends z.ZodType>(entry: T) {
     .refine(values => new Set(values).size === values.length, "Select each value at most once");
 }
 
-const geographicId = z.uuid().transform(value => value.toLowerCase());
+const geographicId = z.guid().transform(value => value.toLowerCase());
 export const meetupAreaIds = distinctArray(geographicId);
 
 export const meetupOptimization = z.enum([...meetupOptimizations, "SHORTEST_TOTAL_TIME"])

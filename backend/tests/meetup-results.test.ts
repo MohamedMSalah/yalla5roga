@@ -18,6 +18,8 @@ const calculationPath = sessionPath + "/calculations/{calculationId}";
 
 test("Smart Meetup results enforce scoped access, publication, privacy and stale handoff",
   { skip: !isolatedDatabase, timeout: 60_000 }, async t => {
+    // Exercise multiple independent search scenarios with the same fixture users.
+    process.env.RATE_MEETUP_BURST = "100";
   const identities = ["owner", "member", "outsider"] as const;
   type Identity = typeof identities[number];
   const users = Object.fromEntries(identities.map(name => [name, "result-" + randomUUID()])) as Record<Identity, string>;

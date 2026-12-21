@@ -1,0 +1,21 @@
+indexname,indexdef
+areas_pkey,CREATE UNIQUE INDEX areas_pkey ON public.areas USING btree (id)
+areas_governorate_id_status_idx,"CREATE INDEX areas_governorate_id_status_idx ON public.areas USING btree (governorate_id, status)"
+areas_boundary_idx,CREATE INDEX areas_boundary_idx ON public.areas USING gist (boundary)
+areas_governorate_id_normalized_name_key,"CREATE UNIQUE INDEX areas_governorate_id_normalized_name_key ON public.areas USING btree (governorate_id, normalized_name)"
+brand_aliases_pkey,"CREATE UNIQUE INDEX brand_aliases_pkey ON public.brand_aliases USING btree (brand_id, locale, normalized_name)"
+brands_pkey,CREATE UNIQUE INDEX brands_pkey ON public.brands USING btree (id)
+brands_identity_key_key,CREATE UNIQUE INDEX brands_identity_key_key ON public.brands USING btree (identity_key)
+catalog_changes_pkey,CREATE UNIQUE INDEX catalog_changes_pkey ON public.catalog_changes USING btree (id)
+catalog_changes_generation_id_revision_id_idx,"CREATE INDEX catalog_changes_generation_id_revision_id_idx ON public.catalog_changes USING btree (generation_id, revision, id)"
+place_sources_pkey,"CREATE UNIQUE INDEX place_sources_pkey ON public.place_sources USING btree (source_id, object_type, external_id)"
+place_sources_place_id_idx,CREATE INDEX place_sources_place_id_idx ON public.place_sources USING btree (place_id)
+place_sources_source_id_last_seen_at_idx,"CREATE INDEX place_sources_source_id_last_seen_at_idx ON public.place_sources USING btree (source_id, last_seen_at)"
+places_pkey,CREATE UNIQUE INDEX places_pkey ON public.places USING btree (id)
+places_area_id_category_id_idx,"CREATE INDEX places_area_id_category_id_idx ON public.places USING btree (area_id, category_id)"
+places_brand_id_area_id_idx,"CREATE INDEX places_brand_id_area_id_idx ON public.places USING btree (brand_id, area_id)"
+places_normalized_name_idx,CREATE INDEX places_normalized_name_idx ON public.places USING btree (normalized_name)
+places_publication_status_eligibility_status_operational_st_idx,"CREATE INDEX places_publication_status_eligibility_status_operational_st_idx ON public.places USING btree (publication_status, eligibility_status, operational_status)"
+places_updated_at_id_idx,"CREATE INDEX places_updated_at_id_idx ON public.places USING btree (updated_at, id)"
+places_location_idx,CREATE INDEX places_location_idx ON public.places USING gist (location)
+places_search_key_trgm,"CREATE INDEX places_search_key_trgm ON public.places USING gin (catalog_search_key((((((name)::text || ' '::text) || (COALESCE(name_ar, ''::character varying))::text) || ' '::text) || (COALESCE(name_en, ''::character varying))::text)) gin_trgm_ops)"

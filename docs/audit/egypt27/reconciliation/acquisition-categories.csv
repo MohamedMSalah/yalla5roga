@@ -1,0 +1,44 @@
+token,category,decision,raw,ids,added
+Q108325,,check boundary,1,1,0
+Q108325,,compare local identity,2,2,0
+Q108325,,verify visitor access and current status,1,1,0
+Q11303,,check boundary,1,1,0
+Q11303,,compare local identity,1,1,0
+Q11303,,verify visitor access and current status,2,2,0
+Q11315,shopping_malls,check boundary,2,2,0
+Q11315,shopping_malls,compare local identity,5,5,0
+Q11707,,check boundary,1,1,0
+Q11707,,compare local identity,20,20,0
+Q1329623,cultural_centers,compare local identity,6,6,0
+Q1329623,cultural_centers,multiple claims,5,3,0
+Q1329623,cultural_centers,verify visitor access and current status,2,2,0
+Q16560,,check boundary,8,8,0
+Q16560,,compare local identity,12,12,0
+Q16560,,multiple claims,6,4,0
+Q16560,,verify visitor access and current status,8,8,0
+Q189004,,check boundary,5,5,0
+Q189004,,compare local identity,2,2,0
+Q189004,,verify visitor access and current status,33,33,0
+Q207694,museums,compare local identity,1,1,0
+Q207694,museums,multiple claims,5,3,0
+Q22698,parks,check boundary,9,9,0
+Q22698,parks,compare local identity,27,27,0
+Q22698,parks,multiple claims,3,2,0
+Q22698,parks,verify visitor access and current status,11,11,0
+Q24354,theaters,compare local identity,3,3,0
+Q24354,theaters,multiple claims,1,1,0
+Q24699794,,check boundary,1,1,0
+Q24699794,,multiple claims,4,2,0
+Q33506,museums,check boundary,11,11,0
+Q33506,museums,compare local identity,38,38,0
+Q33506,museums,multiple claims,18,10,0
+Q33506,museums,recovered,10,10,10
+Q33506,museums,verify visitor access and current status,11,11,0
+Q41253,cinemas,check boundary,2,2,0
+Q41253,cinemas,compare local identity,12,12,0
+Q7075,libraries,check boundary,1,1,0
+Q7075,libraries,compare local identity,6,6,0
+Q7075,libraries,verify visitor access and current status,2,2,0
+Q860861,,check boundary,1,1,0
+Q860861,,compare local identity,1,1,0
+Q860861,,verify visitor access and current status,1,1,0

@@ -1,4 +1,8 @@
 import type { Prisma } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import { RoutingCacheService } from "../../services/routing/routing-cache.service.js";
+import { currentRankingGraph, sharedSearchKey } from "../../services/meetups/meetup-discovery-fingerprint.js";
+import type { MeetupSearchOutcome } from "../../services/meetups/meetup-geographic-search.service.js";
 import { MeetupCalculationRepository } from "../../repositories/meetups/meetup-calculation.repository.js";
 import { MeetupRecommendationRepository } from "../../repositories/meetups/meetup-recommendation.repository.js";
 import { MeetupCandidateFilterService } from "../../services/meetups/meetup-candidate-filter.service.js";
@@ -147,6 +151,7 @@ type DiscoveryRequest = { response: MeetupResult } | {
 };
 
 export class RefreshMeetupResultsUseCase {
+  private readonly selections = new RoutingCacheService<MeetupSearchOutcome>(0, 1, () => false, "selection");
   constructor(private readonly results: GetMeetupResultsUseCase,
     private readonly geographic = new MeetupGeographicSearchService(),
     private readonly spatial = new MeetupSpatialRepository(),
@@ -156,24 +161,31 @@ export class RefreshMeetupResultsUseCase {
   async execute(uid: string, sessionId: string, afterBatchId?: string, disconnect?: AbortSignal): Promise<MeetupResult> {
     const deadline = AbortSignal.timeout(meetupSearchPolicy.deadlineMs);
     const signal = disconnect ? AbortSignal.any([disconnect, deadline]) : deadline;
+    const graph = await currentRankingGraph();
     const prepared = await this.results.flow.withSession(uid, sessionId, async (tx, session) => {
       const request = await this.request(tx, session, uid, afterBatchId);
       if ("response" in request) return request;
       const discovered = await this.results.recommendations.discovered(tx, session.id, request.base.inputVersion);
-      return { ...request, discovered, evaluatedAt: new Date() };
+      const current = await this.results.flow.repository.get(tx, sessionId);
+      const identity = await sharedSearchKey(tx, current, request.base.preferences, graph);
+      const key = JSON.stringify([identity ?? randomUUID(), request.attempt, [...discovered].sort()]);
+      return { ...request, key, discovered, evaluatedAt: new Date() };
     }, { activeOnly: true });
     if ("response" in prepared) return prepared.response;
 
     const limit = Math.min(meetupRecommendationLimit, meetupDiscoveryLimit - prepared.discovered.length);
-    const selection = await this.geographic.search({
+    const compute = (signal: AbortSignal) => this.geographic.search({
       participants: prepared.participants, preferences: prepared.base.preferences, limit, signal,
       io: {
         routingParticipants: () => this.results.flow.routingParticipants(uid, sessionId, prepared.base.inputVersion, prepared.fingerprint),
-        coveringRadius: origins => this.results.flow.repository.spatialSearch(signal, tx => this.spatial.coveringRadius(tx, origins)),
+        coveringRadius: (origins, shared) => this.results.flow.repository.spatialSearch(shared, tx => this.spatial.coveringRadius(tx, origins)),
         candidates: (geometry, count) => this.results.flow.repository.spatialSearch(signal, tx =>
           this.results.filters.withinSharedArea(tx, prepared.base.preferences, geometry, prepared.discovered, count, prepared.evaluatedAt)),
       },
-    }).catch((error: unknown) => {
+    });
+    const selection = await this.selections.resolve([prepared.key], async (_, shared) =>
+      new Map([[prepared.key, await compute(shared)]]), signal)
+      .then(values => values.get(prepared.key)!).catch((error: unknown) => {
       if (deadline.aborted) throw new AppError(504, "Smart Meetup calculation exceeded its deadline", "DEADLINE_EXCEEDED");
       throw error;
     });

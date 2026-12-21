@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import { increment } from "../../monitoring/metrics.js";
 import type { RoutingPoint, RoutingProfile } from "../../types/routing/routing-provider.js";
 
 const secret = randomBytes(32);
@@ -22,7 +23,7 @@ export class RoutingCacheService<T> {
   private readonly running = new Map<string, Job<T>>();
 
   constructor(private readonly ttlMs: number, private readonly maxEntries: number,
-    private readonly cacheable: (value: T) => boolean) {}
+    private readonly cacheable: (value: T) => boolean, private readonly layer = "routing") {}
 
   private evict(key: string) {
     const entry = this.entries.get(key);
@@ -40,17 +41,23 @@ export class RoutingCacheService<T> {
     for (const key of new Set(keys)) {
       const entry = this.entries.get(key);
       if (entry && now < Math.min(entry.expiresAt, reuseUntil)) {
+        // Touch for LRU eviction without extending the original expiry.
+        this.entries.delete(key);
+        this.entries.set(key, entry);
         output.set(key, entry.value);
+        increment("cache_operations_total", { layer: this.layer, status: "hit" });
         continue;
       }
       if (entry && now >= entry.expiresAt) this.evict(key);
       const job = this.running.get(key);
       if (job && !job.controller.signal.aborted) {
+        increment("cache_operations_total", { layer: this.layer, status: "joined" });
         const list = pending.get(job) ?? [];
         list.push(key);
         pending.set(job, list);
       } else {
         missing.push(key);
+        increment("cache_operations_total", { layer: this.layer, status: "miss" });
       }
     }
     if (missing.length) {

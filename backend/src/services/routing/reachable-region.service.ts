@@ -11,11 +11,22 @@ const routingUnavailable = { status: "TEMPORARILY_UNAVAILABLE" } as const;
 const geometryLimit = { status: "ROUTING_ERROR", reason: "REACHABLE_GEOMETRY_LIMIT" } as const;
 
 export class ReachableRegionService {
-  // Share identical in-flight work within an authorized scope. Contours stay out of the completed cache.
-  private readonly pending = new RoutingCacheService<Outcome>(0, 0, () => false);
+  // Keep only small exact polygons in process. Never simplify boundaries or cache failures.
+  private readonly contours = new RoutingCacheService<Outcome>(30_000, 8, outcome => {
+    if (outcome.status !== "REACHABLE" || !outcome.value.geometries.length) return false;
+    let points = 0;
+    for (const geometry of outcome.value.geometries) {
+      const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+      for (const rings of polygons) for (const ring of rings) {
+        points += ring.length;
+        if (points > 12_000) return false;
+      }
+    }
+    return true;
+  }, "isochrone");
 
   constructor(private readonly provider: RoutingProvider | null, private readonly health: RoutingHealthService | null,
-    private readonly concurrency = 4) {}
+    private readonly concurrency = 2) {}
 
   async calculate(participants: readonly RoutingParticipant[], contourMinutes: number,
     signal: AbortSignal): Promise<Outcome[]> {
@@ -37,6 +48,8 @@ export class ReachableRegionService {
       ...routingUnavailable, ...(graph && { reason: "RECOMMENDATION_ROUTING_OPERATIONS_UNAVAILABLE" }),
     });
 
+    // Also coalesce exact duplicates beyond the LRU admission size for this round only.
+    const round = new Map<string, Promise<Outcome>>();
     const read = async (index: number): Promise<Outcome> => {
       const { scope, profile, origin } = participants[index];
       const invalid = failures[index];
@@ -44,7 +57,10 @@ export class ReachableRegionService {
       const key = routingKey(`isochrone:${contourMinutes}`, scope, graph.graphVersion, profile, origin);
       const load = async (_keys: string[], shared: AbortSignal) =>
         new Map([[key, await provider.isochrone(profile, origin, contourMinutes, shared)]]);
-      return (await this.pending.resolve([key], load, signal)).get(key) ?? routingUnavailable;
+      const pending = round.get(key) ?? this.contours.resolve([key], load, signal)
+        .then(values => values.get(key) ?? routingUnavailable);
+      round.set(key, pending);
+      return pending;
     };
 
     const outcomes: Outcome[] = new Array(participants.length);
@@ -71,7 +87,7 @@ export class ReachableRegionService {
     return outcomes.map(outcome => {
       if (outcome.status !== "REACHABLE") return outcome;
       if (!graphUnchanged) return { ...routingUnavailable, reason: "GRAPH_CHANGED_DURING_REQUEST" };
-      return { status: "REACHABLE", value: { ...outcome.value, graphVersion: graph.graphVersion } };
+      return { status: "REACHABLE", value: { ...structuredClone(outcome.value), graphVersion: graph.graphVersion } };
     });
   }
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const placeId = z.uuid();
+const placeId = z.guid();
 const reviewId = z.uuid();
 export const reviewPlaceParams = z.object({ placeId });
 export const reviewTargetParams = z.object({ placeId, reviewId });

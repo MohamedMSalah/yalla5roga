@@ -151,6 +151,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
       },
     ],
     tags: [
+      { name: "WhatsApp", description: "Operator delivery diagnostics" },
       {
         name: "System",
         description: "Process health and database health checks",

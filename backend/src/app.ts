@@ -11,6 +11,7 @@ import { corsOrigin } from "./config/cors.js";
 import { trustedProxyAddresses } from "./config/deployment.js";
 
 import { apiRateLimit } from "./middleware/api-rate-limit.middleware.js";
+import { workloadLimit } from "./middleware/workload.js";
 import { databaseHealth, installHealth } from "./monitoring/health.js";
 import { installInfrastructureHealth } from "./monitoring/infrastructure-health.js";
 import { requestMonitoring, observeRequestIdentity } from "./monitoring/http.js";
@@ -36,14 +37,14 @@ app.use(
     credentials: true,
     allowedHeaders: ["X-Firebase-AppCheck", "Authorization", "Content-Type", "Accept", "If-Match", "Idempotency-Key",
       "X-Request-ID", "X-Correlation-ID", "X-Client-Source", "X-Request-Trigger", "traceparent", "sentry-trace"],
-    exposedHeaders: ["X-Request-ID", "X-Correlation-ID", "Server-Timing", "X-Cache-Status", "X-Route-Template"],
+    exposedHeaders: ["Retry-After", "X-Request-ID", "X-Correlation-ID", "Server-Timing", "X-Cache-Status", "X-Route-Template"],
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   }),
 );
 app.use("/api", (_req, res, next) => {
   res.set({ "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" });
   next();
-}, apiRateLimit, appCheck, sessionGate(() => routeInventory));
+}, apiRateLimit, appCheck, sessionGate(() => routeInventory), workloadLimit);
 app.use("/monitoring/mobile", apiRateLimit);
 installMobileTelemetry(app, () => routeInventory);
 installWhatsApp(app);

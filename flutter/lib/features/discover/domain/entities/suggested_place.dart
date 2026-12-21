@@ -66,6 +66,8 @@ class SuggestedPlace {
     required this.vibe,
     required this.coverImageUrl,
     this.description = '',
+    this.descriptionAr = '',
+    this.descriptionEn = '',
     this.priceLevel,
     this.priceMin,
     this.priceMax,
@@ -120,6 +122,8 @@ class SuggestedPlace {
   final OutingVibe vibe;
   final String coverImageUrl;
   final String description;
+  final String descriptionAr;
+  final String descriptionEn;
   final PriceLevel? priceLevel;
   final double? priceMin;
   final double? priceMax;
@@ -195,5 +199,10 @@ class SuggestedPlace {
   String localizedGovernorate(L10n l10n) =>
       l10n.locale.languageCode == 'ar' ? governorateNameAr : governorateNameEn;
 
-  String localizedDescription(L10n l10n) => description;
+  String localizedDescription(L10n l10n) {
+    final localized = l10n.locale.languageCode == 'ar'
+        ? descriptionAr
+        : descriptionEn;
+    return localized.trim().isEmpty ? description : localized;
+  }
 }
