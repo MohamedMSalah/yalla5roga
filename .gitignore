@@ -141,3 +141,6 @@ backend/dist-private/
 .sentryclirc
 sentry.properties
 **/.sentry-native/
+
+# Local Graphify output
+/graphify-out/

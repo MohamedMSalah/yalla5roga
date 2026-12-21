@@ -6,6 +6,10 @@ import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_socket_cl
 import 'package:yalla_5roga/features/chat/domain/entities/chat_message.dart';
 import 'package:yalla_5roga/features/chat/domain/outing_chat_message_merge.dart';
 import 'package:yalla_5roga/features/chat/domain/repositories/outing_chat_repository.dart';
+import 'package:yalla_5roga/features/chat/presentation/providers/chat_typing.dart';
+
+export 'package:yalla_5roga/features/chat/presentation/providers/chat_typing.dart'
+    show TypingParticipant;
 
 class OutingChatProvider extends ChangeNotifier {
   OutingChatProvider({
@@ -14,7 +18,21 @@ class OutingChatProvider extends ChangeNotifier {
     Stream<ChatMessage>? sendUpdates,
     this.onQueued,
     this.persistLiveMessage,
+    Duration typingEmitInterval = const Duration(seconds: 2),
+    Duration typingInactivityTimeout = const Duration(seconds: 3),
+    Duration typingRemoteExpiry = const Duration(seconds: 5),
+    void Function(String outingId, bool isTyping)? emitTypingOverride,
   }) : _socket = socketClient {
+    _typing = ChatTypingController(
+      emitInterval: typingEmitInterval,
+      inactivityTimeout: typingInactivityTimeout,
+      remoteExpiry: typingRemoteExpiry,
+      onEmit:
+          emitTypingOverride ??
+          (outingId, isTyping) =>
+              _socket?.emitTyping(outingId: outingId, isTyping: isTyping),
+      onChanged: notifyListeners,
+    );
     _sendSub = sendUpdates?.listen(_applyLiveMessage);
   }
 
@@ -25,7 +43,9 @@ class OutingChatProvider extends ChangeNotifier {
   StreamSubscription<ChatMessage>? _sendSub;
 
   StreamSubscription<ChatMessage>? _messageSub;
+  StreamSubscription<OutingChatTypingSocketEvent>? _typingSub;
   StreamSubscription<bool>? _connectionSub;
+  late final ChatTypingController _typing;
 
   var _messages = <String, List<ChatMessage>>{};
   var _loading = <String, bool>{};
@@ -88,6 +108,19 @@ class OutingChatProvider extends ChangeNotifier {
       messagesFor(outingId).isEmpty &&
       !hasLoaded(outingId);
 
+  List<TypingParticipant> typingUsersFor(String outingId) =>
+      _typing.typingUsersFor(outingId, excludeUserId: _currentUserId);
+
+  void notifyTyping(String outingId, String text) {
+    if (_disposed || !_activeOutings.containsKey(outingId)) return;
+    _typing.notifyTextChanged(outingId, text);
+  }
+
+  void stopTyping(String outingId) {
+    if (_disposed) return;
+    _typing.stopLocalTyping(outingId);
+  }
+
   /// Opens REST history and joins the outing Socket.IO room for live delivery.
   Future<void> subscribe(
     String outingId, {
@@ -101,9 +134,13 @@ class OutingChatProvider extends ChangeNotifier {
     final socket = _socket;
     if (socket != null) {
       _messageSub ??= socket.messages.listen(_onSocketMessage);
-      _connectionSub ??= socket.connectionChanges.listen(
-        (_) => notifyListeners(),
-      );
+      _typingSub ??= socket.typingEvents.listen(_onSocketTyping);
+      _connectionSub ??= socket.connectionChanges.listen((connected) {
+        if (!connected) {
+          _typing.clearAll(emitStop: false);
+        }
+        notifyListeners();
+      });
     }
     final subscriptions = _activeOutings.update(
       outingId,
@@ -126,10 +163,13 @@ class OutingChatProvider extends ChangeNotifier {
     }
     if (subscriptions == 0) return;
     _activeOutings.remove(outingId);
+    _typing.clearOuting(outingId, emitStop: true);
     if (_activeOutings.isEmpty) {
       unawaited(_messageSub?.cancel());
+      unawaited(_typingSub?.cancel());
       unawaited(_connectionSub?.cancel());
       _messageSub = null;
+      _typingSub = null;
       _connectionSub = null;
     }
     await _socket?.leaveOuting(outingId);
@@ -334,9 +374,12 @@ class OutingChatProvider extends ChangeNotifier {
   void clear() {
     _generation++;
     unawaited(_messageSub?.cancel());
+    unawaited(_typingSub?.cancel());
     unawaited(_connectionSub?.cancel());
     _messageSub = null;
+    _typingSub = null;
     _connectionSub = null;
+    _typing.clearAll(emitStop: false);
     _loadingOlder.clear();
     _liveDuringLoad.clear();
     _activeOutings.clear();
@@ -364,10 +407,17 @@ class OutingChatProvider extends ChangeNotifier {
     _generation++;
     _activeOutings.clear();
     _messageSub?.cancel();
+    _typingSub?.cancel();
     _connectionSub?.cancel();
     _sendSub?.cancel();
+    _typing.dispose();
     unawaited(_socket?.dispose() ?? Future<void>.value());
     super.dispose();
+  }
+
+  void _onSocketTyping(OutingChatTypingSocketEvent event) {
+    if (_disposed || !_activeOutings.containsKey(event.outingId)) return;
+    _typing.handleRemoteEvent(event, currentUserId: _currentUserId);
   }
 
   void _onSocketMessage(ChatMessage message) {
@@ -376,6 +426,9 @@ class OutingChatProvider extends ChangeNotifier {
     if (!_activeOutings.containsKey(outingId) &&
         !(_socket?.joinedOutingIds.contains(outingId) ?? false)) {
       return;
+    }
+    if (message.senderId != null && message.senderId!.isNotEmpty) {
+      _typing.clearRemoteUser(outingId, message.senderId!);
     }
 
     unawaited(persistLiveMessage?.call(message));

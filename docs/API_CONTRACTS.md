@@ -729,3 +729,16 @@ Repeated and out-of-order receipts leave the effective view unchanged. Group det
 - `POST /api/media/signed-urls` and `GET /api/media/{id}/url` allow anonymous reads only when the media access policy permits them. Review photos require a visible review by an active author; authenticated users' blocks are respected. All upload, confirmation and deletion endpoints remain authenticated.
 
 The existing `data:changed` envelope carries `{kind:"group_activity",id:<group UUID>,cursor}` on authenticated user rooms. Activity lifecycle changes go to the existing outing audience. A receipt invalidates every connection for its caller. Chat sends and tombstones use the same group invalidation alongside their existing outing message event. Payloads contain group IDs and journal cursors. Clients coalesce the IDs, refresh that subset from `/cuser`, and use existing cursor reconciliation after reconnect.
+
+## Outing chat typing indicator and mentions
+
+The shared authenticated Socket.IO connection (`/socket.io`, room `outing:{outingId}`) handles ephemeral typing indicators without persisting state to PostgreSQL or SQLite:
+
+- Client → server: `outing:typing` with `{ outingId: uuid, isTyping: boolean }` (optional acknowledgement `{ ok: boolean, error?: "UNAUTHORIZED" | "INVALID_PAYLOAD" | "NOT_IN_ROOM" | "RATE_LIMITED" | "CHAT_CLOSED" | "FORBIDDEN" }`).
+- Server → other authorized clients in `outing:{outingId}`: `outing:typing` with `{ outing_id, user_id, display_name, is_typing, timestamp }`.
+- Sender identity (`socket.data.uid`) and `display_name` (active Neon `users.name`) are always derived on the backend; client-supplied identity or display names are ignored.
+- Starting typing requires active room membership plus `assertCanChat` (participant and open chat). Stopping typing checks room membership and `assertChatParticipant` and is automatically broadcast on `outing:leave` and socket `disconnect`.
+- Rate limiting enforces both the global per-socket event budget (`<= 20` `outing:typing` events per 10 seconds) and a per-outing minimum interval (`500 ms`) for `isTyping: true`. Revoked sockets encountered during broadcast are evicted from the outing room.
+- Clients throttle outgoing updates (`2 s`), emit stop after inactivity (`3 s`), input clear, send, background, or leave, and auto-expire remote indicators (`5 s`) to avoid flicker.
+
+Mentions continue to use canonical inline stable-ID tokens `<@URI_ENCODED_UID|URI_ENCODED_NAME>` stored in `chat_messages.text` with no schema migration or breaking wire change. The backend validates all mentioned user IDs against current eligible outing participants (`v2_can_participate`) and active Neon users, canonicalizes display names, and reuses the existing `ChatDatasource.createMessage` notification outbox. Messages without mention tokens remain fully supported.

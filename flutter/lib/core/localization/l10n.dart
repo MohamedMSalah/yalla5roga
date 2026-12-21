@@ -2891,10 +2891,28 @@ class L10n {
   String get chooseLocationNext =>
       _t('Great! Let’s choose the location', 'رائع! لنختار المكان الآن');
   String get outingChat => _t('Outing chat', 'محادثة الخروجة');
+  String chatTypingSingle(String name) =>
+      _t('$name is typing...', '$name يكتب الآن...');
+  String chatTypingDouble(String first, String second) =>
+      _t('$first and $second are typing...', '$first و$second يكتبان الآن...');
+  String get chatTypingSeveral =>
+      _t('Several people are typing...', 'عدة أشخاص يكتبون الآن...');
   String get comingSoonFeature =>
       _t('Coming Soon feature', 'ميزة قادمة قريباً');
   String get writeMessage => _t('Write a message', 'اكتب رسالة');
   String get mentionSomeone => _t('Mention someone', 'أشّر على شخص');
+  String get mentionSearchHint =>
+      _t('Search participants...', 'ابحث عن مشارك...');
+  String get mentionLoadingParticipants =>
+      _t('Loading participants...', 'جارٍ تحميل المشاركين...');
+  String get mentionParticipantsError =>
+      _t('Could not load participants.', 'تعذّر تحميل المشاركين.');
+  String get mentionNoMatches =>
+      _t('No matching participants', 'لا يوجد مشاركون مطابقون');
+  String get mentionEmptyParticipants =>
+      _t('No other participants to mention', 'لا يوجد مشاركون آخرون للإشارة إليهم');
+  String get mentionCloseMenu =>
+      _t('Close mention menu', 'إغلاق قائمة الإشارة');
   String get mentionAll =>
       _t('Mention everyone in the group', 'أشّر على كل أعضاء المجموعة');
   String get mentionAllLabel => _t('@all', '@all');

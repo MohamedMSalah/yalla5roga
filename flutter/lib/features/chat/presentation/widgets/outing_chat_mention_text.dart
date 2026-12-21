@@ -30,25 +30,37 @@ class OutingChatMentionText extends StatelessWidget {
 
     final stable = RegExp(r'<@([^|<>]+)\|([^<>]*)>');
     if (stable.hasMatch(text)) {
+      final byId = {for (final m in members) m.id: m};
       final spans = <InlineSpan>[];
       var end = 0;
       for (final match in stable.allMatches(text)) {
-        spans.add(
-          TextSpan(text: text.substring(end, match.start), style: style),
-        );
+        if (match.start > end) {
+          _appendPlainSegment(
+            spans,
+            text.substring(end, match.start),
+            const [outingChatMentionAllToken],
+          );
+        }
         String name;
         try {
           final id = Uri.decodeComponent(match[1]!);
-          name =
-              members.where((m) => m.id == id).firstOrNull?.name ??
-              Uri.decodeComponent(match[2]!);
+          final member = byId[id];
+          name = member != null
+              ? MemberDisplayName.resolve(member)
+              : Uri.decodeComponent(match[2]!);
         } on FormatException {
           name = match[2]!;
         }
         spans.add(TextSpan(text: '@$name', style: mentionStyle));
         end = match.end;
       }
-      spans.add(TextSpan(text: text.substring(end), style: style));
+      if (end < text.length) {
+        _appendPlainSegment(
+          spans,
+          text.substring(end),
+          const [outingChatMentionAllToken],
+        );
+      }
       return Text.rich(TextSpan(children: spans));
     }
     if (!text.contains('@')) {
@@ -56,12 +68,25 @@ class OutingChatMentionText extends StatelessWidget {
     }
 
     final spans = <InlineSpan>[];
+    _appendPlainSegment(spans, text, names);
+    return Text.rich(TextSpan(children: spans));
+  }
+
+  void _appendPlainSegment(
+    List<InlineSpan> spans,
+    String segment,
+    List<String> names,
+  ) {
+    if (!segment.contains('@')) {
+      spans.add(TextSpan(text: segment, style: style));
+      return;
+    }
     var i = 0;
-    while (i < text.length) {
-      if (text[i] != '@') {
-        final nextAt = text.indexOf('@', i);
-        final end = nextAt < 0 ? text.length : nextAt;
-        spans.add(TextSpan(text: text.substring(i, end), style: style));
+    while (i < segment.length) {
+      if (segment[i] != '@') {
+        final nextAt = segment.indexOf('@', i);
+        final end = nextAt < 0 ? segment.length : nextAt;
+        spans.add(TextSpan(text: segment.substring(i, end), style: style));
         i = end;
         continue;
       }
@@ -69,11 +94,11 @@ class OutingChatMentionText extends StatelessWidget {
       var matched = false;
       for (final name in names) {
         final token = '@$name';
-        if (text.startsWith(token, i)) {
+        if (segment.startsWith(token, i)) {
           final boundary = i + token.length;
           final okBoundary =
-              boundary >= text.length ||
-              RegExp(r'[\s,.!?;:]').hasMatch(text[boundary]);
+              boundary >= segment.length ||
+              RegExp(r'[\s,.!?;:]').hasMatch(segment[boundary]);
           if (okBoundary) {
             spans.add(TextSpan(text: token, style: mentionStyle));
             i = boundary;
@@ -87,7 +112,5 @@ class OutingChatMentionText extends StatelessWidget {
         i += 1;
       }
     }
-
-    return Text.rich(TextSpan(children: spans));
   }
 }

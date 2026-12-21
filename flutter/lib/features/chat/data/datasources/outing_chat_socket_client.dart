@@ -88,6 +88,8 @@ class OutingChatSocketClient {
   final _messageController = StreamController<ChatMessage>.broadcast();
   final _readController =
       StreamController<OutingChatReadSocketEvent>.broadcast();
+  final _typingController =
+      StreamController<OutingChatTypingSocketEvent>.broadcast();
   final _arrivalController = StreamController<String>.broadcast();
   final _dataController = StreamController<RealtimeChange>.broadcast();
   final _notificationController =
@@ -120,6 +122,8 @@ class OutingChatSocketClient {
 
   Stream<ChatMessage> get messages => _messageController.stream;
   Stream<OutingChatReadSocketEvent> get reads => _readController.stream;
+  Stream<OutingChatTypingSocketEvent> get typingEvents =>
+      _typingController.stream;
   Stream<String> get arrivalChanges => _arrivalController.stream;
   Stream<bool> get connectionChanges => _connectionController.stream;
 
@@ -324,6 +328,9 @@ class OutingChatSocketClient {
       socket.on('outing:read', (raw) {
         if (session == _session) _onRead(raw);
       });
+      socket.on('outing:typing', (raw) {
+        if (session == _session) _onTyping(raw);
+      });
       socket.on('outing:arrival_changed', (dynamic raw) {
         final id = _asStringKeyedMap(raw)?['outing_id'];
         if (!_disposed &&
@@ -520,11 +527,21 @@ class OutingChatSocketClient {
     _emitConnection(false);
   }
 
+  void emitTyping({required String outingId, required bool isTyping}) {
+    if (_disposed || outingId.isEmpty) return;
+    final socket = _socket;
+    if (socket == null || !socket.connected || !_joined.contains(outingId)) {
+      return;
+    }
+    socket.emit('outing:typing', {'outingId': outingId, 'isTyping': isTyping});
+  }
+
   Future<void> dispose() async {
     _disposed = true;
     await disconnect();
     await _messageController.close();
     await _readController.close();
+    await _typingController.close();
     await _connectionController.close();
     await _arrivalController.close();
     await _dataController.close();
@@ -672,6 +689,28 @@ class OutingChatSocketClient {
     );
   }
 
+  void _onTyping(dynamic raw) {
+    if (_disposed || _typingController.isClosed) return;
+    final map = _asStringKeyedMap(raw);
+    if (map == null) return;
+    final outingId = (map['outing_id'] ?? map['outingId'])?.toString() ?? '';
+    final userId = (map['user_id'] ?? map['userId'])?.toString() ?? '';
+    if (outingId.isEmpty || userId.isEmpty) return;
+    final displayName =
+        (map['display_name'] ?? map['displayName'])?.toString() ?? '';
+    final isTyping = map['is_typing'] == true || map['isTyping'] == true;
+    final timestampRaw = map['timestamp'];
+    _typingController.add(
+      OutingChatTypingSocketEvent(
+        outingId: outingId,
+        userId: userId,
+        displayName: displayName,
+        isTyping: isTyping,
+        timestamp: DateTime.tryParse(timestampRaw?.toString() ?? ''),
+      ),
+    );
+  }
+
   void _emitConnection(bool connected) {
     if (_disposed || _connectionController.isClosed) return;
     _connectionController.add(connected);
@@ -736,4 +775,20 @@ class OutingChatReadSocketEvent {
   final String outingId;
   final String userId;
   final DateTime? lastReadAt;
+}
+
+class OutingChatTypingSocketEvent {
+  const OutingChatTypingSocketEvent({
+    required this.outingId,
+    required this.userId,
+    required this.displayName,
+    required this.isTyping,
+    this.timestamp,
+  });
+
+  final String outingId;
+  final String userId;
+  final String displayName;
+  final bool isTyping;
+  final DateTime? timestamp;
 }

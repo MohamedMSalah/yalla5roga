@@ -8,6 +8,7 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     this.title,
     this.subtitle,
+    this.status,
     this.showBack = true,
     this.backIcon = Icons.arrow_back,
     this.onBack,
@@ -19,6 +20,7 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
 
   final String? title;
   final String? subtitle;
+  final Widget? status;
   final bool showBack;
   final IconData backIcon;
   final VoidCallback? onBack;
@@ -30,8 +32,13 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
   static const _barHeight = 64.0;
 
   @override
-  Size get preferredSize =>
-      Size.fromHeight(subtitle == null ? _barHeight : _barHeight + 12);
+  Size get preferredSize => Size.fromHeight(
+    subtitle == null && status == null
+        ? _barHeight
+        : status != null
+        ? _barHeight + 28
+        : _barHeight + 12,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +91,10 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
                         fontSize: 10.sp,
                       ),
                     ),
+                  if (status != null) ...[
+                    const SizedBox(height: 2),
+                    status!,
+                  ],
                 ],
               ),
             ),
