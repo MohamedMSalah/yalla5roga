@@ -128,8 +128,8 @@ Desktop.ini
 /docs/audit/PHASE_8_RULE_SOURCES.json
 /scripts/ai-config.mjs
 
-# Private Docker deployment
-/deploy/docker/
+# Private deployment files
+/deploy/
 
 /.yalla5roga-docker.lock/
 
