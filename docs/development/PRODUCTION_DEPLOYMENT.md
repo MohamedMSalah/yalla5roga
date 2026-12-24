@@ -4,7 +4,7 @@ Before promotion complete the [security release gates and rollback rehearsal](..
 
 Use a long-lived Linux service or container with one Node process. The current Socket.IO adapter, replay window, rate limits and job orchestration are process-local. Select a host that supports WebSocket upgrades and HTTP long polling on the same listener. This runbook uses Node 24 and the pnpm version pinned in `backend/package.json`.
 
-For Oracle Ubuntu, follow [the two-service ARM64 runbook](../../VPS_DEPLOYMENT.md). Host Nginx handles TLS and WebSockets. Valhalla uses a private network and persistent read-only graph. During a backend update only one slot owns scheduled work. The older private Caddy bundle is retained for recovery only. Apply the staging acceptance criteria below before opening production ingress.
+For Oracle Ubuntu, follow [the ARM64 runbook](../../VPS_DEPLOYMENT.md). Host Nginx handles TLS and WebSockets. Valhalla uses a private network and persistent read-only graph. During a backend update only one slot owns scheduled work. The older private Caddy bundle is retained for recovery only. Apply the staging acceptance criteria below before opening production ingress.
 
 ## Configure and build
 
@@ -29,6 +29,8 @@ pnpm audit --prod
 Pin the same Node major and compatible Linux ABI for build and runtime. Install the release's dependencies for the target Linux distro and architecture so native bcrypt and Prisma binaries match it. Keep `backend/licenses` with the deployment. The API stores durable data in Neon and R2. Local files and optional Grafana/Prometheus volumes have separate retention needs.
 
 ## Database migration and application cutover
+
+For the optional [PostgreSQL 18 container rehearsal](../../VPS_DEPLOYMENT.md#private-postgresql-rehearsal), use the dedicated overlay and snapshot procedure. Keep the Neon release environment unchanged. Do not run the standard slot controller against the overlay or permit writes before reconciliation and approval.
 
 1. Review the isolated V2 backend and Flutter evidence, then complete the remaining device, signing and hosted gates against the release candidate. [Cutover report](../database-v2/application-impact-report.md) · [Flutter verification](../audit/FLUTTER_DATABASE_V2_VERIFICATION.md)
 2. Verify the Neon project, branch, database `yalla5roga_database_v2`, schema, database role and direct TLS connection. Take a pre-deployment Neon snapshot and confirm it can be restored on an isolated branch. Rehearse the exact SQL on disposable PostgreSQL/PostGIS and keep PostgreSQL-only objects in reviewed migrations.

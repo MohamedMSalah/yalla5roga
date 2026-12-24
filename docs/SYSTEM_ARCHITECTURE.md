@@ -4,7 +4,7 @@ The main backend requires V2 migrations and hosts HTTP, realtime and jobs in one
 
 ## 1. Major components
 
-On the [Oracle Ubuntu deployment](../VPS_DEPLOYMENT.md), host Nginx proxies to one Docker container. The Express process owns Socket.IO and jobs. Its supervisor also manages a loopback-only Valhalla process with the read-only Egyptian graph. Neon and external providers remain separate.
+On the [Oracle Ubuntu deployment](../VPS_DEPLOYMENT.md), host Nginx proxies to one Docker container. The Express process owns Socket.IO and jobs. A private Valhalla container serves the read-only Egypt graph on port 8002. Neon remains the default. The [self-hosted overlay](../VPS_DEPLOYMENT.md#private-postgresql-rehearsal) connects only the API and PostgreSQL to an additional internal network. Host Nginx remains the TLS and WebSocket endpoint.
 
 | Component | Location | Role |
 |-----------|----------|------|

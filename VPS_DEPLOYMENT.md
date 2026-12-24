@@ -301,3 +301,44 @@ Cleanup without arguments verifies the deployment and creates a graph backup. To
 - For a 502 or failed upgrade, compare the Nginx include, local health header and Compose slot. Check TLS, forwarded headers, CORS and the App Check configuration. For 429 responses check proxy trust and actual request rate before changing limits.
 - If both slots exist after a failure, avoid further deployments until the selected slot and worker owner are understood. An old shell process may still hold the deployment lock. Do not remove the worker lock to unblock deployment.
 - Use `pnpm dev:device` with isolated settings for backend-only development. The existing local `pnpm docker:yalla5roga:*` device commands remain available. They can create additional local development images. Production uses only the two split images.
+
+## Private PostgreSQL rehearsal
+
+**HOLD.** Neon remains authoritative. Use the split images and the existing host Nginx, SSH allowlist, TLS, worker lock and graph checks above. The opt-in overlay retains blue/green service names and adds a separate internal database network. Use one API slot on a small host. Its 1.5 GiB limit plus 3 GiB each for routing and PostgreSQL leaves 4.5 GiB of 12 GiB outside these limits. CPU limits allow bursts and can contend on two cores. Do not overlap bulk integrity scans with startup. Do not mix the standard release controller with this overlay. The container hostname is postgres. The app uses TLS, a five-connection Prisma pool and separate direct listener connections. Preserve the original Neon runtime file under /etc/yalla5roga/production.env.
+
+### Build and isolate
+
+From the Git root, use Docker Compose supporting !override and gw_priority. Verify the exact architecture and digest with docker image inspect. Build the database image from the pinned Linux ARM64 official PostgreSQL base. Its signed package repository supplies PostGIS. Retain a checksummed docker save archive because package updates can change a rebuild. Reject unreviewed version drift. Never put state, dumps or secrets in the build context. Check each image against current vulnerability policy before promotion.
+
+```sh
+docker build --platform linux/arm64 --secret id=ca,src=/etc/ssl/certs/ca-certificates.crt -t yalla5roga-postgis:18.7-3.6.4-arm64 deploy/db
+docker image inspect --format '{{.Id}} {{.Os}} {{.Architecture}} {{.Size}}' yalla5roga-postgis:18.7-3.6.4-arm64 yalla5roga-backend:production-arm64 yalla5roga-valhalla:production-arm64
+docker compose -f deploy/compose.production.yaml -f deploy/compose.postgres.yaml --profile blue config --quiet
+```
+
+Set YALLA_GRAPH to the verified graph directory and YALLA_STATE to a **new** absolute directory outside Git under a private parent before Compose validation. For local rehearsal use Node 24, Python 3 and OpenSSL. Run node deploy/db/prepare.mjs --fixture, then include -p yalla-rehearsal24 and -f deploy/db/fixture.yaml after the two Compose files above. The fixture uses synthetic provider settings and internal networks. It intercepts only the staging bucket HEAD probe and rejects storage operations. Its longer probe timeout accounts for emulation. Do not include fixture.yaml in a native release. Use docker compose exec inside this network to test health. Never mount production provider credentials in a test API. Start postgres and valhalla first. Run python deploy/db/rehearse.py import SNAPSHOT then verify, drill and grant with the same path before starting backend-blue. Verify before and after restarts with writers stopped. Keep every volume. Rehearse only on a secured host. Local workers may mutate the restored copy once the API starts.
+
+### Export and restore
+
+On the approved export workstation restrict ../../database-backups to the owner before use. Set PG_BIN to the PostgreSQL 18 tools directory. Run node backend/scripts/neon-snapshot.cjs from the Git root. The fixed production endpoint guard, verify-full TLS, read-only exported snapshot, schema archive, permissions, counts, row hashes and migration ledger protect the handoff. Review the SHA-256 manifest independently. A partial directory without a successful full decode and manifest cannot be imported. Sequence state is nontransactional. Freeze writers for the final export.
+
+For a newly authorized native host, install under /opt/yalla5roga, copy deploy/db/database.conf.example to /etc/yalla5roga/database.conf with mode 0600 and export its values. Keep external ingress closed. Transfer only approved files over authenticated encrypted transport and verify the manifest against the original. Run as root with a separate, complete provider environment. The init command creates a fresh application password, a private key and a one-year server certificate. Renew before expiry. Protect the directory and escrow credentials separately. The database volume mounts at /var/lib/postgresql with PGDATA under 18/docker.
+
+```sh
+bash deploy/db/manage init /etc/yalla5roga/production.env
+bash deploy/db/manage import "$SNAPSHOT"
+bash deploy/db/manage verify "$SNAPSHOT"
+# Only after authorization to run application workers
+bash deploy/db/manage start
+bash deploy/db/manage health
+```
+
+Import creates a new database and fails on collision. Never reuse an existing database for an import. The extension owner installs PostGIS and pg_trgm. The extension supplies spatial_ref_sys, whose full contents must match. Restore application objects under a NOLOGIN owner. Suppress Neon ACLs and ownership, review permissions.json and deploy/db/grants.sql. The application role cannot own the schema or write the migration ledger. Review future grants as part of each separately approved migration. No automatic schema synchronization runs here.
+
+### Recovery and approval
+
+Install age and a configured mail transport. Supply a public age recipient, approved separate encrypted backup mount and alert mailbox. Keep decryption keys off-host. After confirming authorization, install the three deploy/db/yalla-backup.* units in /etc/systemd/system, daemon-reload and enable --now yalla-backup.timer with systemctl. Run DRILL=1 bash deploy/db/manage backup first. Confirm delivery, decrypted recovery, retention and the Sunday scratch restore. The script retains local dumps until encrypted export succeeds. Alert on a missing daily success and disk pressure independently. Keep at least 10 GiB free, budget extra for WAL, transient dumps and a second cluster. Reassess with df, docker system df, pg_database_size and du before deployment. Do not expand paid storage.
+
+To recover, authenticate the archived ciphertext checksum, decrypt with age -d -i KEY -o NAME.dump NAME.age in a protected directory, verify the original plaintext SHA-256 and run bash deploy/db/manage drill /private/NAME.dump. For a replacement cluster take a fresh volume, create the owner and app roles, restore to a new database, compare inventory and apply grants before opening access. Never remove the old volume.
+
+Before cutover stop all API and background writers including device clients and imports. Repeat the full snapshot. Compare every table hash and sequence against the previous snapshot, review ledger and extension changes, import into a new isolated project and verify again. Keep one writable system. Require explicit approval before changing the upstream or enabling workers. If still frozen and the old environment remains current, run bash deploy/db/manage rollback --writers-frozen-and-reconciled and verify Nginx, readiness, Socket.IO and worker ownership before reopening ingress. After any local writes freeze both sides, export and reconcile changes with separate approval before rollback. Never blindly switch to a stale Neon copy.

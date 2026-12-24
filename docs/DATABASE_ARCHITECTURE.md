@@ -37,6 +37,8 @@ The forward migration `20261210030000_smart_meetup_geographic_search` changes th
 
 ## Migration and application cutover
 
+For the optional private PostgreSQL container rehearsal while keeping Neon authoritative, see [VPS deployment](../VPS_DEPLOYMENT.md#private-postgresql-rehearsal).
+
 Create future forward migrations after the V2 baseline. Rehearse the exact SQL and recovery on an isolated PostgreSQL/PostGIS database, then verify the target and deployed catalog. Keep application startup separate from schema changes. Follow the [production runbook](development/PRODUCTION_DEPLOYMENT.md) and [database verification procedure](database-v2/verification-report.md).
 
 The application port includes forward migrations for private chat erasure, catalog updates, notification settings, invitation decision time, voting eligibility, and the manual catalog source. The baseline rollout and isolated backend compatibility checks have separate evidence. Check actual migration status on the intended target before any release. The [application cutover report](database-v2/application-impact-report.md) records the remaining release gates.

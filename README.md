@@ -38,7 +38,7 @@ Friends and families can plan where to go without coordinating invitations, venu
 | --- | --- |
 | Mobile | Flutter, Dart, Provider, Dio, Material 3 |
 | API | Node.js, TypeScript, Express, Zod, OpenAPI |
-| Database | Neon PostgreSQL, PostGIS, Prisma |
+| Database | Neon PostgreSQL, PostGIS, Prisma. [Private PostgreSQL rehearsal](VPS_DEPLOYMENT.md#private-postgresql-rehearsal) |
 | Local storage | SQLite with sqflite, SharedPreferences, native map cache |
 | Identity | Firebase Authentication and Admin SDK, server-managed bcrypt passwords |
 | Realtime and push | Socket.IO, Firebase Cloud Messaging, backend outbox |
