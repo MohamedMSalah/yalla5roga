@@ -51,10 +51,12 @@ class SavedLocationsScaffold extends StatelessWidget {
     super.key,
     required this.title,
     required this.body,
+    this.automaticallyImplyLeading = true,
   });
 
   final String title;
   final Widget body;
+  final bool automaticallyImplyLeading;
 
   @override
   Widget build(BuildContext context) => Theme(
@@ -63,6 +65,7 @@ class SavedLocationsScaffold extends StatelessWidget {
       builder: (context) => Scaffold(
         backgroundColor: context.palette.background,
         appBar: AppBar(
+          automaticallyImplyLeading: automaticallyImplyLeading,
           centerTitle: true,
           backgroundColor: context.palette.background,
           foregroundColor: context.palette.textPrimary,

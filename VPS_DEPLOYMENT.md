@@ -1,14 +1,49 @@
-# Yalla 5roga on Oracle Ampere
+# Yalla 5roga VPS Deployment (Multi-Arch `amd64` / `arm64`, Self-Hosted PostgreSQL)
 
-**Performance gate remains open.** The two local `production` tags identify the latest ARM64 builds. The previous pair is available in the verified rollback archives. Direct cross-region and mixed overload checks still fail under QEMU. Run the [native ARM64 staging and backend handoff checks](docs/audit/ROUTING_PERFORMANCE.md#reproduce-on-an-authorized-native-staging-host) before promotion.
-
-**Promotion is disabled by default.** Read [the measured results and remaining gates](docs/audit/VPS_PRODUCTION.md) and [provider and migration checks](docs/development/PRODUCTION_DEPLOYMENT.md) before approving anything. All commands in the deployment sections are for an authorized operator. No job automatically provisions a host.
+> **Current Production Topology (25 December 2026):** Oracle Cloud Frankfurt `VM.Standard.E5.Flex` (**`linux/amd64`**, 4 vCPUs, ~11 GiB RAM, Ubuntu 24.04) running **self-hosted PostgreSQL `18.7` + PostGIS `3.6.4`** (internal-only Docker network), **Valhalla `3.9.3`**, Blue-Green Node API slots (`backend-blue` `:3000` / `backend-green` `:3001`), and host Nginx TLS. Both `linux/amd64` and `linux/arm64` (future Oracle Always Free migration target) are supported by `scripts/build-production.mjs`, `deploy/vps/control`, `deploy/db/manage`, and `.github/workflows/production-*.yml`. **Legacy Neon production assumptions are retired** — do not reconnect production to Neon.
+>
+> **Authoritative Runbooks & Reports:**
+> - [Deployment Modernization Report](docs/audit/DEPLOYMENT_MODERNIZATION_REPORT.md)
+> - [Blue-Green Rehearsal Report](docs/audit/BLUE_GREEN_REHEARSAL_REPORT.md)
+> - [Database Migration Runbook](docs/audit/DATABASE_MIGRATION_RUNBOOK.md)
+> - [Backup & Restore Verification](docs/audit/BACKUP_RESTORE_VERIFICATION.md)
+> - [Full Regression Report](docs/audit/FULL_REGRESSION_REPORT.md)
+> - [Cross-Version Compatibility](docs/audit/CROSS_VERSION_COMPATIBILITY.md)
+> - [Release Delta Report](docs/audit/RELEASE_DELTA_REPORT.md)
+> - [Release Readiness Report](docs/audit/RELEASE_READINESS_REPORT.md)
 
 ```text
 Internet → TLS Nginx on Ubuntu → 127.0.0.1:3000 (blue) or :3001 (green)
-                                  ├─ API egress → Neon, Firebase, R2, Meta
-                                  └─ private bridge → http://valhalla:8002 → /graphs (ro)
+                                  ├─ internal database → postgres:5432 (PG 18.7 / PostGIS 3.6.4, TLS)
+                                  ├─ private bridge → http://valhalla:8002 → /graphs (ro)
+                                  └─ API egress → Firebase, R2, Meta
 ```
+
+The steady state is one API slot, one router, and one self-hosted PostgreSQL container. Production supports both `linux/amd64` and `linux/arm64`. The API never mounts the graph. Valhalla and PostgreSQL have no published ports or egress interfaces. `deploy/vps/control` always merges `deploy/compose.production.yaml` + `deploy/compose.postgres.yaml`, sources allowlisted values from `/etc/yalla5roga/database.conf`, validates `backend.env` without executing shell code, rejects legacy `.neon.tech` hosts, and never auto-falls back to in-place replacement (pass `replace --allow-downtime` explicitly if ever required).
+
+### Multi-Arch Builds & Official Prisma Migrations
+
+```bash
+# Build native or explicit target architecture (emits OCI + io.yalla5roga.* labels & optional manifest)
+node scripts/build-production.mjs backend --platform linux/amd64 --manifest /tmp/backend-release.json
+node scripts/build-production.mjs migration --platform linux/amd64 --manifest /tmp/migration-release.json
+node scripts/build-production.mjs valhalla --platform linux/amd64
+node scripts/build-production.mjs postgres --platform linux/amd64
+
+# Official Prisma migrations via ephemeral yalla_migrator role (IN ROLE yalla_owner, 15-min UTC expiry, HBA trap cleanup)
+sudo -E bash /opt/yalla5roga/deploy/db/manage migrate-status
+sudo -E bash /opt/yalla5roga/deploy/db/manage migrate-deploy
+```
+
+### Legacy Configuration Retirement Note
+
+Historical sections below reference the earlier Oracle Ampere ARM64 / Neon setup for archival context. Live VPS file `/etc/yalla5roga/production.env` is NOT mounted by the running self-hosted stack and should be retired per the [safe retirement plan](docs/audit/DEPLOYMENT_MODERNIZATION_REPORT.md#5-safe-retirement-plan-for-obsolete-vps-configuration) only after authorized cutover.
+
+---
+
+## Historical Reference (Initial Oracle Ampere / Neon Setup)
+
+**Performance gate note.** The legacy text below reflects the initial ARM64/Neon design prior to the self-hosted PostgreSQL `18.7` + multi-arch modernization above.
 
 The steady state is one API slot and one router. Both production images are Linux ARM64. The API never mounts the graph. Valhalla has no published ports, egress interface or API secrets. The default Dockerfile target is the backend. The existing supervised target is limited to local device development.
 

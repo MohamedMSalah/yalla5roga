@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
+import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/utils/client_uuid.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_error_state.dart';
@@ -11,11 +13,17 @@ import 'package:yalla_5roga/features/setting/presentation/widgets/sign_out_to_lo
 import 'package:yalla_5roga/features/shell/presentation/pages/main_shell.dart';
 
 import '../pages/add_edit_location_page.dart';
+import '../providers/saved_locations_provider.dart';
 
 class LocationOnboardingGate extends StatelessWidget {
-  const LocationOnboardingGate({super.key, this.newAccount = false});
+  const LocationOnboardingGate({
+    super.key,
+    this.newAccount = false,
+    @visibleForTesting this.shellBuilder,
+  });
 
   final bool newAccount;
+  final WidgetBuilder? shellBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +33,7 @@ class LocationOnboardingGate extends StatelessWidget {
       key: ValueKey(account),
       account: account,
       newAccount: newAccount,
+      shellBuilder: shellBuilder,
     );
   }
 }
@@ -36,10 +45,12 @@ class _AccountLocationGate extends StatefulWidget {
     super.key,
     required this.account,
     required this.newAccount,
+    this.shellBuilder,
   });
 
   final String account;
   final bool newAccount;
+  final WidgetBuilder? shellBuilder;
 
   @override
   State<_AccountLocationGate> createState() => _AccountLocationGateState();
@@ -47,21 +58,24 @@ class _AccountLocationGate extends StatefulWidget {
 
 class _AccountLocationGateState extends State<_AccountLocationGate> {
   _SetupState _state = _SetupState.checking;
+  SavedLocationsProvider? _savedLocations;
   bool _signingOut = false;
 
   @override
   void initState() {
     super.initState();
-    final completed = context
-        .read<AuthProvider>()
-        .user
-        ?.locationOnboardingCompleted;
-    if (completed == true) {
-      _state = _SetupState.complete;
-      return;
-    }
-    if (widget.newAccount && completed == false) {
+    _savedLocations = context.read<SavedLocationsProvider>()
+      ..addListener(_onSavedLocationsChanged);
+    if (widget.newAccount) {
       _state = _SetupState.required;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+          context.read<LocationPrivacyProvider>().cacheLocationSetupRequired(
+            true,
+          ),
+        );
+      });
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -69,54 +83,125 @@ class _AccountLocationGateState extends State<_AccountLocationGate> {
     });
   }
 
+  @override
+  void dispose() {
+    _savedLocations?.removeListener(_onSavedLocationsChanged);
+    super.dispose();
+  }
+
   Future<void> _check() async {
+    final saved = context.read<SavedLocationsProvider>();
     final privacy = context.read<LocationPrivacyProvider>();
-    final session = privacy.session;
-    final profile = context.read<AuthProvider>().user;
-    final profileRequiresSetup = profile?.locationOnboardingCompleted == false;
+    final auth = context.read<AuthProvider>();
+    final savedSession = saved.session;
+    final privacySession = privacy.session;
+    final profileRequiresSetup = auth.user?.locationOnboardingCompleted == false;
     if (_state != _SetupState.checking) {
       setState(() => _state = _SetupState.checking);
     }
-    final cached = await privacy.readLocationSetupRequired();
-    if (!mounted || !privacy.matchesSession(session)) return;
-    // A profile restored from the prior client remains usable offline unless
-    // that account already has a pending-setup marker.
-    final legacySession =
-        cached == null &&
-        !widget.newAccount &&
-        !profileRequiresSetup &&
-        profile?.isLegacyLocationSetupSession == true;
-    if (cached == false || legacySession) {
-      setState(() => _state = _SetupState.complete);
+
+    final cachedSetupRequired = await privacy.readLocationSetupRequired();
+    if (!mounted ||
+        !saved.matchesSession(savedSession) ||
+        !privacy.matchesSession(privacySession)) {
       return;
     }
 
-    // A prior save can commit even if its response never reached the device.
-    await privacy.refreshSettings();
-    if (!mounted || !privacy.matchesSession(session)) return;
-    final completed = privacy.settingsReadFailure == null
-        ? privacy.settings?.onboardingCompleted
-        : null;
-    if (completed == true) {
-      _completeSetup();
+    await saved.refresh();
+    if (!mounted ||
+        !saved.matchesSession(savedSession) ||
+        !privacy.matchesSession(privacySession)) {
       return;
     }
-    final required =
-        completed == false ||
-        cached == true ||
+
+    if (saved.readFailure == null && saved.hasRemoteSnapshot) {
+      if (saved.hasValidSavedLocation) {
+        _completeSetup();
+      } else {
+        _enforceRequiredSetup();
+      }
+      return;
+    }
+
+    final failure = saved.readFailure;
+    if (failure is NetworkFailure &&
+        saved.hasValidSavedLocation &&
+        !profileRequiresSetup &&
+        cachedSetupRequired != true) {
+      if (_state != _SetupState.complete) {
+        setState(() => _state = _SetupState.complete);
+      }
+      return;
+    }
+
+    final knownEmpty =
         profileRequiresSetup ||
-        widget.newAccount;
-    setState(
-      () => _state = required ? _SetupState.required : _SetupState.unavailable,
+        cachedSetupRequired == true ||
+        (saved.hasLoaded && !saved.hasValidSavedLocation);
+    if (knownEmpty && failure is! AuthFailure && failure?.statusCode != 403) {
+      _enforceRequiredSetup();
+      return;
+    }
+
+    if (_state != _SetupState.unavailable) {
+      setState(() => _state = _SetupState.unavailable);
+    }
+  }
+
+  void _onSavedLocationsChanged() {
+    if (!mounted) return;
+    final saved = _savedLocations;
+    if (saved == null || !saved.hasAccount) return;
+    if (_state == _SetupState.complete && saved.requiresMandatorySetup) {
+      _enforceRequiredSetup(popRoutes: true);
+    } else if (_state == _SetupState.required &&
+        saved.hasRemoteSnapshot &&
+        saved.readFailure == null &&
+        saved.hasValidSavedLocation) {
+      _completeSetup();
+    }
+  }
+
+  void _enforceRequiredSetup({bool popRoutes = false}) {
+    unawaited(
+      context.read<LocationPrivacyProvider>().cacheLocationSetupRequired(true),
     );
-    if (required) unawaited(privacy.cacheLocationSetupRequired(true));
+    unawaited(
+      context.read<AuthProvider>().setLocationOnboardingCompleted(false),
+    );
+    if (_state != _SetupState.required) {
+      setState(() => _state = _SetupState.required);
+    }
+    if (popRoutes) _popToGate();
   }
 
   void _completeSetup() {
     unawaited(
       context.read<LocationPrivacyProvider>().cacheLocationSetupRequired(false),
     );
-    setState(() => _state = _SetupState.complete);
+    unawaited(
+      context.read<AuthProvider>().setLocationOnboardingCompleted(true),
+    );
+    if (_state != _SetupState.complete) {
+      setState(() => _state = _SetupState.complete);
+    }
+  }
+
+  void _popToGate() {
+    void pop() {
+      if (!mounted || _state != _SetupState.required) return;
+      final route = ModalRoute.of(context);
+      if (route != null && !route.isCurrent) {
+        Navigator.of(context).popUntil((candidate) => identical(candidate, route));
+      }
+    }
+
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => pop());
+    } else {
+      pop();
+    }
   }
 
   Future<void> _signOut() async {
@@ -153,6 +238,6 @@ class _AccountLocationGateState extends State<_AccountLocationGate> {
       onSetupComplete: _completeSetup,
       onSignOut: _signOut,
     ),
-    _SetupState.complete => const MainShell(),
+    _SetupState.complete => widget.shellBuilder?.call(context) ?? const MainShell(),
   };
 }

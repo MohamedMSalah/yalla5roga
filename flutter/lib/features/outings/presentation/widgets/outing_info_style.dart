@@ -1,47 +1,64 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
-/// Surface and accent colors scoped to Outing Info.
+/// Shared visual style and sizing tokens scoped to Outing Details,
+/// reconciled with the app's [AppPalette], [AppSpacing], [AppRadii],
+/// and [AppSizes].
 class OutingInfoStyle {
   const OutingInfoStyle(this.context);
+
   final BuildContext context;
 
-  bool get dark => Theme.of(context).brightness == Brightness.dark;
-  Color get text =>
-      dark ? const Color(0xFFFAF8FC) : context.palette.textPrimary;
-  Color get secondary =>
-      dark ? const Color(0xFFC0B9CC) : context.palette.textSecondary;
-  Color get icon =>
-      dark ? const Color(0xFFDED2F1) : context.palette.brandStrong;
-  Color get accent => dark ? const Color(0xFFC76BF1) : context.palette.brand;
-  Color get border => dark ? const Color(0xFF38313F) : context.palette.border;
-  Color get control =>
-      dark ? const Color(0xFF201B28) : context.palette.brandSoft;
-  Color get success => dark ? const Color(0xFF89DCC0) : context.palette.success;
-  Color get warning => dark ? const Color(0xFFFFCF77) : context.palette.warning;
-  Color get danger => dark ? const Color(0xFFF58AAE) : context.palette.danger;
+  // Layout and component sizing targets reconciled with app_tokens.dart.
+  static const double pageHorizontalPadding = AppSpacing.md;
+  static const double cardPadding = AppSpacing.md;
+  static const double sectionSpacing = 14.0;
+  static const double itemSpacing = AppSpacing.compact;
+  static const double compactSpacing = AppSpacing.sm;
+  static const double cardRadius = AppRadii.card;
+  static const double buttonRadius = AppRadii.control;
+  static const double innerRadius = 12.0;
 
-  Gradient get background => LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: dark
-        ? const [Color(0xFF16121C), Color(0xFF131117), Color(0xFF100E14)]
-        : [
-            context.palette.brandSoft,
-            context.palette.background,
-            context.palette.background,
-          ],
-    stops: const [0, .29, 1],
-  );
+  static const double appBarHeight = 56.0;
+  static const double appBarActionVisualSize = 42.0;
+  static const double appBarIconSize = 22.0;
+  static const double touchTarget = AppSizes.touchTarget;
 
-  Gradient get card => LinearGradient(
-    begin: AlignmentDirectional.topStart,
-    end: AlignmentDirectional.bottomEnd,
-    colors: dark
-        ? const [Color(0xFF241D2D), Color(0xFF1A1821)]
-        : [context.palette.surface, context.palette.surfaceSoft],
-  );
+  static const double iconContainerSize = 40.0;
+  static const double sectionIconSize = 22.0;
+  static const double buttonIconSize = 20.0;
+  static const double buttonMinHeight = AppSizes.touchTarget;
 
+  static const double chatBarHeight = 58.0;
+  static const double chatIconSize = 26.0;
+
+  AppPalette get palette => context.palette;
+  bool get dark => palette.isDark;
+
+  Color get background => palette.background;
+  Color get surface => palette.surface;
+  Color get surfaceMuted => palette.surfaceMuted;
+  Color get text => palette.textPrimary;
+  Color get secondary => palette.textSecondary;
+  Color get muted => palette.textMuted;
+  Color get icon => palette.brandStrong;
+  Color get accent => dark ? AppColors.brand500 : AppColors.brand600;
+  Color get primaryButtonFill =>
+      dark ? const Color(0xFF6D28D9) : AppColors.brand600;
+  Color get border => palette.border;
+  Color get control => dark ? palette.surfaceMuted : palette.surface;
+
+  Color get success => palette.success;
+  Color get successSoft => palette.successSoft;
+  Color get warning => palette.warning;
+  Color get warningSoft => palette.warningSoft;
+  Color get danger => palette.danger;
+  Color get dangerSoft => palette.dangerSoft;
+
+  /// Retained for existing tie-resolution & dice reveal widgets.
   static const purple = LinearGradient(
     begin: AlignmentDirectional.topStart,
     end: AlignmentDirectional.bottomEnd,
@@ -52,9 +69,10 @@ class OutingInfoStyle {
     double size, {
     FontWeight weight = FontWeight.w500,
     Color? color,
+    double height = 1.3,
   }) => Theme.of(context).textTheme.bodyMedium!.copyWith(
     fontSize: size,
-    height: 1.25,
+    height: height,
     fontWeight: weight,
     color: color ?? text,
   );
@@ -64,9 +82,10 @@ class OutingInfoPanel extends StatelessWidget {
   const OutingInfoPanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(13),
-    this.radius = 16,
+    this.padding = const EdgeInsets.all(OutingInfoStyle.cardPadding),
+    this.radius = OutingInfoStyle.cardRadius,
     this.outline,
+    this.color,
     this.gradient,
     this.onTap,
   });
@@ -75,6 +94,7 @@ class OutingInfoPanel extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final double radius;
   final Color? outline;
+  final Color? color;
   final Gradient? gradient;
   final VoidCallback? onTap;
 
@@ -88,7 +108,8 @@ class OutingInfoPanel extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Ink(
         decoration: BoxDecoration(
-          gradient: gradient ?? style.card,
+          color: gradient == null ? (color ?? style.surface) : null,
+          gradient: gradient,
           borderRadius: corners,
           border: Border.all(color: outline ?? style.border),
         ),
@@ -96,8 +117,48 @@ class OutingInfoPanel extends StatelessWidget {
             ? Padding(padding: padding, child: child)
             : InkWell(
                 onTap: onTap,
+                borderRadius: corners,
                 child: Padding(padding: padding, child: child),
               ),
+      ),
+    );
+  }
+}
+
+/// Consistent 40×40 dp rounded icon container for Outing Details sections.
+class OutingIconBox extends StatelessWidget {
+  const OutingIconBox({
+    super.key,
+    required this.icon,
+    this.size = OutingInfoStyle.sectionIconSize,
+    this.containerSize = OutingInfoStyle.iconContainerSize,
+    this.background,
+    this.foreground,
+    this.radius = OutingInfoStyle.innerRadius,
+  });
+
+  final IconData icon;
+  final double size;
+  final double containerSize;
+  final Color? background;
+  final Color? foreground;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = OutingInfoStyle(context);
+    return Container(
+      width: containerSize,
+      height: containerSize,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: background ?? style.palette.brandSoft,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Icon(
+        icon,
+        size: size,
+        color: foreground ?? style.palette.brandStrong,
       ),
     );
   }

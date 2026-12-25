@@ -426,6 +426,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
         }
       },
       child: SavedLocationsScaffold(
+        automaticallyImplyLeading: !_requiredSetup,
         title: _requiredSetup
             ? l.savedLocationSetUpFirst
             : isEditing

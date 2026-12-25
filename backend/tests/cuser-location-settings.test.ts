@@ -179,7 +179,7 @@ test("cuser settings enforce default, ownership, membership, and reconciliation 
       assert.equal(afterDelete.defaultLocationId, remaining);
       const empty = await call("DELETE", locations + "/{locationId}", 200, "member", undefined, remaining);
       assert.equal(empty.defaultLocationId, null);
-      assert.equal((await call("GET", preferences, 200, "member")).locationOnboardingCompleted, true);
+      assert.equal((await call("GET", preferences, 200, "member")).locationOnboardingCompleted, false);
 
       assert.deepEqual((await call("GET", groups, 200, "pending")).groups, []);
       assert.equal((await call("GET", group, 200, "member")).isInherited, true);
@@ -212,6 +212,7 @@ test("cuser settings enforce default, ownership, membership, and reconciliation 
       assert.equal(consented.privateRoutingEnabled, true);
       assert.equal(consented.globalPrivacy, "EXACT");
       await call("POST", locations, 201, "member", input);
+      assert.equal((await call("GET", preferences, 200, "member")).locationOnboardingCompleted, true);
       await call("PUT", group, 200, "member", { privacy: "APPROXIMATE" });
       const session = await call("POST", "/api/groups/{groupId}/smart-meetup", 200, "owner");
       const other = (view: typeof session) => view.readiness.participants.find(

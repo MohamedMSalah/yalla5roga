@@ -511,7 +511,7 @@ POST and PATCH accept `set_as_default: true` to commit the default with the save
 
 The compatibility PUT accepts `{ "source": "saved_location", "referenceId": "<owned location UUID>" }`. Missing and foreign references return 404. A `saved_place` selection returns 409. Bookmarks remain available as explicitly selected starting points for a specific outing or Smart Meetup session.
 
-The first committed create sets `locationOnboardingCompleted` in the same transaction as the location and its default. It remains true after deletion of every saved location. Login, signup, and owner profile responses include `location_onboarding_completed`. Other-account profile summaries omit this field.
+`locationOnboardingCompleted` and `location_onboarding_completed` reflect whether the owner currently has at least one valid saved location (derived on read and kept transactionally synchronized in `users.location_onboarding_completed` on create and delete, resetting to `false` when the last saved location is deleted). Login, signup, and owner profile responses include `location_onboarding_completed`. Other-account profile summaries omit this field.
 
 ## Transportation preferences
 

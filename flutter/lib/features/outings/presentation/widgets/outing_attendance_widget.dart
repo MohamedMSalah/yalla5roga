@@ -19,6 +19,7 @@ class OutingAttendanceWidget extends StatelessWidget {
     required this.userId,
     this.onRetry,
   });
+
   final Outing outing;
   final String userId;
   final VoidCallback? onRetry;
@@ -68,6 +69,7 @@ class OutingAttendanceWidget extends StatelessWidget {
         : outing.groupId == null
         ? l10n.outingGuestPrompt
         : l10n.attendancePrompt;
+
     return OutingInfoPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -75,36 +77,41 @@ class OutingAttendanceWidget extends StatelessWidget {
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 5,
+            spacing: OutingInfoStyle.compactSpacing,
+            runSpacing: 6,
             children: [
               Semantics(
                 header: true,
                 child: Text(
                   l10n.attendanceTitle,
-                  style: style.type(19, weight: FontWeight.w700),
+                  style: style.type(16, weight: FontWeight.w700),
                 ),
               ),
               if (state.eligible)
                 DecoratedBox(
                   decoration: BoxDecoration(
-                    color: style.dark ? const Color(0xFF433B4D) : style.control,
-                    borderRadius: BorderRadius.circular(18),
+                    color: style.surfaceMuted,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: style.border),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 5,
+                      horizontal: 10,
+                      vertical: 4,
                     ),
                     child: Text(
                       l10n.outingResponses(total),
-                      style: style.type(11),
+                      style: style.type(
+                        11.5,
+                        color: style.secondary,
+                        weight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 4),
           Text(prompt, style: style.type(13, color: style.secondary)),
           if (onRetry != null && !state.eligible)
             Align(
@@ -112,16 +119,16 @@ class OutingAttendanceWidget extends StatelessWidget {
               child: TextButton(onPressed: onRetry, child: Text(l10n.tryAgain)),
             ),
           if (state.eligible) ...[
-            const SizedBox(height: 11),
+            const SizedBox(height: OutingInfoStyle.itemSpacing),
             LayoutBuilder(
               builder: (context, limits) {
                 final vertical =
-                    limits.maxWidth < 245 ||
-                    MediaQuery.textScalerOf(context).scale(13) > 19;
+                    limits.maxWidth < 260 ||
+                    MediaQuery.textScalerOf(context).scale(13) > 20;
                 final items = [
                   for (final status in _options)
                     _RsvpOption(
-                      icon: AttendanceDisplay.icon(status),
+                      status: status,
                       label: switch (status) {
                         AttendanceStatus.going => l10n.imIn,
                         AttendanceStatus.maybe => l10n.maybe,
@@ -129,6 +136,7 @@ class OutingAttendanceWidget extends StatelessWidget {
                       },
                       selected: state.choice == status,
                       loading: state.busy && state.choice == status,
+                      changeable: state.changeable,
                       onTap:
                           !state.changeable ||
                               state.busy ||
@@ -146,61 +154,82 @@ class OutingAttendanceWidget extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (var i = 0; i < items.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 4),
+                        if (i > 0)
+                          const SizedBox(height: OutingInfoStyle.compactSpacing),
                         items[i],
                       ],
                     ],
                   );
                 }
-                return Row(
-                  children: [
-                    for (var i = 0; i < items.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 7),
-                      Expanded(child: items[i]),
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < items.length; i++) ...[
+                        if (i > 0)
+                          const SizedBox(width: OutingInfoStyle.compactSpacing),
+                        Expanded(child: items[i]),
+                      ],
                     ],
-                  ],
+                  ),
                 );
               },
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: _Statistic(
-                    Icons.people_outline,
-                    state.going,
-                    l10n.votedGoing,
-                    style.success,
-                  ),
+            const SizedBox(height: OutingInfoStyle.itemSpacing),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: style.dark ? style.surfaceMuted : style.background,
+                borderRadius: BorderRadius.circular(
+                  OutingInfoStyle.innerRadius,
                 ),
-                _divider(style),
-                Expanded(
-                  child: _Statistic(
-                    Icons.help_outline,
-                    state.maybe,
-                    l10n.maybe,
-                    style.warning,
-                  ),
+                border: Border.all(color: style.border),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 4,
                 ),
-                _divider(style),
-                Expanded(
-                  child: _Statistic(
-                    Icons.cancel_outlined,
-                    state.notGoing,
-                    l10n.notIn,
-                    style.danger,
-                  ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _Statistic(
+                        Icons.check_circle_outline_rounded,
+                        state.going,
+                        l10n.votedGoing,
+                        style.success,
+                      ),
+                    ),
+                    _divider(style),
+                    Expanded(
+                      child: _Statistic(
+                        Icons.help_outline_rounded,
+                        state.maybe,
+                        l10n.maybe,
+                        style.warning,
+                      ),
+                    ),
+                    _divider(style),
+                    Expanded(
+                      child: _Statistic(
+                        Icons.cancel_outlined,
+                        state.notGoing,
+                        l10n.notIn,
+                        style.danger,
+                      ),
+                    ),
+                    _divider(style),
+                    Expanded(
+                      child: _Statistic(
+                        Icons.schedule_rounded,
+                        state.unset,
+                        l10n.noResponse,
+                        style.muted,
+                      ),
+                    ),
+                  ],
                 ),
-                _divider(style),
-                Expanded(
-                  child: _Statistic(
-                    Icons.more_horiz,
-                    state.unset,
-                    l10n.noResponse,
-                    style.icon,
-                  ),
-                ),
-              ],
+              ),
             ),
           ],
         ],
@@ -208,82 +237,121 @@ class OutingAttendanceWidget extends StatelessWidget {
     );
   }
 
-  Widget _divider(OutingInfoStyle style) =>
-      Container(width: 1, height: 34, color: style.border);
+  Widget _divider(OutingInfoStyle style) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Container(width: 1, height: 36, color: style.border),
+  );
 }
 
 class _RsvpOption extends StatelessWidget {
   const _RsvpOption({
-    required this.icon,
+    required this.status,
     required this.label,
     required this.selected,
     required this.loading,
+    required this.changeable,
     this.onTap,
   });
-  final IconData icon;
+
+  final AttendanceStatus status;
   final String label;
-  final bool selected, loading;
+  final bool selected;
+  final bool loading;
+  final bool changeable;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final style = OutingInfoStyle(context);
-    final corners = BorderRadius.circular(14);
-    final foreground = selected ? Colors.white : style.text;
+    final palette = style.palette;
+    final corners = BorderRadius.circular(OutingInfoStyle.buttonRadius);
+
+    final (Color selectedBg, Color selectedFg, IconData selectedIcon, IconData unselectedIcon) =
+        switch (status) {
+          AttendanceStatus.going => (
+            palette.successSoft,
+            palette.success,
+            Icons.check_circle_rounded,
+            Icons.check_circle_outline_rounded,
+          ),
+          AttendanceStatus.maybe => (
+            palette.warningSoft,
+            palette.warning,
+            Icons.help_rounded,
+            Icons.help_outline_rounded,
+          ),
+          _ => (
+            palette.dangerSoft,
+            palette.danger,
+            Icons.cancel_rounded,
+            Icons.cancel_outlined,
+          ),
+        };
+
+    final bg = selected
+        ? selectedBg
+        : (style.dark ? style.surfaceMuted : style.background);
+    final borderColor = selected ? selectedFg : style.border;
+    final fg = selected ? selectedFg : style.text;
+    final iconColor = selected ? selectedFg : style.secondary;
+    final opacity = !changeable && !selected ? 0.6 : 1.0;
+
     return Semantics(
       selected: selected,
       enabled: onTap != null,
       button: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
+      child: Opacity(
+        opacity: opacity,
+        child: Material(
+          color: Colors.transparent,
           borderRadius: corners,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Center(
-              child: AnimatedContainer(
-                duration: AppMotion.of(context, AppMotion.press),
-                width: double.infinity,
-                constraints: const BoxConstraints(minHeight: 39),
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                decoration: BoxDecoration(
-                  gradient: selected ? OutingInfoStyle.purple : null,
-                  borderRadius: corners,
-                  border: Border.all(
-                    color: selected ? style.accent : style.border,
-                    width: 1.25,
-                  ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: corners,
+            child: AnimatedContainer(
+              duration: AppMotion.of(context, AppMotion.press),
+              curve: AppMotion.settle,
+              constraints: const BoxConstraints(
+                minHeight: OutingInfoStyle.buttonMinHeight,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: corners,
+                border: Border.all(
+                  color: borderColor,
+                  width: selected ? 1.5 : 1,
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (loading)
-                      LoadingIndicator(
-                        size: 16,
-                        strokeWidth: 2,
-                        color: foreground,
-                      )
-                    else
-                      Icon(
-                        icon,
-                        size: 17,
-                        color: selected ? Colors.white : style.icon,
-                      ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: style.type(
-                          13,
-                          color: foreground,
-                          weight: FontWeight.w600,
-                        ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (loading)
+                    LoadingIndicator(
+                      size: 18,
+                      strokeWidth: 2,
+                      color: fg,
+                    )
+                  else
+                    Icon(
+                      selected ? selectedIcon : unselectedIcon,
+                      size: 18,
+                      color: iconColor,
+                    ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: style.type(
+                        13,
+                        color: fg,
+                        weight: selected ? FontWeight.w700 : FontWeight.w600,
+                        height: 1.2,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -295,6 +363,7 @@ class _RsvpOption extends StatelessWidget {
 
 class _Statistic extends StatelessWidget {
   const _Statistic(this.icon, this.total, this.label, this.color);
+
   final IconData icon;
   final int total;
   final String label;
@@ -303,20 +372,34 @@ class _Statistic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = OutingInfoStyle(context);
-    return Column(
-      children: [
-        Icon(icon, size: 18, color: color),
-        const SizedBox(height: 3),
-        Text(
-          context.l10n.n(total),
-          style: style.type(16, color: color, weight: FontWeight.w600),
-        ),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: style.type(10.5, color: style.secondary),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(height: 4),
+          Text(
+            context.l10n.n(total),
+            style: style
+                .type(16, color: style.text, weight: FontWeight.w700, height: 1.15)
+                .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: style.type(
+              11,
+              color: style.secondary,
+              weight: FontWeight.w500,
+              height: 1.2,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

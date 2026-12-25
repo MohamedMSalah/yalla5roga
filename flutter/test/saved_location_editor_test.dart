@@ -54,7 +54,8 @@ void main() {
         _Groups(),
         'fixture-account',
       );
-      final locations = SavedLocationsProvider(_Locations(), 'fixture-account');
+      final locationsApi = _Locations();
+      final locations = SavedLocationsProvider(locationsApi, 'fixture-account');
       addTearDown(privacy.dispose);
       addTearDown(locations.dispose);
       final navigator = GlobalKey<NavigatorState>();
@@ -97,7 +98,7 @@ void main() {
       final first = tester.widget<AddEditLocationPage>(
         find.byType(AddEditLocationPage),
       );
-      expect(preferences.requests, 0);
+      expect(locationsApi.loadCalls, 0);
       expect(find.byType(MainShell), findsNothing);
       expect(await navigator.currentState!.maybePop(), isTrue);
       await tester.pumpAndSettle();
@@ -106,12 +107,14 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
+      locationsApi.pendingLoad =
+          Completer<Either<Failure, SavedLocationSnapshot>>();
       openGate(newlyRegistered: false);
       await tester.pump(const Duration(milliseconds: 400));
-      expect(preferences.requests, 1);
+      expect(locationsApi.loadCalls, 1);
       expect(find.byType(MainShell), findsNothing);
       expect(find.byType(AddEditLocationPage), findsNothing);
-      preferences.result.complete(const Left(NetworkFailure()));
+      locationsApi.pendingLoad!.complete(const Left(NetworkFailure()));
       await tester.pumpAndSettle();
       final restored = tester.widget<AddEditLocationPage>(
         find.byType(AddEditLocationPage),
@@ -258,18 +261,24 @@ void main() {
 }
 
 class _PendingAuth extends Fake implements AuthRepository {
+  User _user = const User(
+    id: 'fixture-account',
+    name: 'Fixture',
+    phone: '',
+    locationOnboardingCompleted: false,
+  );
+
   @override
   bool get hasFirebaseSession => true;
 
   @override
-  Future<Either<Failure, User>> getCachedUser() async => const Right(
-    User(
-      id: 'fixture-account',
-      name: 'Fixture',
-      phone: '',
-      locationOnboardingCompleted: false,
-    ),
-  );
+  Future<Either<Failure, User>> getCachedUser() async => Right(_user);
+
+  @override
+  Future<Either<Failure, User>> saveUser(User user) async {
+    _user = user;
+    return Right(user);
+  }
 }
 
 class _Groups extends Fake implements GroupsRepository {}
@@ -333,11 +342,16 @@ class _Lookup extends Fake implements LocationRepository {
 
 class _Locations extends Fake implements SavedLocationUseCases {
   bool offline = true;
+  int loadCalls = 0;
+  Completer<Either<Failure, SavedLocationSnapshot>>? pendingLoad;
   SavedLocationDraft? received;
 
   @override
-  Future<Either<Failure, SavedLocationSnapshot>> load() async =>
-      const Right((locations: [], defaultLocation: null));
+  Future<Either<Failure, SavedLocationSnapshot>> load() async {
+    loadCalls++;
+    if (pendingLoad != null) return pendingLoad!.future;
+    return const Right((locations: [], defaultLocation: null));
+  }
 
   @override
   Future<Either<Failure, SavedLocation>> save(

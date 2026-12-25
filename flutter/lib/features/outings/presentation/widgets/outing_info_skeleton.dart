@@ -1,31 +1,25 @@
 import 'package:flutter/material.dart';
 
 import 'package:yalla_5roga/core/widgets/app_shimmer.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_style.dart';
 
 class OutingInfoSkeleton extends StatelessWidget {
-  const OutingInfoSkeleton({super.key, this.cover});
-  final Widget? cover;
+  const OutingInfoSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) => AppShimmer(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AspectRatio(
-          aspectRatio: 3,
-          child: cover ?? const ShimmerBone(radius: 18),
-        ),
-        const SizedBox(height: 12),
-        const Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: ShimmerLine(width: 172, height: 28),
-        ),
-        const SizedBox(height: 8),
-        const ShimmerBone(height: 51, radius: 14),
-        for (final height in const [168.0, 100.0, 94.0, 76.0, 68.0]) ...[
-          const SizedBox(height: 12),
-          ShimmerBone(height: height, radius: 16),
-        ],
+      children: const [
+        ShimmerBone(height: 156, radius: OutingInfoStyle.cardRadius),
+        SizedBox(height: OutingInfoStyle.sectionSpacing),
+        ShimmerBone(height: 148, radius: OutingInfoStyle.cardRadius),
+        SizedBox(height: OutingInfoStyle.sectionSpacing),
+        ShimmerBone(height: 186, radius: OutingInfoStyle.cardRadius),
+        SizedBox(height: OutingInfoStyle.sectionSpacing),
+        ShimmerBone(height: 72, radius: OutingInfoStyle.cardRadius),
+        SizedBox(height: OutingInfoStyle.sectionSpacing),
+        ShimmerBone(height: 124, radius: OutingInfoStyle.cardRadius),
       ],
     ),
   );

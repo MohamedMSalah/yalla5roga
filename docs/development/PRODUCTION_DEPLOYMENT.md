@@ -1,10 +1,18 @@
 # Staging and public backend deployment
 
+> **Updated Production Architecture (25 December 2026):** Production runs on Oracle Cloud Frankfurt Ubuntu 24.04 (`linux/amd64`, with `linux/arm64` also supported) using **self-hosted PostgreSQL `18.7` + PostGIS `3.6.4`** (internal-only Docker network), **Valhalla `3.9.3`**, Blue-Green slots (`backend-blue` / `backend-green`) managed by `deploy/vps/control`, and encrypted daily backups to Cloudflare R2 (`age` + `scripts/ops/r2-backup.mjs`). **Neon is retired as a production dependency.** See:
+> - [VPS_DEPLOYMENT.md](../../VPS_DEPLOYMENT.md)
+> - [DATABASE_MIGRATION_RUNBOOK.md](../audit/DATABASE_MIGRATION_RUNBOOK.md)
+> - [BACKUP_RESTORE_VERIFICATION.md](../audit/BACKUP_RESTORE_VERIFICATION.md)
+> - [DEPLOYMENT_MODERNIZATION_REPORT.md](../audit/DEPLOYMENT_MODERNIZATION_REPORT.md)
+> - [BLUE_GREEN_REHEARSAL_REPORT.md](../audit/BLUE_GREEN_REHEARSAL_REPORT.md)
+> - [RELEASE_READINESS_REPORT.md](../audit/RELEASE_READINESS_REPORT.md)
+
 Before promotion complete the [security release gates and rollback rehearsal](../audit/SECURITY_HARDENING_2026_12.md#required-external-configuration). The local RLS fixture is excluded from production deployment. Use the protected symbol archive for Android and the signed iOS wrapper on macOS.
 
 Use a long-lived Linux service or container with one Node process. The current Socket.IO adapter, replay window, rate limits and job orchestration are process-local. Select a host that supports WebSocket upgrades and HTTP long polling on the same listener. This runbook uses Node 24 and the pnpm version pinned in `backend/package.json`.
 
-For Oracle Ubuntu, follow [the ARM64 runbook](../../VPS_DEPLOYMENT.md). Host Nginx handles TLS and WebSockets. Valhalla uses a private network and persistent read-only graph. During a backend update only one slot owns scheduled work. The older private Caddy bundle is retained for recovery only. Apply the staging acceptance criteria below before opening production ingress.
+For Oracle Ubuntu (`linux/amd64` or `linux/arm64`), follow [the multi-arch runbook](../../VPS_DEPLOYMENT.md). Host Nginx handles TLS and WebSockets. Valhalla uses a private network and persistent read-only graph. During a backend Blue-Green update only one slot owns scheduled work via the shared `/etc/yalla5roga/selfhosted/worker.lock` inode. Apply the staging acceptance criteria below before opening production ingress.
 
 ## Configure and build
 

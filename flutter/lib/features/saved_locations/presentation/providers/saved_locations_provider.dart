@@ -71,10 +71,32 @@ class SavedLocationsProvider extends ChangeNotifier {
 
   bool isLoading = false;
   bool hasLoaded = false;
+  bool hasRemoteSnapshot = false;
   bool isSaving = false;
   bool get isBusy => isSaving || _recovery != null;
   Failure? readFailure;
   Failure? writeFailure;
+
+  static bool isValidLocation(SavedLocation location) =>
+      location.latitude.isFinite &&
+      location.longitude.isFinite &&
+      location.latitude.abs() <= 90 &&
+      location.longitude.abs() <= 180;
+
+  static bool isValidDefaultLocation(DefaultStartingLocation? selected) =>
+      selected != null &&
+      selected.source == StartingLocationSource.savedLocation &&
+      selected.latitude.isFinite &&
+      selected.longitude.isFinite &&
+      selected.latitude.abs() <= 90 &&
+      selected.longitude.abs() <= 180;
+
+  bool get hasValidSavedLocation =>
+      locations.any(isValidLocation) ||
+      isValidDefaultLocation(defaultLocation);
+
+  bool get requiresMandatorySetup =>
+      hasRemoteSnapshot && readFailure == null && !hasValidSavedLocation;
 
   void bindAccount(String? account) {
     if (_account == account) return;
@@ -89,6 +111,7 @@ class SavedLocationsProvider extends ChangeNotifier {
     defaultLocation = null;
     _startingLocationId = null;
     hasLoaded = false;
+    hasRemoteSnapshot = false;
     isSaving = false;
     readFailure = null;
     writeFailure = null;
@@ -111,7 +134,11 @@ class SavedLocationsProvider extends ChangeNotifier {
   }
 
   Future<void> refresh() {
-    if (!hasAccount || isSaving) return Future.value();
+    if (!hasAccount) return Future.value();
+    if (isSaving) {
+      _refreshAfterWrite = true;
+      return Future.value();
+    }
     final revision = _readRevision;
     return _read ??= _load(revision).whenComplete(() {
       if (_readRevision == revision) _read = null;
@@ -171,12 +198,14 @@ class SavedLocationsProvider extends ChangeNotifier {
         _startingLocationId = null;
       }
       hasLoaded = true;
+      hasRemoteSnapshot = true;
       _cacheView();
     } else if (failure is AuthFailure || failure?.statusCode == 403) {
       locations = const [];
       defaultLocation = null;
       _startingLocationId = null;
       hasLoaded = false;
+      hasRemoteSnapshot = false;
       final store = localStore;
       final owner = _account;
       if (store != null && owner != null) unawaited(store.write(owner, null));
@@ -319,7 +348,7 @@ class SavedLocationsProvider extends ChangeNotifier {
   }
 
   Future<void> invalidateLoaded() {
-    if (!hasLoaded && !isLoading) return Future.value();
+    if (!hasAccount) return Future.value();
     if (isSaving || _recovery != null) {
       _refreshAfterWrite = true;
       return Future.value();
@@ -379,6 +408,9 @@ class SavedLocationsProvider extends ChangeNotifier {
       _refreshAfterWrite = true;
     }
     _applyView(updated, defaultLocation);
+    hasLoaded = true;
+    hasRemoteSnapshot = true;
+    readFailure = null;
   }
 
   void _applyView(
@@ -403,8 +435,18 @@ class SavedLocationsProvider extends ChangeNotifier {
 
   Future<bool> delete(String id) =>
       _write(() => _locations.delete(id), (selected) {
-        _applyView(locations.where((location) => location.id != id), selected);
+        final remaining = locations
+            .where((location) => location.id != id)
+            .toList();
+        _applyView(remaining, selected);
         if (_startingLocationId == id) _startingLocationId = null;
+        hasLoaded = true;
+        hasRemoteSnapshot = true;
+        readFailure = null;
+        if (selected != null &&
+            !remaining.any((l) => l.id == selected.referenceId)) {
+          _refreshAfterWrite = true;
+        }
       });
 
   Future<bool> setDefault(StartingLocationSource source, String id) {

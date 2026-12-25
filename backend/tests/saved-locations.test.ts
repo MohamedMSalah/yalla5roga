@@ -299,7 +299,7 @@ test("served Saved Locations operations enforce ownership and maintain a single 
       await call("DELETE", item, 200, "owner", undefined, created.id);
       assert.equal(await call("GET", defaultPath, 200, "owner"), null);
 
-      assert.equal((await call("GET", preferences, 200, "owner")).locationOnboardingCompleted, true);
+      assert.equal((await call("GET", preferences, 200, "owner")).locationOnboardingCompleted, false);
       await call("PUT", defaultPath, 409, "owner", savedPlace);
       await assert.rejects(prisma.default_starting_locations.create({
         data: { user_id: owner, saved_place_id: place.id },
@@ -311,6 +311,7 @@ test("served Saved Locations operations enforce ownership and maintain a single 
 
       const retained = await call("POST", list, 201, "other", input);
       const toDelete = await call("POST", list, 201, "owner", input);
+      assert.equal((await prisma.users.findUniqueOrThrow({ where: { id: owner }, select: { location_onboarding_completed: true } })).location_onboarding_completed, true);
       await call("PUT", defaultPath, 200, "owner", { ...personal, referenceId: toDelete.id });
       await call("DELETE", "/api/users/cuser", 202, "owner", { currentPassword: "FixturePassword1!" });
       assert.equal(await prisma.saved_locations.count({ where: { user_id: owner } }), 0);

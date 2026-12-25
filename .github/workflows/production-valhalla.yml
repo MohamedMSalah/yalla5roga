@@ -1,13 +1,18 @@
-name: ARM64 valhalla
+name: Production valhalla (multi-arch)
 on:
   pull_request:
-    paths: ['Dockerfile.valhalla', 'backend/scripts/valhalla-graph.py', 'deploy/vps/egypt.sha256', 'deploy/vps/check-graph.py', 'deploy/vps/benchmark.py', 'scripts/build-production.mjs', '.dockerignore', '.github/workflows/production-valhalla.yml']
+    paths: ['Dockerfile.valhalla', 'backend/scripts/valhalla-graph.py', 'deploy/vps/egypt.sha256', 'deploy/vps/check-graph.py', 'deploy/vps/benchmark.py', 'scripts/build-production.mjs', 'scripts/release-metadata.mjs', '.dockerignore', '.github/workflows/production-valhalla.yml']
   workflow_dispatch:
     inputs:
+      arch:
+        type: choice
+        default: amd64
+        options: [amd64, arm64]
+        description: Target CPU architecture (native runner)
       publish:
         type: boolean
         default: false
-        description: Publish this reviewed ARM64 release
+        description: Publish this reviewed release image
       deploy:
         type: boolean
         default: false
@@ -15,15 +20,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: build-valhalla-${{ github.sha }}
+  group: build-valhalla-${{ inputs.arch || 'amd64' }}-${{ github.sha }}
   cancel-in-progress: false
 env:
   IMAGE: ghcr.io/mohamedmsalah/yalla5roga-valhalla
 jobs:
   image:
     if: vars.YALLA_FREE_RUNNERS == 'verified' && github.event.repository.visibility == 'public'
-
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ (inputs.arch || 'amd64') == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     environment: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' && 'release' || 'validation' }}
     permissions:
@@ -36,16 +40,20 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: '24' }
-      - name: Verify runner and build
+      - name: Verify native runner and build
+        env:
+          TARGET_ARCH: ${{ inputs.arch || 'amd64' }}
         run: |
-          test "$(uname -m)" = aarch64
+          set -euo pipefail
+          EXPECTED_UNAME=$([ "$TARGET_ARCH" = arm64 ] && echo aarch64 || echo x86_64)
+          test "$(uname -m)" = "$EXPECTED_UNAME"
           test "$(nproc)" -ge 2
           test "$(awk '/^MemTotal:/{print $2}' /proc/meminfo)" -ge 7000000
           test "$(df -Pk . | awk 'END{print $4}')" -ge 6291456
-          node scripts/build-production.mjs valhalla
-          test "$(docker image inspect -f '{{.Architecture}}' yalla5roga-valhalla:production)" = arm64
-          docker run --rm --network none --entrypoint valhalla_service yalla5roga-valhalla:production --version |& grep -F 3.9.3
-          if docker run --rm --network none yalla5roga-valhalla:production; then exit 1; fi
+          node scripts/build-production.mjs valhalla --platform "linux/$TARGET_ARCH" --manifest "$RUNNER_TEMP/valhalla-release.json"
+          test "$(docker image inspect -f '{{.Architecture}}' "yalla5roga-valhalla:production-$TARGET_ARCH")" = "$TARGET_ARCH"
+          docker run --rm --network none --entrypoint valhalla_service "yalla5roga-valhalla:production-$TARGET_ARCH" --version |& grep -F 3.9.3
+          if docker run --rm --network none "yalla5roga-valhalla:production-$TARGET_ARCH"; then exit 1; fi
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
         with: { version: 12.6.0 }
       - name: Routing unit tests
@@ -59,22 +67,23 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         env:
           GRAPH_URL: ${{ secrets.GRAPH_ARCHIVE_URL }}
+          TARGET_ARCH: ${{ inputs.arch || 'amd64' }}
         run: |
           test -n "$GRAPH_URL"
           curl -fsS --proto '=https' --max-filesize 900000000 --max-time 600 "$GRAPH_URL" -o "$RUNNER_TEMP/graph.tar"
           python3 deploy/vps/check-graph.py "$RUNNER_TEMP/graph.tar" "$RUNNER_TEMP/graphs"
-          docker run --name router --init -d --network none --read-only --tmpfs /tmp -v "$RUNNER_TEMP/graphs:/graphs:ro" yalla5roga-valhalla:production
+          docker run --name router --init -d --network none --read-only --tmpfs /tmp -v "$RUNNER_TEMP/graphs:/graphs:ro" "yalla5roga-valhalla:production-$TARGET_ARCH"
           trap 'docker stop -t 45 router && docker rm router' EXIT
           for i in {1..40}; do
             if docker exec router python3 /opt/yalla/valhalla-graph.py health; then break; fi
             sleep 3
           done
           docker exec router python3 /opt/yalla/valhalla-graph.py smoke
-          docker exec -i router python3 - --label native-arm64 --samples 5 --suite core < deploy/vps/benchmark.py | tee "$RUNNER_TEMP/core.jsonl"
+          docker exec -i router python3 - --label "native-$TARGET_ARCH" --samples 5 --suite core < deploy/vps/benchmark.py | tee "$RUNNER_TEMP/core.jsonl"
           python3 -c 'import json,sys; rows=[json.loads(r) for r in open(sys.argv[1])]; assert len(rows)==9 and all(not r.get("errors") for r in rows)' "$RUNNER_TEMP/core.jsonl"
       - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
         with:
-          image-ref: yalla5roga-valhalla:production
+          image-ref: yalla5roga-valhalla:production-${{ inputs.arch || 'amd64' }}
           cache: false
           scanners: vuln
           severity: HIGH,CRITICAL
@@ -91,24 +100,25 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_ARCH: ${{ inputs.arch || 'amd64' }}
         run: |
           set -euo pipefail
           printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
-          tag="$IMAGE:$GITHUB_SHA"
+          tag="$IMAGE:$GITHUB_SHA-$TARGET_ARCH"
           if docker buildx imagetools inspect "$tag" > /dev/null 2> err; then exit 1; fi
           grep -Ei 'not found|manifest unknown' err
-          docker tag yalla5roga-valhalla:production "$tag"
+          docker tag "yalla5roga-valhalla:production-$TARGET_ARCH" "$tag"
           docker push "$tag" | tee push.log
           digest=$(awk '/digest: sha256:/ {print $3}' push.log)
           [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
           docker buildx imagetools inspect "$IMAGE@$digest"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          echo "$IMAGE@$digest" >> "$GITHUB_STEP_SUMMARY"
+          echo "$IMAGE@$digest ($TARGET_ARCH)" >> "$GITHUB_STEP_SUMMARY"
   deploy:
     needs: image
     if: github.event_name == 'workflow_dispatch' && inputs.deploy && inputs.publish && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ (inputs.arch || 'amd64') == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     environment: production
     concurrency:

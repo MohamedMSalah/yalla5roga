@@ -223,7 +223,7 @@ export class CurrentUserLocationPreferencesUseCase extends LocationPrivacyUseCas
       defaultTransportation: owner.default_transport_mode ?? "CAR",
       globalPrivacy: settings.location_visibility,
       privateRoutingEnabled: settings.automatic_meetup_location_usage_enabled,
-      locationOnboardingCompleted: owner.location_onboarding_completed,
+      locationOnboardingCompleted: defaultLocation?.source === "saved_location",
     };
   }
 }

@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
+import 'package:yalla_5roga/core/places/place_location.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/open_street_map_attribution.dart';
 import 'package:yalla_5roga/features/route_preview/domain/route_preview_entity.dart';
@@ -17,9 +19,14 @@ import 'package:yalla_5roga/features/route_preview/presentation/widgets/route_un
 import 'package:yalla_5roga/features/starting_location/presentation/widgets/starting_location_editor.dart';
 
 class RoutePreviewContent extends StatefulWidget {
-  const RoutePreviewContent({super.key, required this.target});
+  const RoutePreviewContent({
+    super.key,
+    required this.target,
+    this.fallbackDestination,
+  });
 
   final RoutePreviewTarget target;
+  final PlaceLocation? fallbackDestination;
 
   @override
   State<RoutePreviewContent> createState() => _RoutePreviewContentState();
@@ -118,12 +125,27 @@ class _RoutePreviewContentState extends State<RoutePreviewContent>
                 ),
                 if (preview.status == RoutePreviewStatus.available)
                   const Center(child: OpenStreetMapAttribution()),
+                const SizedBox(height: 12),
                 ExternalNavigationAction(destination: preview.destination),
+              ] else if (widget.fallbackDestination?.hasCoordinates ==
+                  true) ...[
+                const SizedBox(height: 12),
+                ExternalNavigationAction(
+                  destination: (
+                    point: LatLng(
+                      widget.fallbackDestination!.latitude!,
+                      widget.fallbackDestination!.longitude!,
+                    ),
+                    name: widget.fallbackDestination!.name,
+                    arabicName: null,
+                  ),
+                ),
               ],
+              const SizedBox(height: 8),
               StartingLocationEditor(
                 scope: widget.target.scope,
                 inputVersion: preview?.inputVersion,
-                actionOnly: true,
+                actionOnly: preview != null,
                 onChanged: provider.load,
               ),
             ],

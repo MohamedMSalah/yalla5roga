@@ -8,43 +8,37 @@ import 'package:yalla_5roga/core/cache/offline_snapshots.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/app_launcher.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/features/route_preview/presentation/pages/route_preview_page.dart';
-import 'package:yalla_5roga/features/starting_location/domain/entities/effective_starting_location.dart';
-import 'package:yalla_5roga/features/starting_location/presentation/widgets/starting_location_editor.dart';
-import 'package:yalla_5roga/features/notifications/presentation/widgets/departure_reminder_card.dart';
+import 'package:yalla_5roga/core/utils/viewport_visibility.dart';
 import 'package:yalla_5roga/core/widgets/app_alert.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
-import 'package:yalla_5roga/core/widgets/app_hero.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
-import 'package:yalla_5roga/core/widgets/planning_cover.dart';
 import 'package:yalla_5roga/core/widgets/realtime_route.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/chat/presentation/pages/outing_chat_page.dart';
-import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_details_page.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing_enums.dart';
-import 'package:yalla_5roga/features/outings/presentation/outing_l10n.dart';
+import 'package:yalla_5roga/features/outings/domain/entities/place_location.dart';
+import 'package:yalla_5roga/features/outings/presentation/outing_info_l10n.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/edit_outing_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/saved_outings_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_arrivals_section.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_attendance_widget.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_chat_bar.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_going_sheet.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_app_bar.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_skeleton.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_style.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_location_section.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_management_actions.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_overview.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_vote_widget.dart';
-
-import 'package:yalla_5roga/core/utils/viewport_visibility.dart';
-import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_gallery.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/about_outing_card.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_skeleton.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_app_bar.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_participant_actions.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_manual_invites.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_overview.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_participants_row.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_vote_widget.dart';
+import 'package:yalla_5roga/features/route_preview/presentation/pages/route_preview_page.dart';
+import 'package:yalla_5roga/features/starting_location/domain/entities/effective_starting_location.dart';
 
 enum OutingDetailsSection { placeVoting, attendance }
 
@@ -358,13 +352,8 @@ class _EventPageState extends State<EventPage>
     );
 
     // The route argument can be a shallow notification placeholder. Wait for
-    // account-scoped details before exposing actions or showing its title.
+    // account-scoped details before exposing actions or showing content.
     final loading = available && live == null && _loadingDetails;
-    final showCoverDuringPush =
-        loading && widget.coverHeroTag != null && widget.event.image.isNotEmpty;
-    final title =
-        live?.title ??
-        (showCoverDuringPush ? widget.event.title : l10n.wizardDetails);
     final tied = live?.status == OutingStatus.voting && details.tied;
     bool canViewDetails(BuildContext routeContext) {
       final uid = routeContext.select((AuthProvider auth) => auth.user?.id);
@@ -382,24 +371,31 @@ class _EventPageState extends State<EventPage>
             live.status != OutingStatus.draft
         ? live.location
         : null;
-    final placeId = location?.placeId;
     final actionsDisabled = _deleting || _saving || details.busy;
     final canEdit = owner && _editable(live);
+    final showChatBar = live != null && participant;
+    final showVotingDeadline =
+        live != null &&
+        widget.createdVotingDeadline != null &&
+        live.status == OutingStatus.voting &&
+        !tied &&
+        details.round == 1;
+    final showVotingSection =
+        live != null && live.status == OutingStatus.voting;
+
     if (live != null) {
       _scheduleInitialScroll();
       _scheduleActivityViewCheck();
     }
 
+    final toolbarHeight = (MediaQuery.textScalerOf(context).scale(18) + 32)
+        .clamp(OutingInfoStyle.appBarHeight, 76.0);
+
     final page = Scaffold(
-      backgroundColor: style.dark
-          ? const Color(0xFF16121C)
-          : context.palette.brandSoft,
+      backgroundColor: style.background,
       appBar: OutingInfoAppBar(
-        title: title,
-        toolbarHeight: (MediaQuery.textScalerOf(context).scale(20) + 12).clamp(
-          54.0,
-          76.0,
-        ),
+        title: l10n.outingDetailsTitle,
+        toolbarHeight: toolbarHeight,
         participant: participant,
         owner: owner,
         bookmarked: bookmarked,
@@ -407,210 +403,171 @@ class _EventPageState extends State<EventPage>
         bookmarkKey: _bookmarkKey,
         saving: _saving,
         onBookmark: () {
-          if (!_deleting) _toggleSaved(context, live!);
+          if (!_deleting && live != null) _toggleSaved(context, live);
         },
         actionsDisabled: actionsDisabled,
         canEdit: canEdit,
         onAction: (action) => _handleAction(id, action),
       ),
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: style.background),
-        child: SafeArea(
-          top: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
-              child: SingleChildScrollView(
-                controller: _activityScroll,
-                padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 14, 22),
-                child: live == null
-                    ? loading
-                          ? OutingInfoSkeleton(
-                              cover: showCoverDuringPush
-                                  ? _heroCover(
-                                      widget.event,
-                                      widget.event.image,
-                                      128,
-                                    )
-                                  : null,
-                            )
-                          : Column(
-                              children: [
-                                AppEmptyState(
-                                  icon: Icons.event_busy_outlined,
-                                  message: l10n.dataLoadFailed,
+      bottomNavigationBar: showChatBar
+          ? OutingChatBar(
+              outing: live,
+              disabled: _deleting,
+              onTap: _deleting ? null : () => _openChat(context, live),
+            )
+          : null,
+      body: SafeArea(
+        top: false,
+        bottom: !showChatBar,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
+            child: SingleChildScrollView(
+              controller: _activityScroll,
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                OutingInfoStyle.pageHorizontalPadding,
+                12,
+                OutingInfoStyle.pageHorizontalPadding,
+                24,
+              ),
+              child: live == null
+                  ? loading
+                        ? const OutingInfoSkeleton()
+                        : Column(
+                            children: [
+                              AppEmptyState(
+                                icon: Icons.event_busy_outlined,
+                                message: l10n.dataLoadFailed,
+                              ),
+                              if (available)
+                                TextButton(
+                                  onPressed: _refreshLifecycle,
+                                  child: Text(l10n.tryAgain),
                                 ),
-                                if (available)
-                                  TextButton(
-                                    onPressed: _refreshLifecycle,
-                                    child: Text(l10n.tryAgain),
-                                  ),
-                              ],
-                            )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          OutingOverview(
-                            key: _detailsActivityKey,
-                            outing: live,
-                            cover: OutingInfoGallery(
-                              key: ValueKey((
-                                id,
-                                placeId,
-                                live.status,
-                                tied,
-                                details.round,
-                              )),
-                              placeId: placeId,
-                              outing: live,
-                              coverUrl: context
-                                  .read<OutingsProvider>()
-                                  .coverImageFor(live),
-                              optionImages:
-                                  location == null &&
-                                      live.status == OutingStatus.voting
-                                  ? context
-                                        .read<OutingsProvider>()
-                                        .optionImagesFor(live, tied)
-                                  : const [],
-                              heroCover: _heroCover,
-                              canView: canViewDetails,
-                            ),
-                            tied: tied,
-                            participantCount: eligible
-                                ? details.participantCount
-                                : null,
-                            canOpenGroup: canOpenGroup,
+                            ],
+                          )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        OutingOverview(
+                          key: _detailsActivityKey,
+                          outing: live,
+                          tied: tied,
+                          participantCount: eligible
+                              ? details.participantCount
+                              : null,
+                          canOpenGroup: canOpenGroup,
+                        ),
+                        if (showVotingDeadline) ...[
+                          const SizedBox(
+                            height: OutingInfoStyle.sectionSpacing,
                           ),
-                          if (widget.createdVotingDeadline case final deadline?
-                              when live.status == OutingStatus.voting &&
-                                  !tied &&
-                                  details.round == 1) ...[
-                            const SizedBox(height: 12),
-                            Text(
-                              l10n.votingDeadlineSummary(deadline),
-                              style: style.type(13),
+                          Text(
+                            l10n.votingDeadlineSummary(
+                              widget.createdVotingDeadline!,
                             ),
-                          ],
-                          if (widget.initialSection ==
-                                  OutingDetailsSection.placeVoting &&
-                              live.status == OutingStatus.voting)
-                            SizedBox.shrink(key: _initialSectionKey),
-                          if (live.status == OutingStatus.voting)
-                            const SizedBox(height: 12),
+                            style: style.type(13, color: style.secondary),
+                          ),
+                        ],
+                        if (widget.initialSection ==
+                                OutingDetailsSection.placeVoting &&
+                            showVotingSection)
+                          SizedBox.shrink(key: _initialSectionKey),
+                        if (showVotingSection) ...[
+                          const SizedBox(
+                            height: OutingInfoStyle.sectionSpacing,
+                          ),
                           OutingVoteWidget(
                             key: _votingActivityKey,
                             outing: live,
                             canParticipate: participant,
                           ),
-                          const SizedBox(height: 12),
-                          OutingAttendanceWidget(
-                            key:
-                                widget.initialSection ==
-                                    OutingDetailsSection.attendance
-                                ? _initialSectionKey
-                                : null,
+                        ] else
+                          KeyedSubtree(
+                            key: _votingActivityKey,
+                            child: OutingVoteWidget(
+                              outing: live,
+                              canParticipate: participant,
+                            ),
+                          ),
+                        const SizedBox(height: OutingInfoStyle.sectionSpacing),
+                        OutingLocationSection(
+                          key:
+                              widget.initialSection ==
+                                      OutingDetailsSection.placeVoting &&
+                                  !showVotingSection
+                              ? _initialSectionKey
+                              : null,
+                          location: location,
+                          imageUrl: location == null
+                              ? ''
+                              : context.read<OutingsProvider>().coverImageFor(
+                                  live,
+                                ),
+                          vibe: live.primaryVibe,
+                          thumbnailKey: _coverKey,
+                          heroTag: widget.coverHeroTag,
+                          canView: canViewDetails,
+                          onDirections:
+                              location != null &&
+                                  (location.hasCoordinates ||
+                                      location.label.isNotEmpty)
+                              ? () => _openDirections(
+                                  live,
+                                  location,
+                                  participant: participant,
+                                )
+                              : null,
+                        ),
+                        const SizedBox(height: OutingInfoStyle.sectionSpacing),
+                        OutingAttendanceWidget(
+                          key:
+                              widget.initialSection ==
+                                  OutingDetailsSection.attendance
+                              ? _initialSectionKey
+                              : null,
+                          outing: live,
+                          userId: userId!,
+                          onRetry: !_loadingDetails && !eligible && !invited
+                              ? _refreshLifecycle
+                              : null,
+                        ),
+                        if (participant && eligible) ...[
+                          const SizedBox(
+                            height: OutingInfoStyle.sectionSpacing,
+                          ),
+                          OutingParticipantsRow(
                             outing: live,
-                            userId: userId!,
-                            onRetry: !_loadingDetails && !eligible && !invited
-                                ? _refreshLifecycle
-                                : null,
+                            participantCount: details.participantCount,
+                            onTap: () => OutingGoingSheet.show(
+                              live,
+                              viewerId: userId,
+                            ),
                           ),
-
-                          if (participant) ...[
-                            const SizedBox(height: 12),
-                            OutingArrivalsSection(
-                              key: ValueKey((id, userId)),
-                              outing: live,
-                              userId: userId,
-                            ),
-                          ],
-                          const SizedBox(height: 12),
-                          OutingLocationSection(
-                            key:
-                                widget.initialSection ==
-                                        OutingDetailsSection.placeVoting &&
-                                    live.status != OutingStatus.voting
-                                ? _initialSectionKey
-                                : null,
-                            location: location,
-                            canView: canViewDetails,
-                          ),
-
-                          if (participant &&
-                              _editable(live) &&
-                              live.scheduledAt != null) ...[
-                            const SizedBox(height: 12),
-                            if (live.status == OutingStatus.confirmed &&
-                                live.scheduledAt!.isAfter(DateTime.now()))
-                              OutingDepartureReminderSection(
-                                outingId: live.id,
-                                revision: (
-                                  live.scheduledAt,
-                                  location?.latitude,
-                                  location?.longitude,
-                                  placeId,
-                                ),
-                              )
-                            else
-                              StartingLocationEditor(
-                                scope: (
-                                  context: StartingLocationContext.outing,
-                                  id: live.id,
-                                ),
-                              ),
-                          ],
-                          if (participant) ...[
-                            const SizedBox(height: 10),
-                            OutingParticipantActions(
-                              onChat: _deleting
-                                  ? null
-                                  : () => _openChat(context, live),
-                              onRoutePreview:
-                                  live.status == OutingStatus.confirmed &&
-                                      _editable(live) &&
-                                      live.scheduledAt != null &&
-                                      location?.hasCoordinates == true
-                                  ? () => _openRoutePreview(live)
-                                  : null,
-                              onDirections: location?.hasCoordinates == true
-                                  ? () => openOutingVenue(context, location!)
-                                  : null,
-                              onParticipants: eligible
-                                  ? () => OutingGoingSheet.show(
-                                      live,
-                                      viewerId: userId,
-                                    )
-                                  : null,
-                              participantCount: details.participantCount,
-                              onPlaceDetails:
-                                  placeId != null && placeId.isNotEmpty
-                                  ? () => Get.to(
-                                      () => DiscoverPlaceDetailsPage(
-                                        placeId: placeId,
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                          ],
-                          if (widget.manualWhatsAppUrls.isNotEmpty &&
-                              owner) ...[
-                            const SizedBox(height: 12),
-                            OutingManualInvites(
-                              urls: widget.manualWhatsAppUrls,
-                              onOpen: _openManualInvite,
-                            ),
-                          ],
-                          if (owner || invited)
-                            OutingManagementActions(
-                              outing: live,
-                              userId: userId,
-                            ),
-                          const SizedBox(height: 13),
-                          const AboutOutingCard(),
                         ],
-                      ),
-              ),
+                        if (participant) ...[
+                          const SizedBox(
+                            height: OutingInfoStyle.sectionSpacing,
+                          ),
+                          OutingArrivalsSection(
+                            key: ValueKey((id, userId)),
+                            outing: live,
+                            userId: userId,
+                          ),
+                        ],
+                        if (widget.manualWhatsAppUrls.isNotEmpty && owner) ...[
+                          const SizedBox(
+                            height: OutingInfoStyle.sectionSpacing,
+                          ),
+                          OutingManualInvites(
+                            urls: widget.manualWhatsAppUrls,
+                            onOpen: _openManualInvite,
+                          ),
+                        ],
+                        if (owner || invited)
+                          OutingManagementActions(outing: live, userId: userId),
+                      ],
+                    ),
             ),
           ),
         ),
@@ -618,22 +575,6 @@ class _EventPageState extends State<EventPage>
     );
     return PopScope(canPop: !_deleting, child: page);
   }
-
-  Widget _heroCover(Outing outing, String url, double height) => KeyedSubtree(
-    key: _coverKey,
-    child: AppHero(
-      tag: url == widget.event.image ? widget.coverHeroTag : null,
-      url: url,
-      radius: 18,
-      child: PlanningCover(
-        url: url,
-        art: outing.occasion.coverArt,
-        width: double.infinity,
-        height: height,
-        radius: 18,
-      ),
-    ),
-  );
 
   void _handleAction(String id, OutingInfoAction action) {
     if (!_ownsOuting(id)) return;
@@ -651,17 +592,32 @@ class _EventPageState extends State<EventPage>
     }
   }
 
-  void _openRoutePreview(Outing outing) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => RoutePreviewPage(
-          target: (
-            scope: (context: StartingLocationContext.outing, id: outing.id),
-            recommendation: null,
+  void _openDirections(
+    Outing outing,
+    PlaceLocation location, {
+    required bool participant,
+  }) {
+    final canPreviewRoute =
+        participant &&
+        outing.status == OutingStatus.confirmed &&
+        _editable(outing) &&
+        outing.scheduledAt != null &&
+        location.hasCoordinates;
+    if (canPreviewRoute) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => RoutePreviewPage(
+            target: (
+              scope: (context: StartingLocationContext.outing, id: outing.id),
+              recommendation: null,
+            ),
+            fallbackDestination: location,
           ),
         ),
-      ),
-    );
+      );
+      return;
+    }
+    unawaited(openOutingVenue(context, location, directions: true));
   }
 
   Future<void> _openManualInvite(String url) async {
@@ -694,14 +650,14 @@ class _EventPageState extends State<EventPage>
 
     if (added) {
       final coverUrl = context.read<OutingsProvider>().coverImageFor(live);
-      if (coverUrl.trim().isNotEmpty) {
+      if (_coverKey.currentContext != null && coverUrl.trim().isNotEmpty) {
         unawaited(
           FlyingItemAnimator.fly(
             context: context,
             sourceKey: _coverKey,
             targetKey: _bookmarkKey,
             imageUrl: coverUrl,
-            borderRadius: 24.r,
+            borderRadius: 12.r,
             duration: AppMotion.reduce(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 700),

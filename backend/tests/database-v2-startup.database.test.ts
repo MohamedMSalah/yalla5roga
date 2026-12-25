@@ -13,6 +13,7 @@ import { Client } from "pg";
 
 const groupActivityMigration = "20261205000000_group_activity_views";
 const geographicSearchMigration = "20261210030000_smart_meetup_geographic_search";
+const savedLocationOnboardingMigration = "20261225000000_require_saved_location_onboarding";
 const prismaCli = createRequire(import.meta.url).resolve("prisma/build/index.js");
 const prismaDir = fileURLToPath(new URL("../prisma/", import.meta.url));
 const run = promisify(execFile);
@@ -104,6 +105,23 @@ test("Database V2 readiness requires completed group-activity and geographic-sea
         WHERE migration_name = ${geographicSearchMigration}
       `;
       await assert.rejects(assertDatabaseV2, new RegExp(geographicSearchMigration));
+    });
+    await t.test("rejects when the mandatory saved location onboarding migration is missing", async () => {
+      await prisma.$executeRaw`
+        UPDATE _prisma_migrations SET finished_at = now()
+        WHERE migration_name = ${geographicSearchMigration}
+      `;
+      await prisma.$executeRaw`
+        UPDATE _prisma_migrations SET finished_at = NULL
+        WHERE migration_name = ${savedLocationOnboardingMigration}
+      `;
+      await assert.rejects(assertDatabaseV2, new RegExp(savedLocationOnboardingMigration));
+      await assert.rejects(readDatabaseReadiness(true), new RegExp(savedLocationOnboardingMigration));
+      await prisma.$executeRaw`
+        UPDATE _prisma_migrations SET finished_at = now()
+        WHERE migration_name = ${savedLocationOnboardingMigration}
+      `;
+      await assert.doesNotReject(assertDatabaseV2);
     });
   } finally {
     process.env.DATABASE_URL = originalUrl;

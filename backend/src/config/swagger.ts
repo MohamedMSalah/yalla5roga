@@ -680,7 +680,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             has_password: { type: "boolean" },
             location_onboarding_completed: {
               type: "boolean",
-              description: "Whether the account has completed initial My Locations setup. Owner only.",
+              description: "Whether the account currently has at least one valid saved location. Derived from saved locations; owner only.",
             },
             image_url: { type: "string", nullable: true },
             created_at: dateTime,

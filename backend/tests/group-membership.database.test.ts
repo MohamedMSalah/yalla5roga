@@ -122,10 +122,13 @@ it("HTTP invite -> signup/login -> PostgreSQL membership -> current-user groups"
         const first = await tx.saved_locations.create({ data: {
           user_id: future, name: "Fixture home", location_type: "home", latitude: 30, longitude: 31,
         } });
-        await tx.saved_locations.delete({ where: { id: first.id } });
         const completedLogin = await login();
         assert.equal(completedLogin.status, 200);
         assert.equal(completedLogin.body.data.user.location_onboarding_completed, true);
+        await tx.saved_locations.delete({ where: { id: first.id } });
+        const resetLogin = await login();
+        assert.equal(resetLogin.status, 200);
+        assert.equal(resetLogin.body.data.user.location_onboarding_completed, false);
         assert.equal(await tx.group_members.count({where:{group_id:group.id,user_id:future}}),1);
         assert.equal(await tx.group_members.count({where:{group_id:group.id}}),3);
         const ownerNotification = await tx.notifications.findFirst({

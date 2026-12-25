@@ -486,7 +486,7 @@ class AppDependencies {
       invitations: invitations,
       clearMediaCache: mediaUrls.clearForAccount,
       onNotificationRecovery: notificationActions.retryPending,
-      onSavedLocationRecovery: savedLocations.recover,
+      onSavedLocationRecovery: () => savedLocations.recover(revalidate: true),
       hasPendingLocationPrivacy: () => locationPrivacy.hasPendingPrivacy,
       onLocationSettingsChanged: () async {
         await Future.wait([

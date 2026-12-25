@@ -174,7 +174,14 @@ export class SavedLocationDataSource {
           await this.upsertDefault(tx, userId, replacement.id);
         }
       }
-      return tx.saved_locations.deleteMany({ where: { id, user_id: userId } });
+      const deleted = await tx.saved_locations.deleteMany({ where: { id, user_id: userId } });
+      if (deleted.count > 0 && !(await this.hasPersonalLocation(tx, userId))) {
+        await tx.users.updateMany({
+          where: { id: userId, status: "active", location_onboarding_completed: true },
+          data: { location_onboarding_completed: false, updated_at: new Date() },
+        });
+      }
+      return deleted;
     });
   }
 

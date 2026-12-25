@@ -761,8 +761,8 @@ class L10n {
     'تحذف المكان ده؟ أقدم مكان محفوظ من الأماكن الباقية هيبقى نقطة البداية الافتراضية.',
   );
   String get savedLocationDeleteLast => _t(
-    'Delete this location? Smart Meetup will ask you for a starting point.',
-    'تحذف المكان ده؟ المقابلة الذكية هتطلب منك تحدد نقطة البداية.',
+    'Delete this location? You will need to add a new saved location before continuing.',
+    'تحذف المكان ده؟ هتحتاج تضيف مكان محفوظ جديد قبل ما تكمل.',
   );
   String get savedLocationDiscardPrompt => _t(
     'Leave without saving your changes to this location?',

@@ -11,12 +11,24 @@ import type {
 const profile = {
   id: true, name: true, phone: true, password_hash: true, created_at: true, updated_at: true,
   location_onboarding_completed: true,
+  _count: { select: { saved_locations_via_user_id: true } },
   media_assets_ref: { select: entityImageSelect },
 } satisfies Prisma.usersSelect;
 
-function projectUser({ media_assets_ref: asset, phone, ...user }: Prisma.usersGetPayload<{ select: typeof profile }>): User {
+function projectUser({
+  media_assets_ref: asset,
+  phone,
+  _count,
+  location_onboarding_completed: _storedOnboardingCompleted,
+  ...user
+}: Prisma.usersGetPayload<{ select: typeof profile }>): User {
   if (phone === null) throw new Error("Active profile has no phone reservation");
-  return { ...user, phone, image_url: entityImageUrl(asset) };
+  return {
+    ...user,
+    phone,
+    location_onboarding_completed: _count.saved_locations_via_user_id > 0,
+    image_url: entityImageUrl(asset),
+  };
 }
 
 async function attachProfileImage(

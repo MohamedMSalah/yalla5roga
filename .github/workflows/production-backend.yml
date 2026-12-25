@@ -1,13 +1,18 @@
-name: ARM64 backend
+name: Production backend (multi-arch)
 on:
   pull_request:
-    paths: ['backend/**', '!backend/scripts/valhalla-graph.py', 'database/**', 'scripts/container/backend-environment.mjs', 'scripts/container/health.mjs', 'scripts/container/prune-build-peers.cjs', 'scripts/container/slim-runtime.cjs', 'scripts/environment.mjs', 'Dockerfile', 'scripts/build-production.mjs', '.dockerignore', '.github/workflows/production-backend.yml']
+    paths: ['backend/**', '!backend/scripts/valhalla-graph.py', 'database/**', 'scripts/container/backend-environment.mjs', 'scripts/container/health.mjs', 'scripts/container/prune-build-peers.cjs', 'scripts/container/slim-runtime.cjs', 'scripts/environment.mjs', 'scripts/release-metadata.mjs', 'Dockerfile', 'scripts/build-production.mjs', '.dockerignore', '.github/workflows/production-backend.yml']
   workflow_dispatch:
     inputs:
+      arch:
+        type: choice
+        default: amd64
+        options: [amd64, arm64]
+        description: Target CPU architecture (native runner)
       publish:
         type: boolean
         default: false
-        description: Publish this reviewed ARM64 release
+        description: Publish this reviewed release image
       deploy:
         type: boolean
         default: false
@@ -15,7 +20,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: build-backend-${{ github.sha }}
+  group: build-backend-${{ inputs.arch || 'amd64' }}-${{ github.sha }}
   cancel-in-progress: false
 env:
   IMAGE: ghcr.io/mohamedmsalah/yalla5roga-backend
@@ -40,12 +45,21 @@ jobs:
         with: { node-version: '24' }
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
         with: { version: 12.6.0 }
-      - name: Lint deployment and validate backend
+      - name: Lint deployment (if present) and validate backend
         run: |
-          docker compose -f deploy/compose.production.yaml --profile '*' config --quiet
-          for f in deploy/vps/{control,promote,*.sh}; do bash -n "$f"; done
-          shellcheck -S error deploy/vps/{control,promote,*.sh}
-          for f in scripts/container/*.{mjs,cjs}; do node --check "$f"; done
+          if [ -f deploy/compose.production.yaml ] && [ -f deploy/compose.postgres.yaml ]; then
+            YALLA_STATE=/tmp/yalla-ci-state YALLA_GRAPH=/tmp/yalla-ci-graph \
+              YALLA_PG_IMAGE=yalla5roga-postgis:18.7-3.6.4-amd64 \
+              YALLA_BACKEND_IMAGE=yalla5roga-backend:production-amd64 \
+              YALLA_VALHALLA_IMAGE=yalla5roga-valhalla:production-amd64 \
+              docker compose -f deploy/compose.production.yaml -f deploy/compose.postgres.yaml --profile '*' config --quiet
+            for f in deploy/vps/{control,promote,*.sh} deploy/db/manage; do
+              [ -f "$f" ] && bash -n "$f" && shellcheck -S error "$f"
+            done
+          fi
+          for f in scripts/container/*.{mjs,cjs} scripts/release-metadata.mjs scripts/build-production.mjs scripts/ops/*.mjs; do
+            [ -f "$f" ] && node --check "$f"
+          done
           cd backend
           pnpm install --frozen-lockfile
           pnpm exec prisma validate
@@ -64,7 +78,7 @@ jobs:
   image:
     if: vars.YALLA_FREE_RUNNERS == 'verified' && github.event.repository.visibility == 'public'
     needs: test
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ (inputs.arch || 'amd64') == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 45
     environment: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' && 'release' || 'validation' }}
     permissions:
@@ -77,27 +91,31 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: '24' }
-      - name: Verify runner and build
+      - name: Verify native runner and build
+        env:
+          TARGET_ARCH: ${{ inputs.arch || 'amd64' }}
         run: |
-          test "$(uname -m)" = aarch64
+          set -euo pipefail
+          EXPECTED_UNAME=$([ "$TARGET_ARCH" = arm64 ] && echo aarch64 || echo x86_64)
+          test "$(uname -m)" = "$EXPECTED_UNAME"
           test "$(nproc)" -ge 2
           test "$(awk '/^MemTotal:/{print $2}' /proc/meminfo)" -ge 7000000
           test "$(df -Pk . | awk 'END{print $4}')" -ge 6291456
-          node scripts/build-production.mjs backend
-          test "$(docker image inspect -f '{{.Architecture}}' yalla5roga-backend:production)" = arm64
-          docker run --rm --network none --entrypoint sh yalla5roga-backend:production -ec '
+          node scripts/build-production.mjs backend --platform "linux/$TARGET_ARCH" --manifest "$RUNNER_TEMP/backend-release.json"
+          test "$(docker image inspect -f '{{.Architecture}}' "yalla5roga-backend:production-$TARGET_ARCH")" = "$TARGET_ARCH"
+          docker run --rm --network none --entrypoint sh "yalla5roga-backend:production-$TARGET_ARCH" -ec '
             for tool in valhalla_service valhalla_build_config pnpm tsc npm make gcc; do
               if command -v "$tool"; then exit 1; fi
             done
             test -z "$(find node_modules -type f \( -name "*.d.ts" -o -name "*.js.map" \) -print -quit)"
           '
-          docker run --rm --network none --entrypoint node yalla5roga-backend:production -e '
+          docker run --rm --network none --entrypoint node "yalla5roga-backend:production-$TARGET_ARCH" -e '
             const db = new (require("@prisma/client").PrismaClient)({datasourceUrl:"postgresql://fixture@127.0.0.1:1/yalla_test"})
             db.$connect().then(()=>process.exit(1),e=>require("node:assert/strict").equal(e.errorCode,"P1001"))
           '
       - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1
         with:
-          image-ref: yalla5roga-backend:production
+          image-ref: yalla5roga-backend:production-${{ inputs.arch || 'amd64' }}
           cache: false
           scanners: vuln
           severity: HIGH,CRITICAL
@@ -114,24 +132,25 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_ARCH: ${{ inputs.arch || 'amd64' }}
         run: |
           set -euo pipefail
           printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
-          tag="$IMAGE:$GITHUB_SHA"
+          tag="$IMAGE:$GITHUB_SHA-$TARGET_ARCH"
           if docker buildx imagetools inspect "$tag" > /dev/null 2> err; then exit 1; fi
           grep -Ei 'not found|manifest unknown' err
-          docker tag yalla5roga-backend:production "$tag"
+          docker tag "yalla5roga-backend:production-$TARGET_ARCH" "$tag"
           docker push "$tag" | tee push.log
           digest=$(awk '/digest: sha256:/ {print $3}' push.log)
           [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
           docker buildx imagetools inspect "$IMAGE@$digest"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          echo "$IMAGE@$digest" >> "$GITHUB_STEP_SUMMARY"
+          echo "$IMAGE@$digest ($TARGET_ARCH)" >> "$GITHUB_STEP_SUMMARY"
   deploy:
     needs: image
     if: github.event_name == 'workflow_dispatch' && inputs.deploy && inputs.publish && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ (inputs.arch || 'amd64') == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     environment: production
     concurrency:

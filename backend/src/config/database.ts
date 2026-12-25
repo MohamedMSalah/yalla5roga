@@ -104,6 +104,7 @@ const requiredV2Migrations = [
   "20261216010000_compact_discovery_search",
   "20261218000000_place_translations",
   "20261218130000_catalog_branches",
+  "20261225000000_require_saved_location_onboarding",
 ];
 
 export async function assertDatabaseV2(): Promise<void> {

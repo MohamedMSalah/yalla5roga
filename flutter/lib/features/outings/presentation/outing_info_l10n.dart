@@ -2,6 +2,17 @@ import 'package:yalla_5roga/core/localization/l10n.dart';
 
 extension OutingInfoL10n on L10n {
   bool get _arabic => locale.languageCode == 'ar';
+  String get outingDetailsTitle =>
+      _arabic ? 'تفاصيل الخروجة' : 'Outing Details';
+  String get outingDestinationTitle => _arabic ? 'الوجهة' : 'Destination';
+  String get outingViewMap => _arabic ? 'عرض الخريطة' : 'View Map';
+  String get outingDirections => _arabic ? 'الاتجاهات' : 'Directions';
+  String get outingDateUnscheduled =>
+      _arabic ? 'لم يُحدد الموعد بعد' : 'Date not set yet';
+  String get outingChatClosedHint =>
+      _arabic ? 'المحادثة للقراءة فقط' : 'Read-only history';
+  String get outingChatSubtitle =>
+      _arabic ? 'تواصل مع المجموعة' : 'Message the group';
   String get outingGroupLabel => _arabic ? 'المجموعة' : 'Group';
   String get outingActionsLabel =>
       _arabic ? 'خيارات الخروجة' : 'Outing actions';
@@ -63,4 +74,29 @@ extension OutingInfoL10n on L10n {
   String outingArrivalRatio(int arrived, int total) => _arabic
       ? 'وصل ${n(arrived)} من ${n(total)}'
       : '${n(arrived)} / ${n(total)} arrived';
+
+  String outingParticipantsCount(int count) {
+    final value = n(count);
+    if (!_arabic) {
+      return count == 1 ? '1 participant' : '$value participants';
+    }
+    if (count == 1) return 'مشارك واحد';
+    if (count == 2) return 'مشاركان';
+    return count >= 3 && count <= 10 ? '$value مشاركين' : '$value مشارك';
+  }
+
+  String outingGoingSummary(int going) =>
+      _arabic ? '${n(going)} رايحين' : '${n(going)} going';
+
+  String outingUnreadMessages(int count) {
+    final value = n(count);
+    if (!_arabic) {
+      return count == 1 ? '1 unread message' : '$value unread messages';
+    }
+    if (count == 1) return 'رسالة غير مقروءة';
+    if (count == 2) return 'رسالتان غير مقروءتين';
+    return count >= 3 && count <= 10
+        ? '$value رسائل غير مقروءة'
+        : '$value رسالة غير مقروءة';
+  }
 }

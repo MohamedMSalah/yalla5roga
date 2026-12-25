@@ -206,6 +206,21 @@ class AuthProvider extends ChangeNotifier {
   Future<void> refreshProfile() => _profileRefresh ??= _refreshProfile()
       .whenComplete(() => _profileRefresh = null);
 
+  Future<void> setLocationOnboardingCompleted(bool completed) async {
+    final current = _user;
+    if (current == null || current.locationOnboardingCompleted == completed) {
+      return;
+    }
+    final updated = current.copyWith(locationOnboardingCompleted: completed);
+    _user = updated;
+    notifyListeners();
+    try {
+      await repository.saveUser(updated);
+    } catch (_) {
+      // Best-effort local profile cache sync; backend remains authoritative.
+    }
+  }
+
   Future<void> _refreshProfile() async {
     final uid = _user?.id;
     if (uid == null) return;

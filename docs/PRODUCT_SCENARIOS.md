@@ -391,7 +391,7 @@ For 2+ eligible locations, a unique positive leader confirms automatically. Tied
 
 Users manage personal locations in Settings → My Locations. Saved locations appear first, with the default highlighted, followed by Change Default Start Location, Location Privacy, inline Default Transportation and Add Location. The shared Add/Edit form offers Home, Work, Gym, University, Parents’ House and Custom. All names are editable. Users can search for an address or place, select a point on the map, or use foreground GPS. Valid coordinates remain saveable without a resolved address.
 
-The first personal location becomes the default. Deleting it selects the oldest remaining location, with the ID breaking a tie. The last location can be removed after initial setup. The onboarding completion flag persists, and new accounts finish setup after their first location reaches the server. Account-scoped SQLite restores saved locations on the device, and supported adds or edits replay when the connection returns.
+The first personal location becomes the default. Deleting it selects the oldest remaining location, with the ID breaking a tie. Every authenticated user (new or existing, regardless of prior onboarding state) must have at least one valid saved location. Deleting the last saved location is allowed and immediately redirects the user to the mandatory location setup screen — blocking back navigation, deep links, and cached onboarding bypasses — until a new saved location is confirmed by the backend. The backend derives `locationOnboardingCompleted` / `location_onboarding_completed` from actual saved locations and keeps the column transactionally synchronized on insert and delete. Failed API requests are never interpreted as an empty saved locations list. Account-scoped SQLite restores saved locations on the device for offline startup when valid saved locations are already cached, and reconnects revalidate against the backend.
 
 The My Locations map layer shows the owner's personal locations and the effective default in Discover and outing maps. A map user may select a point for the current session independently of the saved default.
 
@@ -420,6 +420,8 @@ Quick Meetup lets a signed-in planner add temporary guest points without a group
 ## Temporary starting location and transportation
 
 Registered participants can choose a temporary starting point for Group Smart Meetup. Individual outings also support transportation overrides. A temporary point requires explicit context-specific consent. Reset returns to authorized defaults. The choices expire with the plan. Voting candidates, confirmed venues and permanent defaults are preserved.
+
+Outing Details no longer displays the starting point editor or the departure reminder card. Departure reminder preferences (toggle and preparation time) are configured exclusively in app Notification Settings (`Settings → Notifications`).
 
 
 ## Place ratings and reviews

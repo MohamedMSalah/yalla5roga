@@ -2,21 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/app_permissions.dart';
+import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/loading_indicator.dart';
 import 'package:yalla_5roga/core/widgets/participant_avatar_stack.dart';
-import 'package:yalla_5roga/features/outings/presentation/outing_info_l10n.dart';
-import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
-
-import 'outing_info_style.dart';
-
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing_arrival.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing_enums.dart';
+import 'package:yalla_5roga/features/outings/presentation/outing_info_l10n.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outing_arrival_service.dart';
+import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
+
+import 'outing_info_style.dart';
 
 class OutingArrivalsSection extends StatefulWidget {
   const OutingArrivalsSection({
@@ -325,6 +324,7 @@ class _OutingArrivalsSectionState extends State<OutingArrivalsSection>
     final roster = _roster;
     final l10n = context.l10n;
     final style = OutingInfoStyle(context);
+    final palette = style.palette;
     final verified =
         _verification == ArrivalVerification.arrived ||
         (roster?.arrivals.any((arrival) => arrival.userId == widget.userId) ??
@@ -375,75 +375,99 @@ class _OutingArrivalsSectionState extends State<OutingArrivalsSection>
       return <String>[for (final id in previews) members[id] ?? ''];
     });
 
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(OutingInfoStyle.buttonRadius),
+    );
+    final checkInButton = FilledButton.icon(
+      onPressed: !available || _checking
+          ? null
+          : () {
+              _verificationTimer?.cancel();
+              _permissionRequested = false;
+              _verify(roster);
+            },
+      icon: _checking
+          ? LoadingIndicator(
+              size: 18,
+              strokeWidth: 2,
+              color: style.icon,
+            )
+          : Icon(
+              verified
+                  ? Icons.check_circle_rounded
+                  : available
+                  ? Icons.place_rounded
+                  : Icons.place_outlined,
+              size: OutingInfoStyle.buttonIconSize,
+            ),
+      label: Text(verified ? l10n.arrivalVerified : l10n.checkIn),
+      style: FilledButton.styleFrom(
+        backgroundColor: verified
+            ? palette.successSoft
+            : style.primaryButtonFill,
+        foregroundColor: verified ? palette.success : Colors.white,
+        disabledBackgroundColor: verified
+            ? palette.successSoft
+            : style.surfaceMuted,
+        disabledForegroundColor: verified ? palette.success : style.muted,
+        elevation: 0,
+        side: verified
+            ? BorderSide(color: palette.success.withValues(alpha: 0.4))
+            : !available
+            ? BorderSide(color: style.border)
+            : null,
+        shape: buttonShape,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        minimumSize: const Size(
+          double.infinity,
+          OutingInfoStyle.buttonMinHeight,
+        ),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        textStyle: style.type(14, weight: FontWeight.w600, height: 1.2),
+      ),
+    );
+
     return OutingInfoPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, limits) {
-              final header = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.whoArrived,
-                      style: style.type(18, weight: FontWeight.w700),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(subtitle, style: style.type(12, color: style.secondary)),
-                ],
-              );
-              final button = FilledButton.icon(
-                onPressed: !available || _checking
-                    ? null
-                    : () {
-                        _verificationTimer?.cancel();
-                        _permissionRequested = false;
-                        _verify(roster);
-                      },
-                icon: _checking
-                    ? LoadingIndicator(
-                        size: 15,
-                        strokeWidth: 2,
-                        color: style.icon,
-                      )
-                    : Icon(
-                        verified ? Icons.check : Icons.place_outlined,
-                        size: 17,
-                      ),
-                label: Text(verified ? l10n.arrivalVerified : l10n.checkIn),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF662DB6),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  minimumSize: const Size(48, 34),
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                  visualDensity: VisualDensity.standard,
-                  textStyle: style.type(12, weight: FontWeight.w600),
-                ),
-              );
-              if (limits.maxWidth < 255 ||
-                  MediaQuery.textScalerOf(context).scale(13) > 19) {
-                return Column(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              OutingIconBox(
+                icon: verified
+                    ? Icons.check_circle_outline_rounded
+                    : Icons.my_location_rounded,
+                background: verified ? palette.successSoft : palette.brandSoft,
+                foreground: verified ? palette.success : palette.brandStrong,
+              ),
+              const SizedBox(width: OutingInfoStyle.itemSpacing),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [header, button],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: header),
-                  const SizedBox(width: 8),
-                  button,
-                ],
-              );
-            },
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        l10n.whoArrived,
+                        style: style.type(16, weight: FontWeight.w700),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: style.type(
+                        13,
+                        color: verified ? palette.success : style.secondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: OutingInfoStyle.itemSpacing),
+          checkInButton,
           if (_failed)
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -467,16 +491,20 @@ class _OutingArrivalsSectionState extends State<OutingArrivalsSection>
               ),
             ),
           if (roster != null) ...[
-            const SizedBox(height: 5),
+            const SizedBox(height: OutingInfoStyle.compactSpacing),
             Material(
               color: Colors.transparent,
               child: InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(
+                  OutingInfoStyle.innerRadius,
+                ),
                 onTap: ids.isEmpty
                     ? null
                     : () => setState(() => _showRoster = !_showRoster),
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minHeight: OutingInfoStyle.buttonMinHeight,
+                  ),
                   child: Row(
                     children: [
                       if (urls.isNotEmpty) ...[
@@ -484,16 +512,16 @@ class _OutingArrivalsSectionState extends State<OutingArrivalsSection>
                           urls: urls,
                           extra: 0,
                           size: 32,
-                          ring: style.border,
-                          counterFill: style.control,
-                          counterText: style.icon,
-                          fallbackFill: const Color(0xFF4B2685),
+                          ring: style.surface,
+                          counterFill: palette.brandSoft,
+                          counterText: palette.brandStrong,
+                          fallbackFill: style.primaryButtonFill,
                           verifiedIndexes: {
                             for (var i = 0; i < previews.length; i++)
                               if (arrived.contains(previews[i])) i,
                           },
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: OutingInfoStyle.itemSpacing),
                       ],
                       Expanded(
                         child: Text(
@@ -507,9 +535,11 @@ class _OutingArrivalsSectionState extends State<OutingArrivalsSection>
                       ),
                       if (ids.isNotEmpty)
                         Icon(
-                          _showRoster ? Icons.expand_less : Icons.expand_more,
-                          color: style.icon,
-                          size: 19,
+                          _showRoster
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          color: style.muted,
+                          size: 20,
                         ),
                     ],
                   ),
@@ -521,7 +551,7 @@ class _OutingArrivalsSectionState extends State<OutingArrivalsSection>
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
-                    Icons.check_circle_outline,
+                    Icons.check_circle_outline_rounded,
                     color: style.success,
                   ),
                   title: Text(arrival.name),
@@ -532,7 +562,7 @@ class _OutingArrivalsSectionState extends State<OutingArrivalsSection>
               for (final person in roster.unconfirmed)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.person_outline, color: style.icon),
+                  leading: Icon(Icons.person_outline_rounded, color: style.muted),
                   title: Text(person.name),
                   subtitle: Text(l10n.arrivalUnconfirmed),
                 ),
