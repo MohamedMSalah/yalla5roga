@@ -4,7 +4,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:yalla_5roga/core/cache/private_app_database.dart';
 import 'package:yalla_5roga/core/cache/private_preferences.dart';
+import 'package:yalla_5roga/core/constants/app_constants.dart';
 import 'package:yalla_5roga/core/security/secure_storage.dart';
+import 'package:yalla_5roga/features/auth/data/datasources/auth_local_datasource.dart';
+import 'package:yalla_5roga/features/auth/data/models/user_model.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -127,6 +130,42 @@ void main() {
       await db.delete(PrivateAppDatabase.personalLocations);
       await PrivateAppDatabase.importLegacy(old, db);
       expect(await db.query(PrivateAppDatabase.personalLocations), isEmpty);
+    },
+  );
+
+  test(
+    'auth token key rejects writes but permits cleanup via remove and auth local datasource',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      await db.insert('private_kv', {
+        'k': 'prefs:${AppConstants.tokenKey}',
+        'v': '"stray"',
+      });
+      final ui = await SharedPreferences.getInstance();
+      final prefs = await PrivatePreferences.load(ui, db);
+
+      await expectLater(
+        prefs.setString(AppConstants.tokenKey, 'legacy'),
+        throwsStateError,
+      );
+      expect(await prefs.remove(AppConstants.tokenKey), isTrue);
+      expect(prefs.containsKey(AppConstants.tokenKey), isFalse);
+      expect(
+        await db.query(
+          'private_kv',
+          where: 'k = ?',
+          whereArgs: ['prefs:${AppConstants.tokenKey}'],
+        ),
+        isEmpty,
+      );
+
+      final local = AuthLocalDataSourceImpl(prefs);
+      await local.cacheUser(
+        const UserModel(id: 'alice', name: 'Alice', phone: '+201000000000'),
+      );
+      expect(prefs.containsKey(AppConstants.tokenKey), isFalse);
+      await local.clear();
+      expect(prefs.containsKey(AppConstants.tokenKey), isFalse);
     },
   );
 }

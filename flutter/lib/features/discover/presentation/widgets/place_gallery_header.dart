@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
@@ -37,6 +38,7 @@ class PlaceGalleryHeader extends StatelessWidget {
     final shareLink = PlaceShareLink.forPlace(place.id);
     return SliverAppBar(
       pinned: true,
+      systemOverlayStyle: SystemUiOverlayStyle.light,
       backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
@@ -158,6 +160,23 @@ class PlaceGalleryHeader extends StatelessWidget {
                         width: double.infinity,
                         height: double.infinity,
                         fade: false,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: MediaQuery.paddingOf(context).top + 60,
+                  child: const IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x990D0A16), Colors.transparent],
+                        ),
                       ),
                     ),
                   ),

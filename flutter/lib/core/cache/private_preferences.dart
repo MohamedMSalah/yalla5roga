@@ -70,7 +70,7 @@ class PrivatePreferences implements SharedPreferences {
   }
 
   Future<bool> _set(String key, Object? value) async {
-    if (key == AppConstants.tokenKey) {
+    if (key == AppConstants.tokenKey && value != null) {
       throw StateError('Firebase owns authentication');
     }
     final before = _values[key];

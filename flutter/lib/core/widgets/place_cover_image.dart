@@ -17,6 +17,7 @@ class PlaceCoverImage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.radius,
     this.fade = true,
+    this.placeholderAlignment = Alignment.center,
   });
 
   PlaceCoverImage.fromOutingPlace({
@@ -27,6 +28,7 @@ class PlaceCoverImage extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.radius,
     this.fade = true,
+    this.placeholderAlignment = Alignment.center,
   }) : url = place.imageUrl,
        vibe = place.vibe,
        categoryId = place.categoryId;
@@ -38,6 +40,7 @@ class PlaceCoverImage extends StatelessWidget {
   final BoxFit fit;
   final double? radius;
   final bool fade;
+  final AlignmentGeometry placeholderAlignment;
 
   @override
   Widget build(BuildContext context) {
@@ -47,18 +50,27 @@ class PlaceCoverImage extends StatelessWidget {
       height: height,
       fit: fit,
       radius: radius,
-      placeholder: categoryId.isEmpty
-          ? null
-          : ColoredBox(
+      placeholder: categoryId.isNotEmpty
+          ? ColoredBox(
               color: vibe.softBackground,
-              child: Center(
+              child: Align(
+                alignment: placeholderAlignment,
                 child: Image.asset(
                   '${YallaMapMarkers.assetPath}/${YallaMapMarkers.assetId(categoryId)}.png',
                   width: 32,
                   height: 32,
                 ),
               ),
-            ),
+            )
+          : placeholderAlignment != Alignment.center
+          ? ColoredBox(
+              color: vibe.softBackground,
+              child: Align(
+                alignment: placeholderAlignment,
+                child: Icon(vibe.icon, color: vibe.accent, size: 32),
+              ),
+            )
+          : null,
       placeholderIcon: vibe.icon,
       placeholderColor: vibe.softBackground,
       placeholderIconColor: vibe.accent,

@@ -45,6 +45,8 @@ class PlaceDetailsActions extends StatelessWidget {
                     final directions = CustomButton(
                       label: l10n.placeDirections,
                       icon: Icons.directions_outlined,
+                      size: AppButtonSize.medium,
+                      minimumHeight: Responsive.buttonHeight,
                       onPressed:
                           place.latitude != null && place.longitude != null
                           ? onDirections

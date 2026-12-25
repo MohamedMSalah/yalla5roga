@@ -372,14 +372,19 @@ class UpcomingOutingPreviewCard extends StatelessWidget {
     };
     final status = _Pill(
       color: style.pill,
-      child: Text(
-        outing.statusLabel(l10n),
-        textAlign: TextAlign.center,
-        style: style.label(
-          context,
-          10.5,
-          color: statusColor,
-          weight: FontWeight.w600,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          outing.statusLabel(l10n),
+          maxLines: 1,
+          softWrap: false,
+          textAlign: TextAlign.center,
+          style: style.label(
+            context,
+            10.5,
+            color: statusColor,
+            weight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -433,7 +438,7 @@ class UpcomingOutingPreviewCard extends StatelessWidget {
                             const SizedBox(width: 6),
                             ConstrainedBox(
                               constraints: BoxConstraints(
-                                maxWidth: width * .24,
+                                maxWidth: width * .34,
                               ),
                               child: status,
                             ),

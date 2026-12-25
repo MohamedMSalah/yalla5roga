@@ -10,8 +10,10 @@ class OutingInfoActions extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, limits) {
       final scale = MediaQuery.textScalerOf(context).scale(12);
-      final columns = limits.maxWidth >= 325 && scale <= 15
+      final columns = limits.maxWidth >= 460 && scale <= 15
           ? actions.length
+          : limits.maxWidth >= 260 && scale <= 18
+          ? (actions.length <= 3 ? actions.length : 3)
           : limits.maxWidth >= 215 && scale <= 24
           ? 2
           : 1;
@@ -23,13 +25,13 @@ class OutingInfoActions extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var column = 0; column < columns; column++) ...[
-                    if (column > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: start + column < actions.length
-                          ? actions[start + column]
-                          : const SizedBox.shrink(),
-                    ),
+                  for (
+                    var index = start;
+                    index < (start + columns).clamp(0, actions.length);
+                    index++
+                  ) ...[
+                    if (index > start) const SizedBox(width: 8),
+                    Expanded(child: actions[index]),
                   ],
                 ],
               ),
@@ -65,7 +67,7 @@ class OutingDetailAction extends StatelessWidget {
       gradient: primary ? OutingInfoStyle.purple : null,
       outline: primary ? const Color(0xFF6C3A99) : null,
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 58),
         child: Column(
@@ -75,6 +77,8 @@ class OutingDetailAction extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: style.type(11, color: primary ? Colors.white : style.text),
             ),

@@ -1498,29 +1498,29 @@ class L10n {
 
   /// Weekday + day + month (e.g. THU, 26 OCT / الخميس، ٢٦ أكتوبر).
   String formatDate(DateTime date) {
-    final text = DateFormat.MMMEd(_dateLocale).format(date);
+    final text = DateFormat.MMMEd(_dateLocale).format(date.toLocal());
     return digits(_ar ? text : text.toUpperCase());
   }
 
   String formatCreationDate(DateTime date) =>
-      digits(DateFormat.MMMEd(_dateLocale).format(date));
+      digits(DateFormat.MMMEd(_dateLocale).format(date.toLocal()));
 
   /// Compact schedule label for the Home outing card.
   String formatHomeOutingDate(DateTime date) => digits(
     (_ar
             ? DateFormat.MMMEd(_dateLocale)
             : DateFormat('EEE, d MMM', _dateLocale))
-        .format(date),
+        .format(date.toLocal()),
   );
 
   /// Join date for profile “Member since” (e.g. 8 Nov 2026 / ٨ نوفمبر ٢٠٢٦).
   String formatMemberSince(DateTime date) {
-    return digits(DateFormat.yMMMd(_dateLocale).format(date));
+    return digits(DateFormat.yMMMd(_dateLocale).format(date.toLocal()));
   }
 
   /// Clock time in the active locale (e.g. 8:00 PM / ٨:٠٠ م).
   String formatTime(DateTime date) =>
-      digits(DateFormat.jm(_dateLocale).format(date));
+      digits(DateFormat.jm(_dateLocale).format(date.toLocal()));
 
   String formatStoredDate(DateTime? scheduledAt, String stored) {
     if (scheduledAt != null) return formatDate(scheduledAt);
@@ -1555,20 +1555,21 @@ class L10n {
 
   String formatRelative(DateTime? at, {String fallback = ''}) {
     if (at == null) return digits(fallback);
+    final local = at.toLocal();
     final now = DateTime.now();
-    final delta = now.difference(at);
+    final delta = now.difference(local);
     if (delta.inSeconds < 45) return justNow;
     if (delta.inMinutes < 60) return minutesAgo(delta.inMinutes.clamp(1, 59));
     final startOfToday = DateTime(now.year, now.month, now.day);
-    if (!at.isBefore(startOfToday) && delta.inHours < 24) {
+    if (!local.isBefore(startOfToday) && delta.inHours < 24) {
       return hoursAgo(delta.inHours.clamp(1, 23));
     }
     final startOfYesterday = startOfToday.subtract(const Duration(days: 1));
-    if (!at.isBefore(startOfYesterday) && at.isBefore(startOfToday)) {
+    if (!local.isBefore(startOfYesterday) && local.isBefore(startOfToday)) {
       return yesterday;
     }
     if (delta.inDays < 7) return daysAgo(delta.inDays.clamp(1, 6));
-    return formatDate(at);
+    return formatDate(local);
   }
 
   DateTime? _tryParseClock(String raw) {
@@ -1837,8 +1838,8 @@ class L10n {
       _t('Enter a valid Egyptian phone number', 'أدخل رقم هاتف مصري صالح');
   String get phoneMustBe10Digits => digits(
     _t(
-      'Enter the 10-digit phone number',
-      'أدخل رقم الهاتف المكوّن من 10 أرقام',
+      'Enter a 10-digit phone number (or 11 digits starting with 0)',
+      'أدخل رقم الهاتف من 10 أرقام (أو 11 رقماً يبدأ بصفر)',
     ),
   );
   String get passwordTooShort => passwordRequirements;

@@ -57,6 +57,7 @@ class ExplorePlaceCard extends StatelessWidget {
                     vibe: place.vibe,
                     categoryId: place.categoryId,
                     fade: false,
+                    placeholderAlignment: const Alignment(0, -0.45),
                   ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
@@ -65,11 +66,11 @@ class ExplorePlaceCard extends StatelessWidget {
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          Color(0x00161322),
-                          Color(0xED221C30),
-                          Color(0xFF241E30),
+                          Color(0x2E161322),
+                          Color(0xDC1C162B),
+                          Color(0xF71A1526),
                         ],
-                        stops: [0, .36, .84, 1],
+                        stops: [0, .28, .66, 1],
                       ),
                     ),
                   ),

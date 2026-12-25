@@ -184,17 +184,17 @@ class _MetadataItem extends StatelessWidget {
     final body = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 51),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
         child: Row(
           children: [
             Container(
-              width: 30,
-              height: 30,
+              width: 26,
+              height: 26,
               decoration: BoxDecoration(
                 color: style.control,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 18, color: style.icon),
+              child: Icon(icon, size: 16, color: style.icon),
             ),
             const SizedBox(width: 5),
             Expanded(
@@ -202,7 +202,16 @@ class _MetadataItem extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(title, style: style.type(11.5, weight: FontWeight.w600)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: style.type(11.5, weight: FontWeight.w600),
+                    ),
+                  ),
                   if (subtitle.isNotEmpty)
                     Text(
                       subtitle,

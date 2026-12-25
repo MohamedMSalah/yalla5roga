@@ -27,4 +27,19 @@ void main() {
     expect(ar.formatClock('8:00 PM'), contains('م'));
     expect(ar.formatStoredTime(null, '5:00 PM'), contains('٥'));
   });
+
+  test('converts UTC timestamps to local time before formatting', () {
+    final utc = DateTime.utc(2026, 12, 26, 9, 30);
+    final local = utc.toLocal();
+    for (final l10n in const [L10n(Locale('en')), L10n(Locale('ar'))]) {
+      expect(l10n.formatDate(utc), l10n.formatDate(local));
+      expect(l10n.formatTime(utc), l10n.formatTime(local));
+      expect(l10n.formatStoredDate(utc, ''), l10n.formatDate(local));
+      expect(l10n.formatStoredTime(utc, ''), l10n.formatTime(local));
+      expect(l10n.formatWhen(utc), l10n.formatWhen(local));
+      expect(l10n.formatCreationDate(utc), l10n.formatCreationDate(local));
+      expect(l10n.formatHomeOutingDate(utc), l10n.formatHomeOutingDate(local));
+      expect(l10n.formatMemberSince(utc), l10n.formatMemberSince(local));
+    }
+  });
 }
