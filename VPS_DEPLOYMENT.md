@@ -342,3 +342,33 @@ Install age and a configured mail transport. Supply a public age recipient, appr
 To recover, authenticate the archived ciphertext checksum, decrypt with age -d -i KEY -o NAME.dump NAME.age in a protected directory, verify the original plaintext SHA-256 and run bash deploy/db/manage drill /private/NAME.dump. For a replacement cluster take a fresh volume, create the owner and app roles, restore to a new database, compare inventory and apply grants before opening access. Never remove the old volume.
 
 Before cutover stop all API and background writers including device clients and imports. Repeat the full snapshot. Compare every table hash and sequence against the previous snapshot, review ledger and extension changes, import into a new isolated project and verify again. Keep one writable system. Require explicit approval before changing the upstream or enabling workers. If still frozen and the old environment remains current, run bash deploy/db/manage rollback --writers-frozen-and-reconciled and verify Nginx, readiness, Socket.IO and worker ownership before reopening ingress. After any local writes freeze both sides, export and reconcile changes with separate approval before rollback. Never blindly switch to a stale Neon copy.
+
+
+## Multi-Arch (`amd64` / `arm64`) & Automated R2 Encrypted Backups (25 December 2026)
+
+See [the 25 December 2026 production readiness report](docs/audit/PRODUCTION_READINESS_20261225.md) for measured latencies, benchmarks, load-test telemetry, and security audit results.
+
+### Running on `linux/amd64` (e.g., OCI `VM.Standard.E5.Flex`)
+- `Dockerfile`, `Dockerfile.valhalla`, `scripts/container/slim-runtime.cjs`, `deploy/vps/init.sh`, `deploy/vps/control`, and `deploy/db/manage` now support both `amd64`/`x86_64` and `arm64`/`aarch64`.
+- `deploy/db/Dockerfile` is pinned to the multi-arch `postgres:18.7-bookworm` index digest (`sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0`).
+- Override defaults in `/etc/yalla5roga/database.conf`:
+  ```bash
+  YALLA_PLATFORM=linux/amd64
+  YALLA_PG_PLATFORM=linux/amd64
+  YALLA_PG_IMAGE=yalla5roga-postgis:18.7-3.6.4-amd64
+  YALLA_BACKEND_IMAGE=yalla5roga-backend:production-amd64
+  YALLA_VALHALLA_IMAGE=yalla5roga-valhalla:production-amd64
+  ```
+- When Node 24 is not installed on the host, run `deploy/db/prepare.mjs` inside the built `yalla5roga-backend` image with `YALLA_STATE=/etc/yalla5roga/selfhosted`.
+
+### Automated Encrypted Off-Host Backups (`age` + Cloudflare R2)
+- Set `AGE_RECIPIENT` (public `age1...` key only), `R2_BACKUP_PREFIX=backups/postgres`, and `R2_RETENTION_DAYS=14` in `/etc/yalla5roga/database.conf`.
+- Keep the `age` private key **strictly off-host** (never store it on the VPS or in Git).
+- `deploy/db/manage backup` performs `pg_dump -Fc -Z 6`, verifies `pg_restore --list` and decode, computes SHA-256, encrypts with `age -r "$AGE_RECIPIENT"`, uploads `.dump.age` and `.age.sha256` to private R2 via `deploy/db/r2-backup.mjs`, verifies remote object size via `HeadObject`, enforces 7-day local and 14-day R2 retention, and removes local ciphertext copies.
+- Enable the daily timer (`02:30 UTC`):
+  ```bash
+  sudo systemctl enable --now yalla-backup.timer
+  sudo systemctl start yalla-backup.service
+  sudo journalctl -u yalla-backup.service -n 30 --no-pager
+  ```
+- **Restoration drill:** Download `.dump.age` + `.age.sha256` from R2, verify ciphertext SHA-256, pipe the off-host private key into `age -d -i /dev/stdin -o /tmp/restore.dump <file.dump.age>`, verify plaintext SHA-256, restore into a fresh scratch DB, verify table/migration/row counts, drop the scratch DB, and `shred -u` temporary dumps.

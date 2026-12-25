@@ -303,6 +303,51 @@ void main() {
     expect(cache.get('list'), isNull);
     expect(cache.getStale('list'), 'after');
   });
+
+  test(
+    'summary computes P50, P95, P99, averages, and error rate over network entries',
+    () {
+      final now = DateTime.now();
+      // Local cache entry must be excluded from network latency percentiles.
+      diagnostics.recordLocal(
+        method: 'GET',
+        endpoint: '/api/places',
+        outcome: RequestOutcome.cache,
+      );
+      final durations = [10, 20, 30, 40, 50, 60, 70, 80, 90, 200];
+      for (var i = 0; i < durations.length; i++) {
+        final d = durations[i];
+        final isError = i >= 8;
+        diagnostics.record(
+          RequestDiagnosticEntry(
+            method: 'GET',
+            endpoint: '/api/places',
+            normalizedEndpoint: '/api/places',
+            timestamp: now,
+            durationMs: d,
+            serverMs: d / 2,
+            overheadMs: d / 2,
+            outcome: RequestOutcome.network,
+            statusCode: isError ? 500 : 200,
+            error: isError,
+            requestId: 'req-$i',
+          ),
+        );
+      }
+      final s = diagnostics.summary();
+      expect(s.totalRequests, 11);
+      expect(s.networkRequests, 10);
+      expect(s.p50Ms, 50.0);
+      expect(s.p95Ms, 200.0);
+      expect(s.p99Ms, 200.0);
+      expect(s.avgClientMs, 65.0);
+      expect(s.avgServerMs, 32.5);
+      expect(s.avgOverheadMs, 32.5);
+      expect(s.errorRatePercent, 20.0);
+      expect(diagnostics.formatSummary(), contains('p50=50.0ms'));
+      expect(diagnostics.formatSummary(), contains('errorRate=20.00%'));
+    },
+  );
 }
 
 class _Online implements NetworkInfo {

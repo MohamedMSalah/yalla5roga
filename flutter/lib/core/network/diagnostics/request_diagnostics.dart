@@ -223,6 +223,34 @@ class RequestDiagnostics {
   }
 
   RequestDiagnosticsSummary summary() {
+    final networkEntries = [
+      for (final entry in _entries)
+        if (entry.requestId != null) entry,
+    ];
+    final clientTimes = [
+      for (final entry in networkEntries) entry.durationMs.toDouble(),
+    ]..sort();
+    final serverTimes = [
+      for (final entry in networkEntries)
+        if (entry.serverMs != null) entry.serverMs!,
+    ]..sort();
+    final overheadTimes = [
+      for (final entry in networkEntries)
+        if (entry.overheadMs != null) entry.overheadMs!,
+    ]..sort();
+    double? percentile(List<double> sorted, double p) {
+      if (sorted.isEmpty) return null;
+      final index = ((sorted.length * p).ceil() - 1).clamp(0, sorted.length - 1);
+      return sorted[index];
+    }
+
+    double? average(List<double> values) {
+      if (values.isEmpty) return null;
+      final sum = values.fold<double>(0, (acc, v) => acc + v);
+      return sum / values.length;
+    }
+
+    final networkErrorCount = networkEntries.where((e) => e.error).length;
     return RequestDiagnosticsSummary(
       totalRequests: totalRequests,
       networkRequests: networkRequests,
@@ -232,6 +260,15 @@ class RequestDiagnostics {
       byFeature: countsByFeature,
       repeated: repeatedRequests,
       slowCount: slowRequests.length,
+      p50Ms: percentile(clientTimes, 0.50),
+      p95Ms: percentile(clientTimes, 0.95),
+      p99Ms: percentile(clientTimes, 0.99),
+      avgClientMs: average(clientTimes),
+      avgServerMs: average(serverTimes),
+      avgOverheadMs: average(overheadTimes),
+      errorRatePercent: networkEntries.isEmpty
+          ? null
+          : (networkErrorCount * 100.0) / networkEntries.length,
     );
   }
 
@@ -242,7 +279,14 @@ class RequestDiagnostics {
         '[API Diagnostics] total=${s.totalRequests} '
         'network=${s.networkRequests} cache=${s.cacheHits} '
         'deduped=${s.dedupedRequests} errors=${s.errorCount} '
-        'slow=${s.slowCount}',
+        'slow=${s.slowCount} '
+        'p50=${s.p50Ms?.toStringAsFixed(1) ?? 'n/a'}ms '
+        'p95=${s.p95Ms?.toStringAsFixed(1) ?? 'n/a'}ms '
+        'p99=${s.p99Ms?.toStringAsFixed(1) ?? 'n/a'}ms '
+        'avg=${s.avgClientMs?.toStringAsFixed(1) ?? 'n/a'}ms '
+        'serverAvg=${s.avgServerMs?.toStringAsFixed(1) ?? 'n/a'}ms '
+        'overheadAvg=${s.avgOverheadMs?.toStringAsFixed(1) ?? 'n/a'}ms '
+        'errorRate=${s.errorRatePercent?.toStringAsFixed(2) ?? 'n/a'}%',
       )
       ..writeln('  by feature: ${s.byFeature}')
       ..writeln('  repeated: ${s.repeated}');
@@ -355,6 +399,13 @@ class RequestDiagnosticsSummary {
     required this.byFeature,
     required this.repeated,
     required this.slowCount,
+    this.p50Ms,
+    this.p95Ms,
+    this.p99Ms,
+    this.avgClientMs,
+    this.avgServerMs,
+    this.avgOverheadMs,
+    this.errorRatePercent,
   });
 
   final int totalRequests;
@@ -365,4 +416,11 @@ class RequestDiagnosticsSummary {
   final Map<String, int> byFeature;
   final Map<String, int> repeated;
   final int slowCount;
+  final double? p50Ms;
+  final double? p95Ms;
+  final double? p99Ms;
+  final double? avgClientMs;
+  final double? avgServerMs;
+  final double? avgOverheadMs;
+  final double? errorRatePercent;
 }

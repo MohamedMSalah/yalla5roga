@@ -2,7 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const root = "/app/backend/node_modules";
-if (process.env.YALLA_BUILD_STAGE !== "backend" || process.arch !== "arm64" ||
+if (process.env.YALLA_BUILD_STAGE !== "backend" || !["arm64", "x64"].includes(process.arch) ||
     fs.realpathSync(root) !== root) throw new Error("Unexpected runtime staging tree");
 const forbidden = new Set(["prisma", "typescript", "tsx"]);
 let bytes = 0;

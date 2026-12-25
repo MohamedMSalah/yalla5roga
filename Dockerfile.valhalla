@@ -7,7 +7,7 @@ FROM vps-base AS valhalla
 ARG TARGETARCH
 ARG REVISION=local
 LABEL io.yalla5roga.image="valhalla" org.opencontainers.image.revision="${REVISION}"
-RUN test "$TARGETARCH" = arm64 && apt-get update && apt-get install -y --no-install-recommends \
+RUN case "$TARGETARCH" in amd64|arm64) ;; *) exit 1 ;; esac && apt-get update && apt-get install -y --no-install-recommends \
     python3 libgeotiff5 libcurl4t64 libczmq4 libprotobuf-lite32t64 libsqlite3-0 && rm -rf /var/lib/apt/lists/*
 COPY --from=router /usr/local/bin/valhalla_service /usr/local/bin/valhalla_build_config /usr/local/bin/
 COPY --from=router /usr/local/lib/libprime_server.so.* /usr/local/lib/

@@ -136,7 +136,7 @@ COPY scripts/container/backend-environment.mjs scripts/container/health.mjs /opt
 COPY --from=compiled /app/backend/dist ./dist
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 HOME=/tmp YALLA_WORKER_LOCK=1 YALLA5ROGA_DOCKER_HEALTH=1
 USER 1000:1000
-RUN test "$TARGETARCH" = arm64 && flock --version && node -e 'const {PrismaClient}=require("@prisma/client"); new PrismaClient(); require("bcrypt").hashSync("native-smoke",4); require("sharp")({create:{width:1,height:1,channels:4,background:"#000000"}}).png().toBuffer().catch(()=>process.exit(1))'
+RUN case "$TARGETARCH" in amd64|arm64) ;; *) exit 1 ;; esac && flock --version && node -e 'const {PrismaClient}=require("@prisma/client"); new PrismaClient(); require("bcrypt").hashSync("native-smoke",4); require("sharp")({create:{width:1,height:1,channels:4,background:"#000000"}}).png().toBuffer().catch(()=>process.exit(1))'
 EXPOSE 3000
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=20s --timeout=12s --start-period=150s CMD ["node","/opt/yalla/health.mjs","ready"]

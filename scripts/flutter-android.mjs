@@ -79,9 +79,8 @@ try {
     } else {
       for (const abi of ["armeabi-v7a", "arm64-v8a", "x86_64"]) {
         const apk = rootPath(`flutter/build/app/outputs/flutter-apk/app-${mode}-${abi}-release.apk`);
-        if (mode === "device") {
-          const flutterApk = rootPath(`flutter/build/app/outputs/flutter-apk/app-${abi}-device-release.apk`);
-          if (!existsSync(flutterApk)) throw new Error("Flutter exited successfully but an expected split APK is missing.");
+        const flutterApk = rootPath(`flutter/build/app/outputs/flutter-apk/app-${abi}-${mode}-release.apk`);
+        if (existsSync(flutterApk)) {
           copyFileSync(flutterApk, apk);
         }
         if (!existsSync(apk)) throw new Error("Flutter exited successfully but an expected split APK is missing.");
