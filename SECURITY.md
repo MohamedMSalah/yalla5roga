@@ -13,4 +13,11 @@ Contact the repository maintainers through a private channel you already use wit
 - Use dedicated development targets and roles. Check the configured Firebase project, database, R2 buckets and ingress before using hosted credentials.
 - For a suspected credential disclosure, restrict access, rotate or revoke the credential at its provider, review relevant access logs, and coordinate repository-history remediation with the maintainer.
 
+## Automated secret prevention
+
+- Enable the local pre-commit hook after cloning: `npm run security:install-hooks` (runs `scripts/verify-checkout.mjs`, `scripts/pre-commit-secret-check.mjs`, and `gitleaks protect --staged --redact=100` when installed).
+- Alternatively, install [pre-commit](https://pre-commit.com/) and run `pre-commit install` to use `.pre-commit-config.yaml`.
+- Run `npm run security:check` at any time to verify no ignored or sensitive files are tracked or staged.
+- CI runs both Gitleaks (`v8.30.0`, `--redact=100`) and TruffleHog (`v3.101.0`, metadata-only JSON output) in `.github/workflows/security.yml`.
+
 [Environment and service setup](docs/development/ENVIRONMENT_CONFIGURATION.md) · [Deployment checks](docs/development/PRODUCTION_DEPLOYMENT.md)

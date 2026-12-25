@@ -2,9 +2,11 @@
 const fs=require('node:fs'), path=require('node:path'), {spawnSync}=require('node:child_process');
 const {Client}=require('pg'), {createHash}=require('node:crypto');
 const read=f=>fs.readFileSync(f,'utf8');
-const url=new URL(require('node:util').parseEnv(read('.env.production')).DATABASE_URL);
+const parsedEnv=require('node:util').parseEnv(read('.env.production'));
+const url=new URL(parsedEnv.DATABASE_URL);
 const host=url.hostname.replace('-pooler.','.');
-if(host!=='<neon-direct-host>'||url.pathname!=='/yalla5roga_database_v2') throw Error('Unreviewed target');
+const expectedHost=(process.env.EXPECTED_DATABASE_HOST||parsedEnv.EXPECTED_DATABASE_HOST||'').replace('-pooler.','.');
+if(!expectedHost||host!==expectedHost||url.pathname!=='/yalla5roga_database_v2') throw Error('Unreviewed target');
 const out=path.resolve('../../database-backups',new Date().toISOString().slice(0,19).replace(/:/g,'-'));
 const env={...process.env,PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGHOST:host,PGPORT:'5432',PGDATABASE:url.pathname.slice(1),PGSSLMODE:'verify-full',PGSSLROOTCERT:path.join(out,'roots.pem'),PGCLIENTENCODING:'UTF8',PGCONNECT_TIMEOUT:'20',PGOPTIONS:'-c default_transaction_read_only=on'};
 let phase='connect';

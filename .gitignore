@@ -2,24 +2,35 @@
 .env
 .env.*
 !/.env.example
+!/flutter/android/key.properties.example
 /.configuration-backups/
 /observability-local/
-/flutter/android/app/src/device/google-services.json
-/flutter/android/app/src/production/google-services.json
-/flutter/android/app/src/debug/google-services.json
-/flutter/android/app/src/release/google-services.json
+**/google-services.json
+**/GoogleService-Info.plist
 /flutter/android/.kotlin/
+/flutter/android/build/
 
+# Private keys, cloud credentials, and signing material
 *.pem
 *.key
+*.ppk
+id_rsa*
+id_ed25519*
+id_ecdsa*
+.oci/
+oci_api_key*
+*.age.key
+age.key
 *.mobileprovision
 *.symbols
 *.dSYM/
 *.dSYM.zip
 *.mapping.txt
-*.dump
 *.pgpass
 .gitleaks-report*
+.trufflehog-report*
+gitleaks*.json
+trufflehog*.json
 *.sqlcipher
 *.db-wal
 *.db-shm
@@ -32,6 +43,40 @@
 **/*firebase-adminsdk*.json
 **/*serviceAccount*.json
 **/*service-account*.json
+
+# Database backups and encrypted archives
+*.dump
+*.dump.age
+*.age
+*.sql.gz
+*.sql.zst
+*.bak
+/database-backups/
+**/.database-backups/
+
+# Mobile release artifacts, packages, and checksum sidecars
+*.apk
+*.aab
+*.apks
+*.ipa
+*.xcarchive/
+*.apk.sha256
+*.aab.sha256
+*.sha512
+**/outputs/
+
+# Generated Valhalla graphs, routing datasets, and archives
+*.osm.pbf
+*.pbf
+*.gph
+valhalla_tiles/
+**/valhalla_tiles/
+**/graphs/
+*.tar
+*.tar.gz
+*.tar.zst
+*.tar.bz2
+*.tgz
 
 # Backend generated output
 backend/.database-backups/
@@ -49,11 +94,16 @@ flutter/.pub/
 flutter/build/
 flutter/coverage/
 
-# OS junk
+# OS junk, logs, caches, and temporary diagnostics
 .DS_Store
 Thumbs.db
 Desktop.ini
 *.log
+*.tmp
+*.temp
+tmp-*.mjs
+tmp-*.ts
+.cache/
 
 # Checkpoint backups
 /.cleanup-checkpoint/
@@ -130,6 +180,7 @@ Desktop.ini
 
 # Private deployment files
 /deploy/
+/backend/deploy/
 
 /.yalla5roga-docker.lock/
 
@@ -144,3 +195,4 @@ sentry.properties
 
 # Local Graphify output
 /graphify-out/
+**/graphify-out/

@@ -22,6 +22,8 @@
     "docker:yalla5roga:clean": "node scripts/docker-yalla5roga.mjs clean",
     "project": "node scripts/project-command.mjs",
     "ai:sync": "node scripts/verify-checkout.mjs --sync-local",
-    "ai:check": "node scripts/verify-checkout.mjs --check-local"
+    "ai:check": "node scripts/verify-checkout.mjs --check-local",
+    "security:check": "node scripts/verify-checkout.mjs && node scripts/pre-commit-secret-check.mjs",
+    "security:install-hooks": "git config core.hooksPath .githooks"
   }
 }

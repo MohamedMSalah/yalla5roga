@@ -43,6 +43,21 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/build/
+
+# Release binaries and checksum sidecars
+*.apk
+*.aab
+*.apks
+*.ipa
+*.xcarchive/
+*.apk.sha256
+*.aab.sha256
+*.sha512
+
+# Native Firebase client configs (keep local)
+**/google-services.json
+**/GoogleService-Info.plist
 
 # Widget Preview related
 .widget_preview/

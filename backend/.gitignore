@@ -1,4 +1,14 @@
 node_modules/
 dist/
+dist-private/
+.database-backups/
+.places-data/
+deploy/
 .env
 .env.*
+!.env.example
+*.log
+*.dump
+*.age
+tmp-*.mjs
+tmp-*.ts

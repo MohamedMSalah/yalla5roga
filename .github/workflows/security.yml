@@ -9,30 +9,46 @@ permissions:
   contents: read
 jobs:
   secrets:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify no ignored or sensitive paths are tracked
+        run: node scripts/verify-checkout.mjs
       - name: Scan commits with Gitleaks
-        shell: pwsh
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           EVENT: ${{ github.event_name }}
         run: |
-          $zip = Join-Path $env:RUNNER_TEMP 'gitleaks.zip'
-          $bin = Join-Path $env:RUNNER_TEMP 'gitleaks'
-          Invoke-WebRequest 'https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_windows_x64.zip' -OutFile $zip
-          if ((Get-FileHash $zip).Hash -ne '54FE94F644B832DD08E8C3A5915EFB3BFA862386D59FB27CA0792CB687A83573') { throw 'Scanner checksum mismatch' }
-          Expand-Archive $zip $bin
-          $range = '--all'
-          if ($env:EVENT -in 'push','pull_request' -and $env:BASE -match '^[0-9a-f]{40}$' -and $env:BASE -notmatch '^0+$') {
-            git cat-file -e "$env:BASE^{commit}"
-            if ($LASTEXITCODE -eq 0) { $range = "$env:BASE..HEAD" }
-          }
-          & "$bin/gitleaks.exe" git --redact=100 --no-banner "--log-opts=$range --diff-merges=first-parent" .
-          exit $LASTEXITCODE
+          set -euo pipefail
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz" -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          echo "79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks"
+          RANGE="--all"
+          if [[ "$EVENT" == "push" || "$EVENT" == "pull_request" ]] && [[ "$BASE" =~ ^[0-9a-f]{40}$ ]] && [[ ! "$BASE" =~ ^0+$ ]]; then
+            if git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+              RANGE="${BASE}..HEAD"
+            fi
+          fi
+          "$RUNNER_TEMP/gitleaks/gitleaks" git --redact=100 --no-banner --log-opts="$RANGE --diff-merges=first-parent" .
+      - name: Scan commits with TruffleHog
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/trufflesecurity/trufflehog/releases/download/v3.101.0/trufflehog_3.101.0_linux_amd64.tar.gz" -o "$RUNNER_TEMP/trufflehog.tar.gz"
+          echo "6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67  $RUNNER_TEMP/trufflehog.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/trufflehog"
+          tar -xzf "$RUNNER_TEMP/trufflehog.tar.gz" -C "$RUNNER_TEMP/trufflehog"
+          out="$RUNNER_TEMP/trufflehog.jsonl"
+          status=0
+          "$RUNNER_TEMP/trufflehog/trufflehog" git file://. --results=verified,unknown --json --fail --no-update > "$out" || status=$?
+          if [[ -s "$out" ]]; then
+            jq -c '{detector: .DetectorName, verified: .Verified, commit: .SourceMetadata.Data.Git.commit, file: .SourceMetadata.Data.Git.file, line: .SourceMetadata.Data.Git.line}' "$out"
+          fi
+          rm -f "$out"
+          exit "$status"
   dependencies:
     runs-on: ubuntu-latest
     defaults:
