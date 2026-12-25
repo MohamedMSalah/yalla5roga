@@ -72,6 +72,38 @@ void main() {
       '+201001234567',
     );
     expect(
+      Validators.normalizeGroupPhone('1012345678', callingCode: '+20'),
+      '+201012345678',
+    );
+    expect(
+      Validators.normalizeGroupPhone('01012345678', callingCode: '+20'),
+      '+201012345678',
+    );
+    expect(
+      Validators.normalizeGroupPhone('+2001012345678', callingCode: '+20'),
+      '+201012345678',
+    );
+    expect(
+      Validators.normalizeGroupPhone('002001012345678', callingCode: '+20'),
+      '+201012345678',
+    );
+    expect(
+      Validators.normalizeGroupPhone('0101234567', callingCode: '+20'),
+      isNull,
+    );
+    expect(
+      Validators.normalizeGroupPhone('10123456789', callingCode: '+20'),
+      isNull,
+    );
+    expect(
+      Validators.normalizeGroupPhone('01312345678', callingCode: '+20'),
+      isNull,
+    );
+    expect(
+      Validators.normalizeGroupPhone('+201312345678', callingCode: '+20'),
+      isNull,
+    );
+    expect(
       Validators.normalizeGroupPhone('٠٥٠١٢٣٤٥٦٧', callingCode: '+966'),
       '+966501234567',
     );

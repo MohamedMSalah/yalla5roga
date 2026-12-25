@@ -37,6 +37,8 @@ Account erasure requires the authenticated UID and the current application passw
 
 Public user JSON exposes `has_password` (never the hash) so Flutter can show edit-password UI for Neon accounts. Phone verification for the settings chip is Firebase `phoneNumber` on the signed-in identity (OTP-linked), not merely a Neon `phone` profile value.
 
+Egyptian (`+20`) phone inputs accept 10 digits starting with `10`, `11`, `12`, or `15`, or 11 digits starting with `010`, `011`, `012`, or `015`. The leading zero is preserved while typing in input fields and removed during normalization before prepending `+20`, so `01012345678` and `1012345678` both normalize to `+201012345678` across Flutter (`PhoneNumberUtils`) and backend (`normalize-phone.ts`) flows. Validation rules for other countries remain unchanged.
+
 New passwords are limited to 72 UTF-8 bytes to avoid bcrypt truncation.
 
 ## ID token verification

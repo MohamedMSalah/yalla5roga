@@ -784,14 +784,17 @@ class GroupsProvider extends ChangeNotifier with GroupActivityState {
     bool whatsappOptIn = false,
   }) async {
     final epoch = _epoch;
+    final normalized = Validators.normalizeGroupPhone(phone);
+    if (normalized == null) return l10n.invalidPhone;
 
-    if (findById(groupId)?.containsMember(id: phone, phone: phone) == true) {
+    if (findById(groupId)?.containsMember(id: normalized, phone: normalized) ==
+        true) {
       return l10n.phoneAlreadyAdded;
     }
 
     final result = await repository.inviteByPhone(
       groupId: groupId,
-      phoneNumber: phone,
+      phoneNumber: normalized,
       whatsappOptIn: whatsappOptIn,
     );
     if (epoch != _epoch) return null;

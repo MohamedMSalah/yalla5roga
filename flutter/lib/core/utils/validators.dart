@@ -1,6 +1,7 @@
 import 'package:yalla_5roga/core/constants/app_constants.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/utils/digit_utils.dart';
+import 'package:yalla_5roga/core/utils/phone_number_utils.dart';
 
 class Validators {
   const Validators._();
@@ -50,58 +51,39 @@ class Validators {
     return null;
   }
 
-  static const localPhoneLength = 10;
+  static const localPhoneLength = PhoneNumberUtils.egyptNationalLength;
+  static const maxLocalPhoneLength = PhoneNumberUtils.egyptMaxInputLength;
 
   /// National number without `+20` / leading `0` (Western digits).
-  static String localPhoneDigits(String value) {
-    final digits = DigitUtils.westernDigitsOnly(value);
-    var local = digits.startsWith('20') ? digits.substring(2) : digits;
-    if (local.startsWith('0')) local = local.substring(1);
-    return local;
-  }
+  static String localPhoneDigits(String value) =>
+      PhoneNumberUtils.localEgyptianDigits(value);
 
   static String? phone(String? value, L10n l10n) {
     final requiredError = required(value, l10n);
     if (requiredError != null) return requiredError;
-    final local = localPhoneDigits(value!);
-    if (local.length < localPhoneLength) {
+    if (PhoneNumberUtils.tryNormalizeEgyptian(value) != null) return null;
+    final digits = DigitUtils.westernDigitsOnly(value!);
+    final expectedLength = digits.startsWith('0')
+        ? PhoneNumberUtils.egyptMaxInputLength
+        : PhoneNumberUtils.egyptNationalLength;
+    if (digits.length < expectedLength) {
       return l10n.phoneMustBe10Digits;
     }
-    if (!RegExp(r'^1[0125]\d{8}$').hasMatch(local)) {
-      return l10n.invalidPhone;
-    }
-    return null;
+    return l10n.invalidPhone;
   }
 
   /// Always returns E.164 with Western digits for Firebase / REST.
-  static String normalizePhone(String value) => '+20${localPhoneDigits(value)}';
+  static String normalizePhone(String value) =>
+      PhoneNumberUtils.normalizeEgyptian(value);
 
-  static String? normalizeGroupPhone(String value, {String? callingCode}) {
-    final raw = value.trim();
-    if (raw.isEmpty || RegExp(r'[a-zA-Z]').hasMatch(raw)) return null;
-    final digits = DigitUtils.westernDigitsOnly(raw);
-    if (raw.startsWith('+') || digits.startsWith('00')) {
-      final international = raw.startsWith('+') ? digits : digits.substring(2);
-      if (RegExp(r'^[1-9]\d{6,14}$').hasMatch(international)) {
-        return '+$international';
-      }
-      return null;
-    }
-    if (callingCode != null && callingCode != '+20') {
-      if (!RegExp(r'^\+[1-9]\d{0,2}$').hasMatch(callingCode)) return null;
-      // National trunk prefixes are omitted from international numbers.
-      final national = callingCode == '+39'
-          ? digits
-          : digits.replaceFirst(RegExp(r'^0+'), '');
-      return normalizeGroupPhone('$callingCode$national');
-    }
-    return isValidEgyptianPhone(raw) ? normalizePhone(raw) : null;
-  }
+  static String? normalizeGroupPhone(String value, {String? callingCode}) =>
+      PhoneNumberUtils.normalizeInternationalOrLocal(
+        value,
+        callingCode: callingCode,
+      );
 
-  static bool isValidEgyptianPhone(String? value) {
-    if (value == null || value.trim().isEmpty) return false;
-    return RegExp(r'^1[0125]\d{8}$').hasMatch(localPhoneDigits(value));
-  }
+  static bool isValidEgyptianPhone(String? value) =>
+      PhoneNumberUtils.isValidEgyptian(value);
 
   static String? email(String? value, L10n l10n) {
     final requiredError = required(value, l10n);

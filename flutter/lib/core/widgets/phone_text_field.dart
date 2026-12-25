@@ -4,6 +4,7 @@ import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/input_formatters.dart';
+import 'package:yalla_5roga/core/utils/phone_number_utils.dart';
 import 'package:yalla_5roga/core/utils/validators.dart';
 import 'package:yalla_5roga/core/widgets/custom_textfield.dart';
 
@@ -108,7 +109,7 @@ class PhoneTextField extends StatelessWidget {
       inputFormatters: [
         InputFormatters.localizedDigits(
           arabicDisplay: l10n.locale.languageCode == 'ar',
-          maxLength: Validators.localPhoneLength,
+          maxLength: PhoneNumberUtils.egyptMaxInputLength,
         ),
       ],
       validator:

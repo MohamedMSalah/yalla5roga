@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
+import 'package:yalla_5roga/core/utils/phone_number_utils.dart';
 import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.dart';
 
 class PasswordRecoveryProvider extends ChangeNotifier {
@@ -35,13 +36,14 @@ class PasswordRecoveryProvider extends ChangeNotifier {
   }
 
   Future<bool> send(String normalizedPhone) => _run(() async {
-    final start = await repository.startPasswordRecovery(normalizedPhone);
+    final canonical = PhoneNumberUtils.canonicalize(normalizedPhone);
+    final start = await repository.startPasswordRecovery(canonical);
     final token = start.fold((f) {
       failure = f;
       return null;
     }, (value) => value);
     if (token == null || _disposed) return false;
-    phone = normalizedPhone;
+    phone = canonical;
     _requestToken = token;
     return true;
   });

@@ -34,9 +34,9 @@ export const addGroupMemberBodySchema = z.object({
   phoneNumber: z
     .string()
     .trim()
-    .min(10)
-    .max(13)
-    .regex(/^\+?[0-9]+$/, "phoneNumber must be a valid phone number"),
+    .min(8)
+    .max(20)
+    .regex(/^\+?[0-9\s().-]+$/, "phoneNumber must be a valid phone number"),
   role: z.enum(["member"]).optional(),
 });
 

@@ -12,6 +12,7 @@ import { SyncUserUseCase } from "../../usecases/users/sync-user.usecase.js";
 import { UpdateUserUseCase } from "../../usecases/users/update-user.usecase.js";
 import { ForbiddenError, UnauthorizedError, ValidationError } from "../../utils/errors.js";
 import { FirebasePhoneIdentity } from "../../services/phone/phone-identity.js";
+import { tryNormalizePhoneNumber } from "../../services/phone/normalize-phone.js";
 import { listUsersQuerySchema } from "../../validators/users/user.validator.js";
 
 import { emitDataChange, publishGroupChange } from "../../realtime/data-changes.js";
@@ -91,7 +92,12 @@ export class UserController {
         name: req.body.name,
         phone: req.body.phone,
         image_url: req.body.image_url ?? null,
-        verifiedPhone: currentPhone === req.user.phone ? currentPhone : null,
+        verifiedPhone:
+          currentPhone &&
+          req.user.phone &&
+          currentPhone === tryNormalizePhoneNumber(req.user.phone)
+            ? currentPhone
+            : null,
         tokenName: req.user.name ?? null,
         signInProvider: req.user.signInProvider ?? null,
       });

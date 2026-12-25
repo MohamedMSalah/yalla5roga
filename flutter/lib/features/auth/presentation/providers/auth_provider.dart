@@ -12,7 +12,7 @@ import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/monitoring/analytics_service.dart';
 import 'package:yalla_5roga/core/monitoring/crashlytics_service.dart';
 import 'package:yalla_5roga/core/monitoring/performance_service.dart';
-import 'package:yalla_5roga/core/utils/validators.dart';
+import 'package:yalla_5roga/core/utils/phone_number_utils.dart';
 import 'package:yalla_5roga/features/auth/domain/entities/phone_verification.dart';
 import 'package:yalla_5roga/features/auth/domain/entities/user.dart';
 import 'package:yalla_5roga/features/auth/domain/repositories/auth_repository.dart';
@@ -158,13 +158,14 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<bool> login({required String phone, required String password}) {
+    final e164 = PhoneNumberUtils.canonicalize(phone);
     unawaited(
       AnalyticsService.instance.loginStarted(isLogin: true, method: 'email'),
     );
     return PerformanceService.instance.trace(
       'login_phone',
       () => _run(
-        () => repository.login(phone: phone.trim(), password: password),
+        () => repository.login(phone: e164, password: password),
         context: 'login',
       ),
     );
@@ -176,7 +177,7 @@ class AuthProvider extends ChangeNotifier {
     required String phone,
     required String phoneProof,
   }) async {
-    final e164 = Validators.normalizePhone(phone);
+    final e164 = PhoneNumberUtils.canonicalize(phone);
     unawaited(
       AnalyticsService.instance.loginStarted(isLogin: false, method: 'phone'),
     );
@@ -344,7 +345,7 @@ class AuthProvider extends ChangeNotifier {
   }) async {
     final result = await repository.syncProfileToBackend(
       name: name,
-      phone: phone,
+      phone: phone == null ? null : PhoneNumberUtils.canonicalize(phone),
       imageUrl: imageUrl,
     );
     return result.fold(
@@ -396,7 +397,10 @@ class AuthProvider extends ChangeNotifier {
     required String phone,
     required String phoneProof,
   }) => _run(
-    () => repository.updatePhoneNumber(phone: phone, phoneProof: phoneProof),
+    () => repository.updatePhoneNumber(
+      phone: PhoneNumberUtils.canonicalize(phone),
+      phoneProof: phoneProof,
+    ),
     context: 'changePhoneNumber',
   );
 

@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:yalla_5roga/core/utils/phone_number_utils.dart';
 
 import '../providers/auth_provider.dart';
 
@@ -35,13 +36,14 @@ class WhatsAppButton extends StatelessWidget {
 
 Future<String?> pendingRecoveryToken(String phone, String? owner) async {
   try {
+    final normalizedPhone = PhoneNumberUtils.canonicalize(phone);
     final saved = await const FlutterSecureStorage().read(
       key: 'wa.pending.recovery',
     );
     if (saved == null) return null;
     final data = jsonDecode(saved) as Map<String, dynamic>;
     if (data['owner'] == owner &&
-        data['phone'] == phone &&
+        data['phone'] == normalizedPhone &&
         DateTime.parse(data['expiresAt']).isAfter(DateTime.now())) {
       return data['recoveryToken'] as String?;
     }
@@ -60,11 +62,12 @@ Future<String?> verifyWhatsApp(
   ValueChanged<String>? restoreRecovery,
 }) {
   final auth = context.read<AuthProvider>();
+  final normalizedPhone = PhoneNumberUtils.canonicalize(phone);
   return Navigator.of(context).push<String>(
     MaterialPageRoute(
       builder: (_) => _Waiting(
         auth,
-        phone,
+        normalizedPhone,
         purpose,
         password,
         recoveryToken,

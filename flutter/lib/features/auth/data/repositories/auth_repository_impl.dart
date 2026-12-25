@@ -11,7 +11,7 @@ import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:yalla_5roga/core/error/exceptions.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
-import 'package:yalla_5roga/core/utils/validators.dart';
+import 'package:yalla_5roga/core/utils/phone_number_utils.dart';
 import 'package:yalla_5roga/features/auth/data/datasources/auth_local_datasource.dart';
 import 'package:yalla_5roga/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:yalla_5roga/features/auth/data/datasources/firebase_auth_service.dart';
@@ -131,8 +131,9 @@ mixin _AuthFirebaseMixin on AuthRepository {
         : (fallbackPhone ?? cached?.phone ?? '');
     final verified =
         firebasePhone.isNotEmpty &&
-        Validators.normalizePhone(firebasePhone) ==
-            Validators.normalizePhone(profilePhone);
+        profilePhone.isNotEmpty &&
+        PhoneNumberUtils.canonicalize(firebasePhone) ==
+            PhoneNumberUtils.canonicalize(profilePhone);
 
     final merged = UserModel(
       id: firebaseUser.uid,

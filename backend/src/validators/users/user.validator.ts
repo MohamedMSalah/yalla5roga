@@ -23,9 +23,9 @@ const optionalPhoneField = z
 const optionalUpdatePhoneField = z
   .string()
   .trim()
-  .min(10)
-  .max(13)
-  .regex(/^\+?[0-9]+$/, "must be a valid phone number")
+  .min(8)
+  .max(20)
+  .regex(/^\+?[0-9\s().-]+$/, "must be a valid phone number")
   .optional();
 
 /**
