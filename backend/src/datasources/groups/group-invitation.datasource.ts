@@ -9,8 +9,8 @@ import {
 import { ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors.js";
 import { enrollGroupMemberInOutings } from "../../services/outings/outing-participants.js";
 import { MeetupEventPublisher } from "../../services/meetups/meetup-event-publisher.js";
+import { reconcilePendingGroupInvitationsForUser } from "../../services/groups/reconcile-group-invitations.js";
 import {
-  claimPendingInvitations,
   type InvitationClaimStore,
   type InvitationRecord,
 } from "../../services/groups/claim-pending-invitations.js";
@@ -132,12 +132,20 @@ export class GroupInvitationDatasource {
   async revokePending(groupId: string, id: string,
   ): Promise<GroupInvitation | null> {
     return this.transaction(async tx => {
-    const [revoked] = await tx.group_invitations.updateManyAndReturn({
-      where: { id, group_id: groupId, status: "pending" },
-      data: { status: "revoked", resolved_at: new Date() },
-    });
-    if (revoked) await persistInvitationDecision(tx, revoked);
-    return revoked ? toGroupInvitation(revoked) : null;
+      const [row] = await tx.$queryRaw<Array<{ id: string; created_at: Date }>>`
+        SELECT id, created_at FROM group_invitations
+        WHERE id = ${id}::uuid AND group_id = ${groupId}::uuid AND status = 'pending'
+        FOR UPDATE
+      `;
+      if (!row) return null;
+      const now = new Date();
+      const decidedAt = new Date(Math.max(now.getTime(), row.created_at.getTime()));
+      const [revoked] = await tx.group_invitations.updateManyAndReturn({
+        where: { id, group_id: groupId, status: "pending" },
+        data: { status: "revoked", resolved_at: decidedAt, revoked_at: decidedAt },
+      });
+      if (revoked) await persistInvitationDecision(tx, revoked);
+      return revoked ? toGroupInvitation(revoked) : null;
     });
   }
 
@@ -199,11 +207,12 @@ export class GroupInvitationDatasource {
       if (invitation.invitee_user_id !== null && invitation.invitee_user_id !== userId) return null;
       if (invitation.status !== "pending") return toGroupInvitation(invitation);
 
+      const decidedAt = new Date(Math.max(now.getTime(), invitation.created_at.getTime()));
       const [updated] = await tx.group_invitations.updateManyAndReturn({
         where: { id: invitationId, status: "pending" },
         // Link a phone-only invitation to the caller for history; the status
         // stays `declined`, so this never creates or implies membership.
-        data: { status: "declined", invitee_user_id: userId, resolved_at: now,
+        data: { status: "declined", invitee_user_id: userId, resolved_at: decidedAt, declined_at: decidedAt,
         },
       });
       if (updated) await persistInvitationDecision(tx, updated);
@@ -233,12 +242,15 @@ export class GroupInvitationDatasource {
         SELECT id FROM users WHERE id = ${userId} AND phone = ${phone} AND status = 'active' FOR UPDATE
       `;
       if (users.length === 0) return [];
-      await claimOutings(tx,phone,userId,now);
-      return claimPendingInvitations(new PrismaInvitationClaimStore(tx), {
+      await claimOutings(tx, phone, userId, now);
+      const { newlyLinked } = await reconcilePendingGroupInvitationsForUser(tx, {
         userId,
         phone,
         now,
+        recoverPush: false,
+        trigger: "sync",
       });
+      return newlyLinked.map(toGroupInvitation);
     });
     try {
       return await claim();

@@ -1,6 +1,7 @@
 import type {
   AddGroupMemberInput,
   CreateGroupInput,
+  CreateGroupWithInvitationsResult,
   Group,
   GroupMember,
   GroupMemberView,
@@ -13,6 +14,7 @@ export interface IGroupRepository {
   findMany(): Promise<Group[]>;
   findByUserId(userId: string, ids?: string[]): Promise<Group[]>;
   create(data: CreateGroupInput): Promise<Group>;
+  createWithInvitations?(data: CreateGroupInput): Promise<CreateGroupWithInvitationsResult>;
   update(id: string, data: UpdateGroupInput, callerUid: string): Promise<Group>;
   delete(id: string, callerUid: string): Promise<Group>;
   addMember(data: AddGroupMemberInput, callerUid: string): Promise<GroupMember>;
@@ -23,6 +25,6 @@ export interface IGroupRepository {
   ): Promise<{ member: GroupMember; created: boolean }>;
   findMember(groupId: string, userId: string): Promise<GroupMember | null>;
   removeMember(groupId: string, userId: string, callerId: string): Promise<GroupMember>;
-  listRoster(groupId: string): Promise<GroupRoster>;
+  listRoster(groupId: string, callerUid?: string): Promise<GroupRoster>;
   listMembers(groupId: string): Promise<GroupMemberView[]>;
 }

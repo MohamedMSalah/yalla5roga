@@ -13,17 +13,33 @@ class GroupMemberCard extends StatelessWidget {
     required this.member,
     required this.canManage,
     this.onRemove,
+    this.onReshareWhatsApp,
   });
 
   final GroupMember member;
   final bool canManage;
   final VoidCallback? onRemove;
+  final VoidCallback? onReshareWhatsApp;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final palette = context.palette;
-    final name = MemberDisplayName.resolve(member);
+    final rawName = member.name.isNotEmpty
+        ? member.name
+        : (member.phone != null && member.phone!.isNotEmpty
+              ? MemberDisplayName.resolve(member)
+              : (member.phoneMasked ?? l10n.pendingInvitationStatus));
+    final visiblePhone = (member.phone != null && member.phone!.isNotEmpty)
+        ? member.phone
+        : (member.phoneMasked != null && member.phoneMasked!.isNotEmpty
+              ? member.phoneMasked
+              : null);
+    final pendingStatusLabel = switch (member.isRegistered) {
+      true => l10n.pendingRegisteredAwaitingResponse,
+      false => l10n.pendingUnregisteredAwaitingSignup,
+      null => l10n.pendingAwaitingAcceptance,
+    };
 
     return AppCard(
       radius: 16,
@@ -36,17 +52,16 @@ class GroupMemberCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l10n.digits(name),
+                  l10n.digits(rawName),
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: Responsive.fontBody,
                   ),
                 ),
-                if (member.phone != null &&
-                    member.phone!.isNotEmpty &&
-                    (!member.isPending || member.phone != name))
+                if (visiblePhone != null &&
+                    (!member.isPending || visiblePhone != rawName))
                   Text(
-                    l10n.digits(member.phone!),
+                    l10n.digits(visiblePhone),
                     style: TextStyle(color: palette.textMuted, fontSize: 10.sp),
                   ),
                 Responsive.spaceXs.gapH,
@@ -64,13 +79,17 @@ class GroupMemberCard extends StatelessWidget {
                       ),
                     AppBadge(
                       label: member.isPending
-                          ? l10n.pendingInvitationStatus
+                          ? pendingStatusLabel
                           : l10n.acceptedInvitationStatus,
                       color: member.isPending
-                          ? palette.warningSoft
+                          ? (member.isRegistered == false
+                                ? palette.warningSoft
+                                : palette.surfaceMuted)
                           : palette.brandSoft,
                       textColor: member.isPending
-                          ? palette.warning
+                          ? (member.isRegistered == false
+                                ? palette.warning
+                                : palette.textSecondary)
                           : palette.brandStrong,
                     ),
                   ],
@@ -78,9 +97,21 @@ class GroupMemberCard extends StatelessWidget {
               ],
             ),
           ),
+          if (member.isPending &&
+              member.isRegistered == false &&
+              onReshareWhatsApp != null &&
+              member.phone != null &&
+              member.phone!.isNotEmpty)
+            IconButton(
+              tooltip: l10n.reshareOnWhatsApp,
+              onPressed: onReshareWhatsApp,
+              icon: Icon(Icons.share_outlined, color: palette.brandStrong),
+            ),
           if (canManage && member.role != GroupRole.owner)
             IconButton(
-              tooltip: l10n.removeMember,
+              tooltip: member.isPending
+                  ? l10n.revokeInvitation
+                  : l10n.removeMember,
               onPressed: onRemove,
               icon: Icon(
                 Icons.remove_circle_outline,

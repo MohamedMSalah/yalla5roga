@@ -4,6 +4,7 @@ import 'package:yalla_5roga/features/outings/presentation/widgets/outing_manual_
 import 'package:yalla_5roga/core/utils/app_launcher.dart';
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:yalla_5roga/core/cache/offline_snapshots.dart';
@@ -19,11 +20,14 @@ import 'package:yalla_5roga/core/utils/validators.dart';
 import 'package:yalla_5roga/core/widgets/app_alert.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/image_source_sheet.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/create_group_result.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_invitee_lookup.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_role.dart';
 import 'package:yalla_5roga/features/groups/domain/repositories/groups_repository.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/add_member_phone_sheet.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_whatsapp_share_sheet.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
 
 import 'group_activity_state.dart';
@@ -61,6 +65,38 @@ class GroupsProvider extends ChangeNotifier with GroupActivityState {
   var _query = '';
   String? _createImage;
   final _createPhones = <String>[];
+  String _createRequestKey = _generateRequestKey();
+  final _createLookupResults = <String, GroupInviteeLookupItem>{};
+  bool _isLookingUpInvitees = false;
+  String? _lookupError;
+  String? _latestDownloadUrl;
+  Timer? _lookupDebounce;
+  int _lookupGeneration = 0;
+
+  static String _generateRequestKey() {
+    final rng = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    String hex(int i) => bytes[i].toRadixString(16).padLeft(2, '0');
+    return '${hex(0)}${hex(1)}${hex(2)}${hex(3)}-'
+        '${hex(4)}${hex(5)}-'
+        '${hex(6)}${hex(7)}-'
+        '${hex(8)}${hex(9)}-'
+        '${hex(10)}${hex(11)}${hex(12)}${hex(13)}${hex(14)}${hex(15)}';
+  }
+
+  Map<String, GroupInviteeLookupItem> get createLookupResults =>
+      Map.unmodifiable(_createLookupResults);
+  bool get isLookingUpInvitees => _isLookingUpInvitees;
+  String? get lookupError => _lookupError;
+  String? get latestDownloadUrl => _latestDownloadUrl;
+  int get createRegisteredCount => _createPhones
+      .where((p) => _createLookupResults[p]?.registered == true)
+      .length;
+  int get createUnregisteredCount => _createPhones
+      .where((p) => _createLookupResults[p]?.registered == false)
+      .length;
   var _isLoading = false;
   var _isLeaving = false;
   var _confirmingExit = false;
@@ -376,19 +412,82 @@ class GroupsProvider extends ChangeNotifier with GroupActivityState {
     if (phone == null) return l10n.invalidPhone;
     if (_createPhones.contains(phone)) return l10n.phoneAlreadyAdded;
     _createPhones.add(phone);
+    _scheduleInviteeLookup();
     notifyListeners();
     return null;
   }
 
   void removeCreatePhone(String phone) {
     _createPhones.remove(phone);
+    _createLookupResults.remove(phone);
+    if (_createPhones.isEmpty) {
+      _lookupDebounce?.cancel();
+      _lookupGeneration++;
+      _isLookingUpInvitees = false;
+      _lookupError = null;
+    }
     notifyListeners();
   }
 
   void resetCreate({bool notify = true}) {
+    _lookupDebounce?.cancel();
+    _lookupGeneration++;
     _createImage = null;
     _createPhones.clear();
+    _createLookupResults.clear();
+    _isLookingUpInvitees = false;
+    _lookupError = null;
+    _createRequestKey = _generateRequestKey();
     if (notify) notifyListeners();
+  }
+
+  void _scheduleInviteeLookup() {
+    _lookupDebounce?.cancel();
+    if (_createPhones.isEmpty) return;
+    _lookupDebounce = Timer(
+      const Duration(milliseconds: 250),
+      lookupCreateInvitees,
+    );
+  }
+
+  Future<void> lookupCreateInvitees({bool immediate = false}) async {
+    if (immediate) _lookupDebounce?.cancel();
+    final phones = List<String>.from(_createPhones);
+    if (phones.isEmpty) return;
+    final gen = ++_lookupGeneration;
+    _isLookingUpInvitees = true;
+    _lookupError = null;
+    notifyListeners();
+
+    final result = await repository.lookupInvitees(phones);
+    if (gen != _lookupGeneration) return;
+    _isLookingUpInvitees = false;
+    result.fold(
+      (failure) {
+        _lookupError = AppErrorFeedback.messageOf(failure);
+      },
+      (summary) {
+        if (summary.appDownloadUrl.isNotEmpty) {
+          _latestDownloadUrl = summary.appDownloadUrl;
+        }
+        final selfPhones = <String>{};
+        for (final item in summary.results) {
+          final phone = item.phone;
+          if (phone == null) continue;
+          if (item.isSelf) {
+            selfPhones.add(phone);
+            continue;
+          }
+          _createLookupResults[phone] = item;
+        }
+        if (selfPhones.isNotEmpty) {
+          _createPhones.removeWhere(selfPhones.contains);
+          final l10n = _l10n;
+          if (l10n != null) AppSnackBar.show(l10n.selfPhoneExcluded);
+        }
+      },
+    );
+    notifyListeners();
   }
 
   String roleLabel(GroupRole role, L10n l10n) {
@@ -415,7 +514,10 @@ class GroupsProvider extends ChangeNotifier with GroupActivityState {
       _createPhones.add(phone);
       changed = true;
     }
-    if (changed) notifyListeners();
+    if (changed) {
+      _scheduleInviteeLookup();
+      notifyListeners();
+    }
   }
 
   /// Replaces the pending invite list (used when returning from contacts picker).
@@ -430,22 +532,31 @@ class GroupsProvider extends ChangeNotifier with GroupActivityState {
     _createPhones
       ..clear()
       ..addAll(next);
+    _createLookupResults.removeWhere((phone, _) => !next.contains(phone));
+    if (next.isNotEmpty) {
+      _scheduleInviteeLookup();
+    } else {
+      _lookupDebounce?.cancel();
+      _lookupGeneration++;
+      _isLookingUpInvitees = false;
+      _lookupError = null;
+    }
     notifyListeners();
   }
 
-  Future<Group?> createGroup(
+  /// Creates the group and persists all phone invitations in a single
+  /// transactional, idempotent API call. Never opens WhatsApp before persistence.
+  Future<CreateGroupResult?> createGroupWithInvitations(
     String name, {
     required String ownerName,
     String? ownerAvatar,
     String bio = '',
-    bool whatsappOptIn = false,
   }) async {
     if (_isCreating || name.trim().isEmpty) return null;
     _isCreating = true;
+    _errorMessage = null;
     notifyListeners();
 
-    // A picked local file must be uploaded before the group row exists. The
-    // server verifies ownership and links the asset when the cover is saved.
     var image = _createImage ?? '';
     if (isLocalFilePath(image)) {
       final uploads = mediaUploads;
@@ -484,78 +595,95 @@ class GroupsProvider extends ChangeNotifier with GroupActivityState {
       name: name.trim(),
       outings: 0,
       bio: bio.trim(),
-      // Local paths are uploaded above; the API receives media:// or http(s).
       image: image,
       members: members,
       cuserRole: GroupRole.owner,
     );
-    final result = await repository.createGroup(group);
-    Group? created;
+
+    final result = await repository.createGroupWithInvitations(
+      group,
+      createRequestKey: _createRequestKey,
+      inviteePhones: phonesToInvite,
+    );
+
+    CreateGroupResult? createdResult;
     result.fold(
       (failure) {
         _errorMessage = AppErrorFeedback.messageOf(failure);
         AppErrorFeedback.report(
           failure,
           kind: AppErrorKind.send,
-          context: 'createGroup',
+          context: 'createGroupWithInvitations',
         );
       },
       (value) {
-        created = value;
-        _groups = [value, ..._groups.where((item) => item.id != value.id)];
-        AnalyticsService.instance.createGroup();
+        createdResult = value;
+        if (value.appDownloadUrl.isNotEmpty) {
+          _latestDownloadUrl = value.appDownloadUrl;
+        }
+        _groups = [
+          value.group,
+          ..._groups.where((item) => item.id != value.group.id),
+        ];
+        if (!value.replayed) AnalyticsService.instance.createGroup();
       },
     );
 
-    final createdGroup = created;
-    final manual = <String>[];
-    var queuedInvites = 0;
-    if (createdGroup != null) {
-      for (final phone in phonesToInvite) {
-        final invite = await repository.inviteByPhone(
-          groupId: createdGroup.id,
-          phoneNumber: phone,
-          whatsappOptIn: whatsappOptIn,
-        );
-        invite.fold(
-          (failure) {
-            AppErrorFeedback.report(
-              failure,
-              kind: AppErrorKind.send,
-              context: 'inviteByPhoneOnCreate',
-            );
-          },
-          (value) {
-            if (value.whatsappUrl != null) manual.add(value.whatsappUrl!);
-            if (value.notificationQueued) queuedInvites += 1;
-          },
-        );
-      }
-      // Always refresh so creator is in members and count starts at Ã¢â€°Â¥1.
-      final refreshed = await repository.getGroup(
-        createdGroup.id,
-        forceRefresh: true,
-      );
-      refreshed.fold((_) {}, (value) {
-        created = value.copyWith(cuserRole: GroupRole.owner);
-        _groups = [
-          created!,
-          ..._groups.where((item) => item.id != created!.id),
-        ];
-      });
+    if (createdResult != null) {
+      resetCreate(notify: false);
     }
-
-    if (created != null) resetCreate(notify: false);
     _isCreating = false;
     notifyListeners();
+    return createdResult;
+  }
 
-    if (queuedInvites > 0) {
-      final l10n = _l10n;
-      if (l10n != null) AppSnackBar.show(l10n.invitesQueued(queuedInvites));
-    }
+  Future<void> sharePendingUnregisteredInvites({
+    required Group group,
+    required String inviterName,
+    GroupMember? singleInvitee,
+  }) async {
+    final context = Get.context;
+    if (context == null) return;
+    final candidates = singleInvitee != null
+        ? [singleInvitee]
+        : group.pendingMembers
+              .where((m) => m.isRegistered == false && (m.phone?.isNotEmpty ?? false))
+              .toList(growable: false);
+    final invitees = [
+      for (final m in candidates)
+        if (m.phone != null && m.phone!.isNotEmpty)
+          UnregisteredGroupInvitee(
+            phone: m.phone!,
+            displayName: m.name.isNotEmpty
+                ? m.name
+                : MemberDisplayName.resolvePhone(m.phone!),
+            invitationId: m.id,
+          ),
+    ];
+    if (invitees.isEmpty) return;
+    await GroupWhatsAppShareSheet.show(
+      context: context,
+      groupName: group.name,
+      inviterName: inviterName,
+      invitees: invitees,
+      downloadUrl: group.appDownloadUrl ?? _latestDownloadUrl,
+    );
+  }
 
-    if (manual.isNotEmpty) await _manualInvitations(manual);
-    return created;
+  Future<Group?> createGroup(
+    String name, {
+    required String ownerName,
+    String? ownerAvatar,
+    String bio = '',
+    bool whatsappOptIn = false,
+  }) async {
+    final created = await createGroupWithInvitations(
+      name,
+      ownerName: ownerName,
+      ownerAvatar: ownerAvatar,
+      bio: bio,
+    );
+    return created?.group;
   }
 
   Future<void> _manualInvitations(List<String> links) async {

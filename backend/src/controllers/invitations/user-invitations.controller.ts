@@ -2,6 +2,8 @@ import { prisma } from "../../config/database.js";
 import type { NextFunction, Request, Response } from "express";
 import { AcceptGroupInvitationUseCase } from "../../usecases/groups/accept-group-invitation.usecase.js";
 import { DeclineGroupInvitationUseCase } from "../../usecases/groups/decline-group-invitation.usecase.js";
+import { reconcilePendingGroupInvitationsForUser } from "../../services/groups/reconcile-group-invitations.js";
+import { tryNormalizePhoneNumber } from "../../services/phone/normalize-phone.js";
 import { FirebasePhoneIdentity } from "../../services/phone/phone-identity.js";
 import { UnauthorizedError } from "../../utils/errors.js";
 import { emitDataChange } from "../../realtime/data-changes.js";
@@ -42,7 +44,18 @@ export class UserInvitationsController {
       const userId = req.user?.uid;
       if (!userId) throw new UnauthorizedError();
 
-      const phone = await new FirebasePhoneIdentity().verifiedPhone(userId);
+      const verifiedPhone = await new FirebasePhoneIdentity().verifiedPhone(userId);
+      const phone = verifiedPhone ? tryNormalizePhoneNumber(verifiedPhone) : null;
+      if (phone) {
+        await prisma.$transaction((tx) =>
+          reconcilePendingGroupInvitationsForUser(tx, {
+            userId,
+            phone,
+            recoverPush: false,
+            trigger: "list",
+          }),
+        );
+      }
 
       const rows = await prisma.group_invitations.findMany({
         where: {

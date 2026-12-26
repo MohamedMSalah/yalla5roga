@@ -12,14 +12,15 @@ try {
   const [mode, command, deviceId, ...extra] = process.argv.slice(2);
   const arm64Only = command === "apk" && deviceId === "--arm64" && extra.length === 0;
   const universalOnly = command === "apk" && deviceId === "--universal" && extra.length === 0;
-  if (!["apk", "run"].includes(command) || (command === "run" &&
+  if (!["apk", "aab", "run"].includes(command) || (command === "run" &&
     (mode !== "device" || !/^[\w.:\-]+$/.test(deviceId ?? "") || /^emulator-\d+$/i.test(deviceId))) ||
-    (command === "apk" && deviceId && !arm64Only && !universalOnly) || extra.length ||
+    (command === "apk" && deviceId && !arm64Only && !universalOnly) ||
+    (command === "aab" && (mode !== "production" || deviceId)) || extra.length ||
     (arm64Only && mode !== "device")) {
-    throw new Error("Use device apk [--arm64|--universal], production apk [--universal], or device run <device-id>.");
+    throw new Error("Use device apk [--arm64|--universal], production apk [--universal], production aab, or device run <device-id>.");
   }
   const { values, excluded } = readClientBuild(mode);
-  if (command === "apk" && mode === "production") validateReleaseSigning();
+  if ((command === "apk" || command === "aab") && mode === "production") validateReleaseSigning();
   if (universalOnly) {
     const outDir = rootPath("flutter/build/app/outputs/flutter-apk");
     if (existsSync(outDir)) {
@@ -28,12 +29,21 @@ try {
       }
     }
   }
+  if (command === "aab") {
+    const outDir = rootPath("flutter/build/app/outputs/bundle/productionRelease");
+    if (existsSync(outDir)) {
+      for (const entry of readdirSync(outDir)) {
+        if (/\.aab$/i.test(entry)) unlinkSync(join(outDir, entry));
+      }
+    }
+  }
   temporaryDirectory = mkdtempSync(join(tmpdir(), "yalla-client-"));
   const defines = join(temporaryDirectory, "client.json");
   writeFileSync(defines, JSON.stringify(values), { mode: 0o600 });
   const flutterArgs = command === "run" ? ["run", "-d", deviceId, "--debug"] :
-    ["build", "apk", "--release",
-      ...(arm64Only ? ["--target-platform", "android-arm64"] : universalOnly ? [] : ["--split-per-abi"])];
+    command === "aab" ? ["build", "appbundle", "--release"] :
+      ["build", "apk", "--release",
+        ...(arm64Only ? ["--target-platform", "android-arm64"] : universalOnly ? [] : ["--split-per-abi"])];
   if (mode === "production") {
     const symbols = join(homedir(), ".yalla5roga-symbols", "android", String(Date.now()));
     flutterArgs.push("--obfuscate", `--split-debug-info=${symbols}`);
@@ -111,6 +121,18 @@ try {
       artifacts: builtApks,
     });
     const metaPath = rootPath(`flutter/build/app/outputs/flutter-apk/release-metadata-${mode}.json`);
+    writeFileSync(metaPath, JSON.stringify({ ...meta, flavor: mode }, null, 2) + "\n", "utf8");
+    console.log("Release metadata:", metaPath);
+  } else if (result.status === 0 && command === "aab") {
+    const aab = rootPath("flutter/build/app/outputs/bundle/productionRelease/app-production-release.aab");
+    if (!existsSync(aab)) throw new Error("Flutter exited successfully but the AAB bundle is missing.");
+    console.log(aab);
+    const meta = collectReleaseMetadata({
+      target: "flutter",
+      arch: ["universal (app bundle)"],
+      artifacts: [aab],
+    });
+    const metaPath = rootPath("flutter/build/app/outputs/bundle/productionRelease/release-metadata-production-aab.json");
     writeFileSync(metaPath, JSON.stringify({ ...meta, flavor: mode }, null, 2) + "\n", "utf8");
     console.log("Release metadata:", metaPath);
   }

@@ -14,6 +14,7 @@ import { Client } from "pg";
 const groupActivityMigration = "20261205000000_group_activity_views";
 const geographicSearchMigration = "20261210030000_smart_meetup_geographic_search";
 const savedLocationOnboardingMigration = "20261225000000_require_saved_location_onboarding";
+const groupInvitationLifecycleMigration = "20261226000000_group_creation_idempotency_and_invitation_timestamps";
 const prismaCli = createRequire(import.meta.url).resolve("prisma/build/index.js");
 const prismaDir = fileURLToPath(new URL("../prisma/", import.meta.url));
 const run = promisify(execFile);
@@ -120,6 +121,19 @@ test("Database V2 readiness requires completed group-activity and geographic-sea
       await prisma.$executeRaw`
         UPDATE _prisma_migrations SET finished_at = now()
         WHERE migration_name = ${savedLocationOnboardingMigration}
+      `;
+      await assert.doesNotReject(assertDatabaseV2);
+    });
+    await t.test("rejects when the group invitation idempotency/lifecycle migration is missing", async () => {
+      await prisma.$executeRaw`
+        UPDATE _prisma_migrations SET finished_at = NULL
+        WHERE migration_name = ${groupInvitationLifecycleMigration}
+      `;
+      await assert.rejects(assertDatabaseV2, new RegExp(groupInvitationLifecycleMigration));
+      await assert.rejects(readDatabaseReadiness(true), new RegExp(groupInvitationLifecycleMigration));
+      await prisma.$executeRaw`
+        UPDATE _prisma_migrations SET finished_at = now()
+        WHERE migration_name = ${groupInvitationLifecycleMigration}
       `;
       await assert.doesNotReject(assertDatabaseV2);
     });

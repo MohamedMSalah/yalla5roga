@@ -18,8 +18,8 @@ api.put(locationPrivacyPath, validate({ params, body: currentLocationPrivacySche
 api.delete(locationPrivacyPath, validate({ params }), locationPrivacy.clearGroup);
 
 // Static collection routes precede dynamic IDs.
-api.use(groupCrudRoutes);
 api.use(groupInvitationsRoutes);
+api.use(groupCrudRoutes);
 api.use(groupMembersRoutes);
 
 const router = Router();

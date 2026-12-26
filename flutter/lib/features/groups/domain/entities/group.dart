@@ -20,6 +20,7 @@ class Group {
     this.cachedAcceptedMemberIds = const [],
     this.cuserRole = GroupRole.member,
     this.activity,
+    this.appDownloadUrl,
   });
 
   final String id;
@@ -45,6 +46,7 @@ class Group {
 
   final GroupRole cuserRole;
   final GroupActivity? activity;
+  final String? appDownloadUrl;
 
   String get coverUrl => image;
 
@@ -128,6 +130,7 @@ class Group {
     String? decision,
     GroupRole? cuserRole,
     GroupActivity? activity,
+    String? appDownloadUrl,
   }) {
     return Group(
       id: id ?? this.id,
@@ -144,6 +147,7 @@ class Group {
           cachedAcceptedMemberIds ?? this.cachedAcceptedMemberIds,
       cuserRole: cuserRole ?? this.cuserRole,
       activity: activity ?? this.activity,
+      appDownloadUrl: appDownloadUrl ?? this.appDownloadUrl,
     );
   }
 

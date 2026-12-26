@@ -1,4 +1,6 @@
 import { prisma } from "../../config/database.js";
+import { reconcilePendingGroupInvitationsForUser } from "../../services/groups/reconcile-group-invitations.js";
+import { tryNormalizePhoneNumber } from "../../services/phone/normalize-phone.js";
 import { ValidationError } from "../../utils/errors.js";
 import type { user_fcm_tokens_platform } from "@prisma/client";
 
@@ -24,27 +26,49 @@ export class RegisterFcmTokenUseCase {
     const last_seen_at = new Date();
     // A globally unique token can move between accounts in a single write.
     const row = await prisma.$transaction(async tx => {
+      const existing = await tx.user_fcm_tokens.findUnique({
+        where: { token: cleaned },
+        select: { user_id: true, invalidated_at: true },
+      });
+      const isNewOrReactivated =
+        !existing || existing.user_id !== userId || existing.invalidated_at !== null;
       const saved = await tx.user_fcm_tokens.upsert({
-      where: { token: cleaned },
-      create: {
-        user_id: userId,
-        token: cleaned,
-        platform: normalized,
-        renderer_version: rendererVersion,
-        last_seen_at,
-      },
-      update: {
-        user_id: userId,
-        platform: normalized,
-        renderer_version: rendererVersion,
-        last_seen_at,
-        invalidated_at: null,
-      },
+        where: { token: cleaned },
+        create: {
+          user_id: userId,
+          token: cleaned,
+          platform: normalized,
+          renderer_version: rendererVersion,
+          last_seen_at,
+        },
+        update: {
+          user_id: userId,
+          platform: normalized,
+          renderer_version: rendererVersion,
+          last_seen_at,
+          invalidated_at: null,
+        },
       });
       if (previousToken && previousToken !== cleaned) await tx.user_fcm_tokens.updateMany({
         where: { token: previousToken, user_id: userId }, data: { invalidated_at: last_seen_at },
       });
-      if (language) await tx.users.update({ where: { id: userId }, data: { preferred_language: language } });
+      const user = await tx.users.update({
+        where: { id: userId },
+        data: language ? { preferred_language: language } : {},
+        select: { phone: true, status: true },
+      });
+      if (user.status === "active" && user.phone) {
+        const canonicalPhone = tryNormalizePhoneNumber(user.phone);
+        if (canonicalPhone) {
+          await reconcilePendingGroupInvitationsForUser(tx, {
+            userId,
+            phone: canonicalPhone,
+            now: last_seen_at,
+            recoverPush: true,
+            trigger: isNewOrReactivated ? "new_device_token" : "token_refresh",
+          });
+        }
+      }
       return saved;
     });
 

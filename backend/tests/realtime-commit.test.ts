@@ -12,13 +12,18 @@ test("group creation broadcasts only after successful persistence", async () => 
   const response = { status: () => response, json: () => response } as unknown as Response;
   const failure = new Error("transaction rolled back");
   let caught: unknown;
-  const rejected = new GroupController({ execute: async () => { throw failure; } } as never);
+  const rejected = new GroupController({ executeWithInvitations: async () => { throw failure; } } as never);
   await rejected.create(request, response, (error) => { caught = error; });
   assert.equal(caught, failure);
   assert.deepEqual(events, []);
-  const committed = new GroupController({ execute: async () => {
+  const committed = new GroupController({ executeWithInvitations: async () => {
     assert.equal(events.length, 0);
-    return { id: "group" };
+    return {
+      group: { id: "group" },
+      replayed: false,
+      invitations: { app_download_url: "", total_selected: 0, registered_count: 0, unregistered_count: 0, items: [] },
+      registeredInviteeIds: [],
+    };
   } } as never);
   await committed.create(request, response, (error) => { throw error; });
   assert.deepEqual(events.map(event => (event as { kind: string }).kind), ["group", "inbox"]);

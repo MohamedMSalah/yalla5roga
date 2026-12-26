@@ -1,5 +1,5 @@
 import { emptyGroupActivity, readGroupActivity } from "./group-activity.datasource.js";
-import type { group_members, Prisma, PrismaClient } from "@prisma/client";
+import { Prisma, type group_members, type PrismaClient } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 import { persistNotifications } from "../../services/notifications/persist-notification.js";
 import { entityImageSelect, entityImageUrl, resolveEntityImageId } from "../../services/media/entity-image.js";
@@ -8,9 +8,20 @@ import { MeetupEventPublisher } from "../../services/meetups/meetup-event-publis
 import { addInvitedGroupMember } from "./group-membership.js";
 import { ConflictError, ForbiddenError, NotFoundError,
 } from "../../utils/errors.js";
+import { getAppDownloadUrl } from "../../config/notifications.js";
+import { invitationExpiresAt } from "../../services/groups/invitation-policy.js";
+import { persistGroupInvitation } from "../../services/notifications/group-notifier.js";
+import { primaryInviteDeepLink } from "../../services/notifications/deep-link.js";
+import { tryNormalizePhoneNumber } from "../../services/phone/normalize-phone.js";
+import {
+  buildLocalizedGroupInvitationMessage,
+  buildWhatsAppClickToChatUrl,
+} from "../../services/whatsapp/invitation-message.js";
 import type {
   AddGroupMemberInput,
   CreateGroupInput,
+  CreateGroupWithInvitationsResult,
+  CreatedGroupInvitationItem,
   Group,
   GroupMember,
   GroupMemberView,
@@ -49,6 +60,13 @@ async function lockGroup(tx: Prisma.TransactionClient, id: string) {
   `;
   if (!group) throw new NotFoundError("Group");
   return group;
+}
+
+function maskPhoneNumber(phone: string | null): string | null {
+  if (!phone) return null;
+  const tail = phone.slice(-2);
+  const prefix = phone.startsWith("+20") ? "+20" : phone.slice(0, 3);
+  return `${prefix} •••• ••${tail}`;
 }
 
 export class GroupDatasource {
@@ -113,6 +131,193 @@ export class GroupDatasource {
     return "$transaction" in this.db
       ? this.db.$transaction(create)
       : create(this.db);
+  }
+
+  /**
+   * Transactional, idempotent group creation with optional phone-based invitations.
+   * - Never auto-adds invitees to `group_members`.
+   * - Registered active users get `invitee_user_id`, inbox notification, and push outbox row.
+   * - Unregistered phones stay `pending` with `invitee_user_id = null` and return official `wa.me` links.
+   * - Duplicate phone numbers and creator's own phone are deduplicated/excluded.
+   */
+  async createWithInvitations(
+    data: CreateGroupInput,
+    now = new Date(),
+  ): Promise<CreateGroupWithInvitationsResult> {
+    const { created_by, image_url, name, bio, create_request_key, invitee_phones = [] } = data;
+    const downloadUrl = getAppDownloadUrl();
+
+    const buildSummary = async (
+      tx: Prisma.TransactionClient,
+      groupRow: { id: string; name: string },
+      inviterName: string,
+      items: CreatedGroupInvitationItem[],
+    ) => {
+      const registered_count = items.filter((i) => i.registered && i.status === "pending").length;
+      const unregistered_count = items.filter((i) => !i.registered && i.status === "pending").length;
+      return {
+        total: registered_count + unregistered_count,
+        registered_count,
+        unregistered_count,
+        app_download_url: downloadUrl,
+        items: items.map((item) =>
+          item.registered || item.status !== "pending"
+            ? item
+            : {
+                ...item,
+                whatsapp_url: buildWhatsAppClickToChatUrl(
+                  item.phone,
+                  buildLocalizedGroupInvitationMessage({
+                    groupName: groupRow.name,
+                    inviterName,
+                    downloadUrl,
+                    locale: "en",
+                  }),
+                ),
+              },
+        ),
+      };
+    };
+
+    const run = async (tx: Prisma.TransactionClient): Promise<CreateGroupWithInvitationsResult> => {
+      const creator = await tx.users.findUniqueOrThrow({
+        where: { id: created_by },
+        select: { id: true, name: true, phone: true },
+      });
+      const creatorPhone = creator.phone ? tryNormalizePhoneNumber(creator.phone) : null;
+
+      if (create_request_key) {
+        const existing = await tx.groups.findFirst({
+          where: { owner_id: created_by, create_request_key },
+          include: groupWithCount,
+        });
+        if (existing) {
+          const existingInvites = await tx.group_invitations.findMany({
+            where: { group_id: existing.id },
+            orderBy: [{ created_at: "asc" }, { id: "asc" }],
+          });
+          const items: CreatedGroupInvitationItem[] = existingInvites.map((inv) => ({
+            invitation_id: inv.id,
+            phone: inv.invited_phone,
+            registered: inv.invitee_user_id !== null,
+            status: "pending",
+            deep_link: primaryInviteDeepLink({ invitationId: inv.id, groupId: existing.id }),
+            whatsapp_url: null,
+          }));
+          return {
+            group: mapGroup(existing, created_by),
+            replayed: true,
+            invitations: await buildSummary(tx, existing, creator.name, items),
+            registeredInviteeIds: [],
+          };
+        }
+      }
+
+      const profile_media_id = await resolveEntityImageId(tx, {
+        uid: created_by,
+        purpose: "group",
+        image: image_url ?? null,
+        currentAssetId: null,
+      });
+      const created = await tx.groups.create({
+        data: {
+          name,
+          bio,
+          owner_id: created_by,
+          profile_media_id,
+          create_request_key: create_request_key ?? null,
+        },
+      });
+      await tx.group_members.create({ data: { group_id: created.id, user_id: created_by } });
+      await persistNotifications(tx, {
+        recipients: [created_by],
+        eventKey: `group_created:${created.id}`,
+        eventType: "group_created",
+        type: "group",
+        title: created.name,
+        body: `You joined ${created.name}.`,
+        groupId: created.id,
+        push: false,
+      });
+
+      const seen = new Set<string>();
+      const targetPhones: string[] = [];
+      for (const raw of invitee_phones) {
+        const normalized = tryNormalizePhoneNumber(raw);
+        if (!normalized || normalized === creatorPhone || seen.has(normalized)) continue;
+        seen.add(normalized);
+        targetPhones.push(normalized);
+      }
+
+      const items: CreatedGroupInvitationItem[] = [];
+      const registeredInviteeIds: string[] = [];
+      const expiresAt = invitationExpiresAt(now);
+
+      for (const phone of targetPhones) {
+        const [recipient] = await tx.$queryRaw<Array<{ id: string; status: string }>>`
+          SELECT id, status FROM users WHERE phone = ${phone} FOR SHARE
+        `;
+        if (recipient?.status === "deletion_pending") {
+          items.push({
+            invitation_id: null,
+            phone,
+            registered: false,
+            status: "unavailable",
+            deep_link: null,
+            whatsapp_url: null,
+          });
+          continue;
+        }
+        const activeUserId = recipient?.status === "active" ? recipient.id : null;
+        const saved = await tx.group_invitations.create({
+          data: {
+            group_id: created.id,
+            invited_by_user_id: created_by,
+            invited_phone: phone,
+            invitee_user_id: activeUserId,
+            status: "pending",
+            expires_at: expiresAt,
+          },
+        });
+        if (activeUserId) {
+          await persistGroupInvitation(tx, saved);
+          registeredInviteeIds.push(activeUserId);
+        }
+        items.push({
+          invitation_id: saved.id,
+          phone,
+          registered: activeUserId !== null,
+          status: "pending",
+          deep_link: primaryInviteDeepLink({ invitationId: saved.id, groupId: created.id }),
+          whatsapp_url: null,
+        });
+      }
+
+      const hydrated = await tx.groups.findUniqueOrThrow({
+        where: { id: created.id },
+        include: groupWithCount,
+      });
+      return {
+        group: mapGroup(hydrated, created_by),
+        replayed: false,
+        invitations: await buildSummary(tx, hydrated, creator.name, items),
+        registeredInviteeIds,
+      };
+    };
+
+    try {
+      return await ("$transaction" in this.db ? this.db.$transaction(run) : run(this.db));
+    } catch (error) {
+      if (
+        create_request_key &&
+        "$transaction" in this.db &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        return this.db.$transaction(run);
+      }
+      throw error;
+    }
   }
 
   update(id: string, { image_url, ...data }: UpdateGroupInput, callerUid: string): Promise<Group> {
@@ -253,32 +458,63 @@ export class GroupDatasource {
     return "$transaction" in this.db ? this.db.$transaction(remove) : remove(this.db);
   }
 
-  listRoster(groupId: string): Promise<GroupRoster> {
+  listRoster(groupId: string, callerUid?: string): Promise<GroupRoster> {
     const read = async (tx: Prisma.TransactionClient): Promise<GroupRoster> => {
+      const group = await tx.groups.findUnique({ where: { id: groupId }, select: { owner_id: true } });
+      const isOwner = Boolean(callerUid && group?.owner_id === callerUid);
       const members = await new GroupDatasource(tx).listMembers(groupId);
       const activePhones = new Set(members.map((member) => member.phone));
       const invitations = await tx.group_invitations.findMany({
         where: { group_id: groupId },
         select: {
-          id: true, invited_phone: true, status: true, created_at: true, expires_at: true,
+          id: true,
+          invited_phone: true,
+          invitee_user_id: true,
+          invited_by_user_id: true,
+          status: true,
+          created_at: true,
+          expires_at: true,
+          accepted_at: true,
+          declined_at: true,
+          revoked_at: true,
           users_via_invited_by_user_id: { select: { name: true } },
           users_via_invitee_user_id: { select: { name: true } },
         },
         orderBy: [{ created_at: "desc" }, { id: "asc" }],
       });
       const now = new Date();
+      const canSeePhone = (invitedByUserId: string) =>
+        !callerUid || isOwner || invitedByUserId === callerUid;
       return {
         members,
+        app_download_url: getAppDownloadUrl(),
         pendingMembers: invitations
           .filter(
             (row) => row.status === "pending" && row.expires_at > now && !activePhones.has(row.invited_phone),
           )
-          .map((row) => ({ invitation_id: row.id, phone: row.invited_phone, status: "pending",
+          .map((row) => ({
+            invitation_id: row.id,
+            phone: canSeePhone(row.invited_by_user_id) ? row.invited_phone : null,
+            phone_masked: maskPhoneNumber(row.invited_phone),
+            is_registered: row.invitee_user_id !== null,
+            invitee_name: row.users_via_invitee_user_id?.name ?? null,
+            invited_by_user_id: row.invited_by_user_id,
+            expires_at: row.expires_at,
+            created_at: row.created_at,
+            status: "pending",
           })),
         invitationHistory: invitations.map((row) => ({
-          invitation_id: row.id, invited_phone: row.invited_phone,
-          invitee_name: row.users_via_invitee_user_id?.name ?? null, inviter_name: row.users_via_invited_by_user_id.name,
-          status: row.status, created_at: row.created_at,
+          invitation_id: row.id,
+          invited_phone: canSeePhone(row.invited_by_user_id) ? row.invited_phone : null,
+          phone_masked: maskPhoneNumber(row.invited_phone),
+          invitee_name: row.users_via_invitee_user_id?.name ?? null,
+          inviter_name: row.users_via_invited_by_user_id.name,
+          status: row.status,
+          created_at: row.created_at,
+          expires_at: row.expires_at,
+          accepted_at: row.accepted_at,
+          declined_at: row.declined_at,
+          revoked_at: row.revoked_at,
         })),
       };
     };

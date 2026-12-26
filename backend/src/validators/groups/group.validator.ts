@@ -8,6 +8,12 @@ export const createGroupBodySchema = z.object({
   name: z.string().trim().min(3).max(30),
   bio: z.string().trim().max(160).optional(),
   image_url: optionalImageUrl,
+  create_request_key: z.string().trim().min(1).max(128).optional(),
+  invitee_phones: z.array(z.string().trim().min(7).max(24)).max(50).optional(),
+});
+
+export const lookupGroupInviteesBodySchema = z.strictObject({
+  phones: z.array(z.string().trim().min(7).max(24)).min(1).max(50),
 });
 
 export const updateGroupBodySchema = z.object({

@@ -1,7 +1,9 @@
 import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
 import 'package:dartz/dartz.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/create_group_result.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_invitee_lookup.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_invite_result.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 
@@ -16,6 +18,16 @@ abstract class GroupsRepository {
   });
 
   Future<Either<Failure, Group>> createGroup(Group group);
+
+  Future<Either<Failure, GroupInviteeLookupSummary>> lookupInvitees(
+    List<String> phones,
+  );
+
+  Future<Either<Failure, CreateGroupResult>> createGroupWithInvitations(
+    Group group, {
+    required String createRequestKey,
+    required List<String> inviteePhones,
+  });
 
   Future<Either<Failure, Group>> updateGroup(
     String groupId, {

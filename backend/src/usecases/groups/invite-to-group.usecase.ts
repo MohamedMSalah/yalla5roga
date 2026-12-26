@@ -1,3 +1,4 @@
+import { getAppDownloadUrl } from "../../config/notifications.js";
 import {prisma} from "../../config/database.js";
 import {enabled} from "../../services/whatsapp/invitations.js";
 import {buildWhatsAppClickToChatUrl,buildInvitationMessage} from "../../services/whatsapp/invitation-message.js";
@@ -117,7 +118,7 @@ export class InviteToGroupUseCase {
     const notificationQueued=!!delivery && ["queued","sending","sent","delivered","read","unknown"].includes(delivery.state);
     const whatsappUrl=hasAppAccount || notificationQueued ? null : buildWhatsAppClickToChatUrl(phone,
       buildInvitationMessage({groupName:group.name,inviterName:(await this.users.findById(input.invitedByUserId))?.name,
-        deepLink,downloadUrl:process.env.APP_DOWNLOAD_URL}));
+        deepLink,downloadUrl:getAppDownloadUrl()}));
     return {
       outcome: result.created ? "invited" : "already_pending",
       invitation: result.invitation,

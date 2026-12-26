@@ -8,7 +8,9 @@ import 'package:yalla_5roga/core/error/exceptions.dart';
 import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/api_payload.dart';
 import 'package:yalla_5roga/core/utils/remote_image_url.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/create_group_result.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_invitee_lookup.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_invite_result.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_role.dart';
@@ -18,6 +20,12 @@ abstract class GroupsDataSource {
   Future<List<Group>> getGroups();
   Future<Group> getGroup(String groupId);
   Future<Group> createGroup(Group group);
+  Future<GroupInviteeLookupSummary> lookupInvitees(List<String> phones);
+  Future<CreateGroupResult> createGroupWithInvitations(
+    Group group, {
+    required String createRequestKey,
+    required List<String> inviteePhones,
+  });
   Future<Group> updateGroup(
     String groupId, {
     String? name,
@@ -180,6 +188,7 @@ class GroupsRemoteDataSource implements GroupsDataSource {
         invitationHistory: roster.invitationHistory,
         members: roster.members,
         pendingMembers: roster.pendingMembers,
+        appDownloadUrl: roster.appDownloadUrl,
       );
     } on DioException catch (error) {
       throw _unwrap(error);
@@ -330,11 +339,94 @@ class GroupsRemoteDataSource implements GroupsDataSource {
   @override
   String groupsForMember(String id) => '';
 
+  @override
+  Future<GroupInviteeLookupSummary> lookupInvitees(List<String> phones) async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        ApiConstants.lookupGroupInvitees,
+        data: {'phones': phones},
+      );
+      return GroupInviteeLookupSummary.fromJson(apiPayload(response.data));
+    } on DioException catch (error) {
+      throw _unwrap(error);
+    }
+  }
+
+  @override
+  Future<CreateGroupResult> createGroupWithInvitations(
+    Group group, {
+    required String createRequestKey,
+    required List<String> inviteePhones,
+  }) async {
+    try {
+      final imageUrl = remoteImageUrlOrNull(group.image);
+      final response = await _client.post<Map<String, dynamic>>(
+        ApiConstants.groups,
+        data: {
+          'name': group.name,
+          if (group.bio.isNotEmpty) 'bio': group.bio,
+          'image_url': ?imageUrl,
+          'create_request_key': createRequestKey,
+          if (inviteePhones.isNotEmpty) 'invitee_phones': inviteePhones,
+        },
+      );
+      final body = response.data ?? const <String, dynamic>{};
+      final created = _groupFromJson(apiPayload(body));
+      final replayed = body['replayed'] == true;
+      final invRaw = body['invitations'] is Map
+          ? Map<String, dynamic>.from(body['invitations'] as Map)
+          : const <String, dynamic>{};
+      final appDownloadUrl = apiString(invRaw['app_download_url']) ?? '';
+      final rawItems = invRaw['items'] is List
+          ? invRaw['items'] as List
+          : const <dynamic>[];
+      final unregistered = <UnregisteredGroupInvitee>[];
+      for (final raw in rawItems) {
+        if (raw is! Map) continue;
+        final item = Map<String, dynamic>.from(raw);
+        if (item['registered'] == true || item['status'] != 'pending') continue;
+        final phone = apiString(item['phone']);
+        if (phone == null || phone.isEmpty) continue;
+        unregistered.add(
+          UnregisteredGroupInvitee(
+            phone: phone,
+            invitationId: apiString(item['invitation_id']),
+            whatsappUrl: apiString(item['whatsapp_url']),
+          ),
+        );
+      }
+      final withMembers = await getGroup(created.id);
+      final hydrated = withMembers.copyWith(
+        cuserRole: GroupRole.owner,
+        appDownloadUrl: appDownloadUrl.isNotEmpty
+            ? appDownloadUrl
+            : withMembers.appDownloadUrl,
+        listedMemberCount: withMembers.memberCount > 0
+            ? withMembers.memberCount
+            : (created.listedMemberCount ?? 1),
+      );
+      return CreateGroupResult(
+        group: hydrated,
+        replayed: replayed,
+        totalInvites: (invRaw['total'] as num?)?.toInt() ?? 0,
+        registeredCount: (invRaw['registered_count'] as num?)?.toInt() ?? 0,
+        unregisteredCount:
+            (invRaw['unregistered_count'] as num?)?.toInt() ??
+            unregistered.length,
+        appDownloadUrl: appDownloadUrl,
+        unregisteredItems: unregistered,
+      );
+    } on DioException catch (error) {
+      throw _unwrap(error);
+    }
+  }
+
   Future<
     ({
       List<GroupMember> members,
       List<GroupMember> pendingMembers,
       List<GroupInvitationRecord> invitationHistory,
+      String? appDownloadUrl,
     })
   >
   _fetchMembers(String groupId) async {
@@ -356,12 +448,18 @@ class GroupsRemoteDataSource implements GroupsDataSource {
           if (item['invitation_id'] case final String id)
             GroupMember(
               id: id,
-              name: '',
+              name: apiString(item['invitee_name']) ?? '',
               avatar: '',
               phone: apiString(item['phone']),
+              phoneMasked: apiString(item['phone_masked']),
+              isRegistered: item['is_registered'] is bool
+                  ? item['is_registered'] as bool
+                  : null,
+              invitedByUserId: apiString(item['invited_by_user_id']),
               isPending: true,
             ),
       ],
+      appDownloadUrl: apiString(response.data?['app_download_url']),
     );
   }
 

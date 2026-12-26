@@ -8,6 +8,9 @@ class GroupMember {
     this.role = GroupRole.member,
     this.phone,
     this.isPending = false,
+    this.isRegistered,
+    this.phoneMasked,
+    this.invitedByUserId,
   });
 
   final String id;
@@ -19,6 +22,15 @@ class GroupMember {
   /// Egyptian phone in `+20…` form when known (for contact name matching).
   final String? phone;
 
+  /// For pending group invitations: whether the invitee already has an active account.
+  final bool? isRegistered;
+
+  /// Masked phone shown to non-owner/non-inviter group members to protect privacy.
+  final String? phoneMasked;
+
+  /// User ID of the inviter for pending group invitations.
+  final String? invitedByUserId;
+
   String get avatarUrl => avatar;
 
   GroupMember copyWith({
@@ -27,6 +39,9 @@ class GroupMember {
     String? avatar,
     GroupRole? role,
     String? phone,
+    bool? isRegistered,
+    String? phoneMasked,
+    String? invitedByUserId,
   }) {
     return GroupMember(
       id: id ?? this.id,
@@ -35,6 +50,9 @@ class GroupMember {
       role: role ?? this.role,
       phone: phone ?? this.phone,
       isPending: isPending,
+      isRegistered: isRegistered ?? this.isRegistered,
+      phoneMasked: phoneMasked ?? this.phoneMasked,
+      invitedByUserId: invitedByUserId ?? this.invitedByUserId,
     );
   }
 
@@ -45,6 +63,9 @@ class GroupMember {
     'role': role.name,
     'phone': phone,
     if (isPending) 'is_pending': true,
+    if (isRegistered != null) 'is_registered': isRegistered,
+    if (phoneMasked != null) 'phone_masked': phoneMasked,
+    if (invitedByUserId != null) 'invited_by_user_id': invitedByUserId,
   };
 
   factory GroupMember.fromJson(Map<String, dynamic> json) {
@@ -55,6 +76,9 @@ class GroupMember {
       role: GroupRole.fromApi(json['role'] as String?),
       phone: json['phone'] as String?,
       isPending: json['is_pending'] == true,
+      isRegistered: json['is_registered'] as bool?,
+      phoneMasked: json['phone_masked'] as String?,
+      invitedByUserId: json['invited_by_user_id'] as String?,
     );
   }
 }

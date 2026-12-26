@@ -92,12 +92,25 @@ class _GroupInfoPageState extends State<GroupInfoPage>
         if (group == null || !_groups.canParticipate(group, account)) {
           return Text(context.l10n.dataLoadFailed);
         }
+        final inviterName =
+            context.read<AuthProvider>().user?.name ??
+            context.l10n.guestFallback;
         return GroupMembersSection(
           members: [...group.acceptedRoster, ...group.pendingMembers],
           canManage: _groups.canManage(group),
+          canInvite: true,
           onAddMember: () => _groups.promptAddMember(group.id),
           onRemoveMember: (member) =>
               _groups.confirmRemoveMember(group.id, member),
+          onReshareAllUnregistered: () => _groups.sharePendingUnregisteredInvites(
+            group: group,
+            inviterName: inviterName,
+          ),
+          onReshareWhatsApp: (member) => _groups.sharePendingUnregisteredInvites(
+            group: group,
+            inviterName: inviterName,
+            singleInvitee: member,
+          ),
         );
       },
     );

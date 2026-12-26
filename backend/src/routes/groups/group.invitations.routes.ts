@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { GroupController } from "../../controllers/groups/group.controller.js";
+import { groupInviteeLookupLimiter } from "../../middleware/group-invitee-lookup-limit.middleware.js";
 import { validate } from "../../middleware/validate.middleware.js";
 import {
   groupIdParamsSchema,
   pendingMembershipParamsSchema,
   inviteToGroupBodySchema,
+  lookupGroupInviteesBodySchema,
 } from "../../validators/groups/group.validator.js";
 
 /**
@@ -71,9 +73,50 @@ import {
  *       "404":
  *         $ref: "#/components/responses/NotFound"
  */
+/**
+ * @openapi
+ * /api/groups/invitees/lookup:
+ *   post:
+ *     tags: [Group Invitations]
+ *     summary: Check which phone numbers belong to active Yalla 5roga accounts before creating a group
+ *     description: >
+ *       Privacy-preserving batch lookup protected by authentication, bounded batch size (max 50),
+ *       and rate limiting. Returns only canonical phone numbers and boolean active-account
+ *       registration status (never user IDs, names, avatars, or non-active lifecycle states).
+ *     operationId: lookupGroupInvitees
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [phones]
+ *             properties:
+ *               phones:
+ *                 type: array
+ *                 minItems: 1
+ *                 maxItems: 50
+ *                 items:
+ *                   type: string
+ *     responses:
+ *       "200":
+ *         description: Normalized lookup results and summary counts
+ *       "400":
+ *         $ref: "#/components/responses/BadRequest"
+ *       "401":
+ *         $ref: "#/components/responses/Unauthorized"
+ *       "429":
+ *         description: Lookup rate limit or hourly phone budget exceeded
+ */
 const router = Router();
 const controller = new GroupController();
 
+router.post(
+  "/invitees/lookup",
+  groupInviteeLookupLimiter,
+  validate({ body: lookupGroupInviteesBodySchema }),
+  controller.lookupInvitees,
+);
 router.delete(
   "/:id/pending-memberships/:invitationId",
   validate({ params: pendingMembershipParamsSchema }),

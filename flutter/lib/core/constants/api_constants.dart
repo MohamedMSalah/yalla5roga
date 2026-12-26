@@ -97,6 +97,7 @@ class ApiConstants {
   // Groups
   static const String groups = '/api/groups';
   static const String groupsCuser = '/api/groups/cuser';
+  static const String lookupGroupInvitees = '/api/groups/invitees/lookup';
 
   static String group(String groupId) => '/api/groups/$groupId';
 

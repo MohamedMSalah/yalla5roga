@@ -60,6 +60,7 @@ export const operations = {
     "GET /api/users/me/transportation-preferences",
     "PATCH /api/users/me/transportation-preferences",
     "PATCH /api/users/cuser",
+    "POST /api/groups/invitees/lookup",
     "GET /api/outings/drafts",
     "POST /api/outings/drafts",
     "PATCH /api/outings/drafts/:id",

@@ -7,10 +7,13 @@ import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/image_source_sheet.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
+import 'package:yalla_5roga/core/utils/member_display_name.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/create_group_result.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/group_details_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/pick_device_contacts_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/create_group_form.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_whatsapp_share_sheet.dart';
 
 class CreateGroupPage extends StatefulWidget {
   const CreateGroupPage({super.key});
@@ -90,20 +93,40 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
     FocusScope.of(context).unfocus();
     final user = context.read<AuthProvider>().user;
     final l10n = context.l10n;
-    final group = await groups.createGroup(
+    final ownerName = user?.name ?? l10n.guestFallback;
+    final created = await groups.createGroupWithInvitations(
       _nameController.text.trim(),
-      ownerName: user?.name ?? l10n.guestFallback,
+      ownerName: ownerName,
       ownerAvatar: user?.imageUrl,
       bio: _bioController.text.trim(),
     );
     if (!mounted) return;
-    if (group == null) {
+    if (created == null) {
       final error = groups.errorMessage;
       if (error != null) AppSnackBar.show(error);
       return;
     }
-    AppSnackBar.show(context.l10n.groupCreated);
-    Get.off(() => GroupDetailsPage(groupId: group.id));
+    AppSnackBar.show(l10n.groupCreated);
+    if (created.unregisteredItems.isNotEmpty) {
+      final namedInvitees = [
+        for (final item in created.unregisteredItems)
+          UnregisteredGroupInvitee(
+            phone: item.phone,
+            invitationId: item.invitationId,
+            whatsappUrl: item.whatsappUrl,
+            displayName: MemberDisplayName.resolvePhone(item.phone),
+          ),
+      ];
+      await GroupWhatsAppShareSheet.show(
+        context: context,
+        groupName: created.group.name,
+        inviterName: ownerName,
+        invitees: namedInvitees,
+        downloadUrl: created.appDownloadUrl,
+      );
+      if (!mounted) return;
+    }
+    Get.off(() => GroupDetailsPage(groupId: created.group.id));
   }
 
   @override
@@ -134,6 +157,9 @@ class _CreateGroupPageState extends State<CreateGroupPage> {
           groups.removeCreatePhone(phone);
         },
         onCreate: _create,
+        lookupResults: groups.createLookupResults,
+        isLookingUp: groups.isLookingUpInvitees,
+        lookupError: groups.lookupError,
       ),
     );
   }

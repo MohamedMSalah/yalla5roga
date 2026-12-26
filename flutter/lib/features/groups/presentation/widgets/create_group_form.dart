@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/custom_button.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_invitee_lookup.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/create_group_fields.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_invitee_picker.dart';
 
@@ -22,6 +23,9 @@ class CreateGroupForm extends StatelessWidget {
     required this.onAddPhone,
     required this.onRemovePhone,
     required this.onCreate,
+    this.lookupResults = const {},
+    this.isLookingUp = false,
+    this.lookupError,
   });
 
   final GlobalKey<FormState> formKey;
@@ -38,6 +42,9 @@ class CreateGroupForm extends StatelessWidget {
   final VoidCallback onAddPhone;
   final ValueChanged<String> onRemovePhone;
   final VoidCallback onCreate;
+  final Map<String, GroupInviteeLookupItem> lookupResults;
+  final bool isLookingUp;
+  final String? lookupError;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +81,9 @@ class CreateGroupForm extends StatelessWidget {
                           onPickContacts: onPickContacts,
                           onAddPhone: onAddPhone,
                           onRemovePhone: onRemovePhone,
+                          lookupResults: lookupResults,
+                          isLookingUp: isLookingUp,
+                          lookupError: lookupError,
                         ),
                       ],
                     ),
@@ -83,7 +93,9 @@ class CreateGroupForm extends StatelessWidget {
               Padding(
                 padding: Responsive.padding(horizontal: 20, top: 8, bottom: 12),
                 child: CustomButton(
-                  label: l10n.createGroup,
+                  label: phones.isNotEmpty
+                      ? l10n.createGroupAndSendInvitations
+                      : l10n.createGroup,
                   icon: Icons.check,
                   isLoading: creating,
                   onPressed: onCreate,

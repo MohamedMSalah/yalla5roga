@@ -2,6 +2,7 @@ import { GroupDatasource } from "../../datasources/groups/group.datasource.js";
 import type {
   AddGroupMemberInput,
   CreateGroupInput,
+  CreateGroupWithInvitationsResult,
   Group,
   GroupMember,
   GroupMemberView,
@@ -27,6 +28,10 @@ export class GroupRepository implements IGroupRepository {
 
   create(data: CreateGroupInput): Promise<Group> {
     return this.datasource.create(data);
+  }
+
+  createWithInvitations(data: CreateGroupInput): Promise<CreateGroupWithInvitationsResult> {
+    return this.datasource.createWithInvitations(data);
   }
 
   update(id: string, data: UpdateGroupInput, callerUid: string): Promise<Group> {
@@ -57,8 +62,8 @@ export class GroupRepository implements IGroupRepository {
     return this.datasource.removeMember(groupId, userId, callerId);
   }
 
-  listRoster(groupId: string): Promise<GroupRoster> {
-    return this.datasource.listRoster(groupId);
+  listRoster(groupId: string, callerUid?: string): Promise<GroupRoster> {
+    return this.datasource.listRoster(groupId, callerUid);
   }
 
   listMembers(groupId: string): Promise<GroupMemberView[]> {

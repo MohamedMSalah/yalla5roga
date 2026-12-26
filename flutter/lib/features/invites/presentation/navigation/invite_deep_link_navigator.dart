@@ -22,8 +22,11 @@ class InviteDeepLinkNavigator {
       await groups.refresh();
       await groups.ensureGroupLoaded(invite.groupId);
       if (!canNavigate()) return;
-      // Open the InvitationsPage so the user can Accept or Decline
-      Get.to(() => const InvitationsPage());
+      // Open the InvitationsPage focused on the linked invitation;
+      // server-side ownership verification via authenticated phone still applies.
+      Get.to(
+        () => InvitationsPage(targetInvitationId: invite.invitationId),
+      );
     } catch (error, stack) {
       unawaited(CrashlyticsService.instance.recordError(error, stack));
       debugPrint('[InviteDeepLink] open failed: ${error.runtimeType}');

@@ -4,7 +4,7 @@ description: >-
   create groups, vote on places, discover spots, chat about plans,
   and save drafts for the next outing.
 publish_to: "none"
-version: 1.0.0+2
+version: 1.0.1+3
 
 environment:
   sdk: ^3.13.3

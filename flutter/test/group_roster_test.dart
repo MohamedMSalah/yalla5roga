@@ -126,12 +126,12 @@ void main() {
         (widget) => widget is GroupMemberCard && widget.member.isPending,
       );
       expect(find.text(active.name), findsOneWidget);
-      expect(find.text(l10n.pendingInvitationStatus), findsOneWidget);
+      expect(find.text(l10n.pendingAwaitingAcceptance), findsOneWidget);
       expect(find.text(l10n.digits(phone)), findsOneWidget);
       await tester.tap(
         find.descendant(
           of: pendingCard,
-          matching: find.byTooltip(l10n.removeMember),
+          matching: find.byTooltip(l10n.revokeInvitation),
         ),
       );
       expect(removed, [pending]);

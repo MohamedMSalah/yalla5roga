@@ -7,7 +7,9 @@ import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
 import 'package:yalla_5roga/core/network/remote_guard.dart';
 import 'package:yalla_5roga/features/groups/data/datasources/groups_remote_datasource.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/create_group_result.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_invitee_lookup.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_invite_result.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 import 'package:yalla_5roga/features/groups/domain/repositories/groups_repository.dart';
@@ -166,6 +168,39 @@ class GroupsRepositoryImpl
     );
     result.fold((_) {}, (created) {
       _groupCache.set(_groupKey(created.id), created);
+      _groupsCache.invalidate(_groupsKey);
+    });
+    return result;
+  }
+
+  @override
+  Future<Either<Failure, GroupInviteeLookupSummary>> lookupInvitees(
+    List<String> phones,
+  ) {
+    return guardRemote(
+      networkInfo,
+      () => remote.lookupInvitees(phones),
+      reason: 'lookupGroupInvitees',
+    );
+  }
+
+  @override
+  Future<Either<Failure, CreateGroupResult>> createGroupWithInvitations(
+    Group group, {
+    required String createRequestKey,
+    required List<String> inviteePhones,
+  }) async {
+    final result = await guardRemote(
+      networkInfo,
+      () => remote.createGroupWithInvitations(
+        group,
+        createRequestKey: createRequestKey,
+        inviteePhones: inviteePhones,
+      ),
+      reason: 'createGroupWithInvitations',
+    );
+    result.fold((_) {}, (created) {
+      _groupCache.set(_groupKey(created.group.id), created.group);
       _groupsCache.invalidate(_groupsKey);
     });
     return result;

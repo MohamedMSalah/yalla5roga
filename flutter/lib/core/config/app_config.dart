@@ -124,7 +124,8 @@ class AppConfig {
   });
 
   static const String defaultDevelopmentApiBaseUrl = 'http://10.0.2.2:3000';
-  static const String defaultDownloadUrl = 'https://yalla5roga.com';
+  static const String defaultDownloadUrl =
+      'https://drive.google.com/drive/folders/19yohCMPJr9UcoA8UvzYYcxw2-g-euy-W';
   static const String contactEmail = 'm0hamed724@outlook.com';
   static const String developerPortfolioUrl =
       'https://mohamedmsalah.github.io/Mohamed-Mohamed-Salah/';

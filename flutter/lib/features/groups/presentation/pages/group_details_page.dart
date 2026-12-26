@@ -17,6 +17,7 @@ import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_s
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_widgets.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_background.dart';
 import 'package:yalla_5roga/core/widgets/group_page_list.dart';
+import 'package:yalla_5roga/core/widgets/app_card.dart';
 import 'package:yalla_5roga/core/widgets/group_page_menu_action.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/lists/group_outings_list.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
@@ -200,6 +201,33 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
                               onCreate: _createOuting,
                               onMeetup: _openMeetup,
                             ),
+                            if (group.pendingMembers.isNotEmpty) ...[
+                              AppSpacing.compact.w.gapH,
+                              _PendingInvitationsBanner(
+                                pendingCount: group.pendingMembers.length,
+                                hasUnregistered: group.pendingMembers.any(
+                                  (m) =>
+                                      m.isRegistered == false &&
+                                      (m.phone?.isNotEmpty ?? false),
+                                ),
+                                onView: () => Get.to(
+                                  () => GroupInfoPage(
+                                    groupId: group.id,
+                                    focusMembers: true,
+                                  ),
+                                ),
+                                onReshare: () {
+                                  final user = context
+                                      .read<AuthProvider>()
+                                      .user;
+                                  _groups.sharePendingUnregisteredInvites(
+                                    group: group,
+                                    inviterName:
+                                        user?.name ?? l10n.guestFallback,
+                                  );
+                                },
+                              ),
+                            ],
                             ActiveVotesSection(
                               group: group,
                               onCreate: _createOuting,
@@ -227,6 +255,63 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PendingInvitationsBanner extends StatelessWidget {
+  const _PendingInvitationsBanner({
+    required this.pendingCount,
+    required this.hasUnregistered,
+    required this.onView,
+    required this.onReshare,
+  });
+
+  final int pendingCount;
+  final bool hasUnregistered;
+  final VoidCallback onView;
+  final VoidCallback onReshare;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = context.palette;
+    return AppCard(
+      radius: 16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.mail_outline, color: palette.warning, size: 20),
+              8.gapW,
+              Expanded(
+                child: Text(
+                  '${l10n.pendingInvitationsTitle} (${l10n.n(pendingCount)})',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              TextButton(
+                onPressed: onView,
+                child: Text(l10n.seeAll),
+              ),
+            ],
+          ),
+          if (hasUnregistered)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: onReshare,
+                icon: Icon(
+                  Icons.share_outlined,
+                  size: 16,
+                  color: palette.brandStrong,
+                ),
+                label: Text(l10n.reshareOnWhatsApp),
+              ),
+            ),
+        ],
       ),
     );
   }

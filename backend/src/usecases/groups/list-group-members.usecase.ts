@@ -10,6 +10,6 @@ export class ListGroupMembersUseCase {
 
   async execute(groupId: string, callerUid: string): Promise<GroupRoster> {
     await assertGroupMember(this.groups, groupId, callerUid);
-    return this.groups.listRoster(groupId);
+    return this.groups.listRoster(groupId, callerUid);
   }
 }

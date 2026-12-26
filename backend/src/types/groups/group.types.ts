@@ -42,20 +42,32 @@ export type GroupMemberView = GroupMember & {
 
 export type PendingGroupMemberView = {
   invitation_id: string;
-  phone: string;
+  phone: string | null;
+  phone_masked?: string | null;
+  is_registered?: boolean;
+  invitee_name?: string | null;
+  invited_by_user_id?: string;
+  expires_at?: Date;
+  created_at?: Date;
   status: "pending";
 };
 
 export type GroupRoster = {
   members: GroupMemberView[];
   pendingMembers: PendingGroupMemberView[];
+  app_download_url?: string;
   invitationHistory?: Array<{
     invitation_id: string;
-    invited_phone: string;
+    invited_phone: string | null;
+    phone_masked?: string | null;
     invitee_name: string | null;
     inviter_name: string;
     status: group_invitations_status;
     created_at: Date;
+    expires_at?: Date;
+    accepted_at?: Date | null;
+    declined_at?: Date | null;
+    revoked_at?: Date | null;
   }>;
 };
 
@@ -65,6 +77,30 @@ export type CreateGroupInput = {
   /** Omit or pass an empty value to use the default cover. */
   image_url?: string;
   created_by: string;
+  create_request_key?: string;
+  invitee_phones?: string[];
+};
+
+export type CreatedGroupInvitationItem = {
+  invitation_id: string | null;
+  phone: string;
+  registered: boolean;
+  status: "pending" | "unavailable";
+  deep_link: string | null;
+  whatsapp_url: string | null;
+};
+
+export type CreateGroupWithInvitationsResult = {
+  group: Group;
+  replayed: boolean;
+  invitations: {
+    total: number;
+    registered_count: number;
+    unregistered_count: number;
+    app_download_url: string;
+    items: CreatedGroupInvitationItem[];
+  };
+  registeredInviteeIds: string[];
 };
 
 export type UpdateGroupInput = {

@@ -3439,6 +3439,79 @@ class L10n {
     'Could not upload the image. Check your connection and try again.',
     'تعذّر رفع الصورة. تحقّق من اتصالك وحاول مرة أخرى.',
   );
+
+  // --- Phone-Based Group Invitations & WhatsApp Sharing ---
+  String get createGroupAndSendInvitations =>
+      _t('Create Group & Send Invitations', 'إنشاء الجروب وإرسال الدعوات');
+  String get registeredOnYalla => _t('Registered', 'مشترك');
+  String get notRegisteredOnYalla => _t('Not Registered', 'غير مشترك');
+  String get checkingRegistration => _t('Checking...', 'جارٍ التحقق...');
+  String get inviteeLookupFailed => _t(
+    'Could not verify phone numbers right now. You can still create the group.',
+    'تعذّر التحقق من الأرقام الآن. يمكنك متابعة إنشاء الجروب.',
+  );
+  String get selfPhoneExcluded => _t(
+    'Your own number is already added as group owner.',
+    'تمت إضافة رقمك تلقائيًا كمالك للجروب.',
+  );
+  String inviteeSummaryTitle(int total) =>
+      _t('$total selected friends', '${n(total)} أصدقاء محددين');
+  String inviteeSummaryRegistered(int count) => _t(
+    '$count already use Yalla 5roga.',
+    '${n(count)} يستخدمون يلا خروجة بالفعل.',
+  );
+  String inviteeSummaryUnregistered(int count) => _t(
+    '$count need a WhatsApp invitation.',
+    '${n(count)} يحتاجون دعوة واتساب.',
+  );
+  String get shareWhatsAppTitle =>
+      _t('Invite via WhatsApp', 'الدعوة عبر واتساب');
+  String shareWhatsAppSubtitle(int count) => _t(
+    'Your group and invitations are saved. Share with $count unregistered friend(s) from your own WhatsApp.',
+    'تم حفظ الجروب والدعوات. شارك الدعوة مع ${n(count)} صديق غير مشترك من حسابك على واتساب.',
+  );
+  String get shareWithMultipleFriends =>
+      _t('Share with Multiple Friends', 'مشاركة مع أكثر من صديق');
+  String get shareWithMultipleHint => _t(
+    'Opens the share sheet. Choose WhatsApp and manually select the intended unregistered friends.',
+    'تفتح قائمة المشاركة. اختر واتساب وحدد الأصدقاء غير المشتركين يدويًا.',
+  );
+  String get inviteIndividually =>
+      _t('Invite Individually', 'دعوة كل صديق على حدة');
+  String get sendOnWhatsApp => _t('WhatsApp', 'واتساب');
+  String get whatsappNotInstalledFallback => _t(
+    'WhatsApp could not be opened. Invitation message copied to clipboard.',
+    'تعذّر فتح واتساب. تم نسخ رسالة الدعوة.',
+  );
+  String get invitationMessageCopied =>
+      _t('Invitation message copied', 'تم نسخ رسالة الدعوة');
+  String get copyInvitationMessage =>
+      _t('Copy Message', 'نسخ الرسالة');
+  String get doneGoToGroup =>
+      _t('Done — Go to Group', 'تم — الذهاب إلى الجروب');
+  String get pendingInvitationsTitle =>
+      _t('Pending Invitations', 'الدعوات المعلقة');
+  String get pendingRegisteredAwaitingResponse => _t(
+    'Registered user — awaiting response',
+    'مستخدم مشترك — في انتظار الرد',
+  );
+  String get pendingUnregisteredAwaitingSignup => _t(
+    'Not registered — awaiting registration',
+    'غير مشترك — في انتظار التسجيل',
+  );
+  String get pendingAwaitingAcceptance => _t(
+    'Pending invitation — awaiting acceptance',
+    'دعوة معلقة — في انتظار القبول',
+  );
+  String get reshareOnWhatsApp =>
+      _t('Reshare on WhatsApp', 'إعادة المشاركة على واتساب');
+  String get revokeInvitation => _t('Revoke', 'إلغاء الدعوة');
+  String get inviteAdditionalMembers =>
+      _t('Invite Members', 'دعوة أعضاء');
+  String get invitationsSavedOfflineNote => _t(
+    'Pending invitations stay saved even if WhatsApp is closed.',
+    'تبقى الدعوات المعلقة محفوظة حتى لو تم إغلاق واتساب.',
+  );
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

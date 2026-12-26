@@ -1,3 +1,5 @@
+import { getAppDownloadUrl } from "../../config/notifications.js";
+import { LookupGroupInviteesUseCase } from "../../usecases/groups/lookup-group-invitees.usecase.js";
 import { emitDataChange, groupRealtimeUsers, publishGroupChange,
 } from "../../realtime/data-changes.js";
 import type { NextFunction, Request, Response } from "express";
@@ -28,6 +30,7 @@ export class GroupController {
     private readonly inviteToGroup = new InviteToGroupUseCase(),
     private readonly revokePending = new RevokePendingGroupMembershipUseCase(),
     private readonly removeMember = new RemoveGroupMemberUseCase(),
+    private readonly lookupGroupInvitees = new LookupGroupInviteesUseCase(),
   ) {}
 
   list = async (req: Request, res: Response, next: NextFunction) => {
@@ -66,16 +69,44 @@ export class GroupController {
     }
   };
 
+  lookupInvitees = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.user?.uid) throw new UnauthorizedError();
+      const result = await this.lookupGroupInvitees.execute({
+        callerUserId: req.user.uid,
+        phones: req.body.phones,
+      });
+      res.json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   create = async (req: Request, res: Response, next: NextFunction) => {
     try {
       if (!req.user?.uid) throw new UnauthorizedError();
-      const group = await this.createGroup.execute({
+      const result = await this.createGroup.executeWithInvitations({
         ...req.body,
         created_by: req.user.uid,
       });
-      emitDataChange({ kind: "group", id: group.id }, [req.user.uid]);
-      emitDataChange({ kind: "inbox" }, [req.user.uid]);
-      res.status(201).json({ success: true, data: group });
+      if (!result.replayed) {
+        emitDataChange({ kind: "group", id: result.group.id }, [req.user.uid]);
+        emitDataChange({ kind: "inbox" }, [req.user.uid]);
+        if (result.registeredInviteeIds.length > 0) {
+          emitDataChange({ kind: "inbox" }, result.registeredInviteeIds);
+          await publishGroupChange(
+            result.group.id,
+            "group",
+            result.registeredInviteeIds,
+          );
+        }
+      }
+      res.status(result.replayed ? 200 : 201).json({
+        success: true,
+        data: result.group,
+        invitations: result.invitations,
+        replayed: result.replayed,
+      });
     } catch (error) {
       next(error);
     }
@@ -117,8 +148,12 @@ export class GroupController {
       if (!req.user?.uid) throw new UnauthorizedError();
       const roster = await this.listMembers.execute(req.params.id as string, req.user.uid,
       );
-      res.json({ success: true, data: roster.members, pending_members: roster.pendingMembers,
+      res.json({
+        success: true,
+        data: roster.members,
+        pending_members: roster.pendingMembers,
         invitation_history: roster.invitationHistory ?? [],
+        app_download_url: roster.app_download_url ?? getAppDownloadUrl(),
       });
     } catch (error) {
       next(error);
@@ -175,6 +210,7 @@ export class GroupController {
             invitation_id: result.invitation.id,
             whatsapp_url: result.whatsappUrl,
             deep_link: result.deepLink,
+            app_download_url: getAppDownloadUrl(),
             notification_queued: result.notificationQueued,
             status: result.invitation.status,
             invited_phone: result.invitation.invited_phone,

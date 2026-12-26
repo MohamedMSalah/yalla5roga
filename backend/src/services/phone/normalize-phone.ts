@@ -20,8 +20,14 @@ function tryNormalizeEgyptianMobile(compact: string): string | null {
   return null;
 }
 
+function toWesternDigits(input: string): string {
+  return input
+    .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
+}
+
 export function tryNormalizePhoneNumber(input: string): string | null {
-  const compact = input.trim().replace(/[\s().-]/g, "");
+  const compact = toWesternDigits(input.trim()).replace(/[\s().-]/g, "");
   if (!/^\+?[0-9]+$/.test(compact)) return null;
 
   if (
