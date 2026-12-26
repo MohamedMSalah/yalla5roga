@@ -22,7 +22,7 @@ class HappeningNowList extends StatelessWidget {
           onAction: onSeeAll,
         ),
         12.gapH,
-        const OutingsList(limit: 3, heroSurface: 'home'),
+        const OutingsList(limit: 3),
       ],
     );
   }

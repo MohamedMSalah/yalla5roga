@@ -1,8 +1,28 @@
 # Reverse WhatsApp phone verification
 
+The local QA checkout keeps Flutter comparison boards and host test instructions in `docs/development/whatsapp-verification/`.
+
 ## Release state
 
-The production number is +201094096834. Its WhatsApp Manager profile shows Yalla 5roga and the app logo. The public business page is [Yalla 5roga](https://yalla-5roga.web.app/). The number is connected. The Meta app is published with the [privacy policy](https://yalla-5roga.web.app/privacy.html). Keep general rollout disabled pending a permanent endpoint, a reliable phone-sharing flow and full account-flow testing.
+The production number is +201094096834. Its WhatsApp Manager profile shows Yalla 5roga and the app logo. The public business page is [Yalla 5roga](https://yalla-5roga.web.app/). The number is connected. The Meta app is published with the [privacy policy](https://yalla-5roga.web.app/privacy.html). Oracle reverse verification is enabled. The signed Galaxy A56 APK passed live recovery through proof consumption. Hold wider APK distribution until hidden-sender and remaining account flows have been checked.
+
+## Oracle investigation on 26 December 2026
+
+The active configuration is the self-hosted stack's private backend.env mount. Check the running process through the container environment loader. A new docker exec process without that loader does not see the mounted settings. The retired production.env and local build definitions are not authoritative.
+
+The original API returned 503 before challenge creation. Both WhatsApp flags were false and App Check defaulted to monitor mode. Meta lacked an application callback and the account subscription was off. The Meta health check later reported app error 141011. Granting management and messaging permissions for the registered account cleared the app error. The refreshed messages subscription and the phone-level callback matched Oracle. A signed dashboard fixture with a different account ID was rejected as intended.
+
+The installed signed APK came from outside Play. The [Firebase off-Play configuration](https://firebase.google.com/docs/app-check/android/play-integrity-provider) accepts unrecognized versions and explicitly requires MEETS_DEVICE_INTEGRITY. Android app recognition is consequently weaker than Play-only distribution. Review it before Play release. Real HTTP and Socket.IO tokens passed on the Galaxy. No debug provider was enabled.
+
+Oracle runs APP_CHECK_MODE=enforce with the app allowlist and both WHATSAPP_ENABLED and WHATSAPP_REVERSE_VERIFICATION_ENABLED true. PHONE_VERIFICATION_PROVIDER is whatsapp_reverse. The host controller expects HTTP 401 with APP_CHECK_REQUIRED on an unattested places/version probe in enforce mode. Keep checking deep readiness, the worker lock and an actual attested mobile request after each release. The controller is in the ignored deploy tree and must be preserved when provisioning a new host.
+
+At 21:03 UTC the test phone reached the new-password form after a real incoming message, valid sender, challenge verification and single consumption. No password was changed. Negative requests without App Check returned 401 on creation, status and cancellation. The test covered a sender with a visible number. Automated contact prompts and invitations remain off. Monitor app_check_total for rejected clients and whatsapp_events_total for account_mismatch, destination_mismatch, messages_received, scoped_sender and phone_sender. Recheck delivery after the temporary authorization expires. Never place an Explorer token in production.
+
+### Client and API failure behavior
+
+Creation returns 201. Status and cancellation accept only the UUID and private credential and return 200 with state. Repeated cancellation returns the stored terminal state. The client never treats a cancellation response as verification. The installation, IP and phone quotas still apply to new requests. The client preserves the live challenge during transient polling errors and respects terminal states. Changing an editable phone clears the form number after cancellation. Ordinary cancellation leaves the number intact. The action is absent for fixed numbers and deletion. Recovery restores the matching request token with the challenge. Re-enter the same flow after restart.
+
+Correlate the response X-Request-ID with the sanitized request record. WHATSAPP_UNAVAILABLE (503) indicates a provider configuration gate. VERIFICATION_INVALID (401) indicates an invalid proof and APP_CHECK_REQUIRED (401) is separate from session authorization. INVALID_PHONE (400) and VERIFICATION_RATE_LIMITED (429) are independent of account existence. Never log messages, credentials, links, query strings, phone numbers or authentication headers.
 
 ## Galaxy A56 live result on 15 December 2026
 
@@ -33,7 +53,7 @@ On the next pilot use a stable HTTPS callback. Record only timing, response stat
 3. Meta posts the exact body to `/webhooks/whatsapp`. The server checks HMAC-SHA256, object, account, destination, contact and normalized sender before matching the full message. A user ID without a reliable phone cannot authorize anything. Message IDs and proof values are stored as domain-separated HMACs. The account phone is personal data and must remain access-controlled.
 4. Flutter stores pending state in secure storage, pauses polling in the background, checks on resume and backs off to eight seconds. Status and cancel use POST with id and credential. Reopening WhatsApp reuses the link. A recovery request and its challenge must be restored together.
 5. The caller submits `id.credential` as `phoneVerificationToken` to the relevant existing endpoint. An atomic conditional update consumes one verified, unexpired proof for the matching purpose and account. Signup provisions Firebase identity and requests a custom session. Normal password login is unchanged. Recovery grants only a short-lived reset capability. Phone change preserves the UID. Deletion retains password reauthentication as an alternative.
-6. Firebase and PostgreSQL do not share a transaction. If provisioning fails after the Firebase write, reconcile that UID and its verified phone against Neon and deletion records before retrying. Never merge or delete an identity based solely on a phone match. A consumed challenge stays consumed on downstream failure.
+6. Firebase and PostgreSQL do not share a transaction. If provisioning fails after the Firebase write, reconcile that UID and its verified phone against the active PostgreSQL database and deletion records before retrying. Never merge or delete an identity based solely on a phone match. A consumed challenge stays consumed on downstream failure.
 
 ## Pilot checklist
 

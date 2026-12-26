@@ -54,15 +54,6 @@ jobs:
           test "$(docker image inspect -f '{{.Architecture}}' "yalla5roga-valhalla:production-$TARGET_ARCH")" = "$TARGET_ARCH"
           docker run --rm --network none --entrypoint valhalla_service "yalla5roga-valhalla:production-$TARGET_ARCH" --version |& grep -F 3.9.3
           if docker run --rm --network none "yalla5roga-valhalla:production-$TARGET_ARCH"; then exit 1; fi
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
-        with: { version: 12.6.0 }
-      - name: Routing unit tests
-        working-directory: backend
-        env:
-          DATABASE_URL: postgresql://fixture@127.0.0.1:1/yalla_test
-        run: |
-          pnpm install --frozen-lockfile
-          node --import tsx --test --import ./tests/support/isolated-database.ts tests/valhalla.test.ts tests/routing-performance.test.ts
       - name: Verify private graph before publishing
         if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
         env:

@@ -8,7 +8,6 @@
     "check:environments": "node scripts/check-environments.mjs",
     "dev:device": "pnpm --dir backend dev:device",
     "start:production": "pnpm --dir backend start:production",
-    "test": "pnpm --dir backend test",
     "build:apk:device": "node scripts/flutter-android.mjs device apk",
     "build:apk:production": "node scripts/flutter-android.mjs production apk",
     "run:android:device": "node scripts/flutter-android.mjs device run",

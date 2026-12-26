@@ -250,22 +250,43 @@ class ShimmerOutingTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      radius: 20,
-      child: Row(
+      showBorder: true,
+      color: context.palette.surface,
+      radius: 18,
+      padding: const EdgeInsets.all(12),
+      child: const Row(
         children: [
-          ShimmerBone(width: 48.w, height: 48.w, radius: 12),
-          12.gapW,
+          ShimmerBone(width: 68, height: 90, radius: 13),
+          SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ShimmerLine(width: 140.w, height: 12.h),
-                Responsive.spaceXs.gapH,
-                ShimmerLine(width: 180.w, height: 9.h),
+                ShimmerBone(width: double.infinity, height: 16),
+                SizedBox(height: 10),
+                FractionallySizedBox(
+                  widthFactor: .7,
+                  child: ShimmerBone(width: double.infinity, height: 12),
+                ),
+                SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ShimmerBone(width: double.infinity, height: 12),
+                    ),
+                    Spacer(),
+                    Expanded(
+                      child: ShimmerBone(
+                        width: double.infinity,
+                        height: 24,
+                        radius: 12,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          ShimmerBone(width: 16.w, height: 16.w, radius: 4),
         ],
       ),
     );

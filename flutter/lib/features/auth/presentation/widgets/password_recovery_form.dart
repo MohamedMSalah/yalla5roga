@@ -52,7 +52,18 @@ class _PasswordRecoveryFormState extends State<PasswordRecoveryForm> {
     AppSnackBar.showError(message);
   }
 
+  bool _submitting = false;
   Future<void> _submit() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      await _continueRecovery();
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _continueRecovery() async {
     final recovery = context.read<PasswordRecoveryProvider>();
     if (recovery.busy || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -85,6 +96,10 @@ class _PasswordRecoveryFormState extends State<PasswordRecoveryForm> {
         context,
         phone,
         'recovery',
+        changePhone: () {
+          _phone.clear();
+          recovery.restart();
+        },
         recoveryToken: recovery.pendingRequest,
         restoreRecovery: recovery.restoreRequest,
       );
@@ -159,7 +174,9 @@ class _PasswordRecoveryFormState extends State<PasswordRecoveryForm> {
                     PhoneTextField(controller: _phone),
                   Responsive.spaceLg.gapH,
                   if (!recovery.verified)
-                    WhatsAppButton(onPressed: recovery.busy ? null : _submit)
+                    WhatsAppButton(
+                      onPressed: _submitting || recovery.busy ? null : _submit,
+                    )
                   else
                     CustomButton(
                       label: l10n.resetPassword,

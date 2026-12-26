@@ -1,6 +1,7 @@
 import { getAppCheck } from "firebase-admin/app-check";
 import type { RequestHandler } from "express";
 import { initFirebase } from "../config/firebase.js";
+import { recordRequestError } from "../monitoring/http.js";
 import { increment } from "../monitoring/metrics.js";
 
 type Mode = "off" | "monitor" | "enforce";
@@ -46,5 +47,6 @@ export async function attest(raw: unknown, transport: "http" | "socket", config 
 
 export const appCheck: RequestHandler = async (req, res, next) => {
   if ((await attest(req.get("X-Firebase-AppCheck"), "http")).allowed) return next();
+  recordRequestError("APP_CHECK_REQUIRED");
   res.status(401).json({ success: false, code: "APP_CHECK_REQUIRED", message: "App verification required" });
 };

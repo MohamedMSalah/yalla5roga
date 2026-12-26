@@ -9,28 +9,15 @@ import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_pa
 import 'package:yalla_5roga/features/outings/presentation/pages/event_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/outing_history_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outings_feed_skeleton.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outings_feed_content.dart';
 
-class OutingsPage extends StatelessWidget {
+class OutingsPage extends StatefulWidget {
   const OutingsPage({super.key});
-
   @override
-  Widget build(BuildContext context) => const _OutingsFeed();
+  State<OutingsPage> createState() => _OutingsFeedState();
 }
 
-class _OutingsFeed extends StatefulWidget {
-  const _OutingsFeed({this.section});
-
-  final OutingsFeedSection? section;
-
-  @override
-  State<_OutingsFeed> createState() => _OutingsFeedState();
-}
-
-class _OutingsFeedState extends State<_OutingsFeed>
-    with WidgetsBindingObserver {
-  static const _previewLimit = 2;
+class _OutingsFeedState extends State<OutingsPage> with WidgetsBindingObserver {
   late final AppSyncProvider _sync = context.read<AppSyncProvider>();
   late final OutingsProvider _outings = context.read<OutingsProvider>();
   bool _visible = false;
@@ -104,9 +91,6 @@ class _OutingsFeedState extends State<_OutingsFeed>
     }
   }
 
-  void _seeAll(OutingsFeedSection section) =>
-      unawaited(_open(() => Scaffold(body: _OutingsFeed(section: section))));
-
   void _openVote(Outing outing) => unawaited(
     _open(
       () => EventPage(
@@ -118,13 +102,8 @@ class _OutingsFeedState extends State<_OutingsFeed>
 
   @override
   Widget build(BuildContext context) {
-    final section = widget.section;
-    final votes = section == OutingsFeedSection.upcoming
-        ? const <Outing>[]
-        : context.select((OutingsProvider p) => p.activeVotes);
-    final upcoming = section == OutingsFeedSection.votes
-        ? const <Outing>[]
-        : context.select((OutingsProvider p) => p.upcoming);
+    final votes = context.select((OutingsProvider p) => p.activeVotes);
+    final upcoming = context.select((OutingsProvider p) => p.upcoming);
     final status = context.select(
       (OutingsProvider p) => (loaded: p.hasLoaded, error: p.errorMessage),
     );
@@ -138,19 +117,15 @@ class _OutingsFeedState extends State<_OutingsFeed>
       });
     }
     return OutingsFeedContent(
-      section: section,
       votes: votes,
       upcoming: upcoming,
       status: status,
       offline: offline,
-      previewLimit: _previewLimit,
       onRetry: () => _outings.load(forceRefresh: true),
       onCreate: () => _open(() => const CreateOutingPage()),
       onHistory: () => _open(() => const OutingHistoryPage()),
-      onSeeAll: _seeAll,
       onOpenVote: _openVote,
-      onOpenUpcoming: (outing, tag) =>
-          _open(() => EventPage(event: outing, coverHeroTag: tag)),
+      onOpenUpcoming: (outing) => _open(() => EventPage(event: outing)),
     );
   }
 }

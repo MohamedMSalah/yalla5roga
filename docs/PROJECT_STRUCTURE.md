@@ -294,9 +294,25 @@ Outing feature verification uses `backend/scripts/backend-full-integration.ts`. 
 - Existing Flutter outing datasource/RSVP widgets: profile-backed roster and account-scoped default persistence.
 - flutter/lib/features/outings/domain/entities/vote_countdown.dart: pure remaining-time arithmetic.
 - flutter/lib/features/outings/presentation/widgets/vote_countdown_text.dart: extracted 1-second, lifecycle-aware countdown, re-exported by outing_vote_widget.dart for compatibility.
-- Existing core OutingCard: optional footer for inline countdown placement.
 - flutter/test/rsvp_countdown_test.dart and backend/scripts/rsvp-countdown-openapi-verification.ts: headless logic/cache tests and disposable-schema API checks.
 - docs/audit/RSVP_COUNTDOWN_*.{md,json}: scope and verification evidence.
+
+#### Outing summary migration
+
+The shared `OutingCard` and `OutingDateBadge` render the summary. `OutingListTile` selects group and participation data, `OutingStatusBadge` maps lifecycle presentation, and `OutingVoteSummary` supplies the ballot footer. Active votes and upcoming outings use lazy lists directly on the Outings tab.
+
+The previous thumbnail and date chip competed for space. The shared card has one calendar tile, a two-line title, context, divider and wrapping clock and badge row. Removing the cover also removes its list-to-details image animation. The entire card opens the same destination. Saved-item removal still has its own control. The Outings tab no longer pushes the preview-only section routes. Home and group navigation keep their own behavior.
+
+| Scope | Updated files |
+| --- | --- |
+| Core | `outing_card.dart`, `app_shimmer.dart`, `l10n.dart` |
+| Home | `featured_outing_card.dart`, `happening_now_list.dart` |
+| Outings | `outings_page.dart`, `outings_feed_content.dart`, `outings_feed_section_header.dart`, `outings_feed_skeleton.dart`, `active_votes_list.dart`, `outings_list.dart`, `outing_history_list.dart`, `outing_list_tile.dart`, `saved_outings_results.dart`, `outing_overview.dart`, `outing_l10n.dart` |
+| Groups and invitations | `group_details_widgets.dart`, `group_outings_list.dart`, `invitations_page.dart`, `outing_invitation_target.dart` |
+| Read projections | `outings_remote_datasource.dart`, `outing.dart`, `group_member.dart`, `outings_provider.dart` retain unknown lifecycle metadata and distinguish actual guest replies. Cards use data already loaded by the owning providers. |
+| Regression checks | `outings_hydrate_optimization_test.dart` |
+
+New files include `outing_date_badge.dart`, `outing_status_badge.dart`, `outing_vote_summary.dart`, `outing_card_test.dart` and [four bilingual theme previews](PRODUCT_SCENARIOS.md#outing-card-inventory-and-scope). The old `group_details_outing_card.dart`, `group_upcoming_outing_card.dart`, `active_vote_card.dart` and `outing_preview_card.dart` implementations have been retired.
 
 
 ## Phase 5 chat / notifications — 2026-11-14

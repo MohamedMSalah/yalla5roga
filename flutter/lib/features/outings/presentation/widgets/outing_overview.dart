@@ -10,6 +10,7 @@ import 'package:yalla_5roga/features/outings/presentation/outing_info_l10n.dart'
 import 'package:yalla_5roga/features/outings/presentation/outing_l10n.dart';
 
 import 'outing_info_style.dart';
+import 'cards/outing_status_badge.dart';
 
 class OutingOverview extends StatelessWidget {
   const OutingOverview({
@@ -53,7 +54,10 @@ class OutingOverview extends StatelessWidget {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _StatusBadge(outing: outing, tied: tied),
+              OutingStatusBadge(
+                outing.statusKnown ? outing.status : null,
+                tied: tied,
+              ),
               if (outing.occasion != OutingOccasion.none)
                 DecoratedBox(
                   decoration: BoxDecoration(
@@ -116,95 +120,6 @@ class OutingOverview extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.outing, required this.tied});
-
-  final Outing outing;
-  final bool tied;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final style = OutingInfoStyle(context);
-    final palette = style.palette;
-
-    final (IconData icon, Color bg, Color fg, Color border, String label) =
-        switch ((tied && outing.status == OutingStatus.voting, outing.status)) {
-          (true, _) => (
-            Icons.balance_rounded,
-            palette.warningSoft,
-            palette.warning,
-            palette.warning.withValues(alpha: 0.35),
-            l10n.outingTieBadge,
-          ),
-          (false, OutingStatus.confirmed) => (
-            Icons.check_circle_outline_rounded,
-            palette.successSoft,
-            palette.success,
-            palette.success.withValues(alpha: 0.35),
-            outing.statusLabel(l10n),
-          ),
-          (false, OutingStatus.voting) => (
-            Icons.how_to_vote_outlined,
-            palette.brandSoft,
-            palette.brandStrong,
-            palette.brandSoftBorder,
-            outing.statusLabel(l10n),
-          ),
-          (false, OutingStatus.cancelled) => (
-            Icons.cancel_outlined,
-            palette.dangerSoft,
-            palette.danger,
-            palette.danger.withValues(alpha: 0.35),
-            outing.statusLabel(l10n),
-          ),
-          (false, OutingStatus.past) => (
-            Icons.history_rounded,
-            palette.surfaceMuted,
-            palette.textSecondary,
-            palette.border,
-            outing.statusLabel(l10n),
-          ),
-          (false, OutingStatus.draft) => (
-            Icons.edit_note_rounded,
-            palette.surfaceMuted,
-            palette.textSecondary,
-            palette.border,
-            outing.statusLabel(l10n),
-          ),
-        };
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: border),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: fg),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(
-                label,
-                style: style.type(
-                  12,
-                  color: fg,
-                  weight: FontWeight.w700,
-                  height: 1.2,
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

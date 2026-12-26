@@ -80,6 +80,13 @@ Special-event organizers may send a WhatsApp invitation to phone contacts who ag
 
 ## 5. Outing lifecycle
 
+### Outing card inventory and scope
+
+The original entry points were Home Next Up (`featured_outing_card.dart`), Happening Now and history (`OutingsList`), feed previews and their two full-list routes (`outing_preview_card.dart`), group vote and upcoming previews (`group_details_outing_card.dart`, `group_upcoming_outing_card.dart`), full group voting (`active_vote_card.dart`), group history, saved items and drafts (`OutingListTile`), and the invitation target (`OutingInvitationTarget`). Group activity, chat, notification rows, creation forms and the detail description are not outing summaries. Search has no independent outing card.
+
+The shared card uses a leading calendar tile, title, group or relevant context, time and lifecycle badge. The Outings tab lists all active votes and upcoming outings inline. Home and group section navigation stays separate. A ballot summary, a known invitation or RSVP, and saved-item removal remain independent of the lifecycle badge. The local QA checkout keeps Arabic and English previews in both themes under `docs/development/outing-cards/`. Missing attendance data does not imply a refusal.
+
+
 Groups may contain any number of outings, including overlapping schedules and multiple outings in the same lifecycle state. Group membership grants access to each group outing. Attendance, place options and votes, arrivals, and chat are scoped to the individual outing.
 
 **Approved core states:** `draft` → `voting` → `confirmed` | `cancelled`. Optional `past` / archived must not reopen voting.
@@ -203,7 +210,7 @@ Backend enforces all rows; Flutter visibility is not authorization.
 
 **Approved events:** new invitation; invitation accepted (where applicable); outing details updated; candidate places changed; voting reset; attendance changed (policy); new chat (preferences); voting closed early; deadline reached; unique winner; tie-break winner; confirmed; cancelled.
 
-**Tap destinations:** Group creation and updates open Group Details. Outing creation, updates, and reminders open Outing Details. Chat opens the related outing chat; message and mention pushes focus and highlight the referenced authorized message. Place votes open Place Voting. Attendance votes open Attendance. Member joins and departures open Group Details. Group invitations open Invitations; outing invitations open Invitations with the specific authorized outing card, whose View outing action opens its existing invitation decisions. Opening a notification marks its inbox item read, and Back returns to the previous screen. Access follows the destination's existing authorization rules.
+**Tap destinations:** Group creation and updates open Group Details. Outing creation, updates, and reminders open Outing Details. Chat opens the related outing chat; message and mention pushes focus and highlight the referenced authorized message. Place votes open Place Voting. Attendance votes open Attendance. Member joins and departures open Group Details. Group invitations open Invitations; outing invitations open Invitations with the specific authorized outing card, which opens its existing invitation decisions when tapped. Opening a notification marks its inbox item read, and Back returns to the previous screen. Access follows the destination's existing authorization rules.
 
 **Infrastructure:** FCM token register/refresh; multi-device; invalid token handling; outbox → worker → real Push sender (Firebase Admin); retries; idempotency; delivery failure logging. Persisted notification rows alone do not prove push delivery.
 

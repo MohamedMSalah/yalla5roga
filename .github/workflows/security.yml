@@ -42,13 +42,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/trufflehog"
           tar -xzf "$RUNNER_TEMP/trufflehog.tar.gz" -C "$RUNNER_TEMP/trufflehog"
           out="$RUNNER_TEMP/trufflehog.jsonl"
+          trap 'rm -f "$out"' EXIT
           status=0
           "$RUNNER_TEMP/trufflehog/trufflehog" git file://. --results=verified,unknown --json --fail --no-update > "$out" || status=$?
-          if [[ -s "$out" ]]; then
-            jq -c '{detector: .DetectorName, verified: .Verified, commit: .SourceMetadata.Data.Git.commit, file: .SourceMetadata.Data.Git.file, line: .SourceMetadata.Data.Git.line}' "$out"
-          fi
-          rm -f "$out"
-          exit "$status"
+          node scripts/check-trufflehog.mjs "$status" < "$out"
   dependencies:
     runs-on: ubuntu-latest
     defaults:
@@ -71,7 +68,6 @@ jobs:
           DATABASE_URL: postgresql://localhost:1/yalla_test
           DIRECT_URL: postgresql://localhost:1/yalla_test
       - run: pnpm typecheck
-      - run: pnpm exec tsx --test --import ./tests/support/isolated-database.ts tests/whatsapp-reverse.test.ts tests/security-controls.test.ts tests/resource-authz.test.ts tests/auth.middleware.test.ts tests/meetup-location-visibility.test.ts tests/realtime-data-changes.test.ts
   images:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

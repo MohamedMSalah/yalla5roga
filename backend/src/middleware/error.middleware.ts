@@ -12,7 +12,10 @@ export function errorMiddleware(
   res: Response,
   next: NextFunction,
 ) {
-  recordRequestError(err instanceof AppError ? `http_${err.statusCode}` : errorCode(err));
+  const verificationCode = err instanceof AppError && err.code &&
+    /^(WHATSAPP_UNAVAILABLE|VERIFICATION_INVALID|VERIFICATION_RATE_LIMITED|INVALID_PHONE)$/.test(err.code)
+    ? err.code : undefined;
+  recordRequestError(verificationCode ?? (err instanceof AppError ? `http_${err.statusCode}` : errorCode(err)));
   if (res.headersSent) return next(err);
   if (err instanceof ZodError) return res.status(400).json({ success: false, message: "Invalid request header" });
 

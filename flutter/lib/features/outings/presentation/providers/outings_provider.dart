@@ -69,11 +69,9 @@ class OutingsProvider extends ChangeNotifier {
   List<GroupMember> guestsFor(String id) => _guests[id] ?? const [];
   String? invitationStatus(String id, String uid) {
     final guest = guestsFor(id).where((g) => g.id == uid).firstOrNull;
-    return guest == null
-        ? null
-        : guest.isPending
-        ? 'pending'
-        : 'accepted';
+    if (guest == null) return null;
+    return guest.outingInvitationStatus ??
+        (guest.isPending ? 'pending' : 'accepted');
   }
 
   Future<void> loadGuests(String id) {
@@ -1148,6 +1146,7 @@ class OutingsProvider extends ChangeNotifier {
     for (var i = 0; i < a.length; i++) {
       if (a[i].id != b[i].id ||
           a[i].status != b[i].status ||
+          a[i].statusKnown != b[i].statusKnown ||
           a[i].scheduledAt != b[i].scheduledAt ||
           a[i].endsAt != b[i].endsAt ||
           a[i].location?.label != b[i].location?.label ||

@@ -78,7 +78,7 @@ class _InvitationsPageState extends State<InvitationsPage> {
             child: Column(
               children: [
                 if (widget.invitedOuting case final outing?)
-                  OutingInvitationTarget(outing: outing),
+                  Flexible(child: OutingInvitationTarget(outing: outing)),
                 Expanded(
                   child: InvitationsBody(
                     provider: provider,

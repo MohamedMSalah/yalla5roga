@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/create_outing_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/create_outing_basics_step.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/create_outing_step_header.dart';
@@ -41,8 +42,14 @@ class CreateOutingDetailsStep extends StatelessWidget {
       listenable: form,
       builder: (context, _) {
         final validLocation = form.validateLocation(l10n) == null;
-        final canSubmit =
-            validLocation && form.validateDetails(l10n) == null && !offline;
+        VoidCallback? submit;
+        if (validLocation && !offline && !locked && !sending) {
+          if (!form.specialEvent && form.nameController.text.trim().isEmpty) {
+            submit = () => AppSnackBar.showError(l10n.enterOutingNameFirst);
+          } else if (form.validateDetails(l10n) == null) {
+            submit = onCreate;
+          }
+        }
         return CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
@@ -89,7 +96,7 @@ class CreateOutingDetailsStep extends StatelessWidget {
                             : l10n.creationSubmit,
                         icon: Icons.send_outlined,
                         loading: sending,
-                        onPressed: canSubmit && !locked ? onCreate : null,
+                        onPressed: submit,
                       ),
                       TextButton(
                         style: TextButton.styleFrom(

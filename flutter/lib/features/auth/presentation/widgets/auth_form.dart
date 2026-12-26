@@ -91,6 +91,7 @@ class _AuthFormState extends State<AuthForm> {
       context,
       Validators.normalizePhone(_phoneController.text),
       'signup',
+      changePhone: _phoneController.clear,
     );
     if (!mounted) return;
     if (proof == null) {

@@ -27,26 +27,39 @@ export async function receive(raw:Buffer) {
   if(!body.success)return 400;
   const batches=[];
   for(const entry of body.data.entry){
-    if(entry.id!==process.env.WHATSAPP_BUSINESS_ACCOUNT_ID)return 403;
+    if(entry.id!==process.env.WHATSAPP_BUSINESS_ACCOUNT_ID){
+      metric("account_mismatch");
+      return 403;
+    }
     for(const change of entry.changes){
       if(change.field!=="messages")continue;
       const result=messages.safeParse(change.value);
       if(!result.success)return 400;
-      if(result.data.metadata.phone_number_id!==process.env.WHATSAPP_PHONE_NUMBER_ID)return 403;
+      if(result.data.metadata.phone_number_id!==process.env.WHATSAPP_PHONE_NUMBER_ID){
+        metric("destination_mismatch");
+        return 403;
+      }
       batches.push(result.data);
     }
   }
   for(const batch of batches){
+    // Count only fully validated deliveries. Never label metrics with provider or sender IDs.
+    if(batch.messages.length)metric("messages_received");
     for(const item of batch.messages){
       if(item.type==="text" && !item.from && item.from_user_id &&
         batch.contacts?.some(c=>!c.wa_id && c.user_id===item.from_user_id)){
+        metric("scoped_sender");
         await requestPhoneShare(item.from_user_id,item.text?.body?.trim()??"",item.timestamp);
         continue;
       }
       if(item.type!=="text" || !item.from || !/^[1-9]\d{6,14}$/.test(item.from))continue;
       const phone=tryNormalizePhoneNumber("+"+item.from);
       if(!phone || phone!=="+"+item.from || !batch.contacts?.some(c=>c.wa_id===item.from &&
-        (!item.from_user_id || item.from_user_id===c.user_id)))continue;
+        (!item.from_user_id || item.from_user_id===c.user_id))){
+        metric("sender_mismatch");
+        continue;
+      }
+      metric("phone_sender");
       const text=item.text?.body?.trim()??"";
       const code=/Y5R-([\w-]{32})/.exec(text)?.[1];
       if(!code && process.env.WHATSAPP_INVITATIONS_ENABLED!=="true" && !/^(stop|unsubscribe|cancel|إلغاء|الغاء|توقف|إيقاف)$/i.test(text))continue;

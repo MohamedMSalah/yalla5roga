@@ -2,95 +2,161 @@ import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_card.dart';
-import 'package:yalla_5roga/core/widgets/app_badge.dart';
+import 'package:yalla_5roga/core/widgets/outing_date_badge.dart';
 
+/// Shared layout. Feature callers own navigation, lifecycle and any extra actions.
 class OutingCard extends StatelessWidget {
   const OutingCard({
     super.key,
     required this.title,
     required this.subtitle,
-    required this.cover,
-    this.onTap,
-    this.trailing,
-    this.statusLabel,
+    required this.date,
+    required this.time,
+    required this.badge,
+    required this.onTap,
+    this.subtitleIcon = Icons.groups_outlined,
     this.footer,
-    this.detailsFooter,
+    this.action,
   });
-
-  final String title;
-  final String subtitle;
-  final Widget cover;
-  final VoidCallback? onTap;
-  final Widget? trailing;
-  final String? statusLabel;
-  final Widget? footer, detailsFooter;
+  final String title, subtitle, time;
+  final DateTime? date;
+  final Widget badge;
+  final Widget? footer, action;
+  final IconData subtitleIcon;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final details = Row(
-      children: [
-        cover,
-        AppSpacing.compact.gapW,
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: context.texts.titleMedium),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  color: context.palette.textMuted,
-                  fontSize: AppTypography.caption.sp,
-                ),
-              ),
-              if (statusLabel != null) ...[
-                Responsive.spaceXs.gapH,
-                AppBadge(
-                  label: statusLabel!,
-                  color: context.palette.brandSoft,
-                  textColor: context.palette.brandStrong,
-                ),
-              ],
-              if (detailsFooter != null) ...[
-                Responsive.spaceSm.gapH,
-                detailsFooter!,
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-
+    final p = context.palette;
+    final t = context.texts;
+    final border = Color.alphaBlend(p.brand.withValues(alpha: .10), p.border);
     return AppCard(
-      onTap: trailing == null ? onTap : null,
-      radius: AppRadii.card,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      color: p.surface,
+      showBorder: true,
+      borderColor: border,
+      radius: 18,
+      padding: const EdgeInsets.all(AppSpacing.compact),
+      onTap: onTap,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final large =
+              box.maxWidth < 260 ||
+              MediaQuery.textScalerOf(context).scale(16) > 22;
+          final dateTile = OutingDateBadge(date: date);
+          final name = Text(
+            title.trim().isEmpty
+                ? context.l10n.outingCardUntitled
+                : title.trim(),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: t.titleMedium?.copyWith(
+              fontSize: 19,
+              height: 1.28,
+              fontWeight: FontWeight.w700,
+              color: p.textPrimary,
+            ),
+          );
+          final arrow = Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: p.textSecondary,
+          );
+          final details = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: trailing == null || onTap == null
-                    ? details
-                    : GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: onTap,
-                        child: details,
-                      ),
+              Row(
+                children: [
+                  Expanded(child: name),
+                  const SizedBox(width: 4),
+                  arrow,
+                ],
               ),
-              if (trailing != null) ...[
-                8.gapW,
-                trailing!,
-              ] else
-                Icon(
-                  context.chevronForward,
-                  color: context.palette.textMuted,
-                  size: 20.w,
-                ),
+              const SizedBox(height: 5),
+              Row(
+                children: [
+                  Icon(subtitleIcon, size: 17, color: p.textSecondary),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodyMedium?.copyWith(
+                        fontSize: 15,
+                        height: 1.3,
+                        color: p.textSecondary,
+                        letterSpacing: 0,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Divider(height: 17, thickness: 1, color: border),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.access_time_rounded,
+                        size: 16,
+                        color: p.textSecondary,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          time,
+                          style: t.bodyMedium?.copyWith(
+                            color: p.textPrimary,
+                            fontWeight: FontWeight.w500,
+                            height: 1.3,
+                            letterSpacing: 0,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  badge,
+                ],
+              ),
             ],
-          ),
-          if (footer != null) ...[Responsive.spaceSm.gapH, footer!],
-        ],
+          );
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (large) ...[
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: dateTile,
+                ),
+                const SizedBox(height: 10),
+                details,
+              ] else
+                Row(
+                  children: [
+                    dateTile,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(child: details),
+                  ],
+                ),
+              if (footer != null || action != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(child: footer ?? const SizedBox.shrink()),
+                    ?action,
+                  ],
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

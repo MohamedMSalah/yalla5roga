@@ -483,6 +483,7 @@ class OutingsRemoteDataSource implements OutingsDataSource {
           name: apiString((row['users'] as Map?)?['name']) ?? '',
           avatar: apiString((row['users'] as Map?)?['image_url']) ?? '',
           isPending: row['status'] == 'pending',
+          outingInvitationStatus: apiString(row['status']),
         ),
     ];
   }
@@ -1163,7 +1164,7 @@ class OutingsRemoteDataSource implements OutingsDataSource {
       );
     }
 
-    final statusWire = apiString(json['status']) ?? 'draft';
+    final statusWire = apiString(json['status']);
     final normalizedStatus = statusWire == 'upcoming'
         ? 'confirmed'
         : statusWire;
@@ -1200,6 +1201,9 @@ class OutingsRemoteDataSource implements OutingsDataSource {
                 const [])
           if (item is String) item,
       ],
+      statusKnown: OutingStatus.values.any(
+        (item) => item.name == normalizedStatus,
+      ),
       status: OutingStatus.values.firstWhere(
         (item) => item.name == normalizedStatus,
         orElse: () => OutingStatus.draft,

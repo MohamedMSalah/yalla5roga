@@ -8,6 +8,7 @@ class GroupMember {
     this.role = GroupRole.member,
     this.phone,
     this.isPending = false,
+    this.outingInvitationStatus,
     this.isRegistered,
     this.phoneMasked,
     this.invitedByUserId,
@@ -18,6 +19,9 @@ class GroupMember {
   final String avatar;
   final GroupRole role;
   final bool isPending;
+
+  /// Explicit outing guest projection. Ordinary group members have no invitation state.
+  final String? outingInvitationStatus;
 
   /// Egyptian phone in `+20…` form when known (for contact name matching).
   final String? phone;
@@ -50,6 +54,7 @@ class GroupMember {
       role: role ?? this.role,
       phone: phone ?? this.phone,
       isPending: isPending,
+      outingInvitationStatus: outingInvitationStatus,
       isRegistered: isRegistered ?? this.isRegistered,
       phoneMasked: phoneMasked ?? this.phoneMasked,
       invitedByUserId: invitedByUserId ?? this.invitedByUserId,

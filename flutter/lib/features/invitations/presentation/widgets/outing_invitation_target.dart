@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:provider/provider.dart';
+import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/notification_card.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/cards/outing_list_tile.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/event_page.dart';
 
@@ -10,17 +12,17 @@ class OutingInvitationTarget extends StatelessWidget {
   const OutingInvitationTarget({super.key, required this.outing});
   final Outing outing;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: Responsive.pagePadding(),
-    child: NotificationCard(
-      title: context.l10n.outingInvitation,
-      body: outing.title,
-      time: outing.dateTimeLine(context.l10n.digits),
-      unread: false,
-      icon: Icons.mail_outline_rounded,
-      actionLabel: context.l10n.viewOuting,
-      onTap: () => Get.to(() => EventPage(event: outing)),
-      onAction: () => Get.to(() => EventPage(event: outing)),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final current =
+        context.select((OutingsProvider? p) => p?.findById(outing.id)) ??
+        outing;
+    return SingleChildScrollView(
+      padding: Responsive.pagePadding(),
+      child: OutingListTile(
+        outing: current,
+        invitation: true,
+        onTap: () => Get.to(() => EventPage(event: current)),
+      ),
+    );
+  }
 }

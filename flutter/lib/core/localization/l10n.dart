@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'package:yalla_5roga/core/utils/digit_utils.dart';
+
+part 'verification_l10n.dart';
 
 /// Single source for every on-screen string.
 /// Getter names match the copy they return.
@@ -915,6 +918,8 @@ class L10n {
 
   String get groupHistoryTitle => _t('History', 'السجل');
   String get attendancePrompt => _t('Let your group know.', 'بلّغ مجموعتك.');
+  String get enterOutingNameFirst =>
+      _t('Please enter an outing name first.', 'من فضلك اكتب اسم الخروجة الأول.');
   String get creationSubmit => _t('Create Outing', 'إنشاء الخروجة');
   String get creationTitle => _t('Create an Outing', 'إنشاء خروجة');
   String get creationReview => _t('Review & Create', 'راجع وأنشئ');
@@ -2038,8 +2043,31 @@ class L10n {
   String get invite => _t('Invite', 'ادعُ أصدقاءك');
   String get happeningNow => _t('Happening now', 'يحدث الآن');
   String get seeAll => _t('See all', 'عرض الكل');
-  String seeAllOutings(int count) =>
-      _t('See all (${n(count)})', 'عرض الكل (${n(count)})');
+  String get outingCardUntitled => _t('Untitled outing', 'خروجة بدون اسم');
+  String get outingCardGroupMissing =>
+      _t('Group unavailable', 'المجموعة غير متاحة');
+  String get outingCardPersonal => _t('Personal outing', 'خروجة شخصية');
+  String get outingCardNoDate => _t('Date TBD', 'لم يُحدد الموعد');
+  String get outingCardNoTime => _t('Time TBD', 'الوقت غير محدد');
+  String get outingCardUnknown => _t('Status unavailable', 'الحالة غير متاحة');
+  String get outingCardSaved => _t('Saved', 'محفوظة');
+  String outingCardInvitation(String status) =>
+      _t('Invitation · $status', 'الدعوة · $status');
+  String outingCardResponse(String status) =>
+      _t('RSVP · $status', 'الحضور · $status');
+  String outingCardTime(DateTime? at, String raw) {
+    if (at != null) return formatTime(at);
+    final value = DigitUtils.toWestern(raw.trim()).toUpperCase()
+        .replaceFirst(RegExp(r'\s*ص$'), ' AM')
+        .replaceFirst(RegExp(r'\s*م$'), ' PM');
+    if (!RegExp(
+      r'^(?:[01]?\d|2[0-3]):[0-5]\d$|^(?:0?[1-9]|1[0-2]):[0-5]\d [AP]M$',
+    ).hasMatch(value)) {
+      return outingCardNoTime;
+    }
+    return formatStoredTime(null, value);
+  }
+
   String get voteForOutingPlace =>
       _t('Vote for the outing place', 'صوّت لمكان الخروجة');
   String get noActiveOrUpcomingOutings => _t(
@@ -2519,7 +2547,7 @@ class L10n {
   String get voting => _t('Voting', 'التصويت');
   String get past => _t('Past', 'السابقة');
   String get thisWeekend => _t('This weekend', 'نهاية هذا الأسبوع');
-  String get confirmed => _t('CONFIRMED', 'مؤكدة');
+  String get confirmed => _t('Confirmed', 'مؤكدة');
   String get youreIn => _t("You're in", 'أنت مشارك');
   String get viewPlan => _t('View plan', 'عرض الخطة');
   String get viewLocation => _t('View location', 'عرض الموقع');

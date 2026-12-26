@@ -20,7 +20,9 @@ class OutingHistoryList extends StatelessWidget {
       children: [
         Text(l10n.outingHistoryHint, style: context.texts.titleMedium),
         Responsive.spaceMd.gapH,
-        if (!outings.hasLoaded && outings.errorMessage == null)
+        if (history.isEmpty &&
+            !outings.hasLoaded &&
+            outings.errorMessage == null)
           const AppShimmer(child: ShimmerOutingList(count: 3))
         else if (outings.errorMessage != null && history.isEmpty)
           AppErrorState(
@@ -28,11 +30,7 @@ class OutingHistoryList extends StatelessWidget {
             onRetry: () => outings.load(forceRefresh: true),
           )
         else
-          OutingsList(
-            items: history,
-            emptyMessage: l10n.noOutingHistory,
-            heroSurface: 'outing-history',
-          ),
+          OutingsList(items: history, emptyMessage: l10n.noOutingHistory),
       ],
     );
   }

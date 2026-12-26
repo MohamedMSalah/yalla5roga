@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
@@ -10,14 +9,9 @@ import 'package:yalla_5roga/core/widgets/app_shimmer.dart';
 import 'package:yalla_5roga/core/widgets/section_header.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_empty_card.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_outing_card.dart';
-import 'package:yalla_5roga/features/groups/presentation/widgets/group_upcoming_outing_card.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
-import 'package:yalla_5roga/features/outings/presentation/outing_l10n.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/event_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/cards/active_vote_card.dart'
-    as full_list;
 import 'package:yalla_5roga/features/outings/presentation/widgets/cards/outing_list_tile.dart';
 
 enum GroupOutingsSection { activeVotes, upcoming, history }
@@ -70,13 +64,7 @@ class GroupOutingsList extends StatelessWidget {
                   onRetry: () =>
                       context.read<OutingsProvider>().load(forceRefresh: true),
                 )
-              : const AppShimmer(
-                  child: ShimmerBone(
-                    width: double.infinity,
-                    height: 80,
-                    radius: AppRadii.card,
-                  ),
-                )
+              : const AppShimmer(child: ShimmerOutingTile())
         : outings.isEmpty
         ? _emptyState(context)
         : Column(
@@ -151,30 +139,16 @@ class GroupOutingsList extends StatelessWidget {
     );
   }
 
-  Widget _card(BuildContext context, Outing outing) {
-    final l10n = context.l10n;
-    switch (section) {
-      case GroupOutingsSection.activeVotes:
-        return preview
-            ? ActiveVoteCard(outing: outing)
-            : full_list.ActiveVoteCard(outing: outing);
-      case GroupOutingsSection.upcoming:
-        return UpcomingOutingCard(outing: outing);
-      case GroupOutingsSection.history:
-        final tag = HeroTags.outingCover('group-history', outing.id);
-        return OutingListTile(
-          title: outing.title,
-          statusLabel: outing.statusLabel(l10n),
-          subtitle: [
-            outing.localizedWhen(l10n),
-            outing.localizedPlace,
-          ].where((part) => part.trim().isNotEmpty).join(' · '),
-          image: outing.image,
-          occasion: outing.occasion,
-          heroTag: tag,
-          onTap: () =>
-              Get.to(() => EventPage(event: outing, coverHeroTag: tag)),
-        );
-    }
-  }
+  Widget _card(BuildContext context, Outing outing) => OutingListTile(
+    outing: outing,
+    groupName: group.name,
+    onTap: () => Get.to(
+      () => section == GroupOutingsSection.activeVotes
+          ? EventPage(
+              event: outing,
+              initialSection: OutingDetailsSection.placeVoting,
+            )
+          : EventPage(event: outing),
+    ),
+  );
 }

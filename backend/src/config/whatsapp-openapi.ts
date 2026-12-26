@@ -5,7 +5,10 @@ const post=(operationId:string,summary:string,properties:Record<string,unknown>,
     responses:{[operationId==="startWhatsApp"?"201":"200"]:{description:operationId==="startWhatsApp"?
       "data contains id, credential (confidential), expiresAt and link. Send only the link to WhatsApp.":
       "data.state is PENDING, VERIFIED, EXPIRED, CANCELLED, FAILED or CONSUMED. When data.phoneRequired is true, data.phoneShareRequest is PENDING, ACCEPTED or UNAVAILABLE. Use Share Contact Info in WhatsApp when available, then resend the original challenge. Submit id.credential as phoneVerificationToken to signup, recovery/verify, users/sync or account deletion."},
-      "400":{description:"Invalid request"},"401":{description:"Invalid proof or session"},"503":{description:"Provider disabled"}}}
+      "400":{description:"Invalid request or INVALID_PHONE"},"401":{description:"APP_CHECK_REQUIRED, VERIFICATION_INVALID or invalid session"},
+      "429":{description:"Too many requests. Respect Retry-After."},
+      "500":{description:"Internal error. Use X-Request-ID for support."},
+      "503":{description:"WHATSAPP_UNAVAILABLE or temporary server outage"}}}
 });
 const proof={id:{...text,format:"uuid"},credential:{...text,format:"password",minLength:43,maxLength:43}};
 export const whatsAppPaths={

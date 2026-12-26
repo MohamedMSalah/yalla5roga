@@ -22,6 +22,7 @@ class Outing {
     this.createRequestKey,
     this.meetupSelection,
     this.status = OutingStatus.draft,
+    this.statusKnown = true,
     this.votePlaces = const [],
     this.voteDeadlineHours,
     this.voteEndsAt,
@@ -51,6 +52,9 @@ class Outing {
   final String? createRequestKey;
   final MeetupResultHandoffModel? meetupSelection;
   final OutingStatus status;
+
+  /// Presentation only. An unknown wire value still uses the existing domain fallback.
+  final bool statusKnown;
 
   /// Places the group can vote on (2+ when status is voting).
   final List<Place> votePlaces;
@@ -181,6 +185,7 @@ class Outing {
       createRequestKey: createRequestKey,
       meetupSelection: meetupSelection,
       status: status ?? this.status,
+      statusKnown: status != null || statusKnown,
       votePlaces: votePlaces ?? this.votePlaces,
       voteDeadlineHours: voteDeadlineHours ?? this.voteDeadlineHours,
       voteEndsAt: voteEndsAt ?? this.voteEndsAt,

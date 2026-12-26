@@ -3,13 +3,13 @@ import { prisma } from "../../config/database.js";
 import { increment, observe } from "../../monitoring/metrics.js";
 import { PasswordRecoveryRepository } from "../../repositories/auth/password-recovery.repository.js";
 import { AppError, UnauthorizedError } from "../../utils/errors.js";
-import { normalizePhoneNumber } from "../phone/normalize-phone.js";
+import { tryNormalizePhoneNumber } from "../phone/normalize-phone.js";
 
 const env = process.env;
 const limiter = new PasswordRecoveryRepository();
 export function setting(name:string, fallback:number, max:number) {
   const value = Number(env["WHATSAPP_"+name] ?? fallback);
-  if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new AppError(503,"Invalid WhatsApp settings");
+  if (!Number.isSafeInteger(value) || value < 1 || value > max) throw new AppError(503,"Invalid WhatsApp settings","WHATSAPP_UNAVAILABLE");
   return value;
 }
 export function ready() {
@@ -22,7 +22,14 @@ export function reverse() {
   if (!ready() || env.WHATSAPP_REVERSE_VERIFICATION_ENABLED!=="true" ||
       env.PHONE_VERIFICATION_PROVIDER!=="whatsapp_reverse" || env.WHATSAPP_BUSINESS_PHONE_NUMBER!=="+201094096834" ||
       (env.NODE_ENV==="production" && env.APP_CHECK_MODE!=="enforce"))
-    throw new AppError(503,"WhatsApp verification unavailable");
+    {
+      // Only bounded reasons enter metrics. Keep provider configuration private.
+      metric(!ready() ? "webhook_unconfigured" :
+        env.WHATSAPP_REVERSE_VERIFICATION_ENABLED !== "true" ? "verification_disabled" :
+        env.NODE_ENV === "production" && env.APP_CHECK_MODE !== "enforce" ?
+          "attestation_unconfigured" : "provider_unconfigured");
+      throw new AppError(503, "WhatsApp verification unavailable", "WHATSAPP_UNAVAILABLE");
+    }
 }
 export const digest = (domain:string,value:string) =>
   createHmac("sha256",env.WHATSAPP_VERIFICATION_SECRET!).update(domain+"\0"+value).digest("hex");
@@ -34,13 +41,20 @@ export function message(code:string,ar:boolean) {
 }
 export async function createChallenge(input:{phone:string;purpose:string;session:string;language:string},ip:string,actor:string|null) {
   reverse();
-  const phone=normalizePhoneNumber(input.phone);
+  const phone=tryNormalizePhoneNumber(input.phone);
+  if (!phone) throw new AppError(400, "Invalid phone number", "INVALID_PHONE");
   setting("VERIFICATION_MAX_ATTEMPTS",5,20);
   const max = setting("VERIFICATION_RATE_LIMIT",5,100);
   try {
     for(const [key,value,count] of [["ip",ip,max*6],["session",input.session,max],["phone",phone,max]] as const)
       await limiter.limit(digest(key,value),count,3600,new Date());
-  } catch(error){metric("limited");throw error}
+  } catch (error) {
+    if (error instanceof AppError && error.statusCode === 429) {
+      metric("limited");
+      throw new AppError(429, "Too many verification attempts", "VERIFICATION_RATE_LIMITED");
+    }
+    throw error;
+  }
   const code=randomBytes(24).toString("base64url"), id=randomUUID(), credential=randomBytes(32).toString("base64url");
   const expiresAt=new Date(Date.now()+setting("VERIFICATION_EXPIRATION_SECONDS",300,900)*1000);
   await prisma.whatsapp_challenges.create({data:{id,phone,actor,purpose:input.purpose,code_hash:digest("code",code),
@@ -48,7 +62,7 @@ export async function createChallenge(input:{phone:string;purpose:string;session
   metric("created");
   return {id,credential,expiresAt,link:"https://wa.me/201094096834?text="+encodeURIComponent(message(code,input.language==="ar"))};
 }
-const denied=()=>new UnauthorizedError("Verify your phone again");
+const denied=()=>new UnauthorizedError("Verify your phone again", "VERIFICATION_INVALID");
 async function lookup(token:string) {
   reverse();
   if(!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.[\w-]{43}$/.test(token)) throw denied();
@@ -61,7 +75,11 @@ export async function check(token:string,cancel=false){
   if(row.expires_at.getTime()<=Date.now()) return {state:"EXPIRED"};
   if(cancel) {
     const result=await prisma.whatsapp_challenges.updateMany({where:{id:row.id,state:{in:["PENDING","VERIFIED"]}},data:{state:"CANCELLED"}});
-    if(!result.count)throw denied();
+    if (!result.count) {
+      // A repeated cancel must never overwrite a concurrently consumed proof.
+      const current = await lookup(token);
+      return {state: current.state};
+    }
   }
   if(!cancel && row.state==="PENDING"){
     const detected=digest("phone-required",row.id);

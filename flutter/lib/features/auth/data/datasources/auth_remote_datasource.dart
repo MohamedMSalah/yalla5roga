@@ -1,3 +1,6 @@
+import 'dart:developer' as developer;
+
+import 'package:yalla_5roga/features/auth/domain/entities/whatsapp_failure.dart';
 import 'package:dio/dio.dart';
 import 'package:yalla_5roga/core/constants/api_constants.dart';
 import 'package:yalla_5roga/core/error/exception_mapper.dart';
@@ -65,6 +68,17 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   final ApiClient _client;
 
+  Future<WhatsAppFailure> _connectionFailure() async {
+    try {
+      if (await _client.networkInfo?.isConnected == false) {
+        return WhatsAppFailure.offline;
+      }
+    } catch (_) {
+      // Interface information may be unavailable on this platform.
+    }
+    return WhatsAppFailure.unreachable;
+  }
+
   @override
   Future<void> deleteAccount({
     String? currentPassword,
@@ -95,6 +109,37 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
       return apiPayload(response.data);
     } on DioException catch (error) {
+      if (path.startsWith('/api/auth/whatsapp')) {
+        final response = error.response;
+        final body = response?.data;
+        final failure = switch (error.type) {
+          DioExceptionType.connectionTimeout ||
+          DioExceptionType.sendTimeout ||
+          DioExceptionType.receiveTimeout => WhatsAppFailure.timeout,
+          DioExceptionType.connectionError => await _connectionFailure(),
+          DioExceptionType.cancel => WhatsAppFailure.session,
+          _ => WhatsAppFailure.response(
+            response?.statusCode,
+            body is Map ? body['code'] : null,
+          ),
+        };
+        final id = response?.headers.value('x-request-id');
+        final safe = id != null && RegExp(r'^[a-fA-F0-9-]{36}$').hasMatch(id)
+            ? id
+            : 'none';
+        developer.log(
+          'reason=${failure.name} requestId=$safe',
+          name: 'verification',
+        );
+        if (failure == WhatsAppFailure.limited) {
+          final delay = VerificationCooldown.parse(
+            response?.headers.value('retry-after'),
+            body is Map ? body['code'] : null,
+          );
+          if (delay != null) throw VerificationCooldown(delay);
+        }
+        throw failure;
+      }
       _mapDio(error);
     }
   }
