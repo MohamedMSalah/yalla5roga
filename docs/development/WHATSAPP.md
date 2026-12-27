@@ -16,6 +16,8 @@ Before activation, revalidate the candidate and preserve a private backup of the
 
 The timer checks the active slot and Meta every five minutes. Inspect `sudo systemctl list-timers yalla-whatsapp.timer`, `sudo journalctl -u yalla-whatsapp.service -p err` and `sudo cat /var/lib/yalla-whatsapp/status.json`. A failed service records a local alarm and retries at the next interval. New submission failures are counted once per observed change. These counters cover reply failures, unconfigured replies, denied or failed contact prompts and invitation failures. A send accepted by Meta can still fail later. Check signed delivery events and the challenge's contact request status separately. No external paging destination is configured by this timer.
 
+For a closed or interrupted SSH window, inspect only `sudo cat /run/yalla-whatsapp-candidate.status`. This root-only file contains the timestamp, validation step and a fixed result code. A pending step can indicate a disconnected prompt. Rejected tokens are discarded. An existing candidate cannot be overwritten by another prompt. Never print the candidate itself.
+
 ## Oracle investigation on 26 December 2026
 
 The active configuration is the self-hosted stack's private backend.env mount. Check the running process through the container environment loader. A new docker exec process without that loader does not see the mounted settings. The retired production.env and local build definitions are not authoritative.

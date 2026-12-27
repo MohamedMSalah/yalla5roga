@@ -48,14 +48,20 @@ def settings():
     return config
 
 
-def atomic(path, content):
+def atomic(path, content, *, exclusive=False):
     tmp = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
     try:
         with tmp:
             tmp.write(content.encode())
             tmp.flush()
             os.fsync(tmp.fileno())
-        os.replace(tmp.name, path)
+        if exclusive:
+            try:
+                os.link(tmp.name, path)
+            except FileExistsError:
+                raise Alarm("candidate_already_staged") from None
+        else:
+            os.replace(tmp.name, path)
     finally:
         Path(tmp.name).unlink(missing_ok=True)
 
@@ -74,13 +80,15 @@ def graph(version, edge, auth, params):
                 raise Alarm("meta_permission_denied")
             if code == 190:
                 raise Alarm("meta_auth_rejected")
+            if code == 100:
+                raise Alarm("meta_invalid_request_or_asset")
             raise Alarm("meta_request_failed")
         return body
     finally:
         conn.close()
 
 
-def validate(config, token, pins):
+def validate(config, token, pins, progress=None):
     require(token, "token_missing")
     require(re.fullmatch(r"[a-zA-Z0-9._~-]{32,4096}", token), "token_format")
     version = config["WHATSAPP_GRAPH_API_VERSION"]
@@ -90,13 +98,28 @@ def validate(config, token, pins):
     app, user = pins["app"], pins["user"]
     require(all(x.isdecimal() for x in (app, user, phone, account)) and secret
             and re.fullmatch(r"v[0-9]+\.0", version), "invalid_settings")
+    if progress:
+        progress("metadata")
     data = graph(version, "debug_token", app + "|" + secret, {"input_token": token})["data"]
-    require(data.get("is_valid") is True, "token_invalid")
-    require(str(data.get("app_id")) == app and str(data.get("user_id")) == user
-            and data.get("type") == "SYSTEM_USER", "wrong_identity")
+    if data.get("is_valid") is not True:
+        # Only emit known Meta categories. Error messages may contain the submitted token.
+        error = data.get("error") or {}
+        category = {
+            458: "app_not_installed", 459: "account_checkpoint",
+            460: "password_changed", 463: "token_expired", 464: "unconfirmed_user",
+            467: "token_invalid_or_revoked", 492: "role_required",
+        }.get(error.get("subcode", error.get("error_subcode")))
+        if not category and error.get("code") == 190:
+            category = "token_rejected_190"
+        raise Alarm(category or "token_invalid")
+    require(str(data.get("app_id")) == app, "wrong_app")
+    require(str(data.get("user_id")) == user, "wrong_user")
+    require(data.get("type") == "SYSTEM_USER", "wrong_token_type")
     require(str(data.get("expires_at")) == "0", "token_not_permanent")
     require(str(data.get("data_access_expires_at", 0)) == "0", "data_access_expires")
     require(set(data.get("scopes", [])) - {"public_profile"} == REQUIRED, "unexpected_scopes")
+    if progress:
+        progress("phone_membership")
     proof = hmac.new(secret.encode(), token.encode(), hashlib.sha256).hexdigest()
     numbers = graph(version, account + "/phone_numbers", token,
                     {"fields": "id", "appsecret_proof": proof})["data"]
@@ -167,18 +190,45 @@ def monitor(config):
     print("<6>WhatsApp health OK")
 
 
+def stage(config):
+    require(sys.stdin.isatty() and sys.stderr.isatty(), "private_tty_required")
+    require(not CANDIDATE.exists(), "candidate_already_staged")
+    warnings.simplefilter("error", getpass.GetPassWarning)
+    step = "prompt"
+
+    def record(current, result="pending"):
+        nonlocal step
+        step = current
+        atomic(CANDIDATE.with_suffix(".status"), json.dumps({
+            "checked": int(time.time()), "step": step, "result": result,
+        }) + "\n")
+
+    record(step)
+    try:
+        token = getpass.getpass("New Meta system user token (hidden): ").strip()
+        record("input")
+        validate(config, token, json.loads(PINS.read_text()), record)
+        record("staging")
+        atomic(CANDIDATE, token, exclusive=True)
+    except Alarm as exc:
+        record(step, str(exc))
+        raise
+    except (EOFError, KeyboardInterrupt):
+        record(step, "cancelled")
+        raise Alarm("cancelled") from None
+    except Exception:
+        record(step, "check_unavailable")
+        raise Alarm("check_unavailable") from None
+    record("staging", "validated")
+    print("Validated and staged in private volatile storage. No live changes.")
+
+
 def main():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.umask(0o077)
     config = settings()
     if sys.argv[1:] == ["stage"]:
-        require(sys.stdin.isatty() and sys.stderr.isatty(), "private_tty_required")
-        require(not CANDIDATE.exists(), "candidate_already_staged")
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        token = getpass.getpass("New Meta system user token (hidden): ")
-        validate(config, token, json.loads(PINS.read_text()))
-        atomic(CANDIDATE, token)
-        print("Validated and staged in private volatile storage. No live changes.")
+        stage(config)
     else:
         require(len(sys.argv) == 1, "invalid_arguments")
         monitor(config)
