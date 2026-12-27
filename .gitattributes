@@ -1,4 +1,7 @@
 deploy/vps/* text eol=lf
+backend/monitoring/whatsapp_guard.py text eol=lf
+backend/monitoring/yalla-whatsapp.service text eol=lf
+backend/monitoring/yalla-whatsapp.timer text eol=lf
 scripts/container/*.sh text eol=lf
 # Preserve the exact deployed bytes of these immutable Prisma migrations.
 backend/prisma/migrations/20261114000000_special_event_occasions/migration.sql -text whitespace=cr-at-eol

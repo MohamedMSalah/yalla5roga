@@ -63,6 +63,10 @@ The [service setup guide](../SERVICE_SETUP_GUIDE.md) maps existing and missing c
 Set `PLACE_REVIEW_MODERATOR_UIDS` on the backend to authorize specific Firebase UIDs for report triage and review visibility changes. Leaving it empty disables moderator operations.
 
 
+### WhatsApp verification replies
+
+Verification uses `WHATSAPP_GRAPH_API_VERSION`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_APP_SECRET` and the private `WHATSAPP_ACCESS_TOKEN`. Set `WHATSAPP_CONTACT_REQUESTS_ENABLED=true` for native prompts and `WHATSAPP_REPLIES_ENABLED=true` for text replies after validating the token. Text replies default to enabled when configured. These switches are independent of invitation provider and template settings. The [Oracle monitor](WHATSAPP.md#oracle-token-checks-and-replacement) also needs the existing monitoring bearer token and separate host-only identity file.
+
 ### Smart Meetup discovery limits
 
 The backend reads `SMART_MEETUP_BATCH_SIZE` and `SMART_MEETUP_MAX_RESULTS` for discovery. Their defaults and hard ceilings are 10 and 50. Positive integer values can lower either limit. These controls belong in the backend profile.

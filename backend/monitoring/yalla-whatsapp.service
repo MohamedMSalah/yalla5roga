@@ -1,0 +1,24 @@
+[Unit]
+Description=Yalla WhatsApp token and verification delivery checks
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/yalla-whatsapp-guard
+StateDirectory=yalla-whatsapp
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=60
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LimitCORE=0
+SyslogLevelPrefix=yes

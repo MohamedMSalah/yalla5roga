@@ -21,6 +21,10 @@ Internet → TLS Nginx on Ubuntu → 127.0.0.1:3000 (blue) or :3001 (green)
 
 The steady state is one API slot, one router, and one self-hosted PostgreSQL container. Production supports both `linux/amd64` and `linux/arm64`. The API never mounts the graph. Valhalla and PostgreSQL have no published ports or egress interfaces. `deploy/vps/control` always merges `deploy/compose.production.yaml` + `deploy/compose.postgres.yaml`, sources allowlisted values from `/etc/yalla5roga/database.conf`, validates `backend.env` without executing shell code, rejects legacy `.neon.tech` hosts, and never auto-falls back to in-place replacement (pass `replace --allow-downtime` explicitly if ever required).
 
+### WhatsApp verification monitoring
+
+Install `backend/monitoring/whatsapp_guard.py` as root-owned `/usr/local/sbin/yalla-whatsapp-guard` (0700). Install `backend/monitoring/yalla-whatsapp.{service,timer}` under `/etc/systemd/system/` (0644). Configure the [private identity file and replacement procedure](docs/development/WHATSAPP.md#oracle-token-checks-and-replacement), then run `sudo systemctl daemon-reload` and `sudo systemctl enable --now yalla-whatsapp.timer`. Run `sudo systemctl start yalla-whatsapp.service` for an immediate check. A missing credential or disabled reply path raises a local error even when the API is ready. To stop only these probes, run `sudo systemctl disable --now yalla-whatsapp.timer`.
+
 ### Multi-Arch Builds & Official Prisma Migrations
 
 ```bash
