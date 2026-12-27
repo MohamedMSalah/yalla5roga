@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import resource
 import sys
+import subprocess
 import tempfile
 import time
 from urllib.parse import urlencode
@@ -73,10 +74,14 @@ def graph(version, edge, auth, params):
         conn.request("GET", f"/{version}/{edge}?" + urlencode(params),
                      headers={"Authorization": "Bearer " + auth})
         response = conn.getresponse()
+        if response.status == 429 or 500 <= response.status < 600:
+            raise Alarm("meta_temporary")
         body = json.loads(response.read(512000))
         if response.status != 200 or "error" in body:
             code = body.get("error", {}).get("code")
-            if code in (10, 200):
+            if code in (1, 2, 4, 17, 32, 613) or body.get("error", {}).get("is_transient") is True:
+                raise Alarm("meta_temporary")
+            if code == 10 or (isinstance(code, int) and 200 <= code < 300):
                 raise Alarm("meta_permission_denied")
             if code == 190:
                 raise Alarm("meta_auth_rejected")
@@ -84,6 +89,8 @@ def graph(version, edge, auth, params):
                 raise Alarm("meta_invalid_request_or_asset")
             raise Alarm("meta_request_failed")
         return body
+    except (OSError, http.client.HTTPException, ValueError):
+        raise Alarm("meta_temporary") from None
     finally:
         conn.close()
 
@@ -100,7 +107,7 @@ def diagnose_rejection(config, token, pins, error):
     except Exception:
         return "identity_inconclusive"
     else:
-        if str(identity.get("id")) == pins["user"]:
+        if str(identity.get("id")) == pins["app_scoped_user"]:
             return "identity_matches_metadata_invalid"
         return "identity_mismatch"
     # Neither endpoint accepted the token. Never print any provider text.
@@ -121,7 +128,10 @@ def validate(config, token, pins, progress=None):
     secret = config["WHATSAPP_APP_SECRET"]
     phone = config["WHATSAPP_PHONE_NUMBER_ID"]
     account = config["WHATSAPP_BUSINESS_ACCOUNT_ID"]
-    app, user = pins["app"], pins["user"]
+    # The Business Settings ID is canonical. Graph user_id is scoped to the app.
+    app, user = pins["app"], pins.get("app_scoped_user", "")
+    require(user and pins.get("user", "").isdecimal(), "missing_identity_mapping")
+    require(account == pins.get("waba") and phone == pins.get("phone"), "wrong_asset_config")
     require(all(x.isdecimal() for x in (app, user, phone, account)) and secret
             and re.fullmatch(r"v[0-9]+\.0", version), "invalid_settings")
     if progress:
@@ -144,15 +154,29 @@ def validate(config, token, pins, progress=None):
     require(str(data.get("app_id")) == app, "wrong_app")
     require(str(data.get("user_id")) == user, "wrong_user")
     require(data.get("type") == "SYSTEM_USER", "wrong_token_type")
-    require(str(data.get("expires_at")) == "0", "token_not_permanent")
+    expires = str(data.get("expires_at"))
+    if expires.isdecimal() and int(expires):
+        remaining = int(expires) - time.time()
+        require(remaining > 0, "token_expired")
+        require(remaining > 15 * 86400, "token_expiring_soon")
+    require(expires == "0", "token_not_permanent")
     require(str(data.get("data_access_expires_at", 0)) == "0", "data_access_expires")
     require(set(data.get("scopes", [])) - {"public_profile"} == REQUIRED, "unexpected_scopes")
+    if progress:
+        progress("app_assignment")
+    roles = graph(version, app + "/roles", app + "|" + secret, {})
+    require(any(str(row.get("user")) == user and row.get("role") == "testers"
+                for row in roles["data"]), "app_assignment_missing")
     if progress:
         progress("phone_membership")
     proof = hmac.new(secret.encode(), token.encode(), hashlib.sha256).hexdigest()
     numbers = graph(version, account + "/phone_numbers", token,
                     {"fields": "id", "appsecret_proof": proof})["data"]
     require(any(str(row.get("id")) == phone for row in numbers), "phone_not_in_account")
+    if progress:
+        progress("phone_access")
+    result = graph(version, phone, token, {"fields": "id", "appsecret_proof": proof})
+    require(str(result.get("id")) == phone, "phone_access_missing")
 
 
 def backend(port, path, bearer):
@@ -205,11 +229,19 @@ def monitor(config):
               "meta_validated": False}
     for name, check in (("backend", lambda: runtime(config, previous, status)),
                         ("meta", lambda: validate(config, config.get(TOKEN), json.loads(PINS.read_text())))):
+        if name == "meta" and previous.get("retry_after", 0) > time.time():
+            status["retry_after"] = previous["retry_after"]
+            status["failures"] = previous["failures"]
+            status["alarms"].append("meta_retry_pending")
+            continue
         try:
             check()
             if name == "meta":
                 status["meta_validated"] = True
         except Alarm as exc:
+            if str(exc) == "meta_temporary":
+                failures = min(4, previous.get("failures", 0) + 1)
+                status.update(failures=failures, retry_after=int(time.time()) + 300 * 2**failures)
             status["alarms"].append(str(exc))
         except Exception:
             status["alarms"].append(name + "_check_error")
@@ -219,11 +251,47 @@ def monitor(config):
     print("<6>WhatsApp health OK")
 
 
-def stage(config):
-    require(sys.stdin.isatty() and sys.stderr.isatty(), "private_tty_required")
+def credential(operation, payload):
+    # No shell, no plaintext path, no inherited debug settings, no subprocess diagnostics.
+    command = ["/usr/bin/systemd-creds", "--name=yalla-whatsapp"]
+    if operation == "encrypt":
+        command.extend(["--with-key=host", "--not-after=+2h"])
+    result = subprocess.run(command + [operation, "-", "-"], input=payload, capture_output=True,
+                            timeout=10, env={"PATH": "/usr/bin:/bin"})
+    require(result.returncode == 0 and result.stdout, "credential_storage_error")
+    return result.stdout
+
+
+def seal(token):
+    require(re.fullmatch(r"[a-zA-Z0-9._~-]{32,4096}", token), "token_format")
+    encrypted = credential("encrypt", token.encode())
+    atomic(CANDIDATE, encrypted.decode("ascii"), exclusive=True)
+
+
+def receive():
+    require(not sys.stdin.isatty() and os.geteuid() == 0, "private_pipe_required")
     require(not CANDIDATE.exists(), "candidate_already_staged")
+    raw = sys.stdin.buffer.read(4097)
+    require(32 <= len(raw) <= 4096 and raw.isascii(), "token_format")
+    seal(raw.decode("ascii"))
+    atomic(CANDIDATE.with_suffix(".status"), json.dumps({
+        "checked": int(time.time()), "step": "encrypted", "result": "awaiting_validation",
+    }) + "\n")
+
+
+def unseal():
+    info = CANDIDATE.lstat()
+    require(not CANDIDATE.is_symlink() and CANDIDATE.is_file() and info.st_uid == 0
+            and info.st_mode & 0o777 == 0o600 and info.st_nlink == 1, "unsafe_candidate")
+    return credential("decrypt", CANDIDATE.read_bytes()).decode("ascii")
+
+
+def stage(config, *, encrypted=False):
+    if not encrypted:
+        require(sys.stdin.isatty() and sys.stderr.isatty(), "private_tty_required")
+        require(not CANDIDATE.exists(), "candidate_already_staged")
     warnings.simplefilter("error", getpass.GetPassWarning)
-    step = "prompt"
+    step = "decryption" if encrypted else "prompt"
 
     def record(current, result="pending"):
         nonlocal step
@@ -234,11 +302,12 @@ def stage(config):
 
     record(step)
     try:
-        token = getpass.getpass("New Meta system user token (hidden): ").strip()
+        token = unseal() if encrypted else getpass.getpass("New Meta system user token (hidden): ").strip()
         record("input")
         validate(config, token, json.loads(PINS.read_text()), record)
         record("staging")
-        atomic(CANDIDATE, token, exclusive=True)
+        if not encrypted:
+            seal(token)
     except Alarm as exc:
         record(step, str(exc))
         raise
@@ -256,7 +325,11 @@ def main():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     os.umask(0o077)
     config = settings()
-    if sys.argv[1:] == ["stage"]:
+    if sys.argv[1:] == ["receive"]:
+        receive()
+    elif sys.argv[1:] == ["validate-pending"]:
+        stage(config, encrypted=True)
+    elif sys.argv[1:] == ["stage"]:
         stage(config)
     else:
         require(len(sys.argv) == 1, "invalid_arguments")

@@ -23,7 +23,7 @@ The steady state is one API slot, one router, and one self-hosted PostgreSQL con
 
 ### WhatsApp verification monitoring
 
-Install `backend/monitoring/whatsapp_guard.py` as root-owned `/usr/local/sbin/yalla-whatsapp-guard` (0700). Install `backend/monitoring/yalla-whatsapp.{service,timer}` under `/etc/systemd/system/` (0644). Configure the [private identity file and replacement procedure](docs/development/WHATSAPP.md#oracle-token-checks-and-replacement), then run `sudo systemctl daemon-reload` and `sudo systemctl enable --now yalla-whatsapp.timer`. Run `sudo systemctl start yalla-whatsapp.service` for an immediate check. A missing credential or disabled reply path raises a local error even when the API is ready. To stop only these probes, run `sudo systemctl disable --now yalla-whatsapp.timer`.
+Install `backend/monitoring/whatsapp_guard.py` as root-owned `/usr/local/sbin/yalla-whatsapp-guard` (0700). Install `backend/monitoring/yalla-whatsapp.{service,timer}` under `/etc/systemd/system/` (0644). The guard needs the canonical and separately approved app-scoped IDs. Initialize host encryption before accepting a pending credential. Configure the [private identity file and replacement procedure](docs/development/WHATSAPP.md#oracle-token-checks-and-replacement), then run `sudo systemctl daemon-reload` and `sudo systemctl enable --now yalla-whatsapp.timer`. Run `sudo systemctl start yalla-whatsapp.service` for an immediate check. A missing credential or disabled reply path raises a local error even when the API is ready. To stop only these probes, run `sudo systemctl disable --now yalla-whatsapp.timer`.
 
 ### Multi-Arch Builds & Official Prisma Migrations
 

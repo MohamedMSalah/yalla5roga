@@ -2,6 +2,30 @@
 
 **Production acceptance BLOCKED.** The backend patch is serving on Oracle. An actual WhatsApp message reached this release. The outgoing messaging credential is missing, so no affected account has completed the new flow in production.
 
+## System-user identity follow-up before private submission
+
+The installed guard recorded `wrong_user` after the validity and app checks. It was configured to compare Graph user IDs to a canonical Business Settings ID. [Meta's mapping rules](https://developers.facebook.com/docs/business-management-apis/system-users/create-retrieve-update/) distinguish those namespaces. Business Settings showed one employee with Test app access. A separate Graph app-role lookup returned exactly one tester. Its ID differed from the canonical ID and the app-scoped lookup resolved to the expected employee. The owner approved pinning that mapping. The earlier token was discarded so its actual user ID cannot be reconstructed. Unclassified error 190 from a different submission remains separate.
+
+| ID | Evidence and expected behavior | Actual result | Status | Resolution and retest |
+| --- | --- | --- | --- | --- |
+| ID01 | Live portfolio owns app and linked Messaging account | Ownership, employee role, app, two WhatsApp assets and two installed scopes confirmed in Business Settings | PASS | No elevation |
+| ID02 | Independent Graph role matches employee | Sole tester matches the pinned employee name. Administrator system-user listing was denied to the app credential | PASS | Canonical ID retained, separately approved scoped ID pinned |
+| ID03 | Prior token should pass only for the scoped employee | Legacy guard rejected the input at the user comparison | FAIL | Guard corrected. Fresh live token retest blocked |
+| ID04 | Automated pin, scope, expiry, membership, backoff and secret handling | 18 tests passed on Windows and Oracle using synthetic input | PASS | Includes a negative canonical-ID regression |
+| ID05 | Host encryption protects pending credentials | Random-data round trip passed and key mode was 0400. Host filesystem reported unencrypted | PASS | No plaintext candidate needed |
+| ID06 | Windows SSH transport delivers exact input | Synthetic 64-byte count matched | PASS | Real user drop pending |
+| ID07 | Live token and identity validation, direct number and WABA access | No replacement submitted under new guard | BLOCKED | Requires private generation and confirmation |
+| ID08 | Outbound messaging, native contact request and confirmation | Running backend reports missing token and both switches off | BLOCKED | Validate before enabling. No invitation changes |
+| ID09 | Operator monitoring catches failure | Timer active and flags for missing credential and disabled features present | PASS | Local journal only |
+| ID10 | Production dependencies remain available | Private readiness 200, PostgreSQL with PostGIS 3.6.4, healthy backend, Valhalla, Nginx syntax and controller checks passed | PASS | No application service restarted |
+| ID11 | HTTPS and monitoring access controls | Public health routes returned the configured 404, monitoring returned 401 and unauthenticated callback verification returned 403 | PASS | Restrictions preserved |
+| ID12 | Socket handshake | HTTPS Engine.IO opening packet received | PASS | Authenticated session recovery untested |
+| ID13 | Existing user sessions, auth providers, notifications, groups, outings, invitations and places | Firebase and jobs ready, FCM configured. No account-level workflows exercised | BLOCKED | Requires consented device session |
+| ID14 | Real visible, username, hidden, contact and Flutter scenarios | No ADB device and no verified hidden test session | BLOCKED | Preserve existing sign-in. Earlier results below remain historical |
+| ID15 | Reject other accounts | Three account mismatch events counted in production, without source details | PASS | No evidence linking those events to affected users. No WABA allowlist expansion |
+
+The full prior scenario matrix below records earlier isolated tests and device evidence. It does not establish post-change acceptance. See the [replacement and rollback guide](../development/WHATSAPP.md#oracle-token-checks-and-replacement). Changes were limited to guard, operator transfer tool, host identity settings, host key, local tests and documentation. No app rebuild, database change, invitation, credential revocation or Drive publication occurred in this follow-up.
+
 ## Findings and limits of attribution
 
 A WhatsApp username does not establish whether the business can see the phone. The approved username account's earlier recovery reached the reset form. Its retained challenge has a verified message digest, both identifiers and one consumption. A new no-session diagnostic from the A56 to the official chat on the final release incremented `messages_received`, `dual_sender` and `reply_unconfigured` once each. PostgreSQL recorded one recent event, no new challenge and no change to any prior proof. The invalid-signature counter came from the separate negative HTTPS check. No password was submitted.
