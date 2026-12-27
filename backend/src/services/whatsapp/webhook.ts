@@ -154,17 +154,34 @@ function normalizeWaId(waId: string | undefined): string | null {
 }
 
 /**
- * Meta's self-share origin and WhatsApp ID are required. Free-form phone fields
- * can help detect conflicting cards but can never establish ownership.
+ * Only accept the native self-share origin. For an omitted nested WhatsApp ID,
+ * require the signed sender number corroborated by the envelope and the BSUID.
+ * All metrics are fixed categories, never values from the contact.
  */
 function officialContactPhone(
   item: InboundMessage,
   sender: ValidSender,
+  pairedSender: boolean,
 ): string | null {
   if (item.context?.forwarded || item.context?.frequently_forwarded) return null;
-  if (item.contacts?.length !== 1) return null;
+  metric(sender.kind === "both" ? "contact_sender_both" : "contact_sender_scoped");
+  if (item.contacts?.length !== 1) {
+    metric("contact_card_count_invalid");
+    return null;
+  }
   const [card] = item.contacts;
-  if (card.origin !== "contact_request" || card.vcard !== undefined || !card.phones?.length) return null;
+  metric(card.origin === "contact_request" ? "contact_origin_request"
+    : card.origin === "other" ? "contact_origin_other" : "contact_origin_unknown");
+  if (card.vcard !== undefined) metric("contact_vcard_present");
+  if (!card.phones?.length) metric("contact_phones_absent");
+  if (card.origin !== "contact_request" || !card.phones?.length) return null;
+  // A live native response included vcard even with origin=contact_request.
+  // Ignore its contents. Require the same signed phone AND BSUID in the message
+  // and its envelope, plus a single consistent structured number in this case.
+  if (card.vcard !== undefined && (!pairedSender || card.phones.length !== 1)) {
+    metric("contact_vcard_uncorroborated");
+    return null;
+  }
 
   const verified = new Set<string>();
   for (const entry of card.phones) {
@@ -172,19 +189,36 @@ function officialContactPhone(
     const displayPhone = entry.phone
       ? normalizeWaId(entry.phone) ?? tryNormalizePhoneNumber(entry.phone)
       : null;
-    if (!waPhone || (entry.phone && displayPhone !== waPhone)) return null;
+    if (entry.wa_id === undefined && card.phones.length === 1 && pairedSender && sender.kind === "both"
+        && displayPhone === sender.phone) {
+      metric("contact_phone_corroborated");
+      return sender.phone;
+    }
+    if (!waPhone || (entry.phone !== undefined && displayPhone !== waPhone)) {
+      metric(!waPhone ? "contact_wa_id_invalid" : "contact_display_conflict");
+      return null;
+    }
     verified.add(waPhone);
   }
-  if (verified.size !== 1) return null;
+  if (verified.size !== 1) {
+    metric("contact_numbers_ambiguous");
+    return null;
+  }
   const [phone] = verified;
   const observed = sender.kind === "bsuid_only" ? sender.phoneHint : sender.phone;
-  return observed && observed !== phone ? null : phone;
+  if (observed && observed !== phone) {
+    metric("contact_envelope_conflict");
+    return null;
+  }
+  metric("contact_card_consistent");
+  return phone;
 }
 
 async function handleContactMessage(
   item: InboundMessage,
   sender: ValidSender,
   deps: Required<WebhookDeps>,
+  pairedSender: boolean,
 ) {
   const { db, fetchImpl, now, allowAutoReply } = deps;
   try {
@@ -211,7 +245,7 @@ async function handleContactMessage(
       return { kind: "no_active_session", ar: false, limited: true };
     }
     const bsuidHash = digest("bsuid", sender.bsuid);
-    const shared = officialContactPhone(item, sender);
+    const shared = officialContactPhone(item, sender, pairedSender);
     if (!requestHash) {
       // Meta's native self-share example omits context.id. Never infer a session
       // from the shared number or pick the most recently requested challenge.
@@ -681,7 +715,9 @@ export async function receive(raw: Buffer, deps: WebhookDeps = {}) {
       if (item.type === "contacts") {
         metric(item.context?.id ? "contact_with_context" : "contact_without_context");
         try {
-          await handleContactMessage(item, sender, resolvedDeps);
+          const pairedSender = sender.kind === "both" && batch.contacts?.length === 1 &&
+            batch.contacts[0].user_id === sender.bsuid && batch.contacts[0].wa_id === sender.waId;
+          await handleContactMessage(item, sender, resolvedDeps, pairedSender);
         } catch (error) {
           if (error instanceof ContactRequestPending) return 503;
           throw error;
