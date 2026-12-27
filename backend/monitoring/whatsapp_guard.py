@@ -88,6 +88,32 @@ def graph(version, edge, auth, params):
         conn.close()
 
 
+def diagnose_rejection(config, token, pins, error):
+    """Classify a failed staging attempt without ever overriding debug_token."""
+    proof = hmac.new(config["WHATSAPP_APP_SECRET"].encode(), token.encode(), hashlib.sha256).hexdigest()
+    try:
+        identity = graph(config["WHATSAPP_GRAPH_API_VERSION"], "me", token,
+                         {"fields": "id", "appsecret_proof": proof})
+    except Alarm as exc:
+        if str(exc) != "meta_auth_rejected":
+            return "identity_inconclusive"
+    except Exception:
+        return "identity_inconclusive"
+    else:
+        if str(identity.get("id")) == pins["user"]:
+            return "identity_matches_metadata_invalid"
+        return "identity_mismatch"
+    # Neither endpoint accepted the token. Never print any provider text.
+    message = str(error.get("message", "")).lower()
+    if "cannot parse" in message or "could not be decrypted" in message or "malformed" in message:
+        return "both_rejected_unreadable"
+    if "expired" in message:
+        return "both_rejected_expired"
+    if "revoked" in message or "invalidated" in message:
+        return "both_rejected_invalidated"
+    return "both_rejected"
+
+
 def validate(config, token, pins, progress=None):
     require(token, "token_missing")
     require(re.fullmatch(r"[a-zA-Z0-9._~-]{32,4096}", token), "token_format")
@@ -111,6 +137,9 @@ def validate(config, token, pins, progress=None):
         }.get(error.get("subcode", error.get("error_subcode")))
         if not category and error.get("code") == 190:
             category = "token_rejected_190"
+        if progress and category == "token_rejected_190":
+            progress("identity_cross_check")
+            category = diagnose_rejection(config, token, pins, error)
         raise Alarm(category or "token_invalid")
     require(str(data.get("app_id")) == app, "wrong_app")
     require(str(data.get("user_id")) == user, "wrong_user")

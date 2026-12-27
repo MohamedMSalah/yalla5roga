@@ -18,6 +18,8 @@ The timer checks the active slot and Meta every five minutes. Inspect `sudo syst
 
 For a closed or interrupted SSH window, inspect only `sudo cat /run/yalla-whatsapp-candidate.status`. This root-only file contains the timestamp, validation step and a fixed result code. A pending step can indicate a disconnected prompt. Rejected tokens are discarded. An existing candidate cannot be overwritten by another prompt. Never print the candidate itself.
 
+For an unclassified Meta error 190 in token metadata, staging also checks the same credential against the read-only Graph `me` endpoint. An identity match helps diagnose configuration problems. It cannot override a failed token inspection or authorize a deployment.
+
 ## Oracle investigation on 26 December 2026
 
 The active configuration is the self-hosted stack's private backend.env mount. Check the running process through the container environment loader. A new docker exec process without that loader does not see the mounted settings. The retired production.env and local build definitions are not authoritative.
