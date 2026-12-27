@@ -62,7 +62,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
  public.media_assets, public.media_provenance, public.place_images, public.brand_assets,
  public.place_budgets, public.place_prices, public.place_opening_days, public.place_opening_intervals,
  public.place_opening_exceptions, public.place_exception_intervals,
- public.place_reviews, public.place_rating_statistics, public.place_review_reports, public.place_review_blocks TO :"runtime_role";
+ public.place_reviews, public.place_rating_statistics, public.place_review_reports, public.place_review_blocks,
+ public.whatsapp_challenges, public.whatsapp_events, public.whatsapp_consent, public.whatsapp_dispatch TO :"runtime_role";
 
 GRANT SELECT, UPDATE ON public.catalog_state TO :"runtime_role";
 GRANT SELECT, INSERT ON public.catalog_changes TO :"runtime_role";

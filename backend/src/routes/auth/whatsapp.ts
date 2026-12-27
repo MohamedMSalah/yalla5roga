@@ -1,3 +1,4 @@
+import { outboundConfiguration } from "../../services/whatsapp/messages.js";
 import {enabled} from "../../services/whatsapp/invitations.js";
 import {reverse} from "../../services/whatsapp/verification.js";
 import {prisma} from "../../config/database.js";
@@ -35,7 +36,7 @@ export function installWhatsApp(app:Application){
     };
     let verificationConfigured=false;
     try{reverse();verificationConfigured=true}catch{/* disabled */}
-    res.json({success:true,data:{webhookConfigured:ready(),verificationConfigured,
+    res.json({success:true,data:{webhookConfigured:ready(),verificationConfigured, ...outboundConfiguration(),
       configuredInvitations:["group","outing","special_event"].filter(enabled),day:await total(day),month:await total(month)}});
   });
   const hook="/webhooks/whatsapp";
@@ -57,6 +58,10 @@ export function installWhatsApp(app:Application){
   });
 }
 export const challengeRoutes=express.Router();
+challengeRoutes.use("/api/auth/whatsapp",(_req,res,next)=>{
+  res.set("Cache-Control","no-store");
+  next();
+});
 challengeRoutes.post("/api/auth/whatsapp",async(req,res)=>{
   const parsed=create.safeParse(req.body);
   if(!parsed.success)throw new ValidationError("Invalid verification request");

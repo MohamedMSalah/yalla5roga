@@ -61,9 +61,12 @@ class VerificationIcon extends StatelessWidget {
         : palette.brandSoftBorder;
     final whatsApp =
         status == VerificationStatus.sharing ||
+        status == VerificationStatus.processingContact ||
         status == VerificationStatus.unavailable ||
         status == VerificationStatus.installFailed;
-    final progress = status == VerificationStatus.checking;
+    final progress =
+        status == VerificationStatus.checking ||
+        status == VerificationStatus.processingContact;
     final reduce = AppMotion.reduce(context);
     final glyph = whatsApp
         ? Stack(
@@ -75,7 +78,8 @@ class VerificationIcon extends StatelessWidget {
                 height: 60,
                 colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
               ),
-              if (status != VerificationStatus.sharing)
+              if (status != VerificationStatus.sharing &&
+                  status != VerificationStatus.processingContact)
                 Positioned(
                   right: -6,
                   top: -5,

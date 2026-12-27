@@ -23,6 +23,8 @@ enum VerificationStatus {
   internal,
   closing,
   installFailed,
+  processingContact,
+  phoneMismatch,
 }
 
 enum VerificationAction {
@@ -46,6 +48,8 @@ class VerificationState {
     this.status, {
     this.seconds = 0,
     this.cooldown,
+    this.attemptsRemaining,
+    this.canRetry = true,
     this.canChange = false,
     this.canInstall = false,
     this.share,
@@ -55,7 +59,8 @@ class VerificationState {
   final PhoneShare? share;
   final int seconds;
   final int? cooldown;
-  final bool canChange, canInstall;
+  final int? attemptsRemaining;
+  final bool canRetry, canChange, canInstall;
   final VerificationAction? busy;
 
   bool get canCancel =>
@@ -79,11 +84,23 @@ class VerificationState {
       VerificationStatus.closing => [],
       VerificationStatus.waiting => [open, VerificationAction.check, cancel],
       VerificationStatus.checking => [VerificationAction.checking, cancel],
+      VerificationStatus.processingContact => [
+        VerificationAction.resend,
+        VerificationAction.check,
+        restart,
+        cancel,
+      ],
       VerificationStatus.expired ||
       VerificationStatus.invalid ||
       VerificationStatus.cancelled ||
       VerificationStatus.consumed => [restart, if (canChange) change, cancel],
       VerificationStatus.failed => [retry, if (canChange) change, cancel],
+      VerificationStatus.phoneMismatch => [
+        if (canRetry) VerificationAction.resend,
+        restart,
+        if (canChange) change,
+        cancel,
+      ],
       VerificationStatus.invalidPhone => [if (canChange) change, cancel],
       VerificationStatus.session ||
       VerificationStatus.permission ||
@@ -100,8 +117,12 @@ class VerificationState {
       ],
       VerificationStatus.sharing => [
         open,
-        VerificationAction.resend,
-        if (share == PhoneShare.unavailable) restart,
+        if (share == PhoneShare.unavailable) ...[
+          VerificationAction.resend,
+          restart,
+        ] else
+          VerificationAction.check,
+        if (canChange) change,
         cancel,
       ],
       VerificationStatus.offline ||

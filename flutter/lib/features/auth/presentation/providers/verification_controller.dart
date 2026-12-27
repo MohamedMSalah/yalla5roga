@@ -39,6 +39,8 @@ class VerificationController extends ChangeNotifier {
   VerificationAction? _launching;
   PhoneShare? _share;
   DateTime? _expiry, _retryAt;
+  int? _attemptsRemaining;
+  bool _canRetry = true;
   Timer? _poll, _tick;
   int _epoch = 0, _delay = 1;
   bool _active = true, _disposed = false, _checking = false, _started = false;
@@ -55,6 +57,8 @@ class VerificationController extends ChangeNotifier {
   bool get _pollable => switch (_status) {
     VerificationStatus.waiting ||
     VerificationStatus.sharing ||
+    VerificationStatus.processingContact ||
+    VerificationStatus.phoneMismatch ||
     VerificationStatus.unavailable ||
     VerificationStatus.installFailed ||
     VerificationStatus.reconnecting ||
@@ -67,6 +71,8 @@ class VerificationController extends ChangeNotifier {
     _status,
     seconds: _seconds,
     cooldown: _retryAt == null ? null : _remaining(_retryAt),
+    attemptsRemaining: _attemptsRemaining,
+    canRetry: _canRetry,
     canChange: canChange && purpose != 'delete',
     share: _share,
     canInstall: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
@@ -94,7 +100,15 @@ class VerificationController extends ChangeNotifier {
     if (!active || _disposed) return;
     _delay = 1;
     _refresh();
-    if (_pollable) unawaited(_check());
+    if (_pollable) {
+      unawaited(
+        _check(
+          manual:
+              _status == VerificationStatus.sharing &&
+              _share == PhoneShare.accepted,
+        ),
+      );
+    }
   }
 
   void _refresh() {
@@ -153,6 +167,8 @@ class VerificationController extends ChangeNotifier {
     _status = VerificationStatus.starting;
     _retryAt = null;
     _share = null;
+    _attemptsRemaining = null;
+    _canRetry = true;
     _delay = 1;
     notifyListeners();
     var storage = true;
@@ -358,20 +374,51 @@ class VerificationController extends ChangeNotifier {
           await _complete();
           return;
         case 'PENDING':
-          _share = result['phoneRequired'] != true
-              ? null
-              : switch (result['phoneShareRequest']) {
-                  'PENDING' => PhoneShare.pending,
-                  'ACCEPTED' => PhoneShare.accepted,
-                  _ => PhoneShare.unavailable,
-                };
-          if (_status != VerificationStatus.unavailable &&
-              _status != VerificationStatus.installFailed) {
-            _status = _share == null
-                ? VerificationStatus.waiting
-                : VerificationStatus.sharing;
+          final phase = result['phase'] as String?;
+          final contactStatus = result['contactRequestStatus'] as String?;
+          final attempts = result['attempts'];
+          final maxAttempts = result['maxAttempts'];
+          if (attempts is int && maxAttempts is int) {
+            _attemptsRemaining = max(0, maxAttempts - attempts);
+            _canRetry = _attemptsRemaining! > 0;
+          }
+          if (phase == 'CONTACT_RECEIVED') {
+            _share = PhoneShare.accepted;
+            if (_status != VerificationStatus.unavailable &&
+                _status != VerificationStatus.installFailed) {
+              _status = VerificationStatus.processingContact;
+            }
+          } else if (phase == 'PHONE_MISMATCH') {
+            _share = result['phoneRequired'] == true
+                ? _resolvePhoneShare(result['phoneShareRequest'], contactStatus)
+                : null;
+            if (_status != VerificationStatus.unavailable &&
+                _status != VerificationStatus.installFailed) {
+              _status = VerificationStatus.phoneMismatch;
+            }
+          } else if (phase == 'WAITING_FOR_CONTACT_SHARE' ||
+              result['phoneRequired'] == true) {
+            _share = _resolvePhoneShare(
+              result['phoneShareRequest'],
+              contactStatus,
+            );
+            if (_status != VerificationStatus.unavailable &&
+                _status != VerificationStatus.installFailed) {
+              _status = VerificationStatus.sharing;
+            }
+          } else {
+            _share = null;
+            if (_status != VerificationStatus.unavailable &&
+                _status != VerificationStatus.installFailed) {
+              _status = VerificationStatus.waiting;
+            }
           }
         case 'FAILED':
+          final reason = result['failureReason'] as String?;
+          if (reason == 'PHONE_MISMATCH' || reason == 'MAX_ATTEMPTS') {
+            _canRetry = false;
+            _attemptsRemaining = 0;
+          }
           _fail(WhatsAppFailure.rejected, mismatch: true);
           return;
         case 'CANCELLED':
@@ -401,6 +448,16 @@ class VerificationController extends ChangeNotifier {
       _delay = min(8, _delay * 2);
     }
   }
+
+  PhoneShare _resolvePhoneShare(Object? requestState, String? contactStatus) =>
+      switch (requestState ?? contactStatus) {
+        'ACCEPTED' ||
+        'SENT' ||
+        'RECEIVED' ||
+        'COMPLETED' => PhoneShare.accepted,
+        'PENDING' => PhoneShare.pending,
+        _ => PhoneShare.unavailable,
+      };
 
   Future<void> _complete() async {
     _stop();

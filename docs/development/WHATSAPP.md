@@ -4,7 +4,7 @@ The local QA checkout keeps Flutter comparison boards and host test instructions
 
 ## Release state
 
-The production number is +201094096834. Its WhatsApp Manager profile shows Yalla 5roga and the app logo. The public business page is [Yalla 5roga](https://yalla-5roga.web.app/). The number is connected. The Meta app is published with the [privacy policy](https://yalla-5roga.web.app/privacy.html). Oracle reverse verification is enabled. The signed Galaxy A56 APK passed live recovery through proof consumption. Hold wider APK distribution until hidden-sender and remaining account flows have been checked.
+The production number is +201094096834. Its WhatsApp Manager profile shows Yalla 5roga and the app logo. The public business page is [Yalla 5roga](https://yalla-5roga.web.app/). The number is connected. The Meta app is published with the [privacy policy](https://yalla-5roga.web.app/privacy.html). Oracle reverse verification is enabled. The signed Galaxy A56 APK passed live recovery through proof consumption. The visible recovery baseline predates the automatic self-share patch. Its live acceptance status is in the [fallback report](../audit/WHATSAPP_FALLBACK_20261227.md).
 
 ## Oracle investigation on 26 December 2026
 
@@ -34,9 +34,7 @@ The temporary grant was restored to partial template access, all temporary subsc
 
 ### Hidden sender numbers
 
-For a fresh signed challenge with a matching business-scoped ID and no phone, the service records a keyed marker per challenge. The private status endpoint reports phoneRequired and phoneShareRequest while the challenge is pending. A Meta-accepted request opens the chat without a draft so the user can tap Share Contact Info. The separate resend action restores the exact verification draft. If Meta cannot accept the prompt, the app explains the failure and lets the user start a new challenge. The optional WHATSAPP_CONTACT_REQUESTS_ENABLED flag defaults to false. When enabled with an authorized Graph token it attempts one interactive request_contact_info response to the scoped sender. Monitor phone_required, contact_requested, contact_permission_denied and contact_request_failed. Never use the app-entered phone as an automatic fallback recipient. Do not accept phone values from contact cards, text or client assertions.
-
-The automatic BSUID-addressed request was tested with a mock and has not been demonstrated live. The successful manual retry used the authorized recipient's phone. Before public rollout, test a fresh hidden-number sender with a sustainable messaging permission, durable HTTPS callback and secure token rotation. Require an explicit share followed by a signed text resend containing the matching sender phone. Verify production-equivalent Firebase and API sessions separately.
+The current contact-sharing flow is described in [BSUID and contact verification](#bsuid-and-contact-verification). The December 15 pilot only verified the signed resend after the sender number became visible.
 
 ## Galaxy A56 pilot on 14 December 2026
 
@@ -79,3 +77,93 @@ Meta returned AVAILABLE_WITHOUT_REVIEW for Yalla 5roga at the TIER_250 messaging
 The public name is Yalla 5roga (يلا خروجة). The service helps people plan outings and group activities in Egypt. The current category is Event Planning and Service. The public contact is +201094096834 and the logo source is `flutter/assets/branding/yalla_5roga_logo.png`.
 
 Meta declined the shared hosting domain at business verification. Supply a controlled business domain when available and the exact registered name, address and contact information from existing official records. If Meta requests ownership, address or legal evidence, provide genuine issuer documents directly through Meta. This worksheet is an implementation record and cannot serve as an official registration certificate. Complete any personal policy certification and two-step PIN setup privately. No paid verification subscription is needed for this work.
+
+## BSUID and contact verification
+
+Yalla 5roga integrates directly with Meta Cloud API. The production inbound subscription and configured outbound Graph version are v27.0. Meta uses `messages[].from` and `contacts[].wa_id` for visible numbers, and `messages[].from_user_id` and `contacts[].user_id` for the business-scoped identifier. When Meta omits the number, address the interactive message with `recipient` and the opaque BSUID. The native `request_contact_info` interactive message uses the user-initiated chat window. It needs a valid messaging credential and runtime account support. This flow does not send a template or a numeric OTP. [Meta BSUID and contact request specification](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids)
+
+- The webhook checks raw-body HMAC, business account, destination phone number ID and consistent sender identifiers before handling a message. Group events cannot complete an individual proof. Verification drafts must be exact, current, and unforwarded.
+- A verified visible sender can complete the original challenge by sending its exact draft. A hidden sender can reserve one contact prompt for that challenge. Later drafts cannot rebind the challenge or clear a different challenge’s binding. The database stores keyed digests of the BSUID and provider message IDs.
+- An official contact event needs `origin=contact_request`, a single unambiguous WhatsApp number from the card’s `wa_id`, and a fresh event timestamp. If the envelope includes a number it must agree with the card. Forwarded, manual and contradictory cards cannot change proof state.
+- When Meta supplies the original request WAMID in `context.id`, the WAMID and same BSUID select the exact challenge. The database atomically deduplicates the event and records the matched, mismatched or exhausted outcome. A temporarily in-flight prompt can yield HTTP 503 so Meta retries without losing the event.
+- Meta’s published contact example omits `context.id`. A transaction takes a per-sender advisory lock shared with prompt reservation. An unreferenced native self-share needs exactly one eligible accepted prompt with a stored outbound digest, the same BSUID, a timestamp within the prompt window and a matching WhatsApp number. Overlap at the event second or at delivery blocks inference. A supplied but unrelated ID never falls back to this path. The atomic update rechecks the selected prompt digest, sender, attempts, live state and expiry. No original draft needs to be sent again.
+- A visible number in only one sender field can trigger a request when the BSUID is corroborated. It cannot prove ownership and a conflicting number on a share vetoes proof. Never infer a username from a BSUID. Keep the existing Firebase UID and verified phone as the account identifiers.
+- Flutter checks authenticated session status on resume. The sharing screen has Open WhatsApp and Check Verification. Existing `CONTACT_RECEIVED` sessions from the previous release retain their compatibility action. The current contact transaction moves directly to a definitive result.
+- Check the private `/monitoring/whatsapp` booleans separately. `verificationConfigured` tests inbound configuration. `contactRequestsConfigured` and `verificationRepliesConfigured` require a messaging token, Graph version, phone ID and the corresponding flags. A true value cannot confirm acceptance or delivery. The request flag is opt-in. Set `WHATSAPP_CONTACT_REQUESTS_ENABLED=true` only with a validated messaging credential. Meta controls the localized system button. The application locale selects request and success text.
+- If Meta declines or does not support the prompt, the app can resend from a WhatsApp account that exposes the expected number or start over. The service never sends a verification request to the unverified app-entered number as a fallback. There is no independent SMS provider configured.
+- Flutter polls the attested, credential-bound status endpoint and refreshes on foreground resume. It restores the active challenge from secure storage. The application consumes verified proof once in the existing signup, recovery, phone-change or deletion action. Verification responses and challenge credentials use `Cache-Control: no-store`.
+
+The applied `20261227000000_whatsapp_bsuid_contact_verification` migration stores transient verification metadata on `whatsapp_challenges`. Normal challenge cleanup removes proof rows after the 24-hour expiry grace period and deduplication events after eight days. The production hotfix uses the existing migration unchanged.
+
+```mermaid
+stateDiagram-v2
+    [*] --> WaitingForMessage
+    WaitingForMessage --> WaitingForContact: Valid draft, BSUID only
+    WaitingForMessage --> Verified: Matching visible sender
+    WaitingForMessage --> Mismatch: Wrong visible sender
+    WaitingForContact --> Verified: Matching self-share with exact reference or sole eligible prompt
+    WaitingForContact --> WaitingForContact: Ambiguous or invalid contact
+    ContactReceived: Legacy pending self-share
+    WaitingForContact --> Mismatch: Bound request and mismatched number
+    ContactReceived --> Verified: Exact draft from matching visible sender
+    WaitingForContact --> Verified: Exact draft from matching visible sender
+    Mismatch --> Verified: Correct retry with remaining attempts
+    Mismatch --> Failed: Attempt limit reached
+    WaitingForMessage --> Expired
+    WaitingForContact --> Expired
+    ContactReceived --> Expired
+    Mismatch --> Expired
+    Verified --> Expired: Proof unused
+    WaitingForMessage --> Cancelled
+    WaitingForContact --> Cancelled
+    ContactReceived --> Cancelled
+    Mismatch --> Cancelled
+    Verified --> Cancelled: Proof unused
+    Verified --> Consumed: Account action with matching proof
+    Consumed --> [*]
+    Expired --> [*]
+    Failed --> [*]
+    Cancelled --> [*]
+```
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Flutter
+    participant API as Oracle API
+    participant DB as PostgreSQL
+    participant Meta as WhatsApp Cloud API
+    User->>Flutter: Enter expected phone and choose WhatsApp
+    Flutter->>API: Create attested session
+    API->>DB: Store challenge and credential digest with expiry
+    API-->>Flutter: Return private credential and WhatsApp draft URL
+    Flutter->>User: Open official WhatsApp chat
+    User->>Meta: Send the exact draft
+    Meta->>API: Signed messages webhook
+    API->>DB: Claim delivery and match active challenge
+    alt Expected phone is visible
+        API->>DB: Verify the challenge
+    else BSUID only
+        API->>DB: Reserve contact prompt for the sender and session
+        API->>Meta: Interactive request_contact_info addressed to BSUID
+        Meta-->>API: Outbound WAMID
+        API->>DB: Save the request digest
+        Meta-->>User: Native Share Contact Info prompt
+        User->>Meta: Approve self-contact share
+        Meta->>API: Signed contacts webhook
+        alt Exact reference or unique unreferenced prompt, same sender and number
+            API->>DB: Claim inbound WAMID and atomically verify original challenge
+        else Overlapping prompts without a reply reference
+            API->>DB: Reject ambiguous event and leave proof unchanged
+        else Invalid, mismatched, or expired
+            API->>DB: Reject proof or record a bound mismatch
+        end
+    end
+    opt The database recorded VERIFIED
+        API-->>Meta: Localized confirmation if messaging is configured
+        Flutter->>API: Check private status on resume
+        API-->>Flutter: Verified
+        Flutter->>API: Submit proof for original purpose
+        API->>DB: Consume proof once
+    end
+```

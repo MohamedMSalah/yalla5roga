@@ -47,6 +47,14 @@ extension VerificationCopy on L10n {
       waInstallFailedTitle,
       waInstallFailedBody,
     ),
+    VerificationStatus.processingContact => (
+      waProcessingContactTitle,
+      waProcessingContactBody,
+    ),
+    VerificationStatus.phoneMismatch => (
+      waPhoneMismatchTitle,
+      waPhoneMismatchBody,
+    ),
   };
   String verificationAction(VerificationAction action) => switch (action) {
     VerificationAction.open => waOpen,
@@ -74,7 +82,15 @@ class VerificationView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = context.l10n;
-    final (title, description) = strings.verificationText(state.status);
+    final shareUnavailable =
+        state.status == VerificationStatus.sharing &&
+        state.share == PhoneShare.unavailable;
+    final (title, description) = shareUnavailable
+        ? (strings.waShareUnavailableTitle, strings.waShareUnavailable)
+        : state.status == VerificationStatus.checking &&
+              state.share == PhoneShare.accepted
+        ? (strings.waRetryShareTitle, strings.waRetryShareBody)
+        : strings.verificationText(state.status);
     final palette = context.palette;
     final actions = state.actions;
     return Scaffold(
@@ -170,7 +186,8 @@ class VerificationView extends StatelessWidget {
                                 const SizedBox(height: AppSpacing.xxl),
                                 const Center(child: VerificationSpinner()),
                               ],
-                              if (_InfoCard.applies(state.status)) ...[
+                              if (!shareUnavailable &&
+                                  _InfoCard.applies(state.status)) ...[
                                 const SizedBox(height: AppSpacing.xl),
                                 _InfoCard(state),
                               ],
@@ -210,6 +227,7 @@ class _InfoCard extends StatelessWidget {
   static bool applies(VerificationStatus s) => const {
     VerificationStatus.waiting,
     VerificationStatus.sharing,
+    VerificationStatus.phoneMismatch,
     VerificationStatus.failed,
     VerificationStatus.limited,
     VerificationStatus.reconnecting,
@@ -222,6 +240,7 @@ class _InfoCard extends StatelessWidget {
     final limited = status == VerificationStatus.limited;
     final reconnecting = status == VerificationStatus.reconnecting;
     final sharing = status == VerificationStatus.sharing;
+    final mismatch = status == VerificationStatus.phoneMismatch;
     final seconds = limited ? state.cooldown : state.seconds;
     final detail = switch (status) {
       VerificationStatus.sharing => switch (state.share) {
@@ -229,6 +248,7 @@ class _InfoCard extends StatelessWidget {
         PhoneShare.accepted => l.waShareAccepted,
         _ => l.waShareUnavailable,
       },
+      VerificationStatus.phoneMismatch => l.waPhoneMismatchHint,
       VerificationStatus.failed => l.waSamePhone,
       _ => null,
     };
@@ -254,7 +274,7 @@ class _InfoCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            if (sharing || status == VerificationStatus.failed) ...[
+            if (sharing || mismatch || status == VerificationStatus.failed) ...[
               _badge(context),
               const SizedBox(width: AppSpacing.compact),
             ],

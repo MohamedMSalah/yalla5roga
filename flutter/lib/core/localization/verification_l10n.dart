@@ -83,8 +83,24 @@ extension VerificationL10n on L10n {
   String get waSharingTitle =>
       _t("Phone number sharing required", "مشاركة رقم الهاتف مطلوبة");
   String get waSharingBody => _t(
-    "Share your number in the Yalla 5roga WhatsApp chat, then resend the verification message.",
-    "شارك رقمك في محادثة يلا خروجة على واتساب، ثم أعد إرسال رسالة التأكيد.",
+    "Return to the Yalla 5roga WhatsApp conversation and tap Share Contact Info to continue verification.",
+    "ارجع إلى محادثة يلا خروجة على واتساب واضغط على زر مشاركة معلومات الاتصال لاستكمال التحقق.",
+  );
+  String get waProcessingContactTitle =>
+      _t("Contact information received", "تم استلام معلومات الاتصال");
+  String get waProcessingContactBody => _t(
+    "Tap Resend Verification Message and send the prepared message in WhatsApp to finish verification.",
+    "اضغط على إعادة إرسال رسالة التحقق وأرسل الرسالة الجاهزة في واتساب لإكمال التحقق.",
+  );
+  String get waPhoneMismatchTitle =>
+      _t("Phone number mismatch", "رقم الهاتف غير مطابق");
+  String get waPhoneMismatchBody => _t(
+    "Your shared WhatsApp number does not match the number entered in the app. Please check your phone number and try again.",
+    "رقم الواتساب الذي تمت مشاركته لا يطابق الرقم المسجل في التطبيق. يرجى التحقق من الرقم والمحاولة مرة أخرى.",
+  );
+  String get waPhoneMismatchHint => _t(
+    "Use the WhatsApp account for the number you entered, or change your phone number below.",
+    "استخدم حساب واتساب المرتبط بالرقم الذي أدخلته، أو غيّر رقم الهاتف بالأسفل.",
   );
   String get waInvalidTitle =>
       _t("Invalid verification session", "جلسة التأكيد غير صالحة");
@@ -176,14 +192,22 @@ extension VerificationL10n on L10n {
     "Wait for the sharing prompt in WhatsApp.",
     "استنى طلب مشاركة الرقم على واتساب.",
   );
+  String get waRetryShareTitle =>
+      _t("Rechecking your number", "جارٍ إعادة التحقق من رقمك");
+  String get waRetryShareBody => _t(
+    "We're checking whether WhatsApp shared your number. You don't need to resend the code.",
+    "نتحقق الآن من مشاركة رقمك عبر واتساب. لا تحتاج إلى إعادة إرسال الكود.",
+  );
   String get waShareAccepted => _t(
-    "In WhatsApp, tap Share Contact Info if prompted.",
-    "لو ظهر طلب في واتساب، اضغط على مشاركة معلومات الاتصال.",
+    "After you share your number, verification will continue automatically.",
+    "بعد مشاركة رقمك، سيستمر التحقق تلقائيًا.",
   );
   String get waShareUnavailable => _t(
-    "WhatsApp hid your number. If the prompt is missing, start a new request.",
-    "واتساب أخفى رقمك. لو طلب المشاركة مش ظاهر، ابدأ طلب جديد.",
+    "Share Contact Info is unavailable. If you can make your number visible to this chat, resend the verification message.",
+    "مشاركة معلومات الاتصال غير متاحة. إذا أمكن إظهار رقمك لهذه المحادثة، أعد إرسال رسالة التحقق.",
   );
+  String get waShareUnavailableTitle =>
+      _t("Contact sharing unavailable", "مشاركة معلومات الاتصال غير متاحة");
   String get waSamePhone => _t(
     "Send the message from the number you entered. Never forward it.",
     "ابعت الرسالة من الرقم اللي أدخلته. ما تبعتهاش لحد تاني.",

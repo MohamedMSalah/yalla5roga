@@ -742,3 +742,14 @@ The shared authenticated Socket.IO connection (`/socket.io`, room `outing:{outin
 - Clients throttle outgoing updates (`2 s`), emit stop after inactivity (`3 s`), input clear, send, background, or leave, and auto-expire remote indicators (`5 s`) to avoid flicker.
 
 Mentions continue to use canonical inline stable-ID tokens `<@URI_ENCODED_UID|URI_ENCODED_NAME>` stored in `chat_messages.text` with no schema migration or breaking wire change. The backend validates all mentioned user IDs against current eligible outing participants (`v2_can_participate`) and active Neon users, canonicalizes display names, and reuses the existing `ChatDatasource.createMessage` notification outbox. Messages without mention tokens remain fully supported.
+
+## Reverse WhatsApp verification & BSUID contact sharing
+
+- `POST /api/auth/whatsapp` creates a reverse-verification challenge (`{ phone, purpose, session, language? }`, plus `currentPassword` for `change` on password accounts). Returns `{ id, credential, expiresAt, link }` (`201`). Persists `language` (`en` | `ar`).
+- `POST /api/auth/whatsapp/status` and `POST /api/auth/whatsapp/cancel` accept `{ id, credential }`.
+  - Backward-compatible top-level `data.state`: `PENDING` | `VERIFIED` | `EXPIRED` | `CANCELLED` | `FAILED` | `CONSUMED`.
+  - Additive fields: `phase` (`WAITING_FOR_WHATSAPP_MESSAGE`, `WAITING_FOR_CONTACT_SHARE`, `CONTACT_RECEIVED`, `PHONE_MISMATCH`, `VERIFIED`, `CONSUMED`, `EXPIRED`, `CANCELLED`, `FAILED`), `phoneRequired`, `phoneShareRequest` (`PENDING` | `ACCEPTED` | `UNAVAILABLE`), `contactRequestStatus`, `failureReason`, `attempts`, `maxAttempts`, `expiresAt`.
+  - Terminal states (`CONSUMED`, `EXPIRED`, `CANCELLED`, `FAILED`) are preserved after `expiresAt`.
+- `POST /webhooks/whatsapp` verifies HMAC-SHA256, account and destination, and deduplicates inbound WAMIDs. A signed native self-share can complete the original challenge automatically when the BSUID, time window and attested number match. A supplied request WAMID must match exactly. If omitted, the sender must have one unambiguous accepted prompt with an outbound digest. Concurrent prompts block inference. `CONTACT_RECEIVED` remains a legacy phase. A contact event that arrives during prompt reservation can receive 503 for a provider retry. Share and confirmation delivery depend on the production messaging credential. See the [reverse verification guide](development/WHATSAPP.md).
+
+- Protected `GET /monitoring/whatsapp` distinguishes `verificationConfigured`, `contactRequestsConfigured` and `verificationRepliesConfigured`. These describe local configuration only.
