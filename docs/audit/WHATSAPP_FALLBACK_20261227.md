@@ -45,7 +45,7 @@ PASS in the automated column covers isolated tests only. The Oracle test databas
 | --- | --- | --- |
 | Visible phone without BSUID | PASS | NOT TESTED · no separate account |
 | Username account with visible number and BSUID | PASS | PASS · previous recovery and new dual-sender diagnostic |
-| Existing verified account | PASS | PASS · prior A56 Settings badge and intact consumed proof |
+| Existing verified account | PASS | PASS · Verified badge on the upgraded A56 and intact earlier consumed proof |
 | First-time signup and purpose-bound consumption | PASS | NOT TESTED · no disposable new user |
 | Valid hidden draft, automatic prompt, Arabic and English copy | PASS | BLOCKED · messaging credential and eligible session |
 | Official self-share with and without reply ID, no resend | PASS | BLOCKED · no real share on this release |
@@ -79,6 +79,24 @@ For immediate rollback confirm both recover tags still reference `sha256:df7edd6
 
 ## Required live acceptance
 
-1. Provision the approved messaging credential through the secured server environment channel. Automatic approval review blocked clipboard transfer because other applications could read the secret. No token was extracted or copied. Validate actual permissions, expiry, number ownership and asset access before enabling the request flag and reloading via the controller.
+1. Provision the approved messaging credential through the secured server environment channel. Automatic approval review blocked clipboard transfer because other applications could read the secret. No token was extracted or copied. The final private check still showed an empty WHATSAPP_ACCESS_TOKEN and no WHATSAPP_CONTACT_REQUESTS_ENABLED setting. Validate actual permissions, expiry, number ownership and asset access before enabling the request flag and reloading via the controller.
 2. Use an independent test session and a WhatsApp account whose signed message actually omits the number. Preserve the owner's current signed-in A56 session. Send the original draft once, observe the native prompt, tap it, and correlate the sole request, self-share, verification, confirmation and single consumption. Repeat with a wrong number and ordinary contact to confirm rejection.
 3. Record only aggregate outcomes, time and redacted screens. Local evidence is in the workspace under `.release-evidence/whatsapp-fallback`. The signed message test is recorded in `live-inbound.log`, deployment in `deploy2.log`, post-deployment checks in `live-final.log`, and focused suites in `oracle-final.log` and `widgets-final.log`.
+
+## Signed Android release and device evidence
+
+The build command was `pnpm build:apk:production`. All three APKs contain the Oracle production host and new sharing copy. Each passed Android v2 verification against the prior signer. The build warned about intermediate DWARF data. Inspection with the NDK's `llvm-readelf` found none of the checked debug information, line, string or abbreviation sections in any packaged Flutter `libapp.so`. The production release exposes no Dart debug service, so the application was reopened after installation. Focused analysis was clean. Full Flutter analysis reported 55 informational findings, zero warnings and zero errors. None related to the changed verification files.
+
+| Signed APK | Version code | SHA-256 |
+| --- | --- | --- |
+| Yalla5roga-v1.0.2-arm64-v8a.apk | 2004 | `c110b3fc112727f7d4959d4798751e5da4b0ad3a9753c98eb3e591b4155769eb` |
+| Yalla5roga-v1.0.2-armeabi-v7a.apk | 1004 | `cb795aae406db56542899f2ed902a18eb783ce83f977b47e41ffc1bea80266e1` |
+| Yalla5roga-v1.0.2-x86_64.apk | 4004 | `2f0b2d2939497119626dc301e8108d73cb390c6d6fdfebf1b03b3028240ef50b` |
+
+PASS · Galaxy A56 SM-A566B. Installed ARM64 with `adb install -r`, verified the hash of the installed base APK, and reopened the app. Signed-in navigation returned. Settings showed the phone and Verified badge. The authenticated account was preserved. The live WhatsApp diagnostic used the same physical device with the final backend. No new recovery or hidden-number proof was attempted on the replacement APK because the only Android profile was already signed in and outbound messaging was unavailable.
+
+The source and first report are in commit `1d05025e`. The release folder also contains an older app bundle. This task updates APKs only. Version name 1.0.2 and existing split version codes were retained per the build conventions.
+
+PASS · All three existing Google Drive APK files were updated in place. Fresh Drive metadata matched each local SHA-256 digest, byte count, name and original file ID. The AAB and sharing permissions were left unchanged. The local evidence folder includes `galaxy-verified-badge.png` (only the green badge from the installed app), `apk-verification.json` and `compiled-hashes.log`. The badge confirms the existing account’s verified status only.
+
+The local Graphify incremental refresh updated graph.json, graph.html and GRAPH_REPORT.md. The refreshed graph located the new outbound configuration helper. The test and UI reference paths remain outside the tracked source tree.
