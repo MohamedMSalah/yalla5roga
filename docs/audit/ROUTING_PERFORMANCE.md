@@ -259,7 +259,7 @@ sudo env SAMPLES=10 TICKS=180 bash deploy/vps/benchmark-staging.sh isolated-stag
 sudo env SAMPLES=100 TICKS=900 bash deploy/vps/benchmark-staging.sh isolated-staging
 ```
 
-For the backend experiment use a dedicated benchmark account with a fresh, empty loopback PostGIS 16 database named `yalla_test_perf` on port 15489 and an isolated local role. Point a loopback-only SSH tunnel to the private router. Run the client on the ARM host for native application timing. A remote client adds tunnel latency. The checkout must have Node 24 and pnpm 12.6.0. Set `HOST` to the authorized staging SSH alias. Set `ROUTER_IP` to the private bridge IP printed by `echo "$ip"` on staging. Leave the tunnel running in its own terminal. If SSH forwarding is disabled, use a local loopback relay on isolated staging only. Never change production SSH policy.
+For the backend experiment use a dedicated benchmark account with a fresh, empty loopback PostGIS 16 database named `yalla_test_perf` on port 15489 and an isolated local role. Point a loopback-only SSH tunnel to the private router. Run the client on the ARM host for native application timing. A remote client adds tunnel latency. The checkout must have Node 24 and the [pnpm version pinned for the backend](../../backend/package.json). Set `HOST` to the authorized staging SSH alias. Set `ROUTER_IP` to the private bridge IP printed by `echo "$ip"` on staging. Leave the tunnel running in its own terminal. If SSH forwarding is disabled, use a local loopback relay on isolated staging only. Never change production SSH policy.
 
 ```bash
 ssh -N -o ExitOnForwardFailure=yes -L "127.0.0.1:18002:$ROUTER_IP:8002" "$HOST"
