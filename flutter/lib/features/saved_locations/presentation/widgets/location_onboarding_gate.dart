@@ -12,7 +12,7 @@ import 'package:yalla_5roga/features/location_privacy/presentation/providers/loc
 import 'package:yalla_5roga/features/setting/presentation/widgets/sign_out_to_login.dart';
 import 'package:yalla_5roga/features/shell/presentation/pages/main_shell.dart';
 
-import '../pages/add_edit_location_page.dart';
+import '../pages/first_location_page.dart';
 import '../providers/saved_locations_provider.dart';
 
 class LocationOnboardingGate extends StatelessWidget {
@@ -66,7 +66,7 @@ class _AccountLocationGateState extends State<_AccountLocationGate> {
     super.initState();
     _savedLocations = context.read<SavedLocationsProvider>()
       ..addListener(_onSavedLocationsChanged);
-    if (widget.newAccount) {
+    if (widget.newAccount && !_savedLocations!.hasRemoteSnapshot) {
       _state = _SetupState.required;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -95,7 +95,8 @@ class _AccountLocationGateState extends State<_AccountLocationGate> {
     final auth = context.read<AuthProvider>();
     final savedSession = saved.session;
     final privacySession = privacy.session;
-    final profileRequiresSetup = auth.user?.locationOnboardingCompleted == false;
+    final profileRequiresSetup =
+        auth.user?.locationOnboardingCompleted == false;
     if (_state != _SetupState.checking) {
       setState(() => _state = _SetupState.checking);
     }
@@ -192,7 +193,8 @@ class _AccountLocationGateState extends State<_AccountLocationGate> {
       if (!mounted || _state != _SetupState.required) return;
       final route = ModalRoute.of(context);
       if (route != null && !route.isCurrent) {
-        Navigator.of(context).popUntil((candidate) => identical(candidate, route));
+        Navigator.of(context)
+            .popUntil((candidate) => identical(candidate, route));
       }
     }
 
@@ -233,11 +235,11 @@ class _AccountLocationGateState extends State<_AccountLocationGate> {
         ),
       ),
     ),
-    _SetupState.required => AddEditLocationPage(
+    _SetupState.required => FirstLocationPage(
       setupClientId: initialLocationClientUuid(widget.account),
-      onSetupComplete: _completeSetup,
       onSignOut: _signOut,
     ),
-    _SetupState.complete => widget.shellBuilder?.call(context) ?? const MainShell(),
+    _SetupState.complete =>
+      widget.shellBuilder?.call(context) ?? const MainShell(),
   };
 }

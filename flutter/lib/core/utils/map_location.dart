@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -15,8 +17,10 @@ class MapLocation {
   const MapLocation({
     this.timeout = const Duration(seconds: 10),
     this.reuse = const Duration(minutes: 2),
+    this.reportTimeout = false,
   });
   final Duration timeout, reuse;
+  final bool reportTimeout;
   static MapLocationFix? _last;
   static Future<Position>? _acquiring;
   static Future<LocationPermission>? _prompt;
@@ -148,7 +152,8 @@ class MapLocation {
       if (fix == null) throw StateError('Invalid location');
       _last = fix;
       return fix;
-    } catch (_) {
+    } catch (error) {
+      if (reportTimeout && error is TimeoutException) rethrow;
       return (
         point: null,
         accuracy: null,

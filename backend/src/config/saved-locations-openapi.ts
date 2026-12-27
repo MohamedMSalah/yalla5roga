@@ -84,6 +84,10 @@ export function extendSavedLocationsOpenApi(spec: {
   });
   const invalid = { 400: error("BadRequest") };
   const missing = { 404: error("NotFound") };
+  const firstOnly = {
+    type: "boolean",
+    description: "Onboarding only. Create the account default atomically or replay its client_id. A different existing default returns 409 even if set_as_default is true.",
+  };
   const conflict = { 409: error("Conflict") };
   const params = [{ $ref: "#/components/parameters/UuidId" }];
   const operation = (
@@ -127,6 +131,7 @@ export function extendSavedLocationsOpenApi(spec: {
     }),
     CreateSavedLocation: object({
       ...saveFields,
+      first_location_only: firstOnly,
       client_id: { ...uuid, description: "Stable UUID used to retry a create without inserting another location." },
     }, ["name", "location_type", "latitude", "longitude"]),
     UpdateSavedLocation: patch,
@@ -173,7 +178,7 @@ export function extendSavedLocationsOpenApi(spec: {
     setAsDefault: { type: "boolean" },
   };
   const canonicalCreate = {
-    ...object({ ...saveFields, client_id: uuid, ...aliases }, ["name", "latitude", "longitude"]),
+    ...object({ ...saveFields, client_id: uuid, first_location_only: firstOnly, ...aliases }, ["name", "latitude", "longitude"]),
     anyOf: [{ required: ["type"] }, { required: ["location_type"] }],
   };
   const canonicalUpdate = { ...patch, properties: { ...patch.properties, ...aliases } };

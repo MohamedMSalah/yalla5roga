@@ -13,6 +13,7 @@ class SavedLocationAddressProvider {
   Completer<void>? _request;
   Timer? _debounce;
 
+  bool failed = false;
   bool get resolving => _request != null;
 
   void cancel() {
@@ -29,6 +30,7 @@ class SavedLocationAddressProvider {
     required void Function() onChanged,
   }) {
     cancel();
+    failed = false;
     final key = (point, language);
     if (_cache[key] case (final hit, final expires)
         when expires.isAfter(DateTime.now())) {
@@ -49,6 +51,7 @@ class SavedLocationAddressProvider {
             )
             .timeout(const Duration(seconds: 5));
         if (!isActive() || !identical(_request, request)) return;
+        failed = !lookup.available;
         if (lookup.hits.firstOrNull case final hit?) {
           onHit(hit);
           if (lookup.cacheSeconds > 0) {
@@ -60,7 +63,7 @@ class SavedLocationAddressProvider {
           }
         }
       } on Object {
-        // The selected coordinates remain usable without an address.
+        if (identical(_request, request)) failed = true;
       } finally {
         if (identical(_request, request)) {
           cancel();

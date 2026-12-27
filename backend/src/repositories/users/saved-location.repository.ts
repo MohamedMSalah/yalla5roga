@@ -80,9 +80,9 @@ export class SavedLocationRepository implements ISavedLocationRepository {
     if (id && !await this.source.catalogPlaceExists(id)) throw new NotFoundError("Place");
   }
 
-  async create(userId: string, { client_id, set_as_default, ...input }: SavedLocationCreate) {
+  async create(userId: string, { client_id, set_as_default, first_location_only, ...input }: SavedLocationCreate) {
     await this.validateCatalogLink(input.place_id);
-    return withDefault(await this.source.create(userId, input, client_id, set_as_default));
+    return withDefault(await this.source.create(userId, input, client_id, set_as_default, first_location_only));
   }
 
   async list(userId: string, tx?: Prisma.TransactionClient) {

@@ -31,7 +31,7 @@ const savedLocationFields = z.strictObject({
     .optional(),
   set_as_default: z.boolean().optional(),
 });
-const createFields = savedLocationFields.extend({ client_id: uuid.optional() });
+const createFields = savedLocationFields.extend({ client_id: uuid.optional(), first_location_only: z.boolean().optional() });
 const editFields = savedLocationFields.partial().extend({
   client_edit_id: uuid.optional(),
   base_updated_at: z.iso.datetime().optional(),

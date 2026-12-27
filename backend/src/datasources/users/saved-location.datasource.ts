@@ -60,6 +60,7 @@ export class SavedLocationDataSource {
     { preferred_transportation_mode, privacy_mode, group_permissions, ...input }: SavedLocationInput,
     clientId?: string,
     setAsDefault = false,
+    firstOnly = false,
   ) {
     const data = {
       ...input,
@@ -69,6 +70,15 @@ export class SavedLocationDataSource {
     };
     return this.transaction(userId, async (tx) => {
       await this.lockOwner(tx, userId);
+      // Serialize setup with ordinary adds, deletes and explicit default changes.
+      if (firstOnly) {
+        const current = await tx.default_starting_locations.findUnique({
+          where: { user_id: userId }, select: { saved_location_id: true },
+        });
+        if (current && current.saved_location_id !== clientId) {
+          throw new ConflictError("Account already has a default location");
+        }
+      }
       let id: string;
       let inserted = true;
       if (clientId) {
@@ -83,13 +93,17 @@ export class SavedLocationDataSource {
       if (inserted && group_permissions !== undefined) {
         await this.replaceGroupPermissions(tx, userId, id, group_permissions);
       }
-      if (inserted && setAsDefault) {
+      if (inserted && setAsDefault && !firstOnly) {
         await this.upsertDefault(tx, userId, id);
       }
-      return tx.saved_locations.findUniqueOrThrow({
+      const saved = await tx.saved_locations.findUniqueOrThrow({
         where: { user_id_id: { user_id: userId, id } },
         select: locationFields,
       });
+      if (firstOnly && !saved._count.default_starting_locations_via_user_id_saved_location_id) {
+        throw new ConflictError("Account default was not assigned");
+      }
+      return saved;
     });
   }
 

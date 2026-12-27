@@ -351,9 +351,9 @@ The existing single Node process retains the deadline job and notification worke
 
 ## Personal starting locations
 
-Flutter reads and writes personal locations and the starting preference through authenticated REST. PostgreSQL owns both records and clears a preference when the selected source is removed. These values stay outside shared outing, notification, and realtime payloads. The owner can pick a point through the shared map or request a one-time foreground fix.
+Flutter reads and writes personal locations and the starting preference through authenticated REST. PostgreSQL assigns the first personal point through the insert trigger and enforces a single owner-matched account default. Deleting the selected point promotes the oldest remaining location or clears setup if none remain. These values stay outside shared outing, notification, and realtime payloads. The owner can pick a point through the shared map or request a one-time foreground fix.
 
-The authenticated location provider supplies the personal MapLibre layer independently of public viewport requests. The effective Saved Place is resolved by the existing bookmark relation and stays in the owner projection.
+The authenticated location provider supplies the personal MapLibre layer independently of public viewport requests. A bookmark can override an origin for a specific planning context only. Outing and Meetup calculations retain their own consent and exclusion checks.
 
 Transportation values are stored on the account and the owner's saved starting sources. The public routing capability contract reports provider availability independently. Planning can call the uncached effective resolver with a selected starting source and an optional temporary mode.
 

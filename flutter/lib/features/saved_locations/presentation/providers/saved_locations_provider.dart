@@ -91,9 +91,18 @@ class SavedLocationsProvider extends ChangeNotifier {
       selected.latitude.abs() <= 90 &&
       selected.longitude.abs() <= 180;
 
-  bool get hasValidSavedLocation =>
-      locations.any(isValidLocation) ||
-      isValidDefaultLocation(defaultLocation);
+  bool get hasValidSavedLocation {
+    final selected = defaultLocation;
+    return selected != null &&
+        isValidDefaultLocation(selected) &&
+        locations.any(
+          (row) =>
+              row.id == selected.referenceId &&
+              row.latitude == selected.latitude &&
+              row.longitude == selected.longitude &&
+              isValidLocation(row),
+        );
+  }
 
   bool get requiresMandatorySetup =>
       hasRemoteSnapshot && readFailure == null && !hasValidSavedLocation;
@@ -260,6 +269,26 @@ class SavedLocationsProvider extends ChangeNotifier {
     final accepted = await _write<SavedLocation?>(
       () async {
         if (!draft.isValid) return const Left(ValidationFailure());
+        if (draft.firstLocationOnly) {
+          if (id != null || draft.clientId == null) {
+            return const Left(ValidationFailure());
+          }
+          final result = await _locations
+              .save(draft)
+              .timeout(
+                const Duration(seconds: 20),
+                onTimeout: () => const Left(NetworkFailure()),
+              );
+          return result.fold(Left.new, (saved) {
+            if (!saved.isDefault ||
+                saved.id != draft.clientId ||
+                !isValidLocation(saved)) {
+              _refreshAfterWrite = true;
+              return const Left(ParseFailure());
+            }
+            return Right(saved);
+          });
+        }
         alreadyPending = _pending.isNotEmpty;
         if (!alreadyPending) {
           final result = await _locations.save(draft, id: id);
@@ -433,21 +462,20 @@ class SavedLocationsProvider extends ChangeNotifier {
     );
   }
 
-  Future<bool> delete(String id) =>
-      _write(() => _locations.delete(id), (selected) {
-        final remaining = locations
-            .where((location) => location.id != id)
-            .toList();
-        _applyView(remaining, selected);
-        if (_startingLocationId == id) _startingLocationId = null;
-        hasLoaded = true;
-        hasRemoteSnapshot = true;
-        readFailure = null;
-        if (selected != null &&
-            !remaining.any((l) => l.id == selected.referenceId)) {
-          _refreshAfterWrite = true;
-        }
-      });
+  Future<bool> delete(String id) => _write(() => _locations.delete(id), (
+    selected,
+  ) {
+    final remaining = locations.where((location) => location.id != id).toList();
+    _applyView(remaining, selected);
+    if (_startingLocationId == id) _startingLocationId = null;
+    hasLoaded = true;
+    hasRemoteSnapshot = true;
+    readFailure = null;
+    if (selected != null &&
+        !remaining.any((l) => l.id == selected.referenceId)) {
+      _refreshAfterWrite = true;
+    }
+  });
 
   Future<bool> setDefault(StartingLocationSource source, String id) {
     if (source != StartingLocationSource.savedLocation) {

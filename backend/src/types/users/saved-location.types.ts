@@ -32,7 +32,7 @@ export type SavedLocation = Required<Omit<SavedLocationInput, "group_permissions
   updated_at: Date;
 };
 
-export type SavedLocationCreate = SavedLocationInput & { client_id?: string; set_as_default?: boolean };
+export type SavedLocationCreate = SavedLocationInput & { client_id?: string; first_location_only?: boolean; set_as_default?: boolean };
 export type SavedLocationUpdate = Partial<SavedLocationInput> & {
   set_as_default?: boolean;
   client_edit_id?: string;

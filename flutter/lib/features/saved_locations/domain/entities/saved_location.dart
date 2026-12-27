@@ -57,6 +57,7 @@ class SavedLocationDraft {
     this.privacyMode = SavedLocationPrivacy.approximate,
     this.groupPermissions = const [],
     this.setAsDefault = false,
+    this.firstLocationOnly = false,
     this.clientId,
     this.clientEditId,
     this.baseUpdatedAt,
@@ -74,6 +75,7 @@ class SavedLocationDraft {
   final SavedLocationPrivacy privacyMode;
   final List<SavedLocationGroupPermission> groupPermissions;
   final bool setAsDefault;
+  final bool firstLocationOnly;
   final String? clientId;
   final String? clientEditId;
   final DateTime? baseUpdatedAt;

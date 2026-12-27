@@ -733,6 +733,19 @@ class L10n {
   );
   String get savedLocationSetUpFirst =>
       _t('Set Up Your First Location', 'حدّد أول مكان ليك');
+  String get setupAccountDefault => _t(
+    'This will be your default location in Yalla 5roga.',
+    'هيكون ده موقعك الافتراضي في يلا خروجة.',
+  );
+  String get setupFamilyHome => _t('Family Home', 'بيت الأهل');
+  String get setupCustom => _t('Custom Location', 'مكان مخصص');
+  String get setupMoveMap => _t('Move the map or tap to select', 'حرّك الخريطة أو اضغط لتحديد الموقع');
+  String get setupAddressFailed => _t('Address lookup failed', 'تعذّر تحديد العنوان');
+  String get setupApproximateGps => _t('Low GPS accuracy. Check the pin.', 'دقة الموقع منخفضة. راجع الدبوس.');
+  String get setupGpsTimeout => _t('GPS timed out. Try again or use the map.', 'انتهت مهلة تحديد الموقع. جرّب تاني أو استخدم الخريطة.');
+  String get setupZoomIn => _t('Zoom in', 'تكبير');
+  String get setupZoomOut => _t('Zoom out', 'تصغير');
+  String get setupClear => _t('Clear selection', 'مسح التحديد');
   String get savedLocationFirstDefault => _t(
     'Your first saved location automatically becomes your default.',
     'أول مكان بتحفظه بيبقى نقطة البداية الافتراضية تلقائيًا.',

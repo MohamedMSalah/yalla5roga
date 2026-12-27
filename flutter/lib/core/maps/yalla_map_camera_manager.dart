@@ -36,6 +36,10 @@ class YallaMapCameraManager {
     }
   }
 
+  Future<void> zoomBy(double delta) async {
+    await native?.moveCamera(ml.CameraUpdate.zoomBy(delta));
+  }
+
   Future<void> resetOrientation() async {
     final map = native;
     final current = position ?? map?.cameraPosition;

@@ -44,6 +44,11 @@ class YallaMapController extends ChangeNotifier {
   );
   void focus(LatLng point, {double zoom = 16}) =>
       _run(() => camera.focus(point, zoom: zoom));
+  void zoomBy(double delta) {
+    // Never replace a queued search/GPS focus while the style is loading.
+    if (ready) _run(() => camera.zoomBy(delta));
+  }
+
   void resetOrientation() => _run(camera.resetOrientation);
   void focusSelection(LatLng point, {double zoom = 16}) => _run(
     () => camera.focus(

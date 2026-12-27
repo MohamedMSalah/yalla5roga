@@ -30,11 +30,9 @@ class LocationSearchProvider extends ChangeNotifier {
       final request = _request = Completer<void>();
       _timer = Timer(const Duration(milliseconds: 350), () async {
         try {
-          final result = await repository.search(
-            query,
-            language: language,
-            cancelled: request.future,
-          );
+          final result = await repository
+              .search(query, language: language, cancelled: request.future)
+              .timeout(const Duration(seconds: 10));
           if (_request != request) return;
           hits = result.hits;
           attribution = result.attribution;
@@ -43,6 +41,7 @@ class LocationSearchProvider extends ChangeNotifier {
           if (_request == request) failed = true;
         } finally {
           if (_request == request) {
+            request.complete();
             _request = null;
             busy = false;
             notifyListeners();
