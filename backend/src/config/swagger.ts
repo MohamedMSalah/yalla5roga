@@ -984,10 +984,13 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
         DeclineInvitationResponse: itemResponse("InvitationDecisionResult"),
         SendMessageRequest: {
           type: "object",
-          required: ["text"],
           properties: {
-            text: { type: "string", minLength: 1, maxLength: 2000, description: "Plain text or stable mention tokens <@URI-encoded-user-id|URI-encoded-name>. Mention IDs must be current chat participants. Names are canonicalized from Neon; malformed encodings and overlength canonical text return 400. Legacy @name remains plain text.",
+            messageType: { type: "string", enum: ["text", "voice"], default: "text" },
+            text: { type: "string", maxLength: 2000, description: "Plain text or stable mention tokens <@URI-encoded-user-id|URI-encoded-name>. Required for text messages; optional caption for voice messages. Mention IDs must be current chat participants. Names are canonicalized from Neon; malformed encodings and overlength canonical text return 400. Legacy @name remains plain text.",
             },
+            audioMediaId: { ...uuid, description: "Confirmed chat audio media asset ID (required when messageType is voice)." },
+            audioDurationMs: { type: "integer", minimum: 500, maximum: 300000, description: "Recorded voice note duration in milliseconds (required when messageType is voice)." },
+            audioWaveform: { type: "array", maxItems: 64, items: { type: "integer", minimum: 0, maximum: 100 }, description: "Normalized waveform bars (0..100) for rendering." },
             clientMessageId: {
               ...uuid,
               description:
@@ -1001,6 +1004,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             "id",
             "outing_id",
             "sender_id",
+            "message_type",
             "text",
             "sent_at"],
           properties: {
@@ -1009,7 +1013,11 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             sender_id: firebaseUid,
             sender: { type: "string" },
             avatar: { type: "string", nullable: true },
+            message_type: { type: "string", enum: ["text", "voice"] },
             text: { type: "string", maxLength: 2000 },
+            audio_url: { type: "string", nullable: true, description: "Stable media://<id> reference for confirmed voice notes." },
+            audio_duration_ms: { type: "integer", nullable: true },
+            audio_waveform: { type: "array", nullable: true, items: { type: "integer", minimum: 0, maximum: 100 } },
             client_message_id: { ...uuid, nullable: true },
             sent_at: dateTime,
           },

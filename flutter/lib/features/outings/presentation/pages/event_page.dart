@@ -10,7 +10,6 @@ import 'package:yalla_5roga/core/utils/app_launcher.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/viewport_visibility.dart';
 import 'package:yalla_5roga/core/widgets/app_alert.dart';
-import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/realtime_route.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
@@ -26,19 +25,10 @@ import 'package:yalla_5roga/features/outings/presentation/outing_info_l10n.dart'
 import 'package:yalla_5roga/features/outings/presentation/pages/edit_outing_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/saved_outings_provider.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_arrivals_section.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_attendance_widget.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_chat_bar.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_going_sheet.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/outing_details_content.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_app_bar.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_skeleton.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_info_style.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_location_section.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_management_actions.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_manual_invites.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_overview.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_participants_row.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/outing_vote_widget.dart';
 
 enum OutingDetailsSection { placeVoting, attendance }
 
@@ -422,137 +412,38 @@ class _EventPageState extends State<EventPage>
                 OutingInfoStyle.pageHorizontalPadding,
                 24,
               ),
-              child: live == null
-                  ? loading
-                        ? const OutingInfoSkeleton()
-                        : Column(
-                            children: [
-                              AppEmptyState(
-                                icon: Icons.event_busy_outlined,
-                                message: l10n.dataLoadFailed,
-                              ),
-                              if (available)
-                                TextButton(
-                                  onPressed: _refreshLifecycle,
-                                  child: Text(l10n.tryAgain),
-                                ),
-                            ],
-                          )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        OutingOverview(
-                          key: _detailsActivityKey,
-                          outing: live,
-                          tied: tied,
-                          participantCount: eligible
-                              ? details.participantCount
-                              : null,
-                          canOpenGroup: canOpenGroup,
-                        ),
-                        if (showVotingDeadline) ...[
-                          const SizedBox(
-                            height: OutingInfoStyle.sectionSpacing,
-                          ),
-                          Text(
-                            l10n.votingDeadlineSummary(
-                              widget.createdVotingDeadline!,
-                            ),
-                            style: style.type(13, color: style.secondary),
-                          ),
-                        ],
-                        if (widget.initialSection ==
-                                OutingDetailsSection.placeVoting &&
-                            showVotingSection)
-                          SizedBox.shrink(key: _initialSectionKey),
-                        if (showVotingSection) ...[
-                          const SizedBox(
-                            height: OutingInfoStyle.sectionSpacing,
-                          ),
-                          OutingVoteWidget(
-                            key: _votingActivityKey,
-                            outing: live,
-                            canParticipate: participant,
-                          ),
-                        ] else
-                          KeyedSubtree(
-                            key: _votingActivityKey,
-                            child: OutingVoteWidget(
-                              outing: live,
-                              canParticipate: participant,
-                            ),
-                          ),
-                        const SizedBox(height: OutingInfoStyle.sectionSpacing),
-                        OutingLocationSection(
-                          key:
-                              widget.initialSection ==
-                                      OutingDetailsSection.placeVoting &&
-                                  !showVotingSection
-                              ? _initialSectionKey
-                              : null,
-                          location: location,
-                          imageUrl: location == null
-                              ? ''
-                              : context.read<OutingsProvider>().coverImageFor(
-                                  live,
-                                ),
-                          vibe: live.primaryVibe,
-                          thumbnailKey: _coverKey,
-                          heroTag: widget.coverHeroTag,
-                          onDirections:
-                              location != null &&
-                                  (location.hasCoordinates ||
-                                      location.label.isNotEmpty)
-                              ? () => _openDirections(live.id)
-                              : null,
-                        ),
-                        const SizedBox(height: OutingInfoStyle.sectionSpacing),
-                        OutingAttendanceWidget(
-                          key:
-                              widget.initialSection ==
-                                  OutingDetailsSection.attendance
-                              ? _initialSectionKey
-                              : null,
-                          outing: live,
-                          userId: userId!,
-                          onRetry: !_loadingDetails && !eligible && !invited
-                              ? _refreshLifecycle
-                              : null,
-                        ),
-                        if (participant && eligible) ...[
-                          const SizedBox(
-                            height: OutingInfoStyle.sectionSpacing,
-                          ),
-                          OutingParticipantsRow(
-                            outing: live,
-                            participantCount: details.participantCount,
-                            onTap: () =>
-                                OutingGoingSheet.show(live, viewerId: userId),
-                          ),
-                        ],
-                        if (participant) ...[
-                          const SizedBox(
-                            height: OutingInfoStyle.sectionSpacing,
-                          ),
-                          OutingArrivalsSection(
-                            key: ValueKey((id, userId)),
-                            outing: live,
-                            userId: userId,
-                          ),
-                        ],
-                        if (widget.manualWhatsAppUrls.isNotEmpty && owner) ...[
-                          const SizedBox(
-                            height: OutingInfoStyle.sectionSpacing,
-                          ),
-                          OutingManualInvites(
-                            urls: widget.manualWhatsAppUrls,
-                            onOpen: _openManualInvite,
-                          ),
-                        ],
-                        if (owner || invited)
-                          OutingManagementActions(outing: live, userId: userId),
-                      ],
-                    ),
+              child: OutingDetailsContent(
+                outingId: id,
+                live: live,
+                loading: loading,
+                available: available,
+                tied: tied,
+                eligible: eligible,
+                invited: invited,
+                owner: owner,
+                participant: participant,
+                canOpenGroup: canOpenGroup,
+                loadingDetails: _loadingDetails,
+                showVotingDeadline: showVotingDeadline,
+                showVotingSection: showVotingSection,
+                participantCount: details.participantCount,
+                location: location,
+                userId: userId,
+                createdVotingDeadline: widget.createdVotingDeadline,
+                manualWhatsAppUrls: widget.manualWhatsAppUrls,
+                initialSectionIsVoting:
+                    widget.initialSection == OutingDetailsSection.placeVoting,
+                initialSectionIsAttendance:
+                    widget.initialSection == OutingDetailsSection.attendance,
+                detailsActivityKey: _detailsActivityKey,
+                votingActivityKey: _votingActivityKey,
+                initialSectionKey: _initialSectionKey,
+                coverKey: _coverKey,
+                coverHeroTag: widget.coverHeroTag,
+                onRefresh: _refreshLifecycle,
+                onDirections: () => _openDirections(live!.id),
+                onOpenManualInvite: _openManualInvite,
+              ),
             ),
           ),
         ),

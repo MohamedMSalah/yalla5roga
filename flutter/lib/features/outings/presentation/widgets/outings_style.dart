@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
 class OutingsStyle {
@@ -12,54 +14,58 @@ class OutingsStyle {
   final ColorScheme scheme;
 
   static const gutter = 14.0;
-  static const cardRadius = 18.0;
+  static const cardRadius = AppRadii.card;
 
   Color get text => highContrast
       ? scheme.onSurface
       : dark
-      ? const Color(0xFFFAF7FF)
-      : const Color(0xFF291C36);
+      ? Colors.white
+      : AppColors.indigoInk;
   Color get muted => highContrast
       ? scheme.onSurface
       : dark
-      ? const Color(0xFFCBB9E4)
-      : const Color(0xFF634D76);
+      ? const Color(0xFFC8BEE5)
+      : const Color(0xFF534674);
   Color get accent => highContrast
       ? scheme.onSurface
       : dark
-      ? const Color(0xFFDFADF8)
-      : const Color(0xFF743E9D);
+      ? AppColors.softLavender
+      : AppColors.electricViolet;
   Color get border => highContrast
       ? scheme.outline
       : dark
-      ? const Color(0xFF3D344D)
-      : const Color(0xFFE0CFEF);
+      ? AppColors.velvetBorder
+      : AppColors.daylightBorder;
   Color get pill => highContrast
       ? scheme.surface
       : dark
-      ? const Color(0xFF443259)
-      : const Color(0xFFEADCF8);
+      ? const Color(0xFF2E2452)
+      : const Color(0xFFF0E9FF);
   Color get deadlineFill => highContrast
       ? scheme.surface
       : dark
-      ? const Color(0xFF502460)
-      : const Color(0xFFF4DEF6);
+      ? const Color(0xFF451D36)
+      : const Color(0xFFFCE7F3);
   Color get deadlineText => highContrast
       ? scheme.onSurface
       : dark
-      ? const Color(0xFFF0ABFA)
-      : const Color(0xFF7F338B);
+      ? const Color(0xFFF9A8D4)
+      : const Color(0xFFBE185D);
 
   static const primaryGradient = LinearGradient(
     begin: AlignmentDirectional.centerStart,
     end: AlignmentDirectional.centerEnd,
-    colors: [Color(0xFF8C4AE2), Color(0xFF763CC5), Color(0xFF58319C)],
+    colors: [
+      AppColors.electricViolet,
+      AppColors.vividMagenta,
+      AppColors.sunsetTangerine,
+    ],
   );
 
   static const progressGradient = LinearGradient(
     begin: AlignmentDirectional.centerStart,
     end: AlignmentDirectional.centerEnd,
-    colors: [Color(0xFFAF72FA), Color(0xFF8449E5)],
+    colors: [AppColors.vividMagenta, AppColors.sunsetCoral],
   );
 
   BoxDecoration panel({
@@ -69,7 +75,7 @@ class OutingsStyle {
   }) => BoxDecoration(
     color: highContrast ? scheme.surface : null,
     borderRadius: BorderRadius.circular(radius),
-    border: Border.all(color: border),
+    border: Border.all(color: date && dark ? Colors.white24 : border),
     gradient: highContrast
         ? null
         : LinearGradient(
@@ -77,15 +83,15 @@ class OutingsStyle {
             end: AlignmentDirectional.bottomEnd,
             colors: date
                 ? (dark
-                      ? const [Color(0xFF45335B), Color(0xFF30253F)]
-                      : const [Color(0xFFF2E5FE), Color(0xFFE7D9F3)])
+                      ? const [AppColors.electricViolet, AppColors.vividMagenta]
+                      : const [Color(0xFF8B5CF6), Color(0xFFEC4899)])
                 : raised
                 ? (dark
-                      ? const [Color(0xFF30273E), Color(0xFF241F30)]
-                      : const [Color(0xFFF9F1FF), Color(0xFFEFE5F8)])
+                      ? const [AppColors.velvetSoft, AppColors.velvetMuted]
+                      : const [Color(0xFFFBF9FF), Color(0xFFF0E9FF)])
                 : (dark
-                      ? const [Color(0xFF282234), Color(0xFF1D1A28)]
-                      : const [Color(0xFFFFFCFF), Color(0xFFF4EDF9)]),
+                      ? const [AppColors.velvetMuted, AppColors.velvetSurface]
+                      : const [Colors.white, AppColors.daylightMuted]),
           ),
   );
 

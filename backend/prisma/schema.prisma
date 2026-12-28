@@ -706,6 +706,7 @@ model media_assets {
   groups_via_profile_media_id            groups[]                  @relation("groups_profile_media_id_media_assets")
   outings_via_cover_media_id             outings[]                 @relation("outings_cover_media_id_media_assets")
   outing_vote_options_via_cover_media_id outing_vote_options[]     @relation("outing_vote_options_cover_media_id_media_assets")
+  chat_messages_via_audio_media_id       chat_messages[]           @relation("chat_messages_audio_media_id_media_assets")
 
   @@unique([bucket, object_key])
 }
@@ -1601,17 +1602,23 @@ model chat_messages {
   outing_id                                     String              @db.Uuid
   sender_id                                     String              @db.VarChar(128)
   client_message_id                             String              @db.Uuid
+  message_type                                  String              @default("text") @db.VarChar(16)
   text                                          String?             @db.VarChar(2000)
+  audio_media_id                                String?             @db.Uuid
+  audio_duration_ms                             Int?
+  audio_waveform                                Json?               @db.JsonB
   sent_at                                       DateTime            @default(now()) @db.Timestamptz(6)
   edited_at                                     DateTime?           @db.Timestamptz(6)
   deleted_at                                    DateTime?           @db.Timestamptz(6)
   updated_at                                    DateTime            @default(now()) @db.Timestamptz(6)
   outing_participants_ref                       outing_participants @relation("chat_messages_outing_id_sender_id_outing_participants", fields: [outing_id, sender_id], references: [outing_id, user_id], onDelete: Cascade, onUpdate: NoAction, map: "chat_messages_outing_id_sender_id_fkey")
+  audio_media_ref                               media_assets?       @relation("chat_messages_audio_media_id_media_assets", fields: [audio_media_id], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "chat_messages_audio_media_id_fkey")
   chat_reads_via_outing_id_last_read_message_id chat_reads[]        @relation("chat_reads_outing_id_last_read_message_id_chat_messages")
 
   @@unique([outing_id, sender_id, client_message_id])
   @@unique([outing_id, id])
   @@index([outing_id, sent_at(sort: Desc), id(sort: Desc)])
+  @@index([audio_media_id])
 }
 
 model chat_reads {

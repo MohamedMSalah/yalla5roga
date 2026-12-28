@@ -90,6 +90,8 @@ class OutingChatSocketClient {
       StreamController<OutingChatReadSocketEvent>.broadcast();
   final _typingController =
       StreamController<OutingChatTypingSocketEvent>.broadcast();
+  final _recordingController =
+      StreamController<OutingChatRecordingSocketEvent>.broadcast();
   final _arrivalController = StreamController<String>.broadcast();
   final _dataController = StreamController<RealtimeChange>.broadcast();
   final _notificationController =
@@ -124,6 +126,8 @@ class OutingChatSocketClient {
   Stream<OutingChatReadSocketEvent> get reads => _readController.stream;
   Stream<OutingChatTypingSocketEvent> get typingEvents =>
       _typingController.stream;
+  Stream<OutingChatRecordingSocketEvent> get recordingEvents =>
+      _recordingController.stream;
   Stream<String> get arrivalChanges => _arrivalController.stream;
   Stream<bool> get connectionChanges => _connectionController.stream;
 
@@ -348,6 +352,9 @@ class OutingChatSocketClient {
       socket.on('outing:typing', (raw) {
         if (session == _session) _onTyping(raw);
       });
+      socket.on('outing:recording', (raw) {
+        if (session == _session) _onRecording(raw);
+      });
       socket.on('outing:arrival_changed', (dynamic raw) {
         final id = _asStringKeyedMap(raw)?['outing_id'];
         if (!_disposed &&
@@ -553,12 +560,51 @@ class OutingChatSocketClient {
     socket.emit('outing:typing', {'outingId': outingId, 'isTyping': isTyping});
   }
 
+  void emitRecording({required String outingId, required bool isRecording}) {
+    if (_disposed || outingId.isEmpty) return;
+    final socket = _socket;
+    if (socket == null || !socket.connected || !_joined.contains(outingId)) {
+      return;
+    }
+    socket.emit('outing:recording', {
+      'outingId': outingId,
+      'isRecording': isRecording,
+    });
+  }
+
+  Future<ChatMessage?> sendVoiceMessage({
+    required String outingId,
+    required String audioMediaId,
+    required int audioDurationMs,
+    required List<int> audioWaveform,
+    required String clientMessageId,
+  }) async {
+    if (_disposed || outingId.isEmpty || audioMediaId.isEmpty) return null;
+    final socket = _socket;
+    if (socket == null || !socket.connected || !_joined.contains(outingId)) {
+      return null;
+    }
+    final ack = await _emitWithAck(socket, 'outing:send_voice', {
+      'outingId': outingId,
+      'audioMediaId': audioMediaId,
+      'audioDurationMs': audioDurationMs,
+      'audioWaveform': audioWaveform,
+      'clientMessageId': clientMessageId,
+    });
+    if (ack['ok'] != true) return null;
+    final raw = _asStringKeyedMap(ack['message']);
+    if (raw == null) return null;
+    final message = ChatMessageModel.fromJson(raw, outingId: outingId);
+    return message.id.isEmpty ? null : message;
+  }
+
   Future<void> dispose() async {
     _disposed = true;
     await disconnect();
     await _messageController.close();
     await _readController.close();
     await _typingController.close();
+    await _recordingController.close();
     await _connectionController.close();
     await _arrivalController.close();
     await _dataController.close();
@@ -728,6 +774,29 @@ class OutingChatSocketClient {
     );
   }
 
+  void _onRecording(dynamic raw) {
+    if (_disposed || _recordingController.isClosed) return;
+    final map = _asStringKeyedMap(raw);
+    if (map == null) return;
+    final outingId = (map['outing_id'] ?? map['outingId'])?.toString() ?? '';
+    final userId = (map['user_id'] ?? map['userId'])?.toString() ?? '';
+    if (outingId.isEmpty || userId.isEmpty) return;
+    final displayName =
+        (map['display_name'] ?? map['displayName'])?.toString() ?? '';
+    final isRecording =
+        map['is_recording'] == true || map['isRecording'] == true;
+    final timestampRaw = map['timestamp'];
+    _recordingController.add(
+      OutingChatRecordingSocketEvent(
+        outingId: outingId,
+        userId: userId,
+        displayName: displayName,
+        isRecording: isRecording,
+        timestamp: DateTime.tryParse(timestampRaw?.toString() ?? ''),
+      ),
+    );
+  }
+
   void _emitConnection(bool connected) {
     if (_disposed || _connectionController.isClosed) return;
     _connectionController.add(connected);
@@ -807,5 +876,21 @@ class OutingChatTypingSocketEvent {
   final String userId;
   final String displayName;
   final bool isTyping;
+  final DateTime? timestamp;
+}
+
+class OutingChatRecordingSocketEvent {
+  const OutingChatRecordingSocketEvent({
+    required this.outingId,
+    required this.userId,
+    required this.displayName,
+    required this.isRecording,
+    this.timestamp,
+  });
+
+  final String outingId;
+  final String userId;
+  final String displayName;
+  final bool isRecording;
   final DateTime? timestamp;
 }

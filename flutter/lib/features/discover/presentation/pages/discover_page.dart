@@ -21,12 +21,11 @@ import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_map_provider.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_controls.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_view.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_surface.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/private_place_sheet.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/discover_map_overlays.dart';
 
 class DiscoverPage extends StatelessWidget {
   const DiscoverPage({
@@ -269,30 +268,18 @@ class _DiscoverPageState extends State<_AccountDiscover>
     DiscoverMapProvider catalog,
     Widget? child,
   ) {
-    final darkBasemap = switch (_basemap) {
-      DiscoverBasemap.automatic => null,
-      DiscoverBasemap.day => false,
-      DiscoverBasemap.night => true,
-    };
-    return DiscoverMapView(
+    return DiscoverMapSurface(
       catalog: catalog,
+      basemap: _basemap,
+      topInset: _mapInsets.header,
+      bottomInset: _mapInsets.bottom,
       pending: _pending,
       onPoint: _point,
       onLandmark: _landmark,
-      topInset: _mapInsets.header,
-      bottomInset: _mapInsets.bottom,
-      darkBasemap: darkBasemap,
-      layoutBuilder: (map, locationsToggle) => DiscoverMapOverlays(
-        map: map,
-        locationsToggle: locationsToggle,
-        catalog: catalog,
-        basemap: _basemap,
-        onInsets: _recordInsets,
-        onBasemapChanged: (value) => setState(() => _basemap = value),
-        onCreate: _create,
-        onLandmark: _landmark,
-        onDetails: _openDetails,
-      ),
+      onInsets: _recordInsets,
+      onBasemapChanged: (value) => setState(() => _basemap = value),
+      onCreate: _create,
+      onDetails: _openDetails,
     );
   }
 }

@@ -9,12 +9,14 @@ import {
   persistNotifications,
   persistNotificationControl,
 } from "../../services/notifications/persist-notification.js";
-import { ConflictError, NotFoundError } from "../../utils/errors.js";
+import { ConflictError, NotFoundError, ValidationError } from "../../utils/errors.js";
 import { entityImageSelect, entityImageUrl } from "../../services/media/entity-image.js";
+import { buildMediaReference } from "../../services/media/media.service.js";
 import { assertCanChat, assertChatParticipant } from "../../services/chat/chat-access.js";
 import { deletedAccountPlaceholder } from "../../services/users/account-deletion-access.js";
 import type {
   ChatMessage,
+  ChatMessageType,
   ChatHistoryPage,
   ChatRead,
   StoredChatRead,
@@ -28,13 +30,56 @@ const senderProfile = {
   } } } },
 } satisfies Prisma.chat_messagesInclude;
 
+function normalizeWaveform(raw: Prisma.JsonValue | null | undefined): number[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: number[] = [];
+  for (const item of raw.slice(0, 64)) {
+    if (typeof item === "number" && Number.isFinite(item)) {
+      out.push(Math.max(0, Math.min(100, Math.round(item))));
+    }
+  }
+  return out;
+}
+
 function withSender(row: Prisma.chat_messagesGetPayload<{ include: typeof senderProfile }>): ChatMessage {
-  const { outing_participants_ref, text, edited_at, deleted_at, updated_at, ...message } = row;
+  const {
+    outing_participants_ref,
+    text,
+    message_type,
+    audio_media_id,
+    audio_duration_ms,
+    audio_waveform,
+    edited_at,
+    deleted_at,
+    updated_at,
+    ...message
+  } = row;
+  const normalizedType: ChatMessageType = message_type === "voice" ? "voice" : "text";
   const user = outing_participants_ref.users_via_user_id;
   if (user.status === "deletion_pending" || user.status === "deleted") {
-    return { ...message, sender_id: deletedAccountPlaceholder, text: "", sender: "Deleted account", avatar: null };
+    return {
+      ...message,
+      sender_id: deletedAccountPlaceholder,
+      message_type: normalizedType,
+      text: "",
+      audio_url: null,
+      audio_duration_ms: null,
+      audio_waveform: null,
+      sender: "Deleted account",
+      avatar: null,
+    };
   }
-  return { ...message, text: text ?? "", sender: user.name, avatar: entityImageUrl(user.media_assets_ref) };
+  const deleted = Boolean(deleted_at);
+  return {
+    ...message,
+    message_type: normalizedType,
+    text: deleted ? "" : (text ?? ""),
+    audio_url: deleted || !audio_media_id ? null : buildMediaReference(audio_media_id),
+    audio_duration_ms: deleted ? null : audio_duration_ms,
+    audio_waveform: deleted ? null : normalizeWaveform(audio_waveform),
+    sender: user.name,
+    avatar: entityImageUrl(user.media_assets_ref),
+  };
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -94,12 +139,49 @@ export class ChatDatasource {
         });
         await assertCanChat(data.outing_id, data.sender_id, tx);
         const audience = await chatParticipantIds(outing, tx);
+        const isVoice = data.message_type === "voice";
+        if (isVoice) {
+          if (!data.audio_media_id) {
+            throw new ValidationError("audio_media_id is required for voice messages");
+          }
+          const audioAsset = await tx.media_assets.findUnique({
+            where: { id: data.audio_media_id },
+            include: { chat_messages_via_audio_media_id: { select: { outing_id: true }, take: 1 } },
+          });
+          if (!audioAsset) throw new NotFoundError("Media asset");
+          if (audioAsset.owner_user_id !== data.sender_id) {
+            throw new ConflictError("Media asset belongs to another user");
+          }
+          if (audioAsset.purpose !== "chat" || audioAsset.status !== "ready" || !audioAsset.mime_type?.startsWith("audio/")) {
+            throw new ValidationError("Voice message requires a confirmed chat audio asset");
+          }
+          const linkedOuting = audioAsset.chat_messages_via_audio_media_id[0]?.outing_id;
+          if (linkedOuting && linkedOuting !== data.outing_id) {
+            throw new ConflictError("Audio asset belongs to another outing");
+          }
+        }
         const message = withSender(await tx.chat_messages.create({
-          data: { ...data, client_message_id: data.client_message_id ?? randomUUID() }, include: senderProfile,
+          data: {
+            outing_id: data.outing_id,
+            sender_id: data.sender_id,
+            message_type: isVoice ? "voice" : "text",
+            text: data.text?.trim() ? data.text.trim() : null,
+            audio_media_id: isVoice ? data.audio_media_id ?? null : null,
+            audio_duration_ms: isVoice ? data.audio_duration_ms ?? null : null,
+            audio_waveform: isVoice && data.audio_waveform ? data.audio_waveform : undefined,
+            client_message_id: data.client_message_id ?? randomUUID(),
+          },
+          include: senderProfile,
         }),
         );
         const recipients = audience.filter((id) => id !== data.sender_id);
         const mentions = new Set(mentionedUserIds(message.text));
+        const notificationBody = isVoice && !message.text
+          ? "Voice message"
+          : message.text.replace(
+              /<@[^|<>]+\|([^<>]*)>/g,
+              (_, name: string) => `@${decodeURIComponent(name)}`,
+            );
         for (const mentioned of [false, true]) {
           await persistNotifications(tx, {
             recipients: recipients.filter(
@@ -109,10 +191,7 @@ export class ChatDatasource {
             eventType: "chat_message",
             type: "chat",
             title: `${message.sender} — ${outing.title}`,
-            body: message.text.replace(
-              /<@[^|<>]+\|([^<>]*)>/g,
-              (_, name: string) => `@${decodeURIComponent(name)}`,
-            ),
+            body: notificationBody,
             outingId: outing.id,
             groupId: outing.group_id,
             messageId: message.id,
@@ -120,6 +199,7 @@ export class ChatDatasource {
               senderName: message.sender ?? "",
               senderId: message.sender_id,
               conversationTitle: outing.title,
+              messageType: message.message_type,
               mention: String(mentioned),
               messageSentAt: message.sent_at.toISOString(),
             },
@@ -209,9 +289,20 @@ export class ChatDatasource {
       if (!current) throw new NotFoundError("Message");
       await tx.$queryRaw`SELECT id FROM outings WHERE id=${current.outing_id}::uuid FOR SHARE`;
       await assertCanChat(current.outing_id, current.sender_id, tx);
+      if (text && current.message_type === "voice") {
+        throw new ConflictError("VOICE_MESSAGE_NOT_EDITABLE");
+      }
       const changed = await tx.chat_messages.updateMany({
         where: { id, deleted_at: null, ...(text && { sent_at: { gt: new Date(Date.now() - 60_000) } }) },
-        data: text ? { text } : { text: null, deleted_at: new Date() },
+        data: text
+          ? { text }
+          : {
+              text: null,
+              audio_media_id: null,
+              audio_duration_ms: null,
+              audio_waveform: Prisma.DbNull,
+              deleted_at: new Date(),
+            },
       });
       const saved = withSender(await tx.chat_messages.findUniqueOrThrow({
           where: { id },
@@ -219,8 +310,8 @@ export class ChatDatasource {
         }),
       );
       if (!changed.count) {
-        if (!text && !saved.text) return saved;
-        throw new ConflictError(saved.text ? "MESSAGE_EDIT_WINDOW_EXPIRED" : "MESSAGE_DELETED");
+        if (!text && !saved.text && !saved.audio_url) return saved;
+        throw new ConflictError(saved.text || saved.audio_url ? "MESSAGE_EDIT_WINDOW_EXPIRED" : "MESSAGE_DELETED");
       }
       const inbox = await tx.notifications.findMany({
         where: { event_key: { startsWith: `chat_message:${id}:` } },

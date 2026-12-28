@@ -50,7 +50,8 @@ List<ChatMentionSpan> retainChatMentions(
   var suffix = 0;
   while (suffix < next.length - prefix &&
       suffix < previous.length - prefix &&
-      next[next.length - suffix - 1] == previous[previous.length - suffix - 1]) {
+      next[next.length - suffix - 1] ==
+          previous[previous.length - suffix - 1]) {
     suffix++;
   }
   final oldEnd = previous.length - suffix;
@@ -144,7 +145,9 @@ List<ChatMentionSpan> retainChatMentions(
       fallbackName = match[2]!;
     }
     final member = byId[id];
-    final name = member != null ? MemberDisplayName.resolve(member) : fallbackName;
+    final name = member != null
+        ? MemberDisplayName.resolve(member)
+        : fallbackName;
     text = text.replaceRange(match.start, match.end, '@$name');
   }
   final spans = <ChatMentionSpan>[];
@@ -160,14 +163,11 @@ List<ChatMentionSpan> retainChatMentions(
       fallbackName = match[2]!;
     }
     final member = byId[id];
-    final name = member != null ? MemberDisplayName.resolve(member) : fallbackName;
+    final name = member != null
+        ? MemberDisplayName.resolve(member)
+        : fallbackName;
     final start = match.start + offset;
-    spans.add((
-      start: start,
-      end: start + name.length + 1,
-      id: id,
-      name: name,
-    ));
+    spans.add((start: start, end: start + name.length + 1, id: id, name: name));
     offset += name.length + 1 - (match.end - match.start);
   }
   return (text: text, mentions: spans);
@@ -221,9 +221,9 @@ List<GroupMember> chatMentionCandidates(
                 raw.split(RegExp(r'\s+')).any((part) => part.startsWith(q))));
   }).toList();
   filtered.sort((a, b) {
-    final cmp = MemberDisplayName.resolve(
-      a,
-    ).toLowerCase().compareTo(MemberDisplayName.resolve(b).toLowerCase());
+    final cmp = MemberDisplayName.resolve(a)
+        .toLowerCase()
+        .compareTo(MemberDisplayName.resolve(b).toLowerCase());
     return cmp != 0 ? cmp : a.id.compareTo(b.id);
   });
   return filtered;

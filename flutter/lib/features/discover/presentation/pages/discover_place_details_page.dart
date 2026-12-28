@@ -1,27 +1,18 @@
 import 'dart:async';
 
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_branch_picker.dart';
-
 import 'package:flutter/material.dart';
-import 'package:yalla_5roga/features/place_reviews/presentation/pages/reviews_list_page.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/utils/app_launcher.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_details_tabs.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_overview.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_details_skeleton.dart';
+import 'package:yalla_5roga/features/discover/presentation/widgets/place_details_scaffold_body.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/place_directions_sheet.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_gallery_header.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_details_summary.dart';
-import 'package:yalla_5roga/features/discover/presentation/widgets/place_details_actions.dart';
 
 class DiscoverPlaceDetailsPage extends StatefulWidget {
   const DiscoverPlaceDetailsPage({
@@ -186,140 +177,54 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final palette = context.palette;
     final place = _place;
-    if (place == null) {
-      return Scaffold(
-        appBar: AppPageBar(title: l10n.allPlaces),
-        body: Center(
-          child: _loading
-              ? const PlaceDetailsSkeleton()
-              : _unavailable
-              ? Text(l10n.noPlaces)
-              : TextButton(onPressed: _load, child: Text(l10n.catalogRetry)),
-        ),
-      );
-    }
-    final laidOut = DiscoverPlaceDetailsPage.heroGallery(
+    final laidOut = place == null
+        ? (gallery: const <DiscoverPlaceImage>[], coverIndex: 0)
+        : DiscoverPlaceDetailsPage.heroGallery(
+            place: place,
+            tappedCoverUrl: widget.coverUrl,
+          );
+    return PlaceDetailsScaffoldBody(
       place: place,
-      tappedCoverUrl: widget.coverUrl,
-    );
-    final gallery = laidOut.gallery;
-    final coverIndex = laidOut.coverIndex;
-
-    final surface = palette.surface;
-    final tabs = TabBar(
-      controller: _tabs,
-      isScrollable: true,
-      tabAlignment: TabAlignment.center,
-      labelColor: palette.brandStrong,
-      unselectedLabelColor: palette.textSecondary,
-      indicatorColor: palette.brand,
-      indicatorSize: TabBarIndicatorSize.tab,
-      indicatorWeight: 3,
-      tabs: [
-        Tab(icon: const Icon(Icons.home_outlined), text: l10n.placeOverview),
-        Tab(
-          icon: const Icon(Icons.location_on_outlined),
-          text: l10n.placeBranches,
-        ),
-        Tab(
-          icon: const Icon(Icons.star_outline_rounded),
-          text: l10n.placeReviews,
-        ),
-      ],
-    );
-    return Scaffold(
-      backgroundColor: surface,
-      body: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
-          child: NestedScrollView(
-            headerSliverBuilder: (context, innerBoxIsScrolled) => [
-              PlaceGalleryHeader(
-                place: place,
-                gallery: gallery,
-                coverIndex: coverIndex,
-                photoIndex: _photoIndex,
-                photos: _photos,
-                coverHeroTag: widget.coverHeroTag,
-                onPhotoChanged: (index) => setState(() => _photoIndex = index),
-              ),
-              PlaceDetailsSummary(
-                place: place,
-                gallery: gallery,
-                photoIndex: _photoIndex,
-                photos: _photos,
-                onRetry: _failed ? _load : null,
-              ),
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: PlaceTabsHeader(
-                  tabs: tabs,
-                  color: surface,
-                  height:
-                      72 +
-                      (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(
-                        0,
-                        double.infinity,
-                      ),
-                ),
-              ),
-            ],
-            body: TabBarView(
-              controller: _tabs,
-              children: [
-                KeepAlivePlaceTab(
-                  child: PlaceOverview(
-                    place: place,
-                    taxonomy: _taxonomy,
-                    extra: widget.overviewExtra,
-                  ),
-                ),
-                KeepAlivePlaceTab(
-                  child: PlaceBranchList(
-                    key: ValueKey((place.id, place.brandId)),
-                    current: place,
-                    latitude: widget.originLatitude,
-                    longitude: widget.originLongitude,
-                    onMap: place.brandId.isEmpty
-                        ? null
-                        : () => _openInDiscover(place, allBranches: true),
-                    onSelected: (branch) => Get.to(
-                      () => DiscoverPlaceDetailsPage(
-                        placeId: branch.id,
-                        initialPlace: branch,
-                        originLatitude: widget.originLatitude,
-                        originLongitude: widget.originLongitude,
-                      ),
-                    ),
-                  ),
-                ),
-                if (_reviewsStarted)
-                  KeepAlivePlaceTab(
-                    child: ReviewsListPage(
-                      placeId: place.id,
-                      initialStatistics: place.ratingStatistics,
-                      acceptsRatings: place.status == 'active',
-                      embedded: true,
-                    ),
-                  )
-                else
-                  const SizedBox.shrink(),
-              ],
-            ),
-          ),
+      loading: _loading,
+      unavailable: _unavailable,
+      failed: _failed,
+      gallery: laidOut.gallery,
+      coverIndex: laidOut.coverIndex,
+      photoIndex: _photoIndex,
+      photos: _photos,
+      tabs: _tabs,
+      taxonomy: _taxonomy,
+      reviewsStarted: _reviewsStarted,
+      selectDestination: widget.selectDestination,
+      coverHeroTag: widget.coverHeroTag,
+      overviewExtra: widget.overviewExtra,
+      originLatitude: widget.originLatitude,
+      originLongitude: widget.originLongitude,
+      onRetry: _load,
+      onPhotoChanged: (index) => setState(() => _photoIndex = index),
+      onOpenBranchMap: place == null || place.brandId.isEmpty
+          ? null
+          : () => _openInDiscover(place, allBranches: true),
+      onBranchSelected: (branch) => Get.to(
+        () => DiscoverPlaceDetailsPage(
+          placeId: branch.id,
+          initialPlace: branch,
+          originLatitude: widget.originLatitude,
+          originLongitude: widget.originLongitude,
         ),
       ),
-      bottomNavigationBar: PlaceDetailsActions(
-        place: place,
-        onDirections: () => _chooseDirections(place),
-        selectDestination: widget.selectDestination,
-        onPlan: widget.selectDestination
-            ? () => Navigator.of(context).pop(place)
-            : () => Get.to(() => CreateOutingPage(suggestedPlace: place)),
-      ),
+      onDirections: () {
+        if (place != null) _chooseDirections(place);
+      },
+      onPlan: () {
+        if (place == null) return;
+        if (widget.selectDestination) {
+          Navigator.of(context).pop(place);
+        } else {
+          Get.to(() => CreateOutingPage(suggestedPlace: place));
+        }
+      },
     );
   }
 }

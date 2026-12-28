@@ -12,22 +12,34 @@ class HomeHeroBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final style = HomeStyle(context);
-    final radius = BorderRadius.circular(20);
+    final radius = BorderRadius.circular(24);
     final title = l10n.homePlanTitle;
     final accent = l10n.homePlanAccent;
     final start = title.indexOf(accent);
+    const onHero = Colors.white;
+    const onHeroMuted = Color(0xF0FFF7FF);
+    const onHeroAccent = Color(0xFFFDE68A);
     return AppPressable(
       onTap: onTap,
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
-          border: Border.all(color: style.heroBorder),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
           borderRadius: radius,
         ),
         child: ClipRRect(
           borderRadius: radius,
           child: DecoratedBox(
-            decoration: BoxDecoration(gradient: style.hero),
+            decoration: BoxDecoration(
+              gradient: style.hero,
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFEC4899).withValues(alpha: 0.28),
+                  blurRadius: 22,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
             child: Stack(
               children: [
                 Positioned.fill(
@@ -59,10 +71,10 @@ class HomeHeroBanner extends StatelessWidget {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(17, 11, 13, 11),
+                  padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 14, 14),
                   child: LayoutBuilder(
                     builder: (context, constraints) => ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 78),
+                      constraints: const BoxConstraints(minHeight: 86),
                       child: Row(
                         children: [
                           Expanded(
@@ -73,23 +85,30 @@ class HomeHeroBanner extends StatelessWidget {
                                 Text.rich(
                                   TextSpan(
                                     children: [
-                                      TextSpan(text: title.substring(0, start)),
-                                      TextSpan(
-                                        text: accent,
-                                        style: TextStyle(color: style.accent),
-                                      ),
-                                      TextSpan(
-                                        text: title.substring(
-                                          start + accent.length,
+                                      if (start >= 0) ...[
+                                        TextSpan(
+                                          text: title.substring(0, start),
                                         ),
-                                      ),
+                                        TextSpan(
+                                          text: accent,
+                                          style: const TextStyle(
+                                            color: onHeroAccent,
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: title.substring(
+                                            start + accent.length,
+                                          ),
+                                        ),
+                                      ] else
+                                        TextSpan(text: title),
                                     ],
                                   ),
                                   style: context.texts.titleLarge?.copyWith(
                                     fontSize: HomeStyle.heroTitle,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w800,
                                     height: 1.16,
-                                    color: style.text,
+                                    color: onHero,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
@@ -98,7 +117,7 @@ class HomeHeroBanner extends StatelessWidget {
                                   style: context.texts.bodySmall?.copyWith(
                                     fontSize: HomeStyle.heroBody,
                                     height: 1.35,
-                                    color: style.muted,
+                                    color: onHeroMuted,
                                   ),
                                 ),
                               ],

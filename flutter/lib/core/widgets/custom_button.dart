@@ -188,10 +188,11 @@ class CustomButton extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: AppPalette.actionGradient,
               borderRadius: BorderRadius.circular(_radius),
-              border: Border.all(color: Colors.white.withValues(alpha: .16)),
-              boxShadow: gradientShadowColor == null
-                  ? null
-                  : AppShadows.card(gradientShadowColor!),
+              border: Border.all(color: Colors.white.withValues(alpha: .22)),
+              boxShadow: AppShadows.glow(
+                gradientShadowColor ?? const Color(0xFFEC4899),
+                alpha: 0.28,
+              ),
             ),
             child: button,
           )

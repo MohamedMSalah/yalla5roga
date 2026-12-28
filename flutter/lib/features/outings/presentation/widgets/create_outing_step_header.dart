@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/gradient_action_button.dart';
 
@@ -7,39 +10,31 @@ class OutingCreationStyle {
   final BuildContext context;
 
   bool get dark => Theme.of(context).brightness == Brightness.dark;
-  Color get ink => dark ? const Color(0xFFFAF7FF) : context.palette.textPrimary;
-  Color get muted =>
-      dark ? const Color(0xFFB9AAD5) : context.palette.textSecondary;
-  Color get accent =>
-      dark ? const Color(0xFFCB9AFB) : context.palette.brandStrong;
-  Color get active =>
-      dark ? const Color(0xFFB461FA) : context.palette.brandStrong;
-  Color get border => dark ? const Color(0xFF3E3057) : context.palette.border;
-  Color get track => dark ? const Color(0xFF514465) : const Color(0xFFE3D8F0);
-  Color get base => dark ? const Color(0xFF100D1C) : context.palette.background;
-  Color get panel => dark ? const Color(0xFF161224) : context.palette.surface;
-  Color get field => dark ? const Color(0xFF1C162B) : context.palette.surface;
-  Color get elevated =>
-      dark ? const Color(0xFF251A3A) : context.palette.brandSoft;
+  Color get ink => context.palette.textPrimary;
+  Color get muted => context.palette.textSecondary;
+  Color get accent => context.palette.brandStrong;
+  Color get active => context.palette.brand;
+  Color get border => context.palette.border;
+  Color get track => dark ? AppColors.velvetSoft : AppColors.daylightSoft;
+  Color get base => context.palette.background;
+  Color get panel => context.palette.surface;
+  Color get field => context.palette.inputFill;
+  Color get elevated => context.palette.brandSoft;
 
-  BoxDecoration surface({double radius = 18, bool raised = false}) =>
+  BoxDecoration surface({double radius = AppRadii.card, bool raised = false}) =>
       BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
         gradient: LinearGradient(
           begin: AlignmentDirectional.topStart,
           end: AlignmentDirectional.bottomEnd,
-          colors: [raised ? elevated : field, field],
+          colors: [raised ? elevated : field, panel],
         ),
         border: Border.all(
-          color: dark ? border.withValues(alpha: .58) : border,
+          color: dark ? border.withValues(alpha: .72) : border,
         ),
       );
 
-  static const activeGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [Color(0xFF9138E5), Color(0xFF7023CD), Color(0xFF5317AB)],
-  );
+  static const activeGradient = AppPalette.actionGradient;
 }
 
 class OutingCreationBackground extends StatelessWidget {
@@ -427,7 +422,9 @@ class CreationPrimaryButton extends StatelessWidget {
       iconSize: 22,
       radius: 32,
       height: 48,
-      borderColor: enabled ? const Color(0xFFAA64F2) : style.border,
+      borderColor: enabled
+          ? Colors.white.withValues(alpha: 0.28)
+          : style.border,
       gradient: enabled
           ? OutingCreationStyle.activeGradient
           : LinearGradient(colors: [style.field, style.panel]),

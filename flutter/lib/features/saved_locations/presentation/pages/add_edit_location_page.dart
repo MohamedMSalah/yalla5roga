@@ -5,7 +5,6 @@ import 'first_location_page.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/maps/location_repository.dart';
 import 'package:yalla_5roga/core/maps/location_search_provider.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_camera_manager.dart';
@@ -15,7 +14,6 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
 import 'package:yalla_5roga/core/widgets/app_alert.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
-import 'package:yalla_5roga/core/widgets/app_offline_indicator.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 
 import '../../domain/entities/default_starting_location.dart';
@@ -24,13 +22,7 @@ import '../providers/saved_locations_provider.dart';
 import '../widgets/location_source_selector.dart';
 import '../widgets/saved_locations_design.dart';
 
-import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_address_picker.dart';
-import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_selected_address.dart';
-import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_gps_feedback.dart';
-import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_privacy_options.dart';
-import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_name_field.dart';
-import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_default_option.dart';
-import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_editor_actions.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/widgets/add_edit_location_body.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/providers/saved_location_address_provider.dart';
 
 class AddEditLocationPage extends StatelessWidget {
@@ -405,150 +397,70 @@ class _AddEditLocationPageState extends State<_EditLocationPage> {
         title: l.savedLocationEdit,
         body: !_active
             ? AppEmptyState(message: l.dataLoadFailed)
-            : ListView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: Responsive.pagePadding(),
-                children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: Responsive.contentMaxWidth,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (provider.readFailure is NetworkFailure)
-                            const AppOfflineIndicator(isOffline: true),
-                          Text(
-                            l.savedLocationQuickTypes,
-                            style: context.texts.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          SavedLocationTypeGrid(
-                            selected: _type,
-                            onSelect: busy ? null : _selectType,
-                          ),
-                          const SizedBox(height: 16),
-                          SavedLocationNameField(
-                            controller: _name,
-                            busy: busy,
-                            edited: _nameEdited,
-                            onChanged: (_) => setState(() {
-                              _edited = true;
-                              _manuallyNamed = true;
-                              _nameEdited = true;
-                            }),
-                            onClear: () => setState(() {
-                              _name.clear();
-                              _edited = true;
-                              _manuallyNamed = true;
-                              _nameEdited = true;
-                            }),
-                          ),
-                          const SizedBox(height: 12),
-                          SavedLocationAddressPicker(
-                            busy: busy,
-                            search: _search!,
-                            mapKey: _mapKey,
-                            mapController: _map,
-                            initialCenter: _initialCenter,
-                            point: _point,
-                            pinIcon: _type?.icon ?? Icons.place_rounded,
-                            query: _query,
-                            onSelected: _selectPoint,
-                            onMapMoved: () {},
-                            onGps: _chooseGps,
-                            onClear: _clearSearch,
-                            onHit: _useHit,
-                          ),
-                          const SizedBox(height: 10),
-                          SavedLocationSelectedAddress(
-                            hasPoint: _point != null,
-                            resolving: _addressLookup.resolving,
-                            address: _address ?? _area,
-                          ),
-                          const SizedBox(height: 4),
-                          OutlinedButton.icon(
-                            onPressed: busy ? null : _chooseGps,
-                            icon: const Icon(Icons.my_location_rounded),
-                            label: Text(l.savedLocationUseGps),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                            ),
-                          ),
-                          if (_choosing) const LinearProgressIndicator(),
-                          if (_locationIssue case final issue?)
-                            SavedLocationGpsFeedback(issue: issue),
-                          const SizedBox(height: 14),
-                          SavedLocationDefaultOption(
-                            first: false,
-                            currentDefault: currentDefault,
-                            selected: _setAsDefault,
-                            onChanged: busy
-                                ? null
-                                : (enabled) => setState(() {
-                                    _edited = true;
-                                    _setAsDefault = enabled;
-                                  }),
-                          ),
-                          const SizedBox(height: 12),
-                          SavedLocationsSurface(
-                            padding: EdgeInsets.zero,
-                            child: ExpansionTile(
-                              leading: const SavedLocationGlyph(
-                                Icons.tune_rounded,
-                              ),
-                              title: Text(l.savedLocationAdvanced),
-                              childrenPadding:
-                                  const EdgeInsetsDirectional.fromSTEB(
-                                    12,
-                                    0,
-                                    12,
-                                    12,
-                                  ),
-                              children: [
-                                SavedLocationPrivacyOptions(
-                                  busy: busy,
-                                  groups: groups,
-                                  privacy: _privacy,
-                                  exactGroups: _exactGroups,
-                                  onPrivacyChanged: (mode) {
-                                    setState(() {
-                                      _edited = true;
-                                      _privacy = mode;
-                                    });
-                                    if (mode ==
-                                        SavedLocationPrivacy.authorizedExact) {
-                                      _loadGroups();
-                                    }
-                                  },
-                                  onGroupChanged: (id, selected) =>
-                                      setState(() {
-                                        _edited = true;
-                                        if (selected) {
-                                          _exactGroups.add(id);
-                                        } else {
-                                          _exactGroups.remove(id);
-                                        }
-                                      }),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SavedLocationEditorActions(
-                            failure: provider.writeFailure,
-                            showFailure: _saveAttempted,
-                            isEditing: true,
-                            saving: _submitting,
-                            onSave: canSave ? _submit : null,
-                            onDelete: busy ? null : () => _delete(provider),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+            : AddEditLocationBody(
+                readFailure: provider.readFailure,
+                writeFailure: provider.writeFailure,
+                type: _type,
+                busy: busy,
+                choosing: _choosing,
+                submitting: _submitting,
+                canSave: canSave,
+                saveAttempted: _saveAttempted,
+                nameEdited: _nameEdited,
+                nameController: _name,
+                search: _search!,
+                mapKey: _mapKey,
+                mapController: _map,
+                initialCenter: _initialCenter,
+                point: _point,
+                query: _query,
+                resolvingAddress: _addressLookup.resolving,
+                address: _address ?? _area,
+                locationIssue: _locationIssue,
+                currentDefault: currentDefault,
+                setAsDefault: _setAsDefault,
+                privacy: _privacy,
+                groups: groups,
+                exactGroups: _exactGroups,
+                onSelectType: _selectType,
+                onNameChanged: (_) => setState(() {
+                  _edited = true;
+                  _manuallyNamed = true;
+                  _nameEdited = true;
+                }),
+                onClearName: () => setState(() {
+                  _name.clear();
+                  _edited = true;
+                  _manuallyNamed = true;
+                  _nameEdited = true;
+                }),
+                onPointSelected: _selectPoint,
+                onGps: _chooseGps,
+                onClearSearch: _clearSearch,
+                onSearchHit: _useHit,
+                onDefaultChanged: (enabled) => setState(() {
+                  _edited = true;
+                  _setAsDefault = enabled;
+                }),
+                onPrivacyChanged: (mode) {
+                  setState(() {
+                    _edited = true;
+                    _privacy = mode;
+                  });
+                  if (mode == SavedLocationPrivacy.authorizedExact) {
+                    _loadGroups();
+                  }
+                },
+                onGroupChanged: (id, selected) => setState(() {
+                  _edited = true;
+                  if (selected) {
+                    _exactGroups.add(id);
+                  } else {
+                    _exactGroups.remove(id);
+                  }
+                }),
+                onSave: _submit,
+                onDelete: () => _delete(provider),
               ),
       ),
     );

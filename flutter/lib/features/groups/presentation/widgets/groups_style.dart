@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
 class GroupsPageBackground extends StatelessWidget {
@@ -11,27 +13,25 @@ class GroupsPageBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = context.palette.isDark;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: dark ? const Color(0xFF110F18) : context.palette.background,
-      ),
+      decoration: BoxDecoration(color: context.palette.background),
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: RadialGradient(
             center: const AlignmentDirectional(.47, -.81),
-            radius: .77,
+            radius: .85,
             colors: dark
-                ? const [Color(0xFF2C1A49), Color(0x001B112A)]
-                : const [Color(0xFFE7D8FA), Color(0x00EEE3FB)],
+                ? const [Color(0x557C3AED), Color(0x000B0917)]
+                : const [Color(0x55C4B5FD), Color(0x00F7F5FF)],
           ),
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: RadialGradient(
               center: const AlignmentDirectional(-.55, -.52),
-              radius: .68,
+              radius: .72,
               colors: dark
-                  ? const [Color(0x167F40CA), Color(0x007F40CA)]
-                  : const [Color(0x139D67E0), Color(0x009D67E0)],
+                  ? const [Color(0x30EC4899), Color(0x000B0917)]
+                  : const [Color(0x28FF9E7D), Color(0x00F7F5FF)],
             ),
           ),
           child: child,
@@ -45,59 +45,50 @@ abstract final class GroupsStyle {
   static const cardHeight = 88.0;
   static const cardVerticalPadding = 9.0;
   static const imageSize = 70.0;
-  static const cardRadius = 18.0;
-  static const actionRadius = 19.0;
+  static const cardRadius = AppRadii.card;
+  static const actionRadius = AppRadii.control;
   static const gap = 10.0;
 
   static BoxDecoration panel(AppPalette palette, double radius) =>
       BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: palette.isDark
-              ? const Color(0xFF3A3249).withValues(alpha: .8)
-              : palette.brandSoftBorder,
-        ),
+        border: Border.all(color: palette.border),
         gradient: palette.isDark
             ? const LinearGradient(
                 begin: AlignmentDirectional.topStart,
                 end: AlignmentDirectional.bottomEnd,
-                colors: [Color(0xFF292432), Color(0xFF211D2B)],
+                colors: [AppColors.velvetMuted, AppColors.velvetSurface],
               )
             : LinearGradient(
                 begin: AlignmentDirectional.topStart,
                 end: AlignmentDirectional.bottomEnd,
-                colors: [palette.surface, const Color(0xFFF4EDF9)],
+                colors: [palette.surface, AppColors.daylightMuted],
               ),
       );
 
-  static const action = LinearGradient(
-    begin: AlignmentDirectional.topStart,
-    end: AlignmentDirectional.bottomEnd,
-    colors: [Color(0xFFAA79E6), Color(0xFF8246CB), Color(0xFF573097)],
-    stops: [0, .28, 1],
-  );
-  static const selected = LinearGradient(
-    begin: AlignmentDirectional.topStart,
-    end: AlignmentDirectional.bottomEnd,
-    colors: [Color(0xFF9254DF), Color(0xFF6430A9), Color(0xFF452570)],
-  );
+  static const action = AppPalette.actionGradient;
+  static const selected = AppPalette.selectedGradient;
   static const banner = LinearGradient(
     begin: AlignmentDirectional.topStart,
     end: AlignmentDirectional.bottomEnd,
-    colors: [Color(0xFF71318E), Color(0xFF50266F), Color(0xFF342050)],
+    colors: [
+      AppColors.electricViolet,
+      AppColors.vividMagenta,
+      AppColors.sunsetCoral,
+    ],
   );
 
   static const shine = RadialGradient(
     center: AlignmentDirectional(-.96, -1.45),
     radius: 1.55,
-    colors: [Color(0x48F6DFFF), Color(0x00F6DFFF)],
+    colors: [Color(0x48FFFFFF), Color(0x00FFFFFF)],
   );
 
   static const actionGlow = BoxShadow(
-    color: Color(0x497E37D0),
-    blurRadius: 12,
+    color: Color(0x48EC4899),
+    blurRadius: 16,
     spreadRadius: -4,
-    offset: Offset(0, 2),
+    offset: Offset(0, 4),
   );
 
   static TextStyle text(

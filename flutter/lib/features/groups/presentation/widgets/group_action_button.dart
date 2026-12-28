@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/gradient_action_button.dart';
 
@@ -19,27 +22,29 @@ class GroupActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = destructive
-        ? const Color(0xFF53172E)
-        : const Color(0xFF26143F);
+    final gradient = destructive
+        ? const LinearGradient(
+            colors: [AppColors.vividMagenta, AppColors.sunsetCoral],
+          )
+        : AppPalette.actionGradient;
     return GradientActionButton(
       label: label,
       icon: icon,
-      iconColor: foreground,
+      iconColor: Colors.white,
       iconSize: destructive ? 22 : 24,
       onTap: onTap,
       loading: loading,
-      gradient: LinearGradient(
-        colors: destructive
-            ? const [Color(0xFFF55D97), Color(0xFFEB6197), Color(0xFFF46FA4)]
-            : const [Color(0xFFE2CDFC), Color(0xFFD4B9F9), Color(0xFFCBB0F5)],
-      ),
+      gradient: gradient,
       highlight: const LinearGradient(
-        colors: [Color(0x14FFFFFF), Colors.transparent],
+        colors: [Color(0x24FFFFFF), Colors.transparent],
       ),
-      borderColor: const Color(0x66FFFFFF),
+      glow: AppShadows.glow(
+        destructive ? AppColors.sunsetCoral : AppColors.vividMagenta,
+        alpha: 0.25,
+      ).first,
+      borderColor: Colors.white.withValues(alpha: 0.24),
       textStyle: context.texts.titleMedium?.copyWith(
-        color: foreground,
+        color: Colors.white,
         fontSize: destructive ? 15 : 17,
         fontWeight: FontWeight.w700,
       ),

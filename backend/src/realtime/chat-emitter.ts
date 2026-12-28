@@ -21,7 +21,11 @@ export function serializeChatMessage(message: ChatMessage) {
     sender_id: message.sender_id,
     sender: message.sender,
     avatar: message.avatar,
+    message_type: message.message_type,
     text: message.text,
+    audio_url: message.audio_url ?? null,
+    audio_duration_ms: message.audio_duration_ms ?? null,
+    audio_waveform: message.audio_waveform ?? null,
     sent_at:
       message.sent_at instanceof Date
         ? message.sent_at.toISOString()

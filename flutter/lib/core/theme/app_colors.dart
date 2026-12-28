@@ -12,6 +12,39 @@ class AppColors {
   static const brand600 = Color(0xFF7C3AED);
   static const brand700 = Color(0xFF6D28D9);
 
+  // Cairo Nightlife signature brand & sunset accents.
+  static const electricViolet = Color(0xFF7C3AED);
+  static const vividViolet = Color(0xFF8B5CF6);
+  static const softLavender = Color(0xFFC4B5FD);
+  static const vividMagenta = Color(0xFFEC4899);
+  static const sunsetCoral = Color(0xFFFF6B4A);
+  static const sunsetTangerine = Color(0xFFFF6B35);
+
+  // Semantic accents.
+  static const emeraldMint = Color(0xFF22D3A6);
+  static const emeraldDeep = Color(0xFF059669);
+  static const skyTeal = Color(0xFF38BDF8);
+  static const cobaltBlue = Color(0xFF3B82F6);
+  static const warmGold = Color(0xFFFBBF24);
+
+  // Dark canvas & translucent velvet-plum glass tokens.
+  static const twilight950 = Color(0xFF0B0917);
+  static const twilight900 = Color(0xFF15102E);
+  static const velvetSurface = Color(0xFF1C1635);
+  static const velvetMuted = Color(0xFF241D42);
+  static const velvetSoft = Color(0xFF2E2452);
+  static const velvetBorder = Color(0xFF382D5E);
+  static const navDockDark = Color(0xFF1A1430);
+  static const inputFillDark = Color(0xFF17122B);
+
+  // Light canvas & daylight lavender tokens.
+  static const daylightBg = Color(0xFFF7F5FF);
+  static const daylightUpper = Color(0xFFF0E9FF);
+  static const daylightMuted = Color(0xFFF2EEFD);
+  static const daylightSoft = Color(0xFFE7DFFC);
+  static const daylightBorder = Color(0xFFE2D8F8);
+  static const indigoInk = Color(0xFF140E29);
+
   // Neutral scale for legacy explicit color consumers.
   static const slate50 = Color(0xFFF8FAFC);
   static const slate100 = Color(0xFFF1F5F9);

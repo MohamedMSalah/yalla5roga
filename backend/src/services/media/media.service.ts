@@ -10,6 +10,7 @@ import { R2StorageAdapter } from "./r2-storage.adapter.js";
 import type { MediaStorageAdapter } from "./storage-adapter.js";
 import { assertCanUploadPurpose, assertCanViewMedia } from "./media-access.js";
 import { imageMimeTypes, optimizeImage } from "./image-optimization.js";
+import { isChatAudioMimeType, validateAudio } from "./audio-validation.js";
 import { downloadCatalogImage } from "./catalog-image-source.js";
 
 /** Stable reference scheme clients store in entity image fields. */
@@ -63,6 +64,17 @@ function extensionFor(mimeType: string): string {
       return "webp";
     case "image/gif":
       return "gif";
+    case "audio/mp4":
+    case "audio/m4a":
+      return "m4a";
+    case "audio/aac":
+      return "aac";
+    case "audio/mpeg":
+      return "mp3";
+    case "audio/ogg":
+      return "ogg";
+    case "audio/webm":
+      return "webm";
     default:
       return "bin";
   }
@@ -150,15 +162,23 @@ export class MediaService {
   }): Promise<{ asset: MediaAsset; upload_url: string; upload_expires_at: Date }> {
     const { uid, purpose, entityId = null } = input;
 
-    if (!imageMimeTypes.includes(input.mimeType) || !this.config.allowedMimeTypes.includes(input.mimeType)) {
+    const isAllowedChatAudio =
+      purpose === "chat" &&
+      isChatAudioMimeType(input.mimeType) &&
+      this.config.allowedAudioMimeTypes.includes(input.mimeType);
+    const isAllowedImage =
+      imageMimeTypes.includes(input.mimeType) &&
+      this.config.allowedMimeTypes.includes(input.mimeType);
+    if (!isAllowedImage && !isAllowedChatAudio) {
       throw new ValidationError(`Unsupported media type ${input.mimeType}`);
     }
     if (!Number.isSafeInteger(input.fileSize) || input.fileSize <= 0) {
       throw new ValidationError("fileSize must be a positive number");
     }
-    if (input.fileSize > this.config.maxUploadBytes) {
+    const maxBytes = isAllowedChatAudio ? this.config.maxAudioUploadBytes : this.config.maxUploadBytes;
+    if (input.fileSize > maxBytes) {
       throw new ValidationError(
-        `File exceeds the ${Math.floor(this.config.maxUploadBytes / (1024 * 1024))} MB upload limit`,
+        `File exceeds the ${Math.floor(maxBytes / (1024 * 1024))} MB upload limit`,
       );
     }
 
@@ -255,14 +275,18 @@ export class MediaService {
       await this.rejectUpload(asset, staging);
       throw new ConflictError("Uploaded object was not found in storage or did not match the upload intent");
     }
-    const bytes = await staging.read(asset.object_key, Math.min(asset.file_size, this.config.maxUploadBytes));
+    const isAudio = asset.purpose === "chat" && isChatAudioMimeType(asset.mime_type);
+    const maxBytes = isAudio ? this.config.maxAudioUploadBytes : this.config.maxUploadBytes;
+    const bytes = await staging.read(asset.object_key, Math.min(asset.file_size, maxBytes));
     if (!bytes || bytes.length !== asset.file_size) {
       await this.rejectUpload(asset, staging);
-      throw new ValidationError("Uploaded image size does not match the upload intent");
+      throw new ValidationError("Uploaded media size does not match the upload intent");
     }
-    let optimized: Awaited<ReturnType<typeof optimizeImage>>;
+    let optimized: { bytes: Buffer; mimeType: string };
     try {
-      optimized = await optimizeImage(bytes, asset.mime_type, this.config.maxUploadBytes);
+      optimized = isAudio
+        ? validateAudio(bytes, asset.mime_type, this.config.maxAudioUploadBytes)
+        : await optimizeImage(bytes, asset.mime_type, this.config.maxUploadBytes);
     } catch (error) {
       if (error instanceof ValidationError) await this.rejectUpload(asset, staging);
       throw error;

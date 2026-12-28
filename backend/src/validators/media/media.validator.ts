@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  chatAudioMimeTypes,
+  isChatAudioMimeType,
+  MAX_CHAT_AUDIO_BYTES,
+} from "../../services/media/audio-validation.js";
 
 /** Purposes a client can request an upload for. */
 export const mediaPurposeSchema = z.enum([
@@ -15,6 +20,7 @@ const allowedMimeTypes = [
   "image/png",
   "image/webp",
   "image/gif",
+  ...chatAudioMimeTypes,
 ];
 
 export const requestUploadBodySchema = z
@@ -39,7 +45,21 @@ export const requestUploadBodySchema = z
   )
   .refine((data) => data.purpose !== "review" || Boolean(data.entity_id), {
     path: ["entity_id"], message: "entity_id (place id) is required for review photos",
-  });
+  })
+  .refine(
+    (data) => !isChatAudioMimeType(data.mime_type) || data.purpose === "chat",
+    {
+      path: ["mime_type"],
+      message: "Audio uploads are only supported for chat messages",
+    },
+  )
+  .refine(
+    (data) => !isChatAudioMimeType(data.mime_type) || data.file_size <= MAX_CHAT_AUDIO_BYTES,
+    {
+      path: ["file_size"],
+      message: "Audio uploads cannot exceed 5 MB",
+    },
+  );
 
 export const mediaIdParamsSchema = z.object({
   id: z.uuid(),

@@ -5,10 +5,7 @@ import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_socket_client.dart';
 
 class TypingParticipant {
-  const TypingParticipant({
-    required this.userId,
-    required this.displayName,
-  });
+  const TypingParticipant({required this.userId, required this.displayName});
 
   final String userId;
   final String displayName;
@@ -23,6 +20,17 @@ String? formatTypingIndicator(L10n l10n, List<String> displayNames) {
   if (names.length == 1) return l10n.chatTypingSingle(names[0]);
   if (names.length == 2) return l10n.chatTypingDouble(names[0], names[1]);
   return l10n.chatTypingSeveral;
+}
+
+String? formatRecordingIndicator(L10n l10n, List<String> displayNames) {
+  final names = [
+    for (final name in displayNames)
+      if (name.trim().isNotEmpty) name.trim(),
+  ];
+  if (names.isEmpty) return null;
+  if (names.length == 1) return l10n.chatRecordingSingle(names[0]);
+  if (names.length == 2) return l10n.chatRecordingDouble(names[0], names[1]);
+  return l10n.chatRecordingSeveral;
 }
 
 class ChatTypingController {
@@ -58,7 +66,10 @@ class ChatTypingController {
         if (excludeUserId == null ||
             excludeUserId.isEmpty ||
             entry.key != excludeUserId)
-          TypingParticipant(userId: entry.key, displayName: entry.value.displayName),
+          TypingParticipant(
+            userId: entry.key,
+            displayName: entry.value.displayName,
+          ),
     ]);
   }
 

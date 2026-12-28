@@ -35,11 +35,9 @@ class OutingChatMentionText extends StatelessWidget {
       var end = 0;
       for (final match in stable.allMatches(text)) {
         if (match.start > end) {
-          _appendPlainSegment(
-            spans,
-            text.substring(end, match.start),
-            const [outingChatMentionAllToken],
-          );
+          _appendPlainSegment(spans, text.substring(end, match.start), const [
+            outingChatMentionAllToken,
+          ]);
         }
         String name;
         try {
@@ -55,11 +53,9 @@ class OutingChatMentionText extends StatelessWidget {
         end = match.end;
       }
       if (end < text.length) {
-        _appendPlainSegment(
-          spans,
-          text.substring(end),
-          const [outingChatMentionAllToken],
-        );
+        _appendPlainSegment(spans, text.substring(end), const [
+          outingChatMentionAllToken,
+        ]);
       }
       return Text.rich(TextSpan(children: spans));
     }

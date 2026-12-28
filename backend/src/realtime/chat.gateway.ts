@@ -5,7 +5,15 @@ import type { Server, Socket } from "socket.io";
 import { z } from "zod";
 import { prisma } from "../config/database.js";
 import { assertCanChat, assertChatParticipant } from "../services/chat/chat-access.js";
-import { ConflictError } from "../utils/errors.js";
+import {
+  MAX_CHAT_AUDIO_DURATION_MS,
+  MIN_CHAT_AUDIO_DURATION_MS,
+} from "../services/media/audio-validation.js";
+import { SendMessageUseCase } from "../usecases/chat/send-message.usecase.js";
+import { voiceWaveformSchema } from "../validators/chat/chat.validator.js";
+import type { ChatMessage } from "../types/chat/chat.types.js";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../utils/errors.js";
+import { serializeChatMessage } from "./chat-emitter.js";
 import { outingRealtimeUsers } from "./data-changes.js";
 import { outingChatRoom } from "./rooms.js";
 
@@ -18,19 +26,46 @@ const typingPayloadSchema = z.object({
   isTyping: z.boolean(),
 });
 
+const recordingPayloadSchema = z.object({
+  outingId: z.uuid(),
+  isRecording: z.boolean(),
+});
+
+const sendVoicePayloadSchema = z.object({
+  outingId: z.uuid(),
+  audioMediaId: z.uuid(),
+  audioDurationMs: z
+    .number()
+    .int()
+    .min(MIN_CHAT_AUDIO_DURATION_MS)
+    .max(MAX_CHAT_AUDIO_DURATION_MS),
+  audioWaveform: voiceWaveformSchema.optional(),
+  clientMessageId: z.uuid().optional(),
+});
+
 export type ChatGatewayDeps = {
   assertParticipant?: typeof assertChatParticipant;
   assertCanChat?: typeof assertCanChat;
   listAudience?: (outingId: string) => Promise<string[]>;
   lookupDisplayName?: (uid: string) => Promise<string | null>;
+  sendVoiceMessage?: (input: {
+    outingId: string;
+    senderId: string;
+    audioMediaId: string;
+    audioDurationMs: number;
+    audioWaveform?: number[];
+    clientMessageId?: string;
+  }) => Promise<ChatMessage>;
   now?: () => number;
   typingMinIntervalMs?: number;
+  recordingMinIntervalMs?: number;
 };
 
 type Ack = (payload: {
   ok: boolean;
   error?: string;
   room?: string;
+  message?: ReturnType<typeof serializeChatMessage>;
 }) => void;
 
 function safeAck(ack: unknown, payload: Parameters<Ack>[0]) {
@@ -62,14 +97,30 @@ export function registerChatGateway(io: Server, deps: ChatGatewayDeps = {}): voi
   const canChat = deps.assertCanChat ?? assertCanChat;
   const listAudience = deps.listAudience ?? ((outingId: string) => outingRealtimeUsers(outingId, false));
   const lookupDisplayName = deps.lookupDisplayName ?? defaultLookupDisplayName;
+  const sendVoiceMessage =
+    deps.sendVoiceMessage ??
+    ((input) =>
+      new SendMessageUseCase().execute({
+        outing_id: input.outingId,
+        sender_id: input.senderId,
+        message_type: "voice",
+        text: "",
+        audio_media_id: input.audioMediaId,
+        audio_duration_ms: input.audioDurationMs,
+        audio_waveform: input.audioWaveform ?? null,
+        client_message_id: input.clientMessageId ?? null,
+      }));
   const now = deps.now ?? Date.now;
   const typingMinIntervalMs = deps.typingMinIntervalMs ?? 500;
+  const recordingMinIntervalMs = deps.recordingMinIntervalMs ?? 500;
 
-  const broadcastTyping = async (
+  const broadcastPresence = async (
+    event: "outing:typing" | "outing:recording",
+    stateKey: "is_typing" | "is_recording",
     outingId: string,
     uid: string,
     displayName: string,
-    isTyping: boolean,
+    active: boolean,
   ): Promise<void> => {
     const room = outingChatRoom(outingId);
     const sockets = await io.in(room).fetchSockets();
@@ -79,14 +130,14 @@ export function registerChatGateway(io: Server, deps: ChatGatewayDeps = {}): voi
       outing_id: outingId,
       user_id: uid,
       display_name: displayName,
-      is_typing: isTyping,
+      [stateKey]: active,
       timestamp: new Date(now()).toISOString(),
     };
     for (const target of sockets) {
       if (!audience.has(target.data.uid)) {
         await target.leave(room);
       } else if (target.data.uid !== uid) {
-        target.emit("outing:typing", payload);
+        target.emit(event, payload);
       }
     }
   };
@@ -97,27 +148,46 @@ export function registerChatGateway(io: Server, deps: ChatGatewayDeps = {}): voi
     const joins = new Map<string, object>();
     const activeTypingOutings = new Set<string>();
     const lastTypingAt = new Map<string, number>();
+    const activeRecordingOutings = new Set<string>();
+    const lastRecordingAt = new Map<string, number>();
 
     const stopActiveTyping = async (outingId: string, uid: string): Promise<void> => {
       if (!activeTypingOutings.delete(outingId)) return;
       lastTypingAt.delete(outingId);
       try {
         const displayName = await lookupDisplayName(uid);
-        await broadcastTyping(outingId, uid, displayName?.trim() ?? "", false);
+        await broadcastPresence("outing:typing", "is_typing", outingId, uid, displayName?.trim() ?? "", false);
       } catch (error) {
         report(error, "socket", "chat_typing_stop");
+      }
+    };
+
+    const stopActiveRecording = async (outingId: string, uid: string): Promise<void> => {
+      if (!activeRecordingOutings.delete(outingId)) return;
+      lastRecordingAt.delete(outingId);
+      try {
+        const displayName = await lookupDisplayName(uid);
+        await broadcastPresence("outing:recording", "is_recording", outingId, uid, displayName?.trim() ?? "", false);
+      } catch (error) {
+        report(error, "socket", "chat_recording_stop");
       }
     };
 
     socket.on("disconnect", () => {
       joins.clear();
       const uid = uidOf(socket);
-      const outings = [...activeTypingOutings];
-      if (uid && outings.length > 0) {
-        void Promise.all(outings.map((outingId) => stopActiveTyping(outingId, uid)));
+      const typingOutings = [...activeTypingOutings];
+      const recordingOutings = [...activeRecordingOutings];
+      if (uid && (typingOutings.length > 0 || recordingOutings.length > 0)) {
+        void Promise.all([
+          ...typingOutings.map((outingId) => stopActiveTyping(outingId, uid)),
+          ...recordingOutings.map((outingId) => stopActiveRecording(outingId, uid)),
+        ]);
       } else {
         activeTypingOutings.clear();
         lastTypingAt.clear();
+        activeRecordingOutings.clear();
+        lastRecordingAt.clear();
       }
     });
 
@@ -175,6 +245,9 @@ export function registerChatGateway(io: Server, deps: ChatGatewayDeps = {}): voi
       const uid = uidOf(socket);
       if (uid && activeTypingOutings.has(outingId)) {
         await stopActiveTyping(outingId, uid);
+      }
+      if (uid && activeRecordingOutings.has(outingId)) {
+        await stopActiveRecording(outingId, uid);
       }
       await socket.leave(room);
       safeAck(ack, { ok: true, room });
@@ -258,11 +331,153 @@ export function registerChatGateway(io: Server, deps: ChatGatewayDeps = {}): voi
       }
 
       try {
-        await broadcastTyping(outingId, uid, trimmedName, isTyping);
+        await broadcastPresence("outing:typing", "is_typing", outingId, uid, trimmedName, isTyping);
       } catch (error) {
         report(error, "socket", "chat_typing_broadcast");
       }
       safeAck(ack, { ok: true });
+    });
+
+    socket.on("outing:recording", async (raw: unknown, callback?: unknown) => {
+      const ack = observeSocketAck("outing:recording", callback);
+      const uid = uidOf(socket);
+      if (!uid) {
+        safeAck(ack, { ok: false, error: "UNAUTHORIZED" });
+        return;
+      }
+
+      const parsed = recordingPayloadSchema.safeParse(raw);
+      if (!parsed.success) {
+        safeAck(ack, { ok: false, error: "INVALID_PAYLOAD" });
+        return;
+      }
+
+      const { outingId, isRecording } = parsed.data;
+      if (isRecording) {
+        const ts = now();
+        const prev = lastRecordingAt.get(outingId);
+        if (prev !== undefined && ts - prev < recordingMinIntervalMs) {
+          safeAck(ack, { ok: false, error: "RATE_LIMITED" });
+          return;
+        }
+      }
+
+      const room = outingChatRoom(outingId);
+      if (!socket.rooms.has(room)) {
+        safeAck(ack, { ok: false, error: "NOT_IN_ROOM" });
+        return;
+      }
+
+      try {
+        if (isRecording) {
+          await canChat(outingId, uid);
+        } else {
+          await assertParticipant(outingId, uid);
+        }
+      } catch (error) {
+        activeRecordingOutings.delete(outingId);
+        lastRecordingAt.delete(outingId);
+        if (error instanceof ConflictError) {
+          safeAck(ack, { ok: false, error: "CHAT_CLOSED" });
+          return;
+        }
+        report(error, "socket", "chat_recording");
+        await socket.leave(room);
+        safeAck(ack, { ok: false, error: "FORBIDDEN" });
+        return;
+      }
+
+      let displayName: string | null = null;
+      try {
+        displayName = await lookupDisplayName(uid);
+      } catch (error) {
+        report(error, "socket", "chat_recording_profile");
+      }
+      const trimmedName = displayName?.trim() ?? "";
+      if (!trimmedName) {
+        activeRecordingOutings.delete(outingId);
+        lastRecordingAt.delete(outingId);
+        await socket.leave(room);
+        safeAck(ack, { ok: false, error: "FORBIDDEN" });
+        return;
+      }
+
+      if (isRecording && (!socket.connected || !socket.rooms.has(room))) {
+        safeAck(ack, { ok: false, error: "NOT_IN_ROOM" });
+        return;
+      }
+
+      if (isRecording) {
+        activeRecordingOutings.add(outingId);
+        lastRecordingAt.set(outingId, now());
+      } else {
+        activeRecordingOutings.delete(outingId);
+        lastRecordingAt.delete(outingId);
+      }
+
+      try {
+        await broadcastPresence("outing:recording", "is_recording", outingId, uid, trimmedName, isRecording);
+      } catch (error) {
+        report(error, "socket", "chat_recording_broadcast");
+      }
+      safeAck(ack, { ok: true });
+    });
+
+    socket.on("outing:send_voice", async (raw: unknown, callback?: unknown) => {
+      const ack = observeSocketAck("outing:send_voice", callback);
+      const uid = uidOf(socket);
+      if (!uid) {
+        safeAck(ack, { ok: false, error: "UNAUTHORIZED" });
+        return;
+      }
+
+      const parsed = sendVoicePayloadSchema.safeParse(raw);
+      if (!parsed.success) {
+        safeAck(ack, { ok: false, error: "INVALID_PAYLOAD" });
+        return;
+      }
+
+      const { outingId, audioMediaId, audioDurationMs, audioWaveform, clientMessageId } = parsed.data;
+      const room = outingChatRoom(outingId);
+      if (!socket.rooms.has(room)) {
+        safeAck(ack, { ok: false, error: "NOT_IN_ROOM" });
+        return;
+      }
+
+      try {
+        const saved = await sendVoiceMessage({
+          outingId,
+          senderId: uid,
+          audioMediaId,
+          audioDurationMs,
+          audioWaveform,
+          clientMessageId,
+        });
+        if (activeRecordingOutings.has(outingId)) {
+          await stopActiveRecording(outingId, uid);
+        }
+        safeAck(ack, { ok: true, message: serializeChatMessage(saved) });
+      } catch (error) {
+        if (error instanceof ForbiddenError) {
+          await socket.leave(room);
+          safeAck(ack, { ok: false, error: "FORBIDDEN" });
+          return;
+        }
+        if (error instanceof ConflictError) {
+          safeAck(ack, { ok: false, error: error.message || "CONFLICT" });
+          return;
+        }
+        if (error instanceof NotFoundError) {
+          safeAck(ack, { ok: false, error: "NOT_FOUND" });
+          return;
+        }
+        if (error instanceof ValidationError) {
+          safeAck(ack, { ok: false, error: "INVALID_MEDIA" });
+          return;
+        }
+        report(error, "socket", "chat_send_voice");
+        safeAck(ack, { ok: false, error: "SEND_FAILED" });
+      }
     });
   });
 }

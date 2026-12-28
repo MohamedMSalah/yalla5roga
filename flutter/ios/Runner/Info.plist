@@ -14,6 +14,8 @@
 	<string>Choose a photo for your group, outing, or profile.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo for your group, outing, or profile.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Yalla 5roga uses your microphone to record voice messages in outing chats.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Yalla 5roga uses your location while the app is open to show you on the map and automatically verify arrival at your outing.</string>
 	<key>NSContactsUsageDescription</key>
