@@ -1,0 +1,104 @@
+{
+  "version": "1.0.7",
+  "build": 9,
+  "applicationId": "com.example.yalla_5roga",
+  "tag": "v1.0.7",
+  "source": "b2174f4d1ac45c3410503c560d82d8b491ba50b5",
+  "tree": "8022595249c66185294e7b083164ec4fd59a6dfc",
+  "base": "ee4c0b8a6a64b7aef669bdafd2eea2e9a406ab34",
+  "integration": "integration/maps-settings-release",
+  "backend": {
+    "arch": "linux/amd64",
+    "image": "sha256:68af54ffc302aa7e43978e5d31882a5edaac66fc45d87d44291fd5bbde388e7a",
+    "slot": "blue",
+    "previous": "sha256:f9f1229748d46ca161821fed268bf258503c709904f529abb7fad750a5a7fa75",
+    "modules": 409,
+    "normalizedJsHash": "8a90028e2a60b55f967ca77c2071ab8dfd69fbff3d7af19d5fa2c8a7fc2326ac",
+    "archiveSHA256": "11cd4797cc3f934e71c673c852198f8a05fb04c7c0e7b780a65ce133b212a3b8"
+  },
+  "database": {
+    "postgresql": "18.7",
+    "postgis": "3.6.4",
+    "applied": 33,
+    "pending": 0,
+    "latest": "20261229000000_settings_feedback",
+    "unchanged": true,
+    "backup": "checksum and 2045-entry TOC verified"
+  },
+  "valhalla": {
+    "version": "3.9.3",
+    "unchanged": true,
+    "graph": "egypt-phase53-verification",
+    "tilesSHA256": "ad5e5848ac3b776e6c1ceafb20e58909a029c0c0a98373cde97c83cb5c6a3015"
+  },
+  "graphify": {
+    "files": 1175,
+    "nodes": 18032,
+    "edges": 32825,
+    "communities": 398,
+    "command": "graphify update ."
+  },
+  "drive": {
+    "folder": "https://drive.google.com/drive/folders/19yohCMPJr9UcoA8UvzYYcxw2-g-euy-W",
+    "files": [
+      {
+        "id": "1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl",
+        "name": "Yalla5roga-v1.0.5-x86_64.apk",
+        "priorSHA256": "f713b620ed0fee56be957e83ab265504274b6b6c211ee41f54a4a8f955e270d3",
+        "url": "https://drive.google.com/file/d/1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl/view?usp=drivesdk",
+        "versionCode": 4009,
+        "abi": "x86_64",
+        "filename": "Yalla5roga-v1.0.7-x86_64.apk",
+        "bytes": 53256411,
+        "sha256": "144298d6a436c7d16622d12333c8ec90582f8f8e5a3b38f4df9b65ce1c5c6fc2",
+        "signingMatches105": true,
+        "verified": true,
+        "anonymousView": 200,
+        "sharing": "anyone with link, reader"
+      },
+      {
+        "id": "1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm",
+        "name": "Yalla5roga-v1.0.5-armeabi-v7a.apk",
+        "priorSHA256": "e5770332a6b66eacda6ea3c0ffe220ffae678cf0c76336b88e6ef3f626a1a247",
+        "url": "https://drive.google.com/file/d/1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm/view?usp=drivesdk",
+        "versionCode": 1009,
+        "abi": "armeabi-v7a",
+        "filename": "Yalla5roga-v1.0.7-armeabi-v7a.apk",
+        "bytes": 43989967,
+        "sha256": "4e908d373e847a6118a480981dbc5860dbb90fca9535f9450e2de75abf0707fd",
+        "signingMatches105": true,
+        "verified": true,
+        "anonymousView": 200,
+        "sharing": "anyone with link, reader"
+      },
+      {
+        "id": "1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB",
+        "name": "Yalla5roga-v1.0.5-arm64-v8a.apk",
+        "priorSHA256": "0ce4e11cc255aaed5b0021a2f8cc55812f1c8994a27cbce986e53f837cb908c4",
+        "url": "https://drive.google.com/file/d/1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB/view?usp=drivesdk",
+        "versionCode": 2009,
+        "abi": "arm64-v8a",
+        "filename": "Yalla5roga-v1.0.7-arm64-v8a.apk",
+        "bytes": 50682723,
+        "sha256": "d085fceebe339bc422dbc1585e967ae9d680963184ecf6c8af750622a428230b",
+        "signingMatches105": true,
+        "verified": true,
+        "anonymousView": 200,
+        "sharing": "anyone with link, reader"
+      }
+    ]
+  },
+  "flutter": {
+    "cleanFingerprint": "a6d74b363318c89793e957d7de2029f6d3a63421f2d7c66ab5c45b20a3d4e9fc",
+    "buildMetadataDirty": true,
+    "reason": "Seven desktop registrants changed line endings during Flutter dependency resolution. No Git content diff. Source fingerprint matched clean main."
+  },
+  "tests": {
+    "flutterPassed": 102,
+    "flutterSkipped": 1,
+    "backendPassed": 104,
+    "backendSkipped": 0,
+    "device": "SKIPPED",
+    "liveOTP": "SKIPPED"
+  }
+}
