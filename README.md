@@ -13,6 +13,16 @@
 
 **Status** · Active development. See [release evidence](docs/audit/FLUTTER_DATABASE_V2_VERIFICATION.md) for deployment and device acceptance.
 
+## Download for Android
+
+Choose **one APK** for your device. Most Android phones use **ARM64**. GitHub and Google Drive offer identical files for [v1.0.7](https://github.com/MohamedMSalah/yalla5roga/releases/tag/v1.0.7).
+
+| Device | Architecture | GitHub | Google Drive |
+| --- | --- | --- | --- |
+| Most Android phones | `arm64-v8a` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.7/Yalla5roga-v1.0.7-arm64-v8a.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB&export=download&confirm=t) |
+| Older 32-bit ARM devices | `armeabi-v7a` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.7/Yalla5roga-v1.0.7-armeabi-v7a.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm&export=download&confirm=t) |
+| 64-bit x86 devices and emulators | `x86_64` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.7/Yalla5roga-v1.0.7-x86_64.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl&export=download&confirm=t) |
+
 ## Overview
 
 Friends and families can plan where to go without coordinating invitations, venue choices, and attendance in separate chats. The Flutter app supports English and Arabic with right-to-left layouts. An Express API coordinates shared plans, while the app keeps supported catalog and outing data available locally.
