@@ -7,7 +7,7 @@ import '../pages/profile_info_page.dart';
 import '../widgets/settings_section.dart';
 import '../widgets/settings_tile.dart';
 
-import 'package:yalla_5roga/features/setting/presentation/widgets/profile_info_block.dart';
+import '../pages/feedback_page.dart';
 
 class SettingsSupportSection extends StatelessWidget {
   const SettingsSupportSection({super.key});
@@ -28,27 +28,25 @@ class SettingsSupportSection extends StatelessWidget {
             () => ProfileInfoPage(
               title: l10n.helpAndFaq,
               children: [
-                ProfileInfoBlock(
-                  title: l10n.faqCreateOuting,
-                  body: l10n.faqCreateOutingAnswer,
-                ),
-                ProfileInfoBlock(
-                  title: l10n.faqGroups,
-                  body: l10n.faqGroupsAnswer,
-                ),
-                ProfileInfoBlock(
-                  title: l10n.faqInvite,
-                  body: l10n.faqInviteAnswer,
-                ),
+                for (final topic in l10n.helpTopics)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(topic.$1),
+                    children: [Text(topic.$2)],
+                  ),
               ],
             ),
           ),
         ),
         SettingsTile(
+          icon: Icons.feedback_outlined,
+          title: l10n.feedbackTitle,
+          trailing: const SettingsChevron(),
+          onTap: () => Get.to(() => const FeedbackPage()),
+        ),
+        SettingsTile(
           icon: Icons.mail_outline,
-          title: l10n.contactUs,
-          background: context.palette.surfaceMuted,
-          foreground: context.palette.textPrimary,
+          title: l10n.settingsSupportEmail,
           trailing: const SettingsChevron(),
           onTap: () => Get.to(() => const ContactUsPage()),
         ),

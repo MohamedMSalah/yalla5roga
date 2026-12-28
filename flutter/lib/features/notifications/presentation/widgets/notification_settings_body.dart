@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/features/setting/presentation/pages/permissions_page.dart';
+import 'package:yalla_5roga/features/setting/presentation/widgets/settings_tile.dart';
 import 'package:provider/provider.dart';
 
 import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
@@ -35,6 +37,36 @@ class NotificationSettingsBody extends StatelessWidget {
             title: l.notificationMessages,
             activeIcon: Icons.chat_bubble_rounded,
             inactiveIcon: Icons.speaker_notes_off_rounded,
+          ),
+          (
+            key: 'mentions',
+            title: l.settingsMentions,
+            activeIcon: Icons.alternate_email,
+            inactiveIcon: Icons.alternate_email,
+          ),
+          (
+            key: 'mentionPriority',
+            title: l.settingsPriority,
+            activeIcon: Icons.priority_high,
+            inactiveIcon: Icons.low_priority,
+          ),
+          (
+            key: 'attendance',
+            title: l.settingsAttendance,
+            activeIcon: Icons.people,
+            inactiveIcon: Icons.people_outline,
+          ),
+          (
+            key: 'reminders',
+            title: l.settingsReminders,
+            activeIcon: Icons.alarm,
+            inactiveIcon: Icons.alarm_off,
+          ),
+          (
+            key: 'lockScreenPreview',
+            title: l.settingsPreview,
+            activeIcon: Icons.visibility,
+            inactiveIcon: Icons.visibility_off,
           ),
           (
             key: 'groupEvents',
@@ -108,6 +140,17 @@ class NotificationSettingsBody extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
+              SettingsTile(
+                icon: Icons.phonelink_setup,
+                title: l.settingsDevicePush,
+                trailing: const SettingsChevron(),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        const PermissionsPage(notificationsOnly: true),
+                  ),
+                ),
+              ),
               Text(l.notificationCategories, style: context.texts.titleMedium),
               const SizedBox(height: 6),
               AppCard(
@@ -121,9 +164,15 @@ class NotificationSettingsBody extends StatelessWidget {
                         activeIcon: category.activeIcon,
                         inactiveIcon: category.inactiveIcon,
                         value: notifications.hasLoaded
-                            ? preferences[category.key] ?? true
+                            ? preferences[category.key] ??
+                                  (category.key != 'lockScreenPreview')
                             : null,
-                        onChanged: busy || muted
+                        onChanged:
+                            busy ||
+                                muted ||
+                                !notifications.hasLoaded ||
+                                (category.key == "mentionPriority" &&
+                                    preferences["mentions"] == false)
                             ? null
                             : (value) => notifications.updatePreferences({
                                 category.key: value,
@@ -155,11 +204,13 @@ class NotificationSettingsBody extends StatelessWidget {
                       subtitle: l.notificationDepartureHint,
                       activeIcon: Icons.alarm_on_rounded,
                       inactiveIcon: Icons.alarm_off_rounded,
-                      value:
-                          departure.value?.enabled ??
-                          (departure.busy ? null : false),
+                      value: departure.value?.enabled,
                       onChanged:
-                          muted || departure.busy || departure.value == null
+                          muted ||
+                              !notifications.hasLoaded ||
+                              preferences['reminders'] == false ||
+                              departure.busy ||
+                              departure.value == null
                           ? null
                           : (enabled) => departure.update(enabled: enabled),
                     ),
@@ -174,7 +225,11 @@ class NotificationSettingsBody extends StatelessWidget {
                         ),
                         child: PreparationTimeSelector(
                           minutes: departure.value!.bufferMinutes,
-                          onChanged: muted || departure.busy
+                          onChanged:
+                              muted ||
+                                  !notifications.hasLoaded ||
+                                  preferences['reminders'] == false ||
+                                  departure.busy
                               ? null
                               : (minutes) =>
                                     departure.update(bufferMinutes: minutes),

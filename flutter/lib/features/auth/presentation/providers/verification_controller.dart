@@ -18,7 +18,7 @@ class VerificationController extends ChangeNotifier {
     required this.language,
     required this.finish,
     required this.canChange,
-    this.password,
+    this.currentPhoneProof,
     this.recoveryToken,
     this.restoreRecovery,
     this.store = const VerificationSessionStore(),
@@ -28,7 +28,7 @@ class VerificationController extends ChangeNotifier {
 
   final AuthProvider auth;
   final String phone, purpose, language;
-  final String? owner, password, recoveryToken;
+  final String? owner, currentPhoneProof, recoveryToken;
   final ValueChanged<String>? restoreRecovery;
   final bool canChange;
   final void Function(String? token, bool change) finish;
@@ -199,7 +199,8 @@ class VerificationController extends ChangeNotifier {
               'purpose': purpose,
               'language': language == 'ar' ? 'ar' : 'en',
               'session': session,
-              if (password != null) 'currentPassword': password,
+              if (currentPhoneProof != null)
+                'currentPhoneProof': currentPhoneProof,
             })
             .timeout(const Duration(seconds: 30));
         if (!validChallenge(data)) throw WhatsAppFailure.internal;

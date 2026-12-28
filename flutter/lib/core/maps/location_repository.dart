@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 class LocationHit {
   const LocationHit({
     required this.id,
@@ -8,9 +10,13 @@ class LocationHit {
     this.address,
     this.governorate,
     this.catalogPlaceId,
+    this.regionBounds,
+    this.landmark = false,
   });
 
   final String id;
+  final List<LatLng>? regionBounds;
+  final bool landmark;
   final String name;
   final String area;
   final double latitude;

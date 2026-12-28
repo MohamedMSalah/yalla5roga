@@ -4,13 +4,14 @@ import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/localization/locale_provider.dart';
 import 'package:yalla_5roga/core/theme/theme_provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/utils/app_permissions.dart';
+
+import '../pages/permissions_page.dart';
+
 import 'package:yalla_5roga/core/widgets/animated_icon_switch.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/offline_places_page.dart';
 import 'package:yalla_5roga/features/invitations/presentation/pages/invitations_page.dart';
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/pages/notification_settings_page.dart';
-import 'package:yalla_5roga/features/notifications/presentation/widgets/notification_master_switch.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/outing_history_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/saved_outings_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/saved_outings_provider.dart';
@@ -49,7 +50,12 @@ class SettingsPreferencesSection extends StatelessWidget {
     final locale = context.watch<LocaleProvider>();
     final theme = context.watch<ThemeProvider>();
     final savedOutings = context.watch<SavedOutingsProvider>();
-    final isDark = theme.themeMode == ThemeMode.dark;
+    String themeLabel(ThemeMode mode) => switch (mode) {
+      ThemeMode.system => l10n.settingsSystem,
+      ThemeMode.light => l10n.lightTheme,
+      ThemeMode.dark => l10n.darkTheme,
+    };
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SettingsSection(
       icon: Icons.tune_rounded,
       title: l10n.preferences,
@@ -86,21 +92,14 @@ class SettingsPreferencesSection extends StatelessWidget {
           title: l10n.notifications,
           background: context.palette.dangerSoft,
           foreground: context.palette.danger,
-          trailing: const NotificationMasterSwitch(),
+          trailing: const SettingsChevron(),
           onTap: () => Get.to(() => const NotificationSettingsPage()),
         ),
         SettingsTile(
           icon: Icons.admin_panel_settings_outlined,
           title: l10n.phonePermissions,
-          subtitle: l10n.managePhonePermissions,
-          trailing: const Icon(Icons.open_in_new),
-          onTap: () => AppPermissions.openSettings(l10n),
-        ),
-        SettingsTile(
-          icon: Icons.gps_fixed,
-          title: l10n.locationServices,
-          trailing: const Icon(Icons.open_in_new),
-          onTap: () => AppPermissions.openSettings(l10n, services: true),
+          trailing: const SettingsChevron(),
+          onTap: () => Get.to(() => const PermissionsPage()),
         ),
         SettingsTile(
           icon: Icons.brightness_6_outlined,
@@ -111,15 +110,32 @@ class SettingsPreferencesSection extends StatelessWidget {
           foreground: isDark
               ? context.palette.brandStrong
               : context.palette.warning,
-          trailing: AnimatedIconSwitch(
-            value: isDark,
-            semanticLabel: l10n.appTheme,
-            semanticValue: isDark ? l10n.darkTheme : l10n.lightTheme,
-            activeIcon: Icons.dark_mode_rounded,
-            inactiveIcon: Icons.wb_sunny_rounded,
-            onChanged: (value) =>
-                theme.setThemeMode(value ? ThemeMode.dark : ThemeMode.light),
-          ),
+          subtitle: themeLabel(theme.themeMode),
+          trailing: const SettingsChevron(),
+          onTap: () async {
+            final mode = await showModalBottomSheet<ThemeMode>(
+              context: context,
+              useSafeArea: true,
+              showDragHandle: true,
+              builder: (sheet) => SafeArea(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final choice in ThemeMode.values)
+                      ListTile(
+                        title: Text(themeLabel(choice)),
+                        selected: theme.themeMode == choice,
+                        trailing: theme.themeMode == choice
+                            ? const Icon(Icons.check_rounded)
+                            : null,
+                        onTap: () => Navigator.pop(sheet, choice),
+                      ),
+                  ],
+                ),
+              ),
+            );
+            if (mode != null && context.mounted) await theme.setThemeMode(mode);
+          },
         ),
         SettingsTile(
           icon: Icons.history_rounded,

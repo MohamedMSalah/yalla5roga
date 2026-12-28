@@ -278,6 +278,10 @@ class _AddEditLocationPageState extends State<_EditLocationPage> {
     if (!_active) return;
     _clearSearch();
     FocusScope.of(context).unfocus();
+    if (hit.regionBounds case final bounds?) {
+      _map.fit(bounds, padding: const EdgeInsets.all(32));
+      return;
+    }
     final point = LatLng(hit.latitude, hit.longitude);
     _map.focus(point);
     _selectPoint(point, hit: hit);

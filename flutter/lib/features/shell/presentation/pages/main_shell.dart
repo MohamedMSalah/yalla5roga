@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/monitoring/startup_trace.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/core/network/diagnostics/request_diagnostics.dart';
-import 'package:yalla_5roga/core/utils/app_permissions.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_nav_layout.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
@@ -75,7 +74,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _fcm = context.read<FcmProvider>()..attachShell(context);
       _deepLinks.setPlaceNavigationReady(true);
       _bootstrapShellData();
-      unawaited(_requestLaunchPermissions());
     });
   }
 
@@ -98,25 +96,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void _bootstrapShellData() {
     StartupTrace.mark('home_interactive');
     unawaited(_loadShell());
-  }
-
-  Future<void> _requestLaunchPermissions() async {
-    try {
-      await AppPermissions.promptNotificationsOnLaunch(context.l10n);
-      if (!mounted) return;
-      if (await AppPermissions.isNotificationGranted) {
-        if (!mounted) return;
-        await context.read<FcmProvider>().afterPermissionPrompt();
-      }
-    } catch (error) {
-      debugPrint('[Permissions] Notification request unavailable: ${error.runtimeType}');
-    }
-    if (!mounted) return;
-    try {
-      await AppPermissions.promptLocationOnLaunch(context.l10n);
-    } catch (error) {
-      debugPrint('[Permissions] Location request unavailable: ${error.runtimeType}');
-    }
   }
 
   /// Start cache hydration before warming the other tabs.

@@ -4,6 +4,7 @@ import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 
+export 'package:yalla_5roga/core/localization/l10n.dart' show SettingsCopy;
 export 'package:yalla_5roga/core/responsive/responsive.dart';
 
 extension BuildContextX on BuildContext {
@@ -21,7 +22,8 @@ extension BuildContextX on BuildContext {
 
   bool get isRtl => Directionality.of(this) == TextDirection.rtl;
 
-  IconData get chevronForward => isRtl ? Icons.chevron_left : Icons.chevron_right;
+  IconData get chevronForward =>
+      isRtl ? Icons.chevron_left : Icons.chevron_right;
 
   IconData get chevronBack => isRtl ? Icons.chevron_right : Icons.chevron_left;
 

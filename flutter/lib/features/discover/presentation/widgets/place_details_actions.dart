@@ -14,11 +14,13 @@ class PlaceDetailsActions extends StatelessWidget {
     required this.place,
     required this.onDirections,
     required this.onPlan,
+    this.selectDestination = false,
   });
 
   final SuggestedPlace place;
   final VoidCallback onDirections;
   final VoidCallback onPlan;
+  final bool selectDestination;
 
   @override
   Widget build(BuildContext context) {
@@ -74,8 +76,12 @@ class PlaceDetailsActions extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 GradientActionButton(
-                  label: l10n.planOutingHere,
-                  icon: Icons.event_available_outlined,
+                  label: selectDestination
+                      ? l10n.atlasSelect
+                      : l10n.planOutingHere,
+                  icon: selectDestination
+                      ? Icons.flag_outlined
+                      : Icons.event_available_outlined,
                   onTap: place.status == 'active' ? onPlan : null,
                   gradient: AppPalette.actionGradient,
                   highlight: LinearGradient(

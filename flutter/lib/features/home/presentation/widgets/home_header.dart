@@ -26,11 +26,9 @@ class HomeHeader extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(17, 4, 17, 49),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            // Grow the original 42dp photo by 60%, keeping room for the
-            // greeting and notification control in narrow layouts.
-            final avatarSize = (constraints.maxWidth * .24)
-                .clamp(42.0, 42 * 1.6)
-                .toDouble();
+            // Scale the photo independently of its accessible touch target.
+            final avatarSize =
+                (constraints.maxWidth * .24).clamp(42.0, 67.2).toDouble() * .65;
             final avatarTargetSize = avatarSize < 48 ? 48.0 : avatarSize;
 
             return Row(

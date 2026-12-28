@@ -117,6 +117,7 @@ class _SavedLocationEditorMapState extends State<SavedLocationEditorMap> {
                   ),
               ],
               onTap: widget.enabled ? widget.onSelected : null,
+              onReferencePoint: widget.enabled ? widget.onSelected : null,
               onUserMove: () {
                 widget.onMapMoved();
                 _revision++;

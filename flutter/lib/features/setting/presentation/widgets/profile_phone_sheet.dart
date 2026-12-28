@@ -11,8 +11,6 @@ import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/auth/presentation/widgets/whatsapp_verification.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
-import 'package:yalla_5roga/features/setting/presentation/widgets/profile_edit_sheet.dart';
-import 'package:yalla_5roga/features/setting/presentation/widgets/profile_text_sheet.dart';
 
 import 'profile_phone_field.dart';
 
@@ -93,25 +91,21 @@ class _ProfilePhoneSheetState extends State<ProfilePhoneSheet> {
       _error = null;
     });
     try {
-      String? password;
-      if (auth.hasPassword) {
-        password = await ProfileEditSheet.show<String>(
-          context,
-          (_) => const ProfileTextSheet.password(),
-        );
-        if (!mounted || password == null || auth.user?.id != owner) return;
-        if (!await auth.confirmPassword(password)) {
-          _error = strings.profilePasswordCheckFailed;
+      final current = PhoneNumberUtils.tryNormalizeEgyptian(
+        auth.user?.phone ?? widget.phone,
+      );
+      String? currentPhoneProof;
+      if (current != null && current != number) {
+        currentPhoneProof = await verifyWhatsApp(context, current, 'change');
+        if (!mounted || currentPhoneProof == null || auth.user?.id != owner)
           return;
-        }
-        if (!mounted || auth.user?.id != owner) return;
       }
       final proof = await verifyWhatsApp(
         context,
         number,
         'change',
         changePhone: widget.canEdit ? _phone.clear : null,
-        password: password,
+        currentPhoneProof: currentPhoneProof,
       );
       if (!mounted || proof == null || auth.user?.id != owner) return;
       final success = await auth.changePhoneNumber(
@@ -191,7 +185,9 @@ class _ProfilePhoneSheetState extends State<ProfilePhoneSheet> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  l.profilePhoneDescription,
+                  widget.canEdit
+                      ? l.changePhoneSteps
+                      : l.profilePhoneDescription,
                   textAlign: TextAlign.center,
                   style: context.texts.bodyMedium?.copyWith(
                     color: p.textSecondary,

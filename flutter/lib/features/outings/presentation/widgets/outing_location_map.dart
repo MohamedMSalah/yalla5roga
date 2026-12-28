@@ -1,3 +1,4 @@
+import 'package:yalla_5roga/features/discover/presentation/pages/landmark_details.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -52,6 +53,16 @@ class OutingLocationMap extends StatelessWidget {
         zoom: center == cairoMapCenter ? 12 : 15,
         selectionBottom: selectionBottom,
         onTap: onPin,
+        onLandmark: (atlas, site) => openLandmarkDetails(
+          context,
+          atlas,
+          site,
+          onDestination: onChoose,
+          onPoint: onPin,
+          initialPlace: catalog?.places
+              .where((p) => p.id == site.placeId)
+              .firstOrNull,
+        ),
         onUserMove: () {
           catalog?.cameraMoving();
           state.startMoving();

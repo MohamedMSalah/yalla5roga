@@ -18,7 +18,7 @@ typedef PersonalMapMarker = ({
 /// Style-local overlay. Its source is separate from the clustered catalog.
 class PersonalLocationMapLayer {
   static const source = 'yalla-personal-locations';
-  static const dots = 'yalla-personal-location-dots';
+  static const _resolution = 3;
   static const symbols = 'yalla-personal-location-icons';
   static const _empty = {'type': 'FeatureCollection', 'features': []};
   static const _distance = Distance();
@@ -42,53 +42,21 @@ class PersonalLocationMapLayer {
     required bool dark,
     required bool Function() current,
     bool participantPins = false,
+    double spriteRatio = 1,
   }) async {
     await map.addGeoJsonSource(source, _empty);
-    if (!current()) return;
-    await map.addCircleLayer(
-      source,
-      dots,
-      ml.CircleLayerProperties(
-        circleColor: [
-          'coalesce',
-          ['get', 'color'],
-          '#${AppColors.brand700.toARGB32().toRadixString(16).substring(2)}',
-        ],
-        circleRadius: participantPins
-            ? 5.0
-            : [
-                'case',
-                ['get', 'is_default'],
-                12 * YallaMapStyle.pinScale,
-                10 * YallaMapStyle.pinScale,
-              ],
-        circleStrokeWidth: [
-          'case',
-          ['get', 'is_default'],
-          3 * YallaMapStyle.pinScale,
-          1.5 * YallaMapStyle.pinScale,
-        ],
-        circleStrokeColor: [
-          'case',
-          ['get', 'is_default'],
-          '#DDD6FE',
-          dark ? '#1D1333' : '#FFFFFF',
-        ],
-      ),
-      enableInteraction: false,
-    );
     if (!current()) return;
     await map.addSymbolLayer(
       source,
       symbols,
       ml.SymbolLayerProperties(
         iconImage: const ['get', 'icon'],
-        iconSize: participantPins ? 1.0 : YallaMapStyle.pinScale,
-        iconAnchor: participantPins ? 'bottom' : 'center',
+        iconSize: spriteRatio / _resolution,
+        iconAnchor: 'bottom',
         iconAllowOverlap: true,
         iconIgnorePlacement: true,
       ),
-      filter: ['has', 'icon'],
+
       enableInteraction: false,
     );
     if (participantPins && current()) {
@@ -126,11 +94,8 @@ class PersonalLocationMapLayer {
         _selfLabel == selfLabel) {
       return;
     }
-    (IconData, String?, bool) imageKey(PersonalMapMarker marker) => (
-      marker.icon,
-      participantPins ? colors[marker.key] : null,
-      participantPins && marker.isDefault,
-    );
+    (IconData, String?, bool) imageKey(PersonalMapMarker marker) =>
+        (marker.icon, colors[marker.key], marker.isDefault);
     for (final key in markers.map(imageKey).toSet()) {
       if (_images.containsKey(key)) continue;
       final (icon, hex, own) = key;
@@ -139,19 +104,15 @@ class PersonalLocationMapLayer {
         final color = hex == null
             ? AppColors.brand700
             : Color(int.parse('ff${hex.substring(1)}', radix: 16));
-        final bytes = await _drawIcon(
-          icon,
-          outline: participantPins ? color : null,
-          own: own,
-        );
+        final bytes = await _drawIcon(icon, outline: color, own: own);
         if (!current()) return;
         await map.addImage(id, bytes);
         if (!current()) return;
         _images[key] = id;
       } catch (error) {
         if (!current()) return;
-        // The circle remains visible and tappable if a sprite cannot load.
-        _images[key] = null;
+        // YallaMapMarkers has already registered the bundled private pin.
+        _images[key] = 'yalla-private';
         if (kDebugMode) debugPrint('Personal marker icon unavailable');
       }
     }
@@ -186,12 +147,11 @@ class PersonalLocationMapLayer {
 
   static Future<Uint8List> _drawIcon(
     IconData icon, {
-    Color? outline,
+    required Color outline,
     bool own = false,
   }) async {
-    final width = outline == null ? 16 : 36;
-    final height = outline == null ? 16 : 43;
-    final center = Offset(width / 2, outline == null ? 8 : 17);
+    const width = 36, height = 46;
+    const center = Offset(width / 2, 18);
     final painter = TextPainter(
       textDirection: TextDirection.ltr,
       text: TextSpan(
@@ -199,32 +159,39 @@ class PersonalLocationMapLayer {
         style: TextStyle(
           fontFamily: icon.fontFamily,
           package: icon.fontPackage,
-          fontSize: outline == null ? 14 : 20,
+          fontSize: 19,
           color: Colors.white,
         ),
       ),
     )..layout();
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    if (outline != null) {
-      final rim = Paint()..color = outline;
-      final tip = Path()
-        ..moveTo(center.dx - 10, center.dy + 9)
-        ..lineTo(center.dx, height - 3.0)
-        ..lineTo(center.dx + 10, center.dy + 9)
-        ..close();
-      canvas.drawPath(tip, rim);
-      canvas.drawCircle(center, own ? 17 : 16, rim);
-      canvas.drawCircle(
-        center,
-        12.4,
-        Paint()
-          ..color = Color.alphaBlend(
-            outline.withValues(alpha: .32),
-            const Color(0xff211730),
-          ),
-      );
-    }
+    final canvas = Canvas(recorder)..scale(_resolution.toDouble());
+    // The tip terminates at the exact GeoJSON coordinate. Keep the saved
+    // location's own glyph and distinguish the default with a lavender rim.
+    final pin = Path()
+      ..moveTo(18, 45)
+      ..cubicTo(14, 38, 1.5, 29, 1.5, 18)
+      ..arcToPoint(const Offset(34.5, 18), radius: const Radius.circular(16.5))
+      ..cubicTo(34.5, 29, 22, 38, 18, 45)
+      ..close();
+    canvas.drawPath(pin, Paint()..color = outline);
+    canvas.drawPath(
+      pin,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = own ? 2.5 : 1.5
+        ..color = own ? const Color(0xffddd6fe) : Colors.white,
+    );
+    canvas.drawCircle(
+      center,
+      12.2,
+      Paint()
+        ..color = Color.alphaBlend(
+          outline.withValues(alpha: .55),
+          const Color(0xff211730),
+        ),
+    );
     painter.paint(
       canvas,
       Offset(center.dx - painter.width / 2, center.dy - painter.height / 2),
@@ -232,7 +199,10 @@ class PersonalLocationMapLayer {
     painter.dispose();
     final picture = recorder.endRecording();
     try {
-      final image = await picture.toImage(width, height);
+      final image = await picture.toImage(
+        width * _resolution,
+        height * _resolution,
+      );
       try {
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
         if (bytes == null) throw StateError('Could not encode marker icon');

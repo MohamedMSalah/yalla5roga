@@ -15,8 +15,8 @@ export const whatsAppPaths={
  "/monitoring/whatsapp":{get:{tags:["WhatsApp"],security:[{monitoringToken:[]}],operationId:"whatsAppDiagnostics",summary:"Private operator bearer token. UTC reservations and estimated micros, or one invitation delivery state. Configuration does not imply connectivity.",
  parameters:[{name:"invitationId",in:"query",schema:{type:"string",format:"uuid"}}],
  responses:{"200":{description:"Redacted diagnostics including contactRequestsConfigured and verificationRepliesConfigured, or delivery state"},"401":{description:"Operator token required"},"404":{description:"Unavailable"}}}},
- "/api/auth/whatsapp":post("startWhatsApp","Create a challenge. Change and delete require Bearer authentication. Change requires the current password for password accounts.",
- {phone:text,purpose:{...text,enum:["signup","recovery","change","delete"]},session:{...text,minLength:32,maxLength:64},language:{...text,enum:["en","ar"]},currentPassword:{...text,format:"password"}},["phone","purpose","session"]),
+ "/api/auth/whatsapp":post("startWhatsApp","Create a challenge. Change and delete require Bearer authentication. Verify the registered number first, then send its single-use change proof for the replacement number. Older password clients can use currentPassword.",
+ {phone:text,purpose:{...text,enum:["signup","recovery","change","delete"]},session:{...text,minLength:32,maxLength:64},language:{...text,enum:["en","ar"]},currentPhoneProof:{...text,format:"password"},currentPassword:{...text,format:"password",deprecated:true}},["phone","purpose","session"]),
  "/api/auth/whatsapp/status":post("checkWhatsApp","Check verification without consuming it. A securely matched native self-share completes automatically. CONTACT_RECEIVED is retained for legacy sessions.",proof),
  "/api/auth/whatsapp/cancel":post("cancelWhatsApp","Invalidate a pending or verified challenge",proof),
  "/webhooks/whatsapp":{

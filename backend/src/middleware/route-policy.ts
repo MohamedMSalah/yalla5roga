@@ -19,6 +19,7 @@ export const operations = {
     "POST /api/auth/verify-password"
   ],
   "self": [
+    "POST /api/users/me/feedback",
     "POST /api/places/compact/history",
     "POST /api/places/contributions",
     "GET /api/places/contributions",

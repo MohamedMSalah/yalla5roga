@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/maps/discovery_atlas.dart';
 import 'package:provider/provider.dart';
 
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
@@ -25,11 +26,13 @@ class DiscoverMapOverlays extends StatelessWidget {
     required this.onBasemapChanged,
     required this.onCreate,
     required this.onDetails,
+    this.onLandmark,
   });
 
   final Widget map;
   final Widget? locationsToggle;
   final DiscoverMapProvider catalog;
+  final void Function(DiscoveryAtlas, Landmark)? onLandmark;
   final DiscoverBasemap basemap;
   final void Function(double, double) onInsets;
   final ValueChanged<DiscoverBasemap> onBasemapChanged;
@@ -59,7 +62,7 @@ class DiscoverMapOverlays extends StatelessWidget {
             children: [
               LayoutId(
                 id: DiscoverOverlay.header,
-                child: DiscoverHeader(catalog: catalog),
+                child: DiscoverHeader(catalog: catalog, onLandmark: onLandmark),
               ),
               if (!keyboard)
                 LayoutId(

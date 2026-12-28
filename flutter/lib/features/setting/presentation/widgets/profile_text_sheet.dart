@@ -8,13 +8,8 @@ import 'package:yalla_5roga/core/widgets/custom_textfield.dart';
 import 'package:yalla_5roga/features/setting/presentation/widgets/profile_edit_sheet.dart';
 
 class ProfileTextSheet extends StatefulWidget {
-  const ProfileTextSheet.name(this.initialName, {super.key}) : password = false;
-  const ProfileTextSheet.password({super.key})
-    : initialName = '',
-      password = true;
-
+  const ProfileTextSheet.name(this.initialName, {super.key});
   final String initialName;
-  final bool password;
 
   @override
   State<ProfileTextSheet> createState() => _ProfileTextSheetState();
@@ -23,7 +18,6 @@ class ProfileTextSheet extends StatefulWidget {
 class _ProfileTextSheetState extends State<ProfileTextSheet> {
   final _form = GlobalKey<FormState>();
   late final _controller = TextEditingController(text: widget.initialName);
-  bool _obscured = true;
 
   @override
   void dispose() {
@@ -33,16 +27,15 @@ class _ProfileTextSheetState extends State<ProfileTextSheet> {
 
   void _submit() {
     if (!_form.currentState!.validate()) return;
-    Navigator.of(context)
-        .pop(widget.password ? _controller.text : _controller.text.trim());
+    Navigator.of(context).pop(_controller.text.trim());
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final label = widget.password ? l10n.currentPassword : l10n.name;
+    final label = l10n.name;
     return ProfileEditSheet(
-      title: widget.password ? l10n.confirmWithPassword : label,
+      title: label,
       child: Form(
         key: _form,
         child: Column(
@@ -51,17 +44,11 @@ class _ProfileTextSheetState extends State<ProfileTextSheet> {
             CustomTextField(
               controller: _controller,
               label: label,
-              obscureText: widget.password && _obscured,
-              onToggleObscure: widget.password
-                  ? () => setState(() => _obscured = !_obscured)
-                  : null,
               textInputAction: TextInputAction.done,
-              inputFormatters: widget.password
-                  ? null
-                  : [InputFormatters.maxLength(AppConstants.maxNameLength)],
-              validator: (value) => widget.password
-                  ? Validators.required(value, l10n)
-                  : Validators.name(value, l10n),
+              inputFormatters: [
+                InputFormatters.maxLength(AppConstants.maxNameLength),
+              ],
+              validator: (value) => Validators.name(value, l10n),
             ),
             Responsive.spaceMd.gapH,
             CustomButton(label: l10n.saveChanges, onPressed: _submit),

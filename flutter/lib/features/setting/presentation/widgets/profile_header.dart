@@ -12,12 +12,10 @@ class ProfileHeader extends StatelessWidget {
   const ProfileHeader({
     super.key,
     required this.user,
-    required this.onLogout,
     required this.onEditProfile,
   });
 
   final User? user;
-  final VoidCallback onLogout;
   final VoidCallback onEditProfile;
 
   @override
@@ -36,14 +34,7 @@ class ProfileHeader extends StatelessWidget {
             ),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: AppPageHeader(
-                title: l10n.navSettings,
-                trailing: IconButton.outlined(
-                  tooltip: l10n.logOut,
-                  icon: const Icon(Icons.logout_rounded),
-                  onPressed: onLogout,
-                ),
-              ),
+              child: AppPageHeader(title: l10n.navSettings),
             ),
           ),
         ),

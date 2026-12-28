@@ -1,3 +1,5 @@
+import 'package:yalla_5roga/features/setting/domain/settings_repository.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -42,7 +44,6 @@ import 'package:yalla_5roga/features/outings/domain/repositories/location_reposi
 import 'package:yalla_5roga/features/outings/presentation/providers/outing_arrival_service.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/saved_outings_provider.dart';
-import 'package:yalla_5roga/features/setting/presentation/providers/settings_provider.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/location_onboarding_gate.dart';
 import 'package:yalla_5roga/features/splash/presentation/pages/splash_page.dart';
@@ -100,10 +101,10 @@ class App extends StatelessWidget {
         ChangeNotifierProvider<LocationPrivacyProvider>.value(
           value: deps.locationPrivacy,
         ),
-        ChangeNotifierProvider<SettingsProvider>.value(value: deps.settings),
         Provider<LocationRepository>.value(value: deps.geocoding),
         Provider<SmartMeetupRepository>.value(value: deps.smartMeetup),
         Provider<MeetupDiscoveryRepository>.value(value: deps.meetupDiscovery),
+        Provider<SettingsRepository>.value(value: deps.settings),
         Provider<LocationTravelNotificationRepository>.value(
           value: deps.locationTravelNotifications,
         ),

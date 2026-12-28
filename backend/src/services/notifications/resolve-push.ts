@@ -67,6 +67,7 @@ export async function resolvePush(
     ),
   };
   if (!prefs.pushEnabled && !control) return null;
+  if (!control && type === "outing_invite" && !prefs.invitationNotifications) return null;
   const localized = () => localizePush(data, user.preferred_language);
   // Dismissal controls can erase content for a user who no longer has access.
   if (control && type !== "chat_updated") return localized();

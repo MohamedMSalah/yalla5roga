@@ -1,5 +1,6 @@
 import { extendSavedLocationsOpenApi } from "./saved-locations-openapi.js";
 import { extendLocationPrivacyOpenApi } from "./location-privacy-openapi.js";
+import { extendSettings } from "./settings-openapi.js";
 import { extendRoutePreviewOpenApi } from "./route-preview-openapi.js";
 import { extendMeetupOpenApi } from "./meetup-openapi.js";
 import { extendLocationTravelNotificationOpenApi } from "./location-travel-notification-openapi.js";
@@ -2042,6 +2043,7 @@ extendSavedLocationsOpenApi(swaggerSpec as Parameters<typeof extendSavedLocation
 extendLocationPrivacyOpenApi(swaggerSpec as Parameters<typeof extendLocationPrivacyOpenApi>[0]);
 extendMeetupOpenApi(swaggerSpec as Parameters<typeof extendMeetupOpenApi>[0]);
 
+extendSettings(swaggerSpec as Parameters<typeof extendSettings>[0]);
 extendRoutePreviewOpenApi(swaggerSpec as Parameters<typeof extendRoutePreviewOpenApi>[0]);
 extendLocationTravelNotificationOpenApi(swaggerSpec as Parameters<typeof extendLocationTravelNotificationOpenApi>[0]);
 

@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:yalla_5roga/core/maps/discovery_atlas.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -492,6 +495,38 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
       return results;
     }
     return [place, ...results];
+  }
+
+  AtlasRegion? mapRegion;
+  void explore(DiscoveryAtlas atlas, AtlasRegion area) {
+    final governorate = area.governorate ? area : atlas.regions[area.parent];
+    if (governorate == null) return;
+    _manualMoves++;
+    mapRegion = area;
+    privateOnly = false;
+    mapController.fit(
+      area.corners,
+      padding: EdgeInsets.fromLTRB(
+        28,
+        mapController.selectionTop + 20,
+        28,
+        mapController.selectionBottom + 20,
+      ),
+    );
+    unawaited(
+      update(
+        filters.copyWith(
+          search: '',
+          clearBrand: true,
+          clearLocation: true,
+          geography: (
+            countryId: governorate.parent,
+            governorateId: governorate.id,
+            areaId: area.governorate ? null : area.id,
+          ),
+        ),
+      ),
+    );
   }
 
   void revealHomePlace(SuggestedPlace place) {

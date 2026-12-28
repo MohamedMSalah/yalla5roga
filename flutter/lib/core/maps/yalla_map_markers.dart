@@ -219,6 +219,8 @@ class YallaMapMarkers {
     required bool dark,
     bool showChecks = false,
     bool allowOverlap = false,
+    bool compactVenues = false,
+    double spriteRatio = 1,
   }) async {
     _ink = dark ? '#F5F3FF' : '#34264A';
     _halo = dark ? '#0D1020' : '#FFFFFF';
@@ -227,7 +229,12 @@ class YallaMapMarkers {
       pins,
       _catalogPinProperties(
         selected: false,
-        size: _zoomSize((size) => size),
+        // Discover pairs full category artwork with miniature landmarks.
+        // Keep selected pins and the other workflows at their existing size.
+        size: _zoomSize(
+          (size) =>
+              compactVenues ? size * (.56 * spriteRatio).clamp(.56, .88) : size,
+        ),
         allowOverlap: allowOverlap,
       ),
       filter: _unclustered,

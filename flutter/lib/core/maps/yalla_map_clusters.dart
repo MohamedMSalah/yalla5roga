@@ -25,6 +25,8 @@ abstract final class YallaMapClusters {
     ml.MapLibreMapController map, {
     required bool dark,
     bool cluster = true,
+    bool compact = false,
+    double spriteRatio = 1,
   }) async {
     const filter = ['has', 'point_count'];
     await map.addSource(
@@ -32,8 +34,8 @@ abstract final class YallaMapClusters {
       ml.GeojsonSourceProperties(
         data: const {'type': 'FeatureCollection', 'features': []},
         cluster: cluster,
-        clusterRadius: 48,
-        clusterMaxZoom: 13,
+        clusterRadius: compact ? 32 : 48,
+        clusterMaxZoom: compact ? 11 : 13,
       ),
     );
     await map.addSymbolLayer(
@@ -41,7 +43,9 @@ abstract final class YallaMapClusters {
       pins,
       ml.SymbolLayerProperties(
         iconImage: 'yalla-${assetId(dark)}',
-        iconSize: _size(.215, .25, .29),
+        iconSize: compact
+            ? _size(.135 * spriteRatio, .16 * spriteRatio, .19 * spriteRatio)
+            : _size(.215, .25, .29),
         iconAnchor: 'bottom',
         iconAllowOverlap: true,
       ),
@@ -61,7 +65,7 @@ abstract final class YallaMapClusters {
         textColor: '#FFFFFF',
         textHaloColor: '#FFFFFF',
         textHaloWidth: .3,
-        textSize: _size(12, 14, 16.2),
+        textSize: compact ? _size(8, 9.5, 11) : _size(12, 14, 16.2),
         textAnchor: 'center',
         textOffset: [0, -_countOffset],
         textAllowOverlap: true,

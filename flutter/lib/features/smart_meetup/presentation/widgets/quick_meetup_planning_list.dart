@@ -1,3 +1,4 @@
+import 'package:yalla_5roga/features/discover/presentation/pages/landmark_details.dart';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -121,7 +122,12 @@ class QuickMeetupPlanningList extends StatelessWidget {
         height: 170,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(Responsive.radiusMd),
-          child: YallaMapView(controller: map, personalLocations: markers),
+          child: YallaMapView(
+            controller: map,
+            personalLocations: markers,
+            onLandmark: (atlas, site) =>
+                openLandmarkDetails(context, atlas, site),
+          ),
         ),
       ),
       if (provider.failure case final failure?)

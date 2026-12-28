@@ -62,19 +62,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final l10n = context.l10n;
     setState(() => _saving = true);
 
-    if (auth.hasPassword) {
-      final password = await ProfileEditSheet.show<String>(
-        context,
-        (_) => const ProfileTextSheet.password(),
-      );
-      if (!mounted) return;
-      if (password == null || !await auth.confirmPassword(password)) {
-        if (mounted) setState(() => _saving = false);
-        return;
-      }
-    }
-
-    if (!mounted) return;
     final result = await auth.saveProfileEdits(
       name: _name,
       imagePath: _imagePath,

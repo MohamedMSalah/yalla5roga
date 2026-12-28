@@ -1,3 +1,5 @@
+import 'package:yalla_5roga/features/discover/presentation/pages/landmark_details.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -434,6 +436,16 @@ class _CreateOutingLocationStepState extends State<CreateOutingLocationStep> {
                         showChecks: true,
                       ),
                       onPlaceTap: _openPlace,
+                      onLandmark: (atlas, site) => openLandmarkDetails(
+                        context,
+                        atlas,
+                        site,
+                        onDestination: _openPlace,
+                        onPoint: _pin,
+                        initialPlace: _catalog.places
+                            .where((p) => p.id == site.placeId)
+                            .firstOrNull,
+                      ),
                       onTap: _pin,
                       onUserMove: () {
                         if (_catalog.filters.search.trim().isEmpty) {

@@ -64,3 +64,7 @@ The projection reads current accepted membership, then uses membership joining t
 ## WhatsApp BSUID & contact-sharing verification
 
 Forward migration `20261227000000_whatsapp_bsuid_contact_verification` expands `whatsapp_challenges` with `language`, `sender_identity_type`, `sender_bsuid_hash`, `contact_request_status`, `contact_request_message_id_hash`, `contact_sharing_origin`, `verified_message_id_hash`, `failure_reason`, and transition timestamps (`contact_requested_at`, `contact_received_at`, `failed_at`, `cancelled_at`, `consumed_at`, `updated_at`). The state check constraint accepts `PENDING`, `WAITING_FOR_CONTACT_SHARE`, `CONTACT_RECEIVED`, `PHONE_MISMATCH`, `VERIFIED`, `CONSUMED`, `EXPIRED`, `CANCELLED`, and `FAILED`. Partial indexes support active BSUID lookup and outbound `contact_request_message_id_hash` correlation. `database/v2-runtime-grants.sql` explicitly grants runtime DML on `whatsapp_challenges`, `whatsapp_events`, `whatsapp_consent`, and `whatsapp_dispatch`.
+
+## Settings feedback
+
+Migration `20261229000000_settings_feedback` adds an account-owned queue and a trigger on account deletion states. See [access and retention procedures](SETTINGS.md). No database write is required to load the [bundled landmark atlas](MAP_DISCOVERY.md). Map references without a public place ID must stay separate from catalog venues.

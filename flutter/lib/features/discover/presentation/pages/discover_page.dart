@@ -1,5 +1,8 @@
+import 'package:yalla_5roga/features/discover/presentation/pages/landmark_details.dart';
+
 import 'dart:async';
 
+import 'package:yalla_5roga/core/maps/discovery_atlas.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator, ServiceStatus;
@@ -231,6 +234,20 @@ class _DiscoverPageState extends State<_AccountDiscover>
     });
   }
 
+  void _landmark(DiscoveryAtlas atlas, Landmark site) {
+    unawaited(
+      openLandmarkDetails(
+        context,
+        atlas,
+        site,
+        origin: _catalog.userLocation,
+        initialPlace: _catalog.markerPlaces
+            .where((p) => p.id == site.placeId)
+            .firstOrNull,
+      ),
+    );
+  }
+
   void _openDetails(SuggestedPlace place) {
     FocusScope.of(context).unfocus();
     if (place.id.startsWith('private:')) {
@@ -261,6 +278,7 @@ class _DiscoverPageState extends State<_AccountDiscover>
       catalog: catalog,
       pending: _pending,
       onPoint: _point,
+      onLandmark: _landmark,
       topInset: _mapInsets.header,
       bottomInset: _mapInsets.bottom,
       darkBasemap: darkBasemap,
@@ -272,6 +290,7 @@ class _DiscoverPageState extends State<_AccountDiscover>
         onInsets: _recordInsets,
         onBasemapChanged: (value) => setState(() => _basemap = value),
         onCreate: _create,
+        onLandmark: _landmark,
         onDetails: _openDetails,
       ),
     );

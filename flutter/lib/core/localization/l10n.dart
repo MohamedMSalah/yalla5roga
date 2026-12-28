@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:yalla_5roga/core/utils/digit_utils.dart';
 
 part 'verification_l10n.dart';
+part 'settings_l10n.dart';
 
 /// Single source for every on-screen string.
 /// Getter names match the copy they return.
@@ -725,11 +726,98 @@ class L10n {
   );
   String get setupFamilyHome => _t('Family Home', 'بيت الأهل');
   String get setupCustom => _t('Custom Location', 'مكان مخصص');
-  String get setupMoveMap => _t('Move the map or tap to select', 'حرّك الخريطة أو اضغط لتحديد الموقع');
-  String get setupAddressFailed => _t('Address lookup failed', 'تعذّر تحديد العنوان');
-  String get setupApproximateGps => _t('Low GPS accuracy. Check the pin.', 'دقة الموقع منخفضة. راجع الدبوس.');
-  String get setupGpsTimeout => _t('GPS timed out. Try again or use the map.', 'انتهت مهلة تحديد الموقع. جرّب تاني أو استخدم الخريطة.');
+  String get setupMoveMap =>
+      _t('Move the map or tap to select', 'حرّك الخريطة أو اضغط لتحديد الموقع');
+  String get setupAddressFailed =>
+      _t('Address lookup failed', 'تعذّر تحديد العنوان');
+  String get setupApproximateGps =>
+      _t('Low GPS accuracy. Check the pin.', 'دقة الموقع منخفضة. راجع الدبوس.');
+  String get setupGpsTimeout => _t(
+    'GPS timed out. Try again or use the map.',
+    'انتهت مهلة تحديد الموقع. جرّب تاني أو استخدم الخريطة.',
+  );
   String get setupZoomIn => _t('Zoom in', 'تكبير');
+  String get atlasSelect => _t('Select as destination', 'اختيار كوجهة');
+  String get atlasPoint => _t('Select this point', 'اختيار هذا الموقع');
+  String get atlasSite => _t('Landmark', 'معلم');
+  String atlasDescription(String art) => switch (art) {
+    'tower' => _t(
+      'A lattice tower overlooking the Nile from Gezira.',
+      'برج بتصميم شبكي يطل على النيل من الجزيرة.',
+    ),
+    'gem' => _t(
+      'A modern museum beside the Giza Plateau.',
+      'متحف حديث بجوار هضبة الجيزة.',
+    ),
+    'tahrir' => _t(
+      'The historic pink museum on Tahrir Square.',
+      'المتحف التاريخي بواجهته الوردية في ميدان التحرير.',
+    ),
+    'library' => _t(
+      'A sloping circular library facing the Mediterranean.',
+      'مكتبة دائرية مائلة تطل على البحر المتوسط.',
+    ),
+    'sphinx' => _t(
+      'A limestone guardian on the Giza Plateau.',
+      'تمثال من الحجر الجيري يحرس هضبة الجيزة.',
+    ),
+    'step' => _t(
+      'Djoser’s stepped monument at Saqqara.',
+      'هرم الملك زوسر المدرج بسقارة.',
+    ),
+    'red' ||
+    'bent' ||
+    'giza' ||
+    'meidum' => _t('An ancient royal pyramid.', 'هرم ملكي من مصر القديمة.'),
+    'park' => _t(
+      'A green space for a walk outdoors.',
+      'مساحة خضراء للتنزه في الهواء الطلق.',
+    ),
+    'mursi' || 'ali' || 'azhar' => _t(
+      'A historic mosque known for its minarets.',
+      'مسجد تاريخي يتميز بمآذنه.',
+    ),
+    'baron' || 'abdeen' || 'montaza' => _t(
+      'A palace with a distinctive historic façade.',
+      'قصر ذو واجهة تاريخية مميزة.',
+    ),
+    'citadel' || 'shali' || 'fort' || 'qaitbay' => _t(
+      'A historic defensive stronghold.',
+      'حصن تاريخي بُني لأغراض دفاعية.',
+    ),
+    'museum' || 'canal' || 'nmec' => _t(
+      'A museum preserving Egypt’s cultural heritage.',
+      'متحف يحفظ جانبًا من تراث مصر الثقافي.',
+    ),
+    'sinai' => _t(
+      'A mountain summit near Saint Catherine.',
+      'قمة جبلية بالقرب من سانت كاترين.',
+    ),
+    'dam' => _t(
+      'A dam across the Nile at Lake Nasser.',
+      'سد على النيل عند بحيرة ناصر.',
+    ),
+    'whales' => _t(
+      'A desert valley known for prehistoric whale fossils.',
+      'وادٍ صحراوي يشتهر بحفريات الحيتان القديمة.',
+    ),
+    'bazaar' => _t(
+      'A historic market in the heart of Cairo.',
+      'سوق تاريخي في قلب القاهرة.',
+    ),
+    'opera' || 'theatre' => _t(
+      'A venue for the performing arts.',
+      'مركز للعروض والفنون المسرحية.',
+    ),
+    'catherine' => _t(
+      'A monastery at the foot of Mount Sinai.',
+      'دير عند سفح جبل موسى.',
+    ),
+    _ => _t(
+      'An archaeological site from ancient Egypt.',
+      'موقع أثري من مصر القديمة.',
+    ),
+  };
   String get setupZoomOut => _t('Zoom out', 'تصغير');
   String get setupClear => _t('Clear selection', 'مسح التحديد');
   String get savedLocationFirstDefault => _t(
@@ -913,8 +1001,10 @@ class L10n {
 
   String get groupHistoryTitle => _t('History', 'السجل');
   String get attendancePrompt => _t('Let your group know.', 'بلّغ مجموعتك.');
-  String get enterOutingNameFirst =>
-      _t('Please enter an outing name first.', 'من فضلك اكتب اسم الخروجة الأول.');
+  String get enterOutingNameFirst => _t(
+    'Please enter an outing name first.',
+    'من فضلك اكتب اسم الخروجة الأول.',
+  );
   String get creationSubmit => _t('Create Outing', 'إنشاء الخروجة');
   String get creationTitle => _t('Create an Outing', 'إنشاء خروجة');
   String get creationReview => _t('Review & Create', 'راجع وأنشئ');
@@ -1138,7 +1228,8 @@ class L10n {
   };
   String get placeReviewsUnavailable =>
       _t('Reviews are not available yet', 'التقييمات غير متاحة حالياً');
-  String get directionsOrigin => _t('Choose a starting point', 'اختار نقطة البداية');
+  String get directionsOrigin =>
+      _t('Choose a starting point', 'اختار نقطة البداية');
   String get routePreviewChangeStart =>
       _t('Change starting location', 'تغيير نقطة البداية');
   String get routePreviewRefreshMeetup => _t(
@@ -2027,7 +2118,8 @@ class L10n {
       _t('RSVP · $status', 'الحضور · $status');
   String outingCardTime(DateTime? at, String raw) {
     if (at != null) return formatTime(at);
-    final value = DigitUtils.toWestern(raw.trim()).toUpperCase()
+    final value = DigitUtils.toWestern(raw.trim())
+        .toUpperCase()
         .replaceFirst(RegExp(r'\s*ص$'), ' AM')
         .replaceFirst(RegExp(r'\s*م$'), ' PM');
     if (!RegExp(
@@ -2912,8 +3004,10 @@ class L10n {
       _t('Could not load participants.', 'تعذّر تحميل المشاركين.');
   String get mentionNoMatches =>
       _t('No matching participants', 'لا يوجد مشاركون مطابقون');
-  String get mentionEmptyParticipants =>
-      _t('No other participants to mention', 'لا يوجد مشاركون آخرون للإشارة إليهم');
+  String get mentionEmptyParticipants => _t(
+    'No other participants to mention',
+    'لا يوجد مشاركون آخرون للإشارة إليهم',
+  );
   String get mentionCloseMenu =>
       _t('Close mention menu', 'إغلاق قائمة الإشارة');
   String get mentionAll =>
@@ -2997,8 +3091,10 @@ class L10n {
     'Offline coverage is limited. Some nearby or past outing places were left out. Search online for more.',
     'التغطية بدون إنترنت محدودة. لم تُحفظ كل الأماكن القريبة أو أماكن الخروجات السابقة. ابحث بالإنترنت لعرض المزيد.',
   );
-  String get nearbyStorageHint => _t('Discover saves places near your location and from past outings. Dense areas may have limited coverage. Photos and map tiles are separate.',
-    'يحفظ استكشف الأماكن القريبة من موقعك وأماكن الخروجات السابقة. قد تكون التغطية محدودة في المناطق المزدحمة. الصور والخرائط منفصلة.');
+  String get nearbyStorageHint => _t(
+    'Discover saves places near your location and from past outings. Dense areas may have limited coverage. Photos and map tiles are separate.',
+    'يحفظ استكشف الأماكن القريبة من موقعك وأماكن الخروجات السابقة. قد تكون التغطية محدودة في المناطق المزدحمة. الصور والخرائط منفصلة.',
+  );
   String get offlinePlacesHint => _t(
     'Choose governorates for offline search in Discover and the place picker. Map tiles and photos are separate.',
     'اختر المحافظات للبحث بدون إنترنت في استكشف وعند اختيار مكان. الخرائط والصور منفصلة.',
@@ -3017,7 +3113,8 @@ class L10n {
     'Remove “$name” from offline search? Your saved places and private pins will stay.',
     'حذف «$name» من البحث بدون إنترنت؟ ستبقى الأماكن المحفوظة والعلامات الخاصة بك.',
   );
-  String offlinePlaceCount(int count) => _t('${n(count)} places', '${n(count)} مكان');
+  String offlinePlaceCount(int count) =>
+      _t('${n(count)} places', '${n(count)} مكان');
   String get offlineUnavailable => _t(
     'Regional downloads are unavailable. Check your connection and try again.',
     'تنزيل المحافظات غير متاح. تحقق من اتصالك وحاول مرة أخرى.',
@@ -3086,14 +3183,14 @@ class L10n {
     return _t('About $minutes min left', 'متبقي حوالي $minutes د');
   }
 
-  String get discoverCatalogPartial =>
-      _t('Showing some matches. Zoom in or refine your search.', 'نعرض بعض النتائج. قرّب الخريطة أو حدّد بحثك.');
+  String get discoverCatalogPartial => _t(
+    'Showing some matches. Zoom in or refine your search.',
+    'نعرض بعض النتائج. قرّب الخريطة أو حدّد بحثك.',
+  );
   String get discoverCatalogOffline =>
       _t('Offline · Downloaded places', 'بدون إنترنت · الأماكن المُنزّلة');
-  String get discoverCatalogOfflinePartial => _t(
-    'Offline · Saved places only',
-    'بدون إنترنت · الأماكن المحفوظة فقط.',
-  );
+  String get discoverCatalogOfflinePartial =>
+      _t('Offline · Saved places only', 'بدون إنترنت · الأماكن المحفوظة فقط.');
   String get discoverCatalogOfflineEmpty =>
       _t('Offline · No matching places', 'بدون إنترنت · لا توجد أماكن مطابقة');
   String get discoverCatalogOfflineUnavailable => _t(
@@ -3374,8 +3471,8 @@ class L10n {
   String get deleteAccount => _t('Delete account', 'حذف الحساب');
   String get deleteAccountTitle => _t('Delete account?', 'حذف الحساب؟');
   String get deleteAccountBody => _t(
-    'Your profile will be removed and you’ll be signed out. Your scheduled outings will be cancelled. Shared history can remain after your account is removed. This cannot be undone.',
-    'سيتم حذف ملفك الشخصي وتسجيل خروجك وإلغاء خروجاتك المجدولة. قد يظل السجل المشترك متاحًا بعد حذف حسابك. لا يمكن التراجع عن هذا الإجراء.',
+    'This permanently removes your profile, saved locations, feedback and messages. Your scheduled outings are cancelled. Shared history and records needed to prevent account reuse may remain. You will be signed out. This cannot be undone.',
+    'هيتم حذف ملفك وأماكنك المحفوظة وملاحظاتك ورسائلك نهائيًا وإلغاء خروجاتك المجدولة. ممكن يفضل جزء من السجل المشترك وسجلات منع إعادة استخدام الحساب. هتخرج من حسابك ومش هتقدر تتراجع.',
   );
   String get accountDeleted => _t('Account deleted', 'تم حذف الحساب');
   String get accountDeletionAccepted => _t(
@@ -3456,18 +3553,21 @@ class L10n {
     'Your own number is already added as group owner.',
     'تمت إضافة رقمك تلقائيًا كمالك للجروب.',
   );
-  String inviteeSummaryTitle(int total) =>
-      total == 1
-          ? _t('1 selected friend', 'صديق واحد محدد')
-          : _t('$total selected friends', '${n(total)} أصدقاء محددين');
-  String inviteeSummaryRegistered(int count) => count == 1 ? _t('1 already uses Yalla 5roga.', 'صديق واحد يستخدم يلا خروجة بالفعل.') : _t(
-    '$count already use Yalla 5roga.',
-    '${n(count)} يستخدمون يلا خروجة بالفعل.',
-  );
-  String inviteeSummaryUnregistered(int count) => count == 1 ? _t('1 needs a WhatsApp invitation.', 'صديق واحد يحتاج دعوة واتساب.') : _t(
-    '$count need a WhatsApp invitation.',
-    '${n(count)} يحتاجون دعوة واتساب.',
-  );
+  String inviteeSummaryTitle(int total) => total == 1
+      ? _t('1 selected friend', 'صديق واحد محدد')
+      : _t('$total selected friends', '${n(total)} أصدقاء محددين');
+  String inviteeSummaryRegistered(int count) => count == 1
+      ? _t('1 already uses Yalla 5roga.', 'صديق واحد يستخدم يلا خروجة بالفعل.')
+      : _t(
+          '$count already use Yalla 5roga.',
+          '${n(count)} يستخدمون يلا خروجة بالفعل.',
+        );
+  String inviteeSummaryUnregistered(int count) => count == 1
+      ? _t('1 needs a WhatsApp invitation.', 'صديق واحد يحتاج دعوة واتساب.')
+      : _t(
+          '$count need a WhatsApp invitation.',
+          '${n(count)} يحتاجون دعوة واتساب.',
+        );
   String get shareWhatsAppTitle =>
       _t('Invite via WhatsApp', 'الدعوة عبر واتساب');
   String shareWhatsAppSubtitle(int count) => _t(
@@ -3489,8 +3589,7 @@ class L10n {
   );
   String get invitationMessageCopied =>
       _t('Invitation message copied', 'تم نسخ رسالة الدعوة');
-  String get copyInvitationMessage =>
-      _t('Copy Message', 'نسخ الرسالة');
+  String get copyInvitationMessage => _t('Copy Message', 'نسخ الرسالة');
   String get doneGoToGroup =>
       _t('Done — Go to Group', 'تم — الذهاب إلى الجروب');
   String get pendingInvitationsTitle =>
@@ -3510,8 +3609,7 @@ class L10n {
   String get reshareOnWhatsApp =>
       _t('Reshare on WhatsApp', 'إعادة المشاركة على واتساب');
   String get revokeInvitation => _t('Revoke', 'إلغاء الدعوة');
-  String get inviteAdditionalMembers =>
-      _t('Invite Members', 'دعوة أعضاء');
+  String get inviteAdditionalMembers => _t('Invite Members', 'دعوة أعضاء');
   String get invitationsSavedOfflineNote => _t(
     'Pending invitations stay saved even if WhatsApp is closed.',
     'تبقى الدعوات المعلقة محفوظة حتى لو تم إغلاق واتساب.',

@@ -71,6 +71,7 @@ class FirstLocationMap extends StatelessWidget {
                 },
                 onUserIdle: enabled ? selection.settle : null,
                 onTap: enabled ? onTap : null,
+                onReferencePoint: enabled ? onTap : null,
               ),
               if (selected || selection.moving)
                 IgnorePointer(

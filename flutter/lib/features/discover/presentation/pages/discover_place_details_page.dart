@@ -33,12 +33,14 @@ class DiscoverPlaceDetailsPage extends StatefulWidget {
     this.originLatitude,
     this.originLongitude,
     this.overviewExtra,
+    this.selectDestination = false,
   });
 
   final String placeId;
   final SuggestedPlace? initialPlace;
   final double? originLatitude, originLongitude;
   final Widget? overviewExtra;
+  final bool selectDestination;
 
   /// Hero tag of the card cover that opened this page. Only the gallery image
   /// that matches the tapped cover takes part in the flight.
@@ -313,7 +315,10 @@ class _DiscoverPlaceDetailsState extends State<DiscoverPlaceDetailsPage>
       bottomNavigationBar: PlaceDetailsActions(
         place: place,
         onDirections: () => _chooseDirections(place),
-        onPlan: () => Get.to(() => CreateOutingPage(suggestedPlace: place)),
+        selectDestination: widget.selectDestination,
+        onPlan: widget.selectDestination
+            ? () => Navigator.of(context).pop(place)
+            : () => Get.to(() => CreateOutingPage(suggestedPlace: place)),
       ),
     );
   }

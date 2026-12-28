@@ -101,7 +101,13 @@ class _FirstLocationSearchState extends State<FirstLocationSearch> {
                   ),
                 for (final hit in search.hits)
                   ListTile(
-                    leading: const Icon(Icons.place_outlined),
+                    leading: Icon(
+                      hit.landmark
+                          ? Icons.account_balance
+                          : hit.regionBounds != null
+                          ? Icons.map_outlined
+                          : Icons.place_outlined,
+                    ),
                     title: Text(hit.name),
                     subtitle: Text(
                       {

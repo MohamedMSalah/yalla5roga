@@ -119,7 +119,7 @@ Future<String?> verifyWhatsApp(
   BuildContext context,
   String phone,
   String purpose, {
-  String? password,
+  String? currentPhoneProof,
   String? recoveryToken,
   ValueChanged<String>? restoreRecovery,
   VoidCallback? changePhone,
@@ -138,7 +138,7 @@ Future<String?> verifyWhatsApp(
             auth: auth,
             phone: normalized,
             purpose: purpose,
-            password: password,
+            currentPhoneProof: currentPhoneProof,
             language: language,
             recoveryToken: recoveryToken,
             restoreRecovery: restoreRecovery,

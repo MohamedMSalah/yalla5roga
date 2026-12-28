@@ -59,8 +59,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
-    final bottomInset =
-        MediaQuery.paddingOf(context).bottom + 76.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 76.0;
 
     return AppPageBackground(
       child: SafeArea(
@@ -73,7 +72,6 @@ class _SettingsPageState extends State<SettingsPage> {
               children: [
                 ProfileHeader(
                   user: user,
-                  onLogout: () => _logout(context),
                   onEditProfile: () => Get.to(() => const EditProfilePage()),
                 ),
 
@@ -87,6 +85,16 @@ class _SettingsPageState extends State<SettingsPage> {
                 12.gapH,
                 // SettingsGroup — about, privacy, terms
                 const SettingsAboutSection(),
+                16.gapH,
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: context.palette.danger,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: () => _logout(context),
+                  icon: const Icon(Icons.logout_rounded),
+                  label: Text(context.l10n.logOut),
+                ),
               ],
             ),
           ),

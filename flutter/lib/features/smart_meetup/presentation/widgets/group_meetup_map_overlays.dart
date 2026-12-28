@@ -237,6 +237,9 @@ class GroupMeetupMapOverlays extends StatelessWidget {
                           if (status != null)
                             _MapStatus(
                               message: status,
+                              search: needsStarts && state != _MapState.offline
+                                  ? search
+                                  : null,
                               busy: state == _MapState.preparing,
                               onLocations:
                                   needsStarts && state != _MapState.offline
@@ -568,11 +571,13 @@ class _MapStatus extends StatelessWidget {
     required this.message,
     this.busy = false,
     this.onLocations,
+    this.search,
   });
 
   final String message;
   final bool busy;
   final VoidCallback? onLocations;
+  final MeetupSearchProvider? search;
 
   @override
   Widget build(BuildContext context) => _MapPanel(

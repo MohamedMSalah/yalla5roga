@@ -6,14 +6,33 @@ import {normalizePhoneNumber} from "../../services/phone/normalize-phone.js";
 import {verifyPassword} from "../../services/auth/password.js";
 import express,{type Application} from "express";
 import {z} from "zod";
-import {check,createChallenge,equal,metric,ready} from "../../services/whatsapp/verification.js";
+import {check,consume,createChallenge,equal,metric,ready} from "../../services/whatsapp/verification.js";
 import {receive,signed} from "../../services/whatsapp/webhook.js";
 import {verifyAppSession} from "../../middleware/auth.middleware.js";
 import {UnauthorizedError,ValidationError} from "../../utils/errors.js";
 
 const create=z.object({phone:z.string().max(40),purpose:z.enum(["signup","recovery","change","delete"]),
-  currentPassword:z.string().max(128).optional(),session:z.string().regex(/^[\w-]{32,64}$/),language:z.enum(["ar","en"]).default("en")}).strict();
+  currentPhoneProof:z.string().regex(/^[a-fA-F0-9-]{36}[.][A-Za-z0-9_-]{43}$/).optional(),currentPassword:z.string().max(128).optional(),session:z.string().regex(/^[\w-]{32,64}$/),language:z.enum(["ar","en"]).default("en")}).strict();
 const lookup=z.object({id:z.string().uuid(),credential:z.string().regex(/^[\w-]{43}$/)}).strict();
+export async function authorizePhoneChange(actor: string, account: {
+  phone: string | null; password_hash: string | null;
+}, input: Pick<z.infer<typeof create>, "phone" | "currentPassword" | "currentPhoneProof">) {
+  const existing=account.phone && normalizePhoneNumber(account.phone);
+  const target=normalizePhoneNumber(input.phone);
+  if (!target) throw new ValidationError("Invalid phone");
+  // The first challenge proves ownership of the registered number.
+  // Only the same account can redeem that proof for a different number.
+  if (existing && target !== existing) {
+    if (input.currentPhoneProof) {
+      await consume(input.currentPhoneProof,"change",actor,existing);
+    } else if (!account.password_hash || !input.currentPassword ||
+        !await verifyPassword(input.currentPassword,account.password_hash)) {
+      // Older signed clients still supply a password instead of a phone proof.
+      throw new UnauthorizedError("Verify the current phone first");
+    }
+  }
+}
+
 export function installWhatsApp(app:Application){
   app.get("/monitoring/whatsapp",async(req,res)=>{
     res.set("Cache-Control","no-store");
@@ -76,9 +95,9 @@ challengeRoutes.post("/api/auth/whatsapp",async(req,res)=>{
       if(!account?.phone||account.phone!==normalizePhoneNumber(parsed.data.phone))throw new UnauthorizedError();
     }
     if (parsed.data.purpose==="change"){
-      const account=await prisma.users.findUnique({where:{id:actor},select:{password_hash:true}});
-      if(!account || (account.password_hash && !await verifyPassword(parsed.data.currentPassword??"",account.password_hash)))
-        throw new UnauthorizedError("Confirm your current password");
+      const account=await prisma.users.findUnique({where:{id:actor,status:"active"},select:{phone:true,password_hash:true}});
+      if (!account) throw new UnauthorizedError();
+      await authorizePhoneChange(actor,account,parsed.data);
     }
   }
   const data=await createChallenge(parsed.data,req.ip??"unknown",actor);

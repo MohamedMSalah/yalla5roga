@@ -4,10 +4,19 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
-    show ValueListenable, kDebugMode, listEquals, mapEquals;
+    show
+        ValueListenable,
+        kDebugMode,
+        listEquals,
+        mapEquals,
+        kIsWeb,
+        defaultTargetPlatform;
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
+import 'package:yalla_5roga/core/maps/discovery_atlas.dart';
+import 'package:yalla_5roga/core/maps/landmark_layer.dart';
+import 'package:yalla_5roga/core/widgets/landmark_sheet.dart';
 import 'package:yalla_5roga/core/maps/personal_location_map_layer.dart';
 import 'package:yalla_5roga/core/maps/personal_route_map_layer.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_camera_manager.dart';
@@ -48,6 +57,9 @@ class YallaMapView extends StatefulWidget {
     this.categories = const [],
     this.selection = const YallaMapPlaceSelection(),
     this.onPlaceTap,
+    this.onLandmark,
+    this.onRegion,
+    this.onReferencePoint,
     this.idleDebounce = const Duration(milliseconds: 400),
     this.onTap,
     this.onUserMove,
@@ -88,6 +100,9 @@ class YallaMapView extends StatefulWidget {
   final List<CatalogDefinition> categories;
   final YallaMapPlaceSelection selection;
   final ValueChanged<Place>? onPlaceTap;
+  final void Function(DiscoveryAtlas, Landmark)? onLandmark;
+  final void Function(DiscoveryAtlas, AtlasRegion)? onRegion;
+  final ValueChanged<LatLng>? onReferencePoint;
   final ValueChanged<LatLng>? onTap, onUserIdle;
   final ValueChanged<LatLng>? onSelectionSettled;
   final VoidCallback? onUserMove;
@@ -134,6 +149,46 @@ class _YallaMapViewState extends State<YallaMapView>
   String _style = '', _language = 'en';
   String? _renderStyle;
   List<Place>? _mappedPlaces, _mappedPrivate;
+  DiscoveryAtlas? _atlas;
+  bool get _nativeLabels =>
+      !_usingFallback &&
+      (_dark ? YallaMapStyle.darkStyleUrl : YallaMapStyle.lightStyleUrl)
+          .isEmpty;
+
+  Future<void> _installAtlas(
+    ml.MapLibreMapController map,
+    bool Function() current,
+  ) async {
+    try {
+      final atlas = await DiscoveryAtlas.shared;
+      if (!current()) return;
+      await LandmarkLayer.install(
+        map,
+        atlas,
+        spriteRatio: _spriteRatio,
+        dark: _dark,
+        language: _language,
+        current: current,
+      );
+      if (!current()) return;
+      _atlas = atlas;
+      _mappedPlaces = null;
+      _queueLayers();
+      if (_nativeLabels) {
+        final style = YallaMapStyle.build(dark: _dark, language: _language);
+        for (final filter in LandmarkLayer.filters(style, atlas).entries) {
+          if (!current()) return;
+          await map.setFilter(filter.key, filter.value);
+        }
+      }
+    } catch (error) {
+      // Decorative data must never disable the native location picker.
+      if (kDebugMode) {
+        debugPrint('Discovery layer unavailable: ${error.runtimeType}');
+      }
+    }
+  }
+
   Map<String, String>? _mappedPrefixes;
   Map<String, dynamic>? _privateData;
   String? _privateKey, _privateLanguage;
@@ -141,6 +196,9 @@ class _YallaMapViewState extends State<YallaMapView>
   Map<String, dynamic>? _mappedData;
   String? _mappedKey;
   (LatLng?, double?, bool)? _shownLocation;
+  // Android MapLibre uses physical pixels for raw bitmap sprites and hit
+  // rectangles. Text metrics and camera padding already use logical units.
+  double _spriteRatio = 1;
   bool _dark = false;
   Timer? _idle, _watchdog, _movingTimer;
   bool _readingBounds = false;
@@ -161,7 +219,7 @@ class _YallaMapViewState extends State<YallaMapView>
   MapLocationFix? _locationFix;
   final _resources = YallaMapResources.instance;
   Widget? _nativeSurface;
-  (String, int, double, double, math.Point<double>, TextDirection, bool)?
+  (String, int, double, double, math.Point<double>, TextDirection, bool, bool)?
   _surfaceKey;
 
   @override
@@ -175,6 +233,9 @@ class _YallaMapViewState extends State<YallaMapView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _spriteRatio = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+        ? MediaQuery.devicePixelRatioOf(context)
+        : 1;
     final active = TickerMode.valuesOf(context).enabled;
     if (active && !_active) _settled();
     _active = active;
@@ -316,6 +377,8 @@ class _YallaMapViewState extends State<YallaMapView>
     _watchdog?.cancel();
     _selectionAnimation.stop();
     _styleLoads++;
+    _atlas = null;
+    _mappedPlaces = null;
     _ready = true;
     _installed = false;
     _personalInstalled = false;
@@ -368,7 +431,9 @@ class _YallaMapViewState extends State<YallaMapView>
               _mappedPrefixes = widget.placeLabelPrefixes;
               _mappedLanguage = _language;
               _mappedData = YallaMapMarkers.collection(
-                places,
+                _atlas == null || widget.pinEntrance != null
+                    ? places
+                    : places.where((p) => !_atlas!.landmarks.containsKey(p.id)),
                 language: _language,
                 labelPrefixes: widget.placeLabelPrefixes,
                 recentIds: recent.map((place) => place.id).toSet(),
@@ -377,7 +442,11 @@ class _YallaMapViewState extends State<YallaMapView>
             }
             final data = _mappedData!;
             final selected = YallaMapMarkers.collection(
-              highlighted,
+              widget.onRegion == null || _atlas == null
+                  ? highlighted
+                  : highlighted.where(
+                      (p) => !_atlas!.landmarks.containsKey(p.id),
+                    ),
               language: _language,
               includeUnavailable: selection.showChecks,
               labelPrefixes: widget.placeLabelPrefixes,
@@ -418,12 +487,16 @@ class _YallaMapViewState extends State<YallaMapView>
                 map,
                 dark: _dark,
                 cluster: widget.pinEntrance == null,
+                compact: widget.onRegion != null,
+                spriteRatio: _spriteRatio,
               );
               await _markers.install(
                 map,
                 dark: _dark,
                 showChecks: selection.showChecks,
                 allowOverlap: widget.pinEntrance != null,
+                compactVenues: widget.onRegion != null,
+                spriteRatio: _spriteRatio,
               );
               await map.addGeoJsonSource('yalla-user', {
                 'type': 'FeatureCollection',
@@ -483,6 +556,7 @@ class _YallaMapViewState extends State<YallaMapView>
               if (widget.reachability != null) _queueExploration();
               if (widget.pinEntrance != null) _queueEntrance();
               widget.controller.attach();
+              unawaited(_installAtlas(map, current));
               _settled();
             }
             if (!current()) return;
@@ -492,6 +566,7 @@ class _YallaMapViewState extends State<YallaMapView>
             if (!_personalInstalled && personal.isNotEmpty) {
               await _personal.install(
                 map,
+                spriteRatio: _spriteRatio,
                 dark: _dark,
                 current: current,
                 participantPins: widget.participantPins,
@@ -877,8 +952,6 @@ class _YallaMapViewState extends State<YallaMapView>
     try {
       final layers = [
         if (_personalInstalled && widget.personalLocations.isNotEmpty)
-          PersonalLocationMapLayer.dots,
-        if (_personalInstalled && widget.participantPins)
           PersonalLocationMapLayer.symbols,
         YallaMapMarkers.selectedPins,
         YallaMapMarkers.pins,
@@ -886,6 +959,17 @@ class _YallaMapViewState extends State<YallaMapView>
         YallaMapMarkers.customPoints,
         YallaMapMarkers.customOrder,
         YallaMapClusters.pins,
+        if (_atlas != null && widget.interactive) ...[
+          LandmarkLayer.icons,
+          LandmarkLayer.names,
+          if (_nativeLabels && widget.onRegion != null) ...[
+            'districts',
+            'cities',
+          ],
+          if (widget.onRegion != null)
+            for (final kind in LandmarkLayer.levels.keys)
+              '${LandmarkLayer.regions}-$kind',
+        ],
       ];
       final exact = await native.queryRenderedFeatures(screen, layers, null);
       if (!current()) return;
@@ -894,16 +978,39 @@ class _YallaMapViewState extends State<YallaMapView>
           : await native.queryRenderedFeaturesInRect(
               Rect.fromCenter(
                 center: Offset(screen.x, screen.y),
-                width: 36,
-                height: 36,
+                width: 48 * _spriteRatio,
+                height: 48 * _spriteRatio,
               ),
               layers,
               null,
             );
       if (!current()) return;
+      final sites = <String, Landmark>{};
+      // A regular cluster can coincide with a tiny illustrated hit target.
+      // Prefer the actual artwork while keeping explicit selections first.
+      if (_atlas != null) {
+        for (final feature in features.whereType<Map>()) {
+          final props = feature['properties'];
+          if (props is! Map) continue;
+          if (_atlas?.landmarks[props['landmark']] case final Landmark site) {
+            sites[site.id] = site;
+          }
+        }
+      }
+      AtlasRegion? region;
+      final atlas = _atlas;
       for (final feature in features.whereType<Map>()) {
         final properties = feature['properties'];
         if (properties is! Map) continue;
+        if (atlas != null) {
+          region ??= atlas.regions[properties['region']];
+          if (widget.onRegion != null && properties['class'] != null) {
+            region ??= atlas.nativeMatch(
+              properties,
+              LatLng(coordinates.latitude, coordinates.longitude),
+            );
+          }
+        }
         if (properties['personal_key'] case final String key) {
           final marker = widget.personalLocations
               .where((marker) => marker.key == key)
@@ -920,6 +1027,7 @@ class _YallaMapViewState extends State<YallaMapView>
           continue;
         }
         if (properties['cluster_id'] case final num clusterId) {
+          if (sites.isNotEmpty) continue;
           final geometry = feature['geometry'];
           final center = geometry is Map ? geometry['coordinates'] : null;
           if (center case [final num lng, final num lat, ...]) {
@@ -952,6 +1060,14 @@ class _YallaMapViewState extends State<YallaMapView>
         }
         final id = properties['place_id'];
         if (id == null) continue;
+        // A venue beneath the artwork must not steal a landmark tap.
+        // Keep unrelated selected destinations and personal markers usable.
+        if (widget.onLandmark != null &&
+            sites.isNotEmpty &&
+            (sites.containsKey(id) ||
+                !widget.selection.selected.any((p) => p.id == id))) {
+          continue;
+        }
         for (final list in [
           widget.privatePlaces,
           widget.places,
@@ -964,6 +1080,35 @@ class _YallaMapViewState extends State<YallaMapView>
             return;
           }
         }
+      }
+      if (mounted && atlas != null && sites.isNotEmpty) {
+        final site = sites.length == 1
+            ? sites.values.single
+            : await chooseLandmark(context, atlas, sites.values);
+        if (!current() || site == null || !mounted) return;
+        final existing = widget.places
+            .where((p) => p.id == site.placeId)
+            .firstOrNull;
+        if (widget.onLandmark case final open?) {
+          open(atlas, site);
+        } else if (existing != null && widget.onPlaceTap != null) {
+          widget.onPlaceTap!(existing);
+        } else {
+          unawaited(
+            showLandmark(
+              context,
+              atlas,
+              site,
+              origin: widget.userLocation ?? _locationFix?.point,
+              point: widget.onReferencePoint,
+            ),
+          );
+        }
+        return;
+      }
+      if (atlas != null && region != null && widget.onRegion != null) {
+        widget.onRegion!(atlas, region);
+        return;
       }
       widget.onTap?.call(LatLng(coordinates.latitude, coordinates.longitude));
     } catch (_) {
@@ -1057,6 +1202,7 @@ class _YallaMapViewState extends State<YallaMapView>
       attributionMargins,
       Directionality.of(context),
       widget.customControls,
+      widget.interactive,
     );
     if (_surfaceKey != key) {
       _surfaceKey = key;
@@ -1097,9 +1243,16 @@ class _YallaMapViewState extends State<YallaMapView>
             if (epoch == _epoch) unawaited(_tap(screen, point));
           },
           trackCameraPosition: true,
-          featureTapsTriggersMapClick: true,
+          featureTapsTriggersMapClick: widget.interactive,
+          scrollGesturesEnabled: widget.interactive,
+          zoomGesturesEnabled: widget.interactive,
+          rotateGesturesEnabled: widget.interactive,
+          tiltGesturesEnabled: widget.interactive,
+          doubleClickZoomEnabled: widget.interactive,
+          dragEnabled: widget.interactive,
+          myLocationEnabled: false,
           minMaxZoomPreference: const ml.MinMaxZoomPreference(3, 20),
-          compassEnabled: !widget.customControls,
+          compassEnabled: widget.interactive && !widget.customControls,
           attributionButtonPosition: rtl
               ? ml.AttributionButtonPosition.topLeft
               : ml.AttributionButtonPosition.topRight,

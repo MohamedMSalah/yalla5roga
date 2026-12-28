@@ -104,6 +104,7 @@ class _DiscoverFilterChipsState extends State<DiscoverFilterChips> {
         .firstOrNull
         ?.label(language);
     final geography = _geographySelection;
+    final selectedRegion = catalog.mapRegion;
     final minimum = filters.minRating;
     final ratingValue = [
       if (filters.topRated) l10n.discoverTopRated,
@@ -237,7 +238,12 @@ class _DiscoverFilterChipsState extends State<DiscoverFilterChips> {
             label: _label(
               l10n.discoverLocation,
               filters.hasGeography ? 1 : 0,
-              geography?.scope == filters.geography
+              selectedRegion != null &&
+                      selectedRegion.id ==
+                          (filters.geography.areaId ??
+                              filters.geography.governorateId)
+                  ? selectedRegion.label(language)
+                  : geography?.scope == filters.geography
                   ? geography?.option?.label(language)
                   : null,
             ),

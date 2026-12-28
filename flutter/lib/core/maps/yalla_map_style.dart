@@ -56,6 +56,45 @@ abstract final class YallaMapStyle {
         : jsonEncode(build(dark: dark, language: language));
   }
 
+  /// Match the displayed translation once, including fallback names. A
+  /// match expression builds a lookup table instead of scanning every alias.
+  static List<Object> excludingNames(
+    Map layer,
+    Iterable<String> labels, {
+    required int from,
+    required int until,
+  }) {
+    final names = labels
+        .map((s) => s.trim().toLowerCase())
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList();
+    if (names.isEmpty) return ['==', 1, 1];
+    return [
+      'any',
+      [
+        '<',
+        ['zoom'],
+        from,
+      ],
+      [
+        '>=',
+        ['zoom'],
+        until,
+      ],
+      [
+        'match',
+        [
+          'downcase',
+          ['to-string', layer['layout']['text-field']],
+        ],
+        names,
+        false,
+        true,
+      ],
+    ];
+  }
+
   static Map<String, dynamic> build({
     required bool dark,
     required String language,
@@ -162,18 +201,11 @@ abstract final class YallaMapStyle {
         'text-max-width': 8,
         'text-allow-overlap': false,
         if (road) ...{'symbol-placement': 'line', 'symbol-spacing': 420},
-        if (landmark) ...{
-          'icon-image': [
-            'case',
-            classes(['university', 'college', 'school']),
-            'yalla-landmark_school',
-            'yalla-landmark_culture',
-          ],
-          'icon-size': .58,
-          'icon-optional': true,
-          'text-anchor': 'top',
-          'text-offset': [0, .75],
-        },
+        // Keep secondary tile names without repeating a museum silhouette
+        // for every unnamed archaeological feature on the Giza plateau.
+        // Keep adjacent tile copies from placing the same secondary POI
+        // on opposite sides of its point. Atlas captions have more freedom.
+        if (landmark) 'text-variable-anchor': ['top', 'bottom'],
       },
       'paint': {
         'text-color': color ?? ink,
@@ -411,6 +443,7 @@ abstract final class YallaMapStyle {
           minzoom: 16,
           road: true,
         ),
+        label('countries', 'place', 20, filter: classes(['country'])),
         label(
           'districts',
           'place',

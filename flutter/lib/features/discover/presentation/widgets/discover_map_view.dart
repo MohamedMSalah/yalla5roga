@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:yalla_5roga/core/maps/discovery_atlas.dart';
 import 'package:flutter/widgets.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:yalla_5roga/core/maps/personal_location_map_layer.dart';
@@ -24,9 +25,11 @@ class DiscoverMapView extends StatefulWidget {
     required this.layoutBuilder,
     this.darkBasemap,
     required this.onPoint,
+    this.onLandmark,
     this.pending,
   });
   final DiscoverMapProvider catalog;
+  final void Function(DiscoveryAtlas, Landmark)? onLandmark;
   final double topInset, bottomInset;
   final Widget Function(Widget map, Widget? toggle) layoutBuilder;
   final bool? darkBasemap;
@@ -131,6 +134,8 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
         renderedTap = onTap;
         return view = YallaMapView(
           controller: catalog.mapController,
+          onRegion: catalog.explore,
+          onLandmark: widget.onLandmark,
           personalLocations: markers,
           onPersonalLocationTap: onTap,
           center: catalog.userLocation ?? cairoMapCenter,

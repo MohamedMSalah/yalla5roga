@@ -126,6 +126,10 @@ class _FirstLocationPageState extends State<FirstLocationPage> {
     FocusScope.of(context).unfocus();
     final hit = await FirstLocationSearch.show(context);
     if (!_active || hit == null || _saving) return;
+    if (hit.regionBounds case final bounds?) {
+      _map.fit(bounds, padding: const EdgeInsets.all(32));
+      return;
+    }
     _selection.select(LatLng(hit.latitude, hit.longitude), hit: hit);
     if (_selection.point case final point?) _map.focus(point);
   }

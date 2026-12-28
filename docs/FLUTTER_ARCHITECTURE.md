@@ -41,7 +41,7 @@ Route entry points live under each feature's `presentation/pages/`. They own rou
 
 The shell retains mounted Home, Groups, Outings, Discover and Settings tabs. Shared components live in `core/widgets/`, responsive helpers in `core/responsive/`, and theme and motion tokens in `core/theme/` and `core/animations/`. English and Arabic use manual `L10n` and directional layouts. Preserve system text scaling, contrast, accessibility semantics and reduced motion when changing screens. See the [design system](../DESIGN.md).
 
-Home and Settings use the shared `AppPageBackground` gradient and `CairoSkylineHeader` artwork. `LocaleProvider` observes the device language list, resolves the best supported locale with English as a fallback, and reads a saved override when present. `ThemeProvider` restores a saved Light or Dark choice and otherwise lets Flutter follow system brightness. Settings can return either preference to Device default independently.
+Home and Settings use the shared `AppPageBackground` gradient and `CairoSkylineHeader` artwork. `LocaleProvider` observes the device language list, resolves the best supported locale with English as a fallback, and reads a saved override when present. `ThemeProvider` restores Light, Dark or System and defaults to Light when unset. Settings can return either preference to Device default independently.
 
 The welcome walkthrough runs in a local `PageView` with English and Arabic copy, the existing palette and logo, and one active illustration ticker. Decorative maps are painted on a canvas. System reduced motion stops the ticker and makes the Next action jump to the next page.
 
@@ -128,3 +128,25 @@ Android and iOS use Firebase Core, Auth, Messaging, Crashlytics, Analytics and P
 `GroupsProvider` projects activity from the existing account- and origin-scoped group snapshot. The Group Card selector subscribes to its own count tuple. Positive counts render accessible actions with directional badges, and one deadline timer projects known expirations without polling. Private group data stays in `OfflineSnapshots`. Discover's public SQLite catalog has a separate lifecycle.
 
 `AppSyncProvider` batches activity invalidations and replays pending display receipts. The existing account and origin keys scope durable pending chat cursor, outing view, and voting round view records. Acknowledged views stay projected until a scoped response confirms the new authoritative counts. Normal account clearing discards in-memory state and saved receipts for the old session. [Group activity contract](API_CONTRACTS.md#group-activity-counters-and-receipts)
+
+## Landmark and Settings integration
+
+See [map rendering, placement and interactions](MAP_DISCOVERY.md) and [Settings and private support](SETTINGS.md). The map provides visual orientation at country scale through illustrated PNG sprites. It does not load 3D meshes. The Settings theme and locale can change the active map style. The map recreates native sources per style and keeps its process cache separate from account state.
+
+```mermaid
+flowchart TD
+  P[Settings preferences] --> T[ThemeProvider and LocaleProvider]
+  T --> M[YallaMapView]
+  A[DiscoveryAtlas and LandmarkLayout] --> L[LandmarkLayer]
+  M --> L
+  L --> G[MapLibre symbols and region labels]
+  G --> D[Discover details or saved point selection]
+  S[SettingsPage] --> F[FeedbackPage and SupportProvider]
+  F --> R[SettingsRepository and remote adapter]
+  R --> E[Authenticated POST feedback]
+  E --> V[Strict validator and SettingsUseCases]
+  V --> B[PostgreSQL support_feedback]
+  S --> W[Profile phone editor]
+  W --> C[Current number challenge]
+  C --> N[Replacement number challenge]
+```

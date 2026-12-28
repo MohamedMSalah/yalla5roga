@@ -1,3 +1,4 @@
+import 'package:yalla_5roga/features/discover/presentation/pages/landmark_details.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
@@ -42,6 +43,7 @@ class SmartMeetupMapCanvas extends StatelessWidget {
         .firstOrNull;
     final map = YallaMapView(
       controller: interaction.controller,
+      onLandmark: (atlas, site) => openLandmarkDetails(context, atlas, site),
       zoom: 8,
       controlsTop: compact ? 80 : 0,
       showLocationButton: !compact && !groupMap,

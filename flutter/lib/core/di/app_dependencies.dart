@@ -1,3 +1,6 @@
+import 'package:yalla_5roga/features/setting/domain/settings_repository.dart';
+import 'package:yalla_5roga/features/setting/data/settings_remote.dart';
+import 'package:yalla_5roga/features/setting/data/settings_repository_impl.dart';
 import 'package:yalla_5roga/core/security/app_attestation.dart';
 
 import 'dart:async';
@@ -68,7 +71,6 @@ import 'package:yalla_5roga/features/outings/presentation/providers/saved_outing
 import 'package:yalla_5roga/features/saved_locations/domain/usecases/saved_location_usecases.dart';
 import 'package:yalla_5roga/features/location_privacy/presentation/providers/location_privacy_provider.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/providers/saved_locations_provider.dart';
-import 'package:yalla_5roga/features/setting/presentation/providers/settings_provider.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
 
 class AppDependencies {
@@ -92,10 +94,10 @@ class AppDependencies {
     required this.catalogInstallation,
     required this.placeReviews,
     required this.placeRatingUpdates,
-    required this.settings,
     required this.geocoding,
     required this.smartMeetup,
     required this.meetupDiscovery,
+    required this.settings,
     required this.locationTravelNotifications,
     required this.smartMeetupRealtime,
     required this.startingLocation,
@@ -125,10 +127,10 @@ class AppDependencies {
   final CatalogInstallationControl catalogInstallation;
   final PlaceReviewsRepository placeReviews;
   final PlaceRatingUpdates placeRatingUpdates;
-  final SettingsProvider settings;
   final LocationRepository geocoding;
   final SmartMeetupRepository smartMeetup;
   final MeetupDiscoveryRepository meetupDiscovery;
+  final SettingsRepository settings;
   final LocationTravelNotificationRepository locationTravelNotifications;
   final SmartMeetupRealtime smartMeetupRealtime;
   final StartingLocationRepository startingLocation;
@@ -526,10 +528,10 @@ class AppDependencies {
       discover: discover,
       placeReviews: repos.placeReviews(() => auth.user?.id),
       placeRatingUpdates: placeRatingUpdates,
-      settings: SettingsProvider(),
       geocoding: repos.geocoding(discoverRepository),
       smartMeetup: meetup,
       meetupDiscovery: meetup,
+      settings: SettingsRepositoryImpl(SettingsRemote(apiClient)),
       locationTravelNotifications: repos.locationTravelNotifications(),
       smartMeetupRealtime: activeMeetupRealtime,
       startingLocation: repos.startingLocation(),
