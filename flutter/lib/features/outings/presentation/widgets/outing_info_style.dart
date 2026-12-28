@@ -5,14 +5,12 @@ import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
 /// Shared visual style and sizing tokens scoped to Outing Details,
-/// reconciled with the app's [AppPalette], [AppSpacing], [AppRadii],
-/// and [AppSizes].
+/// aligned with Cairo Nightlife [AppPalette], [AppSpacing], [AppRadii], and [AppSizes].
 class OutingInfoStyle {
   const OutingInfoStyle(this.context);
 
   final BuildContext context;
 
-  // Layout and component sizing targets reconciled with app_tokens.dart.
   static const double pageHorizontalPadding = AppSpacing.md;
   static const double cardPadding = AppSpacing.md;
   static const double sectionSpacing = 14.0;
@@ -20,7 +18,7 @@ class OutingInfoStyle {
   static const double compactSpacing = AppSpacing.sm;
   static const double cardRadius = AppRadii.card;
   static const double buttonRadius = AppRadii.control;
-  static const double innerRadius = 12.0;
+  static const double innerRadius = 14.0;
 
   static const double appBarHeight = 56.0;
   static const double appBarActionVisualSize = 42.0;
@@ -45,9 +43,8 @@ class OutingInfoStyle {
   Color get secondary => palette.textSecondary;
   Color get muted => palette.textMuted;
   Color get icon => palette.brandStrong;
-  Color get accent => dark ? AppColors.brand500 : AppColors.brand600;
-  Color get primaryButtonFill =>
-      dark ? const Color(0xFF6D28D9) : AppColors.brand600;
+  Color get accent => palette.brand;
+  Color get primaryButtonFill => AppColors.electricViolet;
   Color get border => palette.border;
   Color get control => dark ? palette.surfaceMuted : palette.surface;
 
@@ -58,12 +55,7 @@ class OutingInfoStyle {
   Color get danger => palette.danger;
   Color get dangerSoft => palette.dangerSoft;
 
-  /// Retained for existing tie-resolution & dice reveal widgets.
-  static const purple = LinearGradient(
-    begin: AlignmentDirectional.topStart,
-    end: AlignmentDirectional.bottomEnd,
-    colors: [Color(0xFF602C91), Color(0xFF411D73)],
-  );
+  static const purple = AppPalette.actionGradient;
 
   TextStyle type(
     double size, {

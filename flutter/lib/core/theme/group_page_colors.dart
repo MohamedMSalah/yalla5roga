@@ -1,23 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
 class GroupPageColors {
   GroupPageColors(BuildContext context)
-    : dark = Theme.of(context).brightness == Brightness.dark,
-      text = context.palette.textPrimary,
-      lightMuted = context.palette.textSecondary,
-      lightAccent = context.palette.brandStrong,
-      lightBorder = context.palette.brandSoftBorder;
+    : palette = context.palette,
+      dark = context.palette.isDark;
 
+  final AppPalette palette;
   final bool dark;
-  final Color text, lightMuted, lightAccent, lightBorder;
 
-  Color get muted => dark ? const Color(0xFFBBA6D9) : lightMuted;
-  Color get accent => dark ? const Color(0xFFCEA0FF) : lightAccent;
-  Color get border => dark ? const Color(0xFF3C2D50) : lightBorder;
-  Color get iconSurface =>
-      dark ? const Color(0xFF251A35) : const Color(0xFFF0E6FB);
+  Color get text => palette.textPrimary;
+  Color get muted => palette.textSecondary;
+  Color get accent => palette.brandStrong;
+  Color get border => palette.border;
+  Color get iconSurface => palette.brandSoft;
   List<Color> get card => dark
-      ? const [Color(0xFF281C39), Color(0xFF20172D)]
-      : const [Color(0xFFFCF8FF), Color(0xFFF3E9FC)];
+      ? const [AppColors.velvetMuted, AppColors.velvetSurface]
+      : const [Colors.white, AppColors.daylightMuted];
 }

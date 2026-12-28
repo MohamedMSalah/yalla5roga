@@ -3614,6 +3614,45 @@ class L10n {
     'Pending invitations stay saved even if WhatsApp is closed.',
     'تبقى الدعوات المعلقة محفوظة حتى لو تم إغلاق واتساب.',
   );
+
+  String get recordVoiceMessage => _t('Record voice message', 'تسجيل رسالة صوتية');
+  String get stopAndSendVoice => _t('Send voice message', 'إرسال الرسالة الصوتية');
+  String get cancelVoiceRecording => _t('Cancel recording', 'إلغاء التسجيل');
+  String get recordingVoiceStatus => _t('Recording…', 'جاري التسجيل…');
+  String get playVoiceMessage => _t('Play voice message', 'تشغيل الرسالة الصوتية');
+  String get pauseVoiceMessage => _t('Pause voice message', 'إيقاف مؤقت');
+  String get voiceMessageLabel => _t('Voice message', 'رسالة صوتية');
+  String get voiceMessageTooShort => _t(
+    'Hold or record a bit longer to send a voice note.',
+    'سجّل مدة أطول شوية عشان تبعت رسالة صوتية.',
+  );
+  String get micPermissionDenied => _t(
+    'Microphone permission is required to record voice messages.',
+    'لازم تسمح بالوصول للميكروفون لتسجيل الرسائل الصوتية.',
+  );
+  String get voiceUploadUnavailable => _t(
+    'Voice messages are temporarily unavailable.',
+    'الرسائل الصوتية غير متاحة حالياً.',
+  );
+  String chatRecordingSingle(String name) =>
+      _t('$name is recording audio…', '$name بيسجّل رسالة صوتية…');
+  String chatRecordingDouble(String first, String second) => _t(
+    '$first and $second are recording…',
+    '$first و$second بيسجّلوا رسائل صوتية…',
+  );
+  String get chatRecordingSeveral =>
+      _t('Several people are recording…', 'أكثر من شخص بيسجّل رسالة صوتية…');
+  String get outingDetailsTooltip => _t('Outing details', 'تفاصيل الخروجة');
+  String chatParticipantsSubtitle(int count) => _t(
+    count == 1 ? '1 participant' : '${n(count)} participants',
+    count == 1 ? 'مشارك واحد' : '${n(count)} مشاركين',
+  );
+  String formatAudioDuration(Duration duration) {
+    final totalSeconds = duration.inSeconds.clamp(0, 3599);
+    final minutes = totalSeconds ~/ 60;
+    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
+    return digits('$minutes:$seconds');
+  }
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {

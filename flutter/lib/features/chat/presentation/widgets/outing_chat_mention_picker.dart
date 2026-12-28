@@ -107,7 +107,9 @@ class _MentionSuggestionsState extends State<MentionSuggestions> {
                   Padding(
                     padding: EdgeInsetsDirectional.fromSTEB(
                       AppSpacing.md,
-                      widget.onClose == null ? AppSpacing.compact : AppSpacing.xs,
+                      widget.onClose == null
+                          ? AppSpacing.compact
+                          : AppSpacing.xs,
                       widget.onClose == null ? AppSpacing.md : AppSpacing.xs,
                       widget.onClose == null ? AppSpacing.sm : 0,
                     ),
@@ -160,7 +162,8 @@ class _MentionSuggestionsState extends State<MentionSuggestions> {
                           onChanged: widget.onSearchChanged,
                           textInputAction: TextInputAction.search,
                           decoration: InputDecoration(
-                            hintText: widget.searchHint ?? l10n.mentionSearchHint,
+                            hintText:
+                                widget.searchHint ?? l10n.mentionSearchHint,
                             isDense: true,
                             filled: true,
                             fillColor: palette.background,
@@ -172,9 +175,8 @@ class _MentionSuggestionsState extends State<MentionSuggestions> {
                             suffixIcon: value.text.isEmpty
                                 ? null
                                 : IconButton(
-                                    tooltip: MaterialLocalizations.of(
-                                      context,
-                                    ).deleteButtonTooltip,
+                                    tooltip: MaterialLocalizations.of(context)
+                                        .deleteButtonTooltip,
                                     onPressed: () {
                                       _searchController.clear();
                                       widget.onSearchChanged?.call('');
@@ -242,7 +244,8 @@ class _MentionSuggestionsState extends State<MentionSuggestions> {
                         ],
                       ),
                     )
-                  else if (widget.errorMessage != null && widget.members.isEmpty)
+                  else if (widget.errorMessage != null &&
+                      widget.members.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
@@ -372,7 +375,8 @@ class _MentionSuggestionsState extends State<MentionSuggestions> {
                               ),
                             );
                           }
-                          final member = widget.members[index - (showAllRow ? 1 : 0)];
+                          final member =
+                              widget.members[index - (showAllRow ? 1 : 0)];
                           final name = MemberDisplayName.resolve(member);
                           return Semantics(
                             button: true,
@@ -385,10 +389,11 @@ class _MentionSuggestionsState extends State<MentionSuggestions> {
                                   minHeight: AppSizes.touchTarget,
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsetsDirectional.symmetric(
-                                    horizontal: AppSpacing.compact,
-                                    vertical: AppSpacing.sm,
-                                  ),
+                                  padding:
+                                      const EdgeInsetsDirectional.symmetric(
+                                        horizontal: AppSpacing.compact,
+                                        vertical: AppSpacing.sm,
+                                      ),
                                   child: Row(
                                     children: [
                                       UserAvatar(

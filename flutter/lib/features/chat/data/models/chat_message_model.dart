@@ -14,6 +14,11 @@ class ChatMessageModel extends ChatMessage {
     super.clientMessageId,
     super.sentAt,
     super.deliveryStatus,
+    super.messageType,
+    super.audioUrl,
+    super.audioDurationMs,
+    super.audioWaveform,
+    super.localAudioPath,
   });
 
   factory ChatMessageModel.fromEntity(ChatMessage message) {
@@ -29,6 +34,11 @@ class ChatMessageModel extends ChatMessage {
       clientMessageId: message.clientMessageId,
       sentAt: message.sentAt,
       deliveryStatus: message.deliveryStatus,
+      messageType: message.messageType,
+      audioUrl: message.audioUrl,
+      audioDurationMs: message.audioDurationMs,
+      audioWaveform: message.audioWaveform,
+      localAudioPath: message.localAudioPath,
     );
   }
 
@@ -40,6 +50,16 @@ class ChatMessageModel extends ChatMessage {
         apiString(json['sent_at']) ??
         apiString(json['sentAt']) ??
         apiString(json['createdAt']);
+    final typeRaw =
+        apiString(json['message_type']) ?? apiString(json['messageType']);
+    final rawDuration = json['audio_duration_ms'] ?? json['audioDurationMs'];
+    final durationMs = rawDuration is num ? rawDuration.toInt() : null;
+    final rawWaveform = json['audio_waveform'] ?? json['audioWaveform'];
+    final waveform = <int>[
+      if (rawWaveform is List)
+        for (final value in rawWaveform.take(64))
+          if (value is num && value.isFinite) value.round().clamp(0, 100),
+    ];
     return ChatMessageModel(
       id: apiString(json['id']) ?? '',
       outingId:
@@ -63,6 +83,12 @@ class ChatMessageModel extends ChatMessage {
                 apiString(json['deliveryStatus'])),
         orElse: () => MessageDeliveryStatus.sent,
       ),
+      messageType: typeRaw == 'voice'
+          ? ChatMessageType.voice
+          : ChatMessageType.text,
+      audioUrl: apiString(json['audio_url']) ?? apiString(json['audioUrl']),
+      audioDurationMs: durationMs,
+      audioWaveform: List.unmodifiable(waveform),
     );
   }
 }

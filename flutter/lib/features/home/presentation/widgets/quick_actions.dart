@@ -107,23 +107,29 @@ class QuickActionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = HomeStyle(context);
     final gradient = style.dark ? colors.dark : colors.light;
-    final accent = style.dark ? colors.darkIcon : colors.lightIcon;
+    final foreground = Colors.white;
     return AppPressable(
       onTap: onPressed,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 82),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        constraints: const BoxConstraints(minHeight: 86),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: AlignmentDirectional.topStart,
             end: AlignmentDirectional.bottomEnd,
             colors: gradient,
-            stops: const [0, .49, 1],
           ),
           border: Border.all(
-            color: accent.withValues(alpha: style.dark ? .42 : .28),
+            color: Colors.white.withValues(alpha: style.dark ? 0.22 : 0.30),
           ),
-          borderRadius: BorderRadius.circular(19),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: gradient.last.withValues(alpha: style.dark ? 0.34 : 0.22),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -135,27 +141,29 @@ class QuickActionCard extends StatelessWidget {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    Icon(icon, size: HomeStyle.quickActionIcon, color: accent),
-                    Positioned(
+                    Icon(
+                      icon,
+                      size: HomeStyle.quickActionIcon,
+                      color: foreground,
+                    ),
+                    const Positioned(
                       bottom: 4,
-                      child: Icon(Icons.add, size: 14, color: accent),
+                      child: Icon(Icons.add, size: 14, color: Colors.white),
                     ),
                   ],
                 ),
               )
             else
-              Icon(icon, size: HomeStyle.quickActionIcon, color: accent),
+              Icon(icon, size: HomeStyle.quickActionIcon, color: foreground),
             const SizedBox(height: 6),
             Text(
               label,
               textAlign: TextAlign.center,
               style: context.texts.labelMedium?.copyWith(
-                color: style.dark && colors == QuickActionColors.group
-                    ? accent
-                    : style.text,
+                color: foreground,
                 fontSize: HomeStyle.quickActionLabel,
                 letterSpacing: 0,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 height: 1.2,
               ),
             ),
@@ -168,28 +176,28 @@ class QuickActionCard extends StatelessWidget {
 
 enum QuickActionColors {
   outing(
-    [Color(0xFF87458F), Color(0xFF492B59), Color(0xFF332567)],
-    [Color(0xFFF5D9F5), Color(0xFFF2E0FA), Color(0xFFE3D6FA)],
-    Color(0xFFE8B1FB),
-    Color(0xFF81349D),
+    [Color(0xFF8B5CF6), Color(0xFFEC4899)],
+    [Color(0xFF7C3AED), Color(0xFFDB2777)],
+    Color(0xFFFFFFFF),
+    Color(0xFFFFFFFF),
   ),
   group(
-    [Color(0xFF365E99), Color(0xFF233858), Color(0xFF252841)],
-    [Color(0xFFD5E8FF), Color(0xFFE2EEFC), Color(0xFFE1E5F7)],
-    Color(0xFFA7C8FC),
-    Color(0xFF315E9C),
+    [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+    [Color(0xFF2563EB), Color(0xFF1E40AF)],
+    Color(0xFFFFFFFF),
+    Color(0xFFFFFFFF),
   ),
   event(
-    [Color(0xFFA46B49), Color(0xFF573646), Color(0xFF43234F)],
-    [Color(0xFFFFE1C0), Color(0xFFF7E3EB), Color(0xFFECD9F6)],
-    Color(0xFFFFCC82),
-    Color(0xFF974724),
+    [Color(0xFFFF6B35), Color(0xFFEA580C)],
+    [Color(0xFFEA580C), Color(0xFFC2410C)],
+    Color(0xFFFFFFFF),
+    Color(0xFFFFFFFF),
   ),
   meetup(
-    [Color(0xFF336E68), Color(0xFF234749), Color(0xFF252B44)],
-    [Color(0xFFC8ECE1), Color(0xFFE0F1ED), Color(0xFFE3E8F7)],
-    Color(0xFFA7EADD),
-    Color(0xFF23645B),
+    [Color(0xFF10B981), Color(0xFF047857)],
+    [Color(0xFF059669), Color(0xFF065F46)],
+    Color(0xFFFFFFFF),
+    Color(0xFFFFFFFF),
   );
 
   const QuickActionColors(this.dark, this.light, this.darkIcon, this.lightIcon);

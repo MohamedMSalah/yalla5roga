@@ -15,12 +15,10 @@ import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import '../../domain/entities/saved_location.dart';
 import '../providers/first_location_selection.dart';
 import '../providers/saved_locations_provider.dart';
+import '../widgets/first_location_content.dart';
 import '../widgets/first_location_fields.dart';
-import '../widgets/first_location_map.dart';
 import '../widgets/first_location_search.dart';
 import '../widgets/saved_location_gps_feedback.dart';
-import '../widgets/saved_location_name_field.dart';
-import '../widgets/saved_locations_design.dart';
 
 class FirstLocationPage extends StatefulWidget {
   const FirstLocationPage({
@@ -234,7 +232,33 @@ class _FirstLocationPageState extends State<FirstLocationPage> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 1050),
                   child: LayoutBuilder(
-                    builder: (context, size) => _layout(context, size, locked),
+                    builder: (context, size) => FirstLocationContent(
+                      size: size,
+                      onboarding: widget.onboarding,
+                      makeDefault: widget.makeDefault,
+                      locked: locked,
+                      saving: _saving,
+                      canSave: !locked && (_draft()?.isValid ?? false),
+                      edited: _edited,
+                      type: _type,
+                      nameController: _name,
+                      mapController: _map,
+                      selection: _selection,
+                      onClose: _close,
+                      onSelectType: _choose,
+                      onNameChanged: (_) => setState(() {
+                        _manual = _edited = true;
+                      }),
+                      onClearName: () => setState(() {
+                        _name.clear();
+                        _manual = _edited = true;
+                      }),
+                      onSearch: _search,
+                      onMapTap: _tap,
+                      onGps: _gps,
+                      onSave: _save,
+                      onSignOut: widget.onSignOut,
+                    ),
                   ),
                 ),
               ),
@@ -244,213 +268,4 @@ class _FirstLocationPageState extends State<FirstLocationPage> {
       ),
     );
   }
-
-  Widget _layout(BuildContext context, BoxConstraints size, bool locked) {
-    final l = context.l10n;
-    final p = context.palette;
-    final wide = size.maxWidth >= 650 && size.maxWidth > size.maxHeight;
-    final dense = size.maxHeight < 700;
-    final margin = dense ? 10.0 : 14.0;
-    final innerWidth = size.maxWidth - 2 * margin;
-    final gap = SizedBox(height: dense ? 4 : 10);
-    final canSave = !locked && (_draft()?.isValid ?? false);
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(13),
-      borderSide: BorderSide(color: p.brandSoftBorder, width: 1.4),
-    );
-    final fields = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            if (!widget.onboarding) BackButton(onPressed: _close),
-            Expanded(
-              child: Text(
-                widget.onboarding
-                    ? l.savedLocationSetUpFirst
-                    : l.savedLocationAdd,
-                textAlign: TextAlign.center,
-                style: context.texts.titleLarge?.copyWith(
-                  fontSize: dense ? 20 : 23,
-                  fontWeight: FontWeight.w800,
-                  color: p.brandStrong,
-                ),
-              ),
-            ),
-            if (!widget.onboarding) const SizedBox(width: 48),
-          ],
-        ),
-        gap,
-        FirstLocationTypes(
-          availableWidth: wide ? (innerWidth - 12) / 2 : innerWidth,
-          selected: _type,
-          onSelect: locked ? null : _choose,
-        ),
-        SizedBox(height: dense ? 9 : 16),
-        Theme(
-          data: Theme.of(context).copyWith(
-            inputDecorationTheme: Theme.of(context).inputDecorationTheme
-                .copyWith(
-                  filled: true,
-                  fillColor: p.inputFill,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 11,
-                  ),
-                  border: border,
-                  enabledBorder: border,
-                  prefixIconColor: p.brandStrong,
-                ),
-          ),
-          child: Column(
-            children: [
-              SavedLocationNameField(
-                controller: _name,
-                busy: locked,
-                edited: _edited,
-                onChanged: (_) => setState(() {
-                  _manual = _edited = true;
-                }),
-                onClear: () => setState(() {
-                  _name.clear();
-                  _manual = _edited = true;
-                }),
-              ),
-              gap,
-              TextField(
-                readOnly: true,
-                enabled: !locked,
-                onTap: _search,
-                decoration: InputDecoration(
-                  hintText: l.savedLocationSearch,
-                  hintStyle: context.texts.bodyMedium?.copyWith(
-                    color: p.textSecondary,
-                  ),
-                  prefixIcon: const Icon(Icons.search_rounded),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-    final map = SizedBox(
-      height: dense ? 100 : 170,
-      child: FirstLocationMap(
-        controller: _map,
-        selection: _selection,
-        icon: _type.icon,
-        enabled: !locked,
-        onTap: _tap,
-        onGps: _gps,
-      ),
-    );
-    final summary = FirstLocationSummary(selection: _selection);
-    final explanation = Container(
-      decoration: BoxDecoration(
-        color: p.brandSoft,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      padding: EdgeInsets.symmetric(horizontal: 10, vertical: dense ? 5 : 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.star_outline_rounded, size: 22, color: p.brandStrong),
-          const SizedBox(width: 7),
-          Flexible(
-            child: Text(
-              l.setupAccountDefault,
-              style: context.texts.bodyMedium?.copyWith(
-                color: p.brandStrong,
-                fontSize: 13,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    final actions = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SavedLocationsAction(
-          label: widget.onboarding
-              ? l.savedLocationSaveAndContinue
-              : l.savedLocationSave,
-          icon: Icons.check_rounded,
-          loading: _saving,
-          onPressed: canSave ? _save : null,
-        ),
-        if (widget.onboarding)
-          TextButton(
-            onPressed: locked ? null : widget.onSignOut,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              foregroundColor: p.brandStrong,
-            ),
-            child: Text(
-              l.logOut,
-              style: const TextStyle(decoration: TextDecoration.underline),
-            ),
-          ),
-      ],
-    );
-    return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        margin,
-        dense ? 4 : 12,
-        margin,
-        0,
-      ),
-      child: wide
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: ListView(children: [fields, gap, actions])),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _fill([
-                    Expanded(child: map),
-                    gap,
-                    summary,
-                    gap,
-                    if (widget.onboarding || widget.makeDefault) ...[
-                      explanation,
-                      gap,
-                    ],
-                  ]),
-                ),
-              ],
-            )
-          : _fill([
-              fields,
-              gap,
-              Expanded(child: map),
-              gap,
-              summary,
-              gap,
-              if (widget.onboarding || widget.makeDefault) ...[
-                explanation,
-                gap,
-              ],
-              actions,
-            ]),
-    );
-  }
-
-  // Fill the viewport first. Only intrinsic content taller than the available
-  // space (keyboard, magnification or a short window) can scroll.
-  Widget _fill(List<Widget> children) => CustomScrollView(
-    slivers: [
-      SliverFillRemaining(
-        hasScrollBody: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children,
-        ),
-      ),
-    ],
-  );
 }

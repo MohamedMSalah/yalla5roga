@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:yalla_5roga/core/constants/api_constants.dart';
@@ -63,6 +65,17 @@ class MediaUploadService {
     'image/webp',
     'image/gif',
   };
+
+  static const Set<String> supportedAudioMimeTypes = {
+    'audio/mp4',
+    'audio/m4a',
+    'audio/aac',
+    'audio/mpeg',
+    'audio/ogg',
+    'audio/webm',
+  };
+
+  static const int maxAudioUploadBytes = 5 * 1024 * 1024;
 
   final ApiClient apiClient;
   final Dio _storageDio;
@@ -166,6 +179,87 @@ class MediaUploadService {
       }
     }
   }
+
+  /// Uploads a recorded voice note [path] for an outing chat and returns its
+  /// stable `media://<id>` reference.
+  Future<UploadedMedia> uploadLocalAudio({
+    required String path,
+    required String outingId,
+    String mimeType = 'audio/mp4',
+  }) async {
+    if (!supportedAudioMimeTypes.contains(mimeType)) {
+      throw const MediaUploadException('Unsupported audio format');
+    }
+    final operation = Object();
+    String? assetId;
+    var confirmed = false;
+    try {
+      final bytes = await _readAudioBytes(path);
+      if (bytes.length <= 16 || bytes.length > maxAudioUploadBytes) {
+        throw const MediaUploadException(
+          'Voice message is empty or exceeds the 5 MB limit',
+        );
+      }
+      _setProgress(operation, MediaUploadStage.uploading, 0);
+      final intent = await _requestUpload(
+        purpose: MediaPurpose.chat,
+        mimeType: mimeType,
+        fileSize: bytes.length,
+        entityId: outingId,
+      );
+      assetId = intent.mediaId;
+      final uploadUrl = _reachableStorageUrl(intent.uploadUrl);
+      final uploadResponse = await _storageDio.put<void>(
+        uploadUrl,
+        data: bytes,
+        onSendProgress: (sent, total) {
+          _setProgress(
+            operation,
+            MediaUploadStage.uploading,
+            total > 0 ? sent / total : null,
+          );
+        },
+        options: Options(
+          headers: {
+            Headers.contentTypeHeader: mimeType,
+            Headers.contentLengthHeader: bytes.length,
+          },
+          validateStatus: (status) =>
+              status != null && status >= 200 && status < 300,
+        ),
+      );
+      if (uploadResponse.statusCode == null ||
+          uploadResponse.statusCode! < 200 ||
+          uploadResponse.statusCode! >= 300) {
+        throw const MediaUploadException('Storage rejected the voice upload');
+      }
+      _setProgress(operation, MediaUploadStage.verifying);
+      final confirmedAsset = await _confirmUpload(assetId);
+      confirmed = true;
+      final visibility =
+          MediaVisibility.parse(confirmedAsset['visibility']) ??
+          MediaVisibility.private;
+      return UploadedMedia(
+        mediaId: assetId,
+        reference: buildMediaReference(assetId),
+        visibility: visibility,
+      );
+    } on MediaUploadException {
+      rethrow;
+    } on DioException catch (error) {
+      throw MediaUploadException(_dioMessage(error));
+    } catch (_) {
+      throw const MediaUploadException('Voice upload could not be completed');
+    } finally {
+      _operations.remove(operation);
+      _progress.value = _operations.values.lastOrNull;
+      if (!confirmed && assetId != null) {
+        await _bestEffortDelete(assetId);
+      }
+    }
+  }
+
+  Future<Uint8List> _readAudioBytes(String path) => File(path).readAsBytes();
 
   /// Deletes an owned asset. Safe to call when replacing an image; failures
   /// are ignored because the backend cleanup job also reaps orphans.

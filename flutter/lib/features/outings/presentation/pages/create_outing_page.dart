@@ -22,15 +22,13 @@ import 'package:yalla_5roga/features/outings/presentation/providers/create_outin
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/saved_outings_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/create_outing_basics_step.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/create_outing_location_step.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/create_outing_step_header.dart';
+import 'package:yalla_5roga/features/outings/presentation/widgets/create_outing_step_scaffold.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/smart_meetup_location_source.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/entities/meetup_result_handoff_model.dart';
 import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/stale_meetup_result_dialog.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/creation_info_sheet.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/creation_schedule_sheet.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/creation_group_picker_sheet.dart';
-import 'package:yalla_5roga/features/outings/presentation/widgets/create_outing_details_step.dart';
 
 class CreateOutingPage extends StatefulWidget {
   const CreateOutingPage({
@@ -389,77 +387,26 @@ class _CreateOutingViewState extends State<_CreateOutingView> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !locked) unawaited(_goBack(form));
       },
-      child: Scaffold(
-        backgroundColor: OutingCreationStyle(context).base,
-        body: OutingCreationBackground(
-          child: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: Responsive.contentMaxWidth,
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      OutingCreationAppBar(
-                        title: form.specialEvent
-                            ? l10n.createSpecialEvent
-                            : l10n.creationTitle,
-                        onBack: locked ? null : () => _goBack(form),
-                        onInfo: locked ? null : () => _showInfo(form),
-                      ),
-                      if (constraints.maxHeight >= 360)
-                        CreateOutingStepHeader(
-                          details: details,
-                          onLocation: locked ? null : () => _goBack(form),
-                        ),
-                      if (!details)
-                        ListenableBuilder(
-                          listenable: form,
-                          builder: (context, _) => SmartMeetupLocationSource(
-                            onPick: locked || offline
-                                ? null
-                                : () => _pickMeetup(form),
-                            onManual: locked || form.meetupSelection == null
-                                ? null
-                                : () => form.replaceMapSelection(const []),
-                          ),
-                        ),
-                      Expanded(
-                        child: details
-                            ? CreateOutingDetailsStep(
-                                form: form,
-                                sending: _submitting || creating,
-                                locked: locked,
-                                offline: offline,
-                                onBack: () => _goBack(form),
-                                onGuests: () => _inviteGuests(context, form),
-                                onGroup: () => _pickGroup(context, form),
-                                onSchedule: () => _pickSchedule(form),
-                                onDeadline: () => AppBottomSheet.show<void>(
-                                  context: context,
-                                  builder: (_) => CreationDeadlineSheet(
-                                    form: form,
-                                    isActive: () => _isCurrent,
-                                  ),
-                                ),
-                                onCreate: () => _create(form),
-                                onSaveDraft: () => _saveDraft(form),
-                              )
-                            : CreateOutingLocationStep(
-                                key: ValueKey(l10n.locale.languageCode),
-                                form: form,
-                                onNext: () => _next(form),
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+      child: CreateOutingStepScaffold(
+        form: form,
+        details: details,
+        locked: locked,
+        sending: _submitting || creating,
+        offline: offline,
+        onBack: () => _goBack(form),
+        onInfo: () => _showInfo(form),
+        onPickMeetup: () => _pickMeetup(form),
+        onGuests: () => _inviteGuests(context, form),
+        onGroup: () => _pickGroup(context, form),
+        onSchedule: () => _pickSchedule(form),
+        onDeadline: () => AppBottomSheet.show<void>(
+          context: context,
+          builder: (_) =>
+              CreationDeadlineSheet(form: form, isActive: () => _isCurrent),
         ),
+        onCreate: () => _create(form),
+        onSaveDraft: () => _saveDraft(form),
+        onNext: () => _next(form),
       ),
     );
   }

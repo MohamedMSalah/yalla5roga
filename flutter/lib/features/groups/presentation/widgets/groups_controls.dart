@@ -108,7 +108,7 @@ class CreateGroupButton extends StatelessWidget {
       gradient: GroupsStyle.action,
       highlight: GroupsStyle.shine,
       glow: GroupsStyle.actionGlow,
-      borderColor: const Color(0xFFB889EF),
+      borderColor: Colors.white.withValues(alpha: 0.26),
       radius: GroupsStyle.actionRadius,
       height: 48,
       iconGap: 10,

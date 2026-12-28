@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
-/// Colors for the illustrated Home surfaces, derived from the active app theme.
+/// Colors for the illustrated Home surfaces, aligned to Bold Playful Social · Cairo Nightlife.
 class HomeStyle {
   HomeStyle(BuildContext context) : dark = context.palette.isDark;
 
@@ -20,42 +21,42 @@ class HomeStyle {
   static const quickActionLabel = 13.0;
   static const quickActionIcon = 26.0;
 
-  Color get text => dark ? const Color(0xFFF8F6FC) : const Color(0xFF251933);
-  Color get muted => dark ? const Color(0xFFD8CAEB) : const Color(0xFF59476C);
-  Color get accent => dark ? const Color(0xFFD1AEF8) : const Color(0xFF7035A2);
-  Color get border => dark ? const Color(0xFF40344F) : const Color(0xFFDCCCE9);
+  Color get text => dark ? Colors.white : AppColors.indigoInk;
+  Color get muted => dark ? const Color(0xFFC8BEE5) : const Color(0xFF534674);
+  Color get accent => dark ? AppColors.softLavender : AppColors.electricViolet;
+  Color get border => dark ? AppColors.velvetBorder : AppColors.daylightBorder;
   Color get heroBorder =>
-      dark ? const Color(0xFF75509D) : const Color(0xFFC39DE3);
+      dark ? Colors.white.withValues(alpha: 0.22) : const Color(0xFFD8C7FE);
   Color get heroGlow =>
-      dark ? const Color(0x996D36A0) : const Color(0xAAC999ED);
+      dark ? const Color(0x99EC4899) : const Color(0x66EC4899);
   Color get heroCurve =>
-      dark ? const Color(0x885F32A0) : const Color(0x66BA87E4);
+      dark ? const Color(0x55FF6B35) : const Color(0x44FF6B35);
   Color get statusFill =>
-      dark ? const Color(0xFF432D69) : const Color(0xFFEBD9F9);
+      dark ? const Color(0xFF0F352E) : const Color(0xFFDCFCE7);
   Color get avatarRing =>
-      dark ? const Color(0xFF64428A) : const Color(0xFFC499E7);
+      dark ? AppColors.vividMagenta : AppColors.electricViolet;
 
-  LinearGradient get avatar => LinearGradient(
+  LinearGradient get avatar => const LinearGradient(
     begin: AlignmentDirectional.topStart,
     end: AlignmentDirectional.bottomEnd,
-    colors: dark
-        ? const [Color(0xFF422B64), Color(0xFF2B2146)]
-        : const [Color(0xFFF1DEFD), Color(0xFFDFC9F5)],
+    colors: [AppColors.electricViolet, AppColors.vividMagenta],
   );
 
-  LinearGradient get hero => LinearGradient(
+  LinearGradient get hero => const LinearGradient(
     begin: AlignmentDirectional.topStart,
     end: AlignmentDirectional.bottomEnd,
-    colors: dark
-        ? const [Color(0xFF372953), Color(0xFF241D35), Color(0xFF302047)]
-        : const [Color(0xFFEFE0FD), Color(0xFFF9F1FF), Color(0xFFE6D1F7)],
+    colors: [
+      AppColors.electricViolet,
+      AppColors.vividMagenta,
+      AppColors.sunsetTangerine,
+    ],
   );
 
   LinearGradient get panel => LinearGradient(
     begin: AlignmentDirectional.topStart,
     end: AlignmentDirectional.bottomEnd,
     colors: dark
-        ? const [Color(0xFF292436), Color(0xFF211C2D)]
-        : const [Color(0xFFFFFFFF), Color(0xFFF3EAF9)],
+        ? const [AppColors.velvetMuted, AppColors.velvetSurface]
+        : const [Colors.white, AppColors.daylightMuted],
   );
 }

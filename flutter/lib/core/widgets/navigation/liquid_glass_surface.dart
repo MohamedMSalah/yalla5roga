@@ -30,10 +30,10 @@ class LiquidGlassSurface extends StatelessWidget {
     final base = Color.lerp(
       palette.navBackground,
       context.colors.shadow,
-      .20 * darkness,
+      .14 * darkness,
     )!;
-    final opacity = .73 + .07 * darkness;
-    final sigma = 15 + 3 * darkness;
+    final opacity = .82 + .08 * darkness;
+    final sigma = 18 + 4 * darkness;
     final tint = DecoratedBox(
       decoration: BoxDecoration(
         color: highContrast ? palette.navBackground.withValues(alpha: 1) : null,

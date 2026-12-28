@@ -80,3 +80,22 @@ Outing Details (`EventPage`) replaces the oversized 3:1 cover banner, decorative
 - **Persistent primary chat CTA (`OutingChatBar`)**: anchored in `Scaffold.bottomNavigationBar` with a 58 dp minimum height, 26 dp chat icon, localized subtitle/state, unread badge from `OutingChatProvider.unreadFor`, trailing chevron, and safe-area handling.
 
 Verification covers `flutter analyze` and widget tests (`test/outing_details_redesign_test.dart` plus related regression suites) across English LTR/Arabic RTL, light/dark themes, narrow 320×640 viewport, and 1.6× text scaling. Device rendering, live GPS, and realtime Socket.IO delivery remain unverified by the no-launch constraint.
+
+## Bold Playful Social · Cairo Nightlife Redesign & Chat Voice Notes — 2026-12-28
+
+- **Theme & Palette (`flutter/lib/core/theme/`)**:
+  - Updated `AppColors`, `AppPalette`, `AppTokens`, and `AppTheme` for both **Dark** (`#0B0917` twilight indigo canvas, `#1C1635` velvet-plum glass cards, `#382D5E` crisp glass borders, `#8B5CF6` electric violet primary, white `onPrimary` text) and **Light** (`#F7F5FF` airy daylight lavender canvas, crisp white cards, `#E2D8F8` borders, `#7C3AED` electric violet primary).
+  - Signature brand gradients (`AlignmentDirectional`-aware for RTL/LTR parity): Electric Violet (`#7C3AED`) → Vivid Magenta (`#EC4899`) → Warm Cairo Sunset (`#FF6B35` / `#FF6B4A`).
+  - Semantic accents: Emerald Mint (`#22D3A6` dark / `#059669` light), Sunset Coral (`#FF6B4A` dark / `#E11D48` light), Sky Teal (`#38BDF8` dark / `#0284C7` light), Warm Gold (`#FBBF24` dark / `#B45309` light).
+  - Expressive rounded radii (`AppRadii.card = 24`, `AppRadii.control = 16`, `AppRadii.sheet = 28`, `AppRadii.small = 12`) and glowing floating bottom navigation active capsule (`LiquidGlassSelectionIndicator`, `LiquidGlassNavigationItem` with crisp white active label/icon).
+  - Shared `AppPageBackground`, `HomeStyle`, `HomeHeroBanner`, `QuickActions`, `GroupsStyle`, `GroupPageBackground`, `GroupActionButton`, `InviteFriendsBanner`, `OutingsStyle`, `OutingInfoStyle`, `OutingChatBar`, `OutingCreationStyle`, and `PlaceCategoryStyle` all consume the Cairo Nightlife tokens so the visual system applies across Light & Dark and EN LTR & AR RTL.
+- **Modular Widget Composition**:
+  - Extracted `OutingDetailsContent` (`event_page.dart`), `GroupPendingInvitationsBanner` (`group_details_page.dart`), `FirstLocationContent` (`first_location_page.dart`), `AddEditLocationBody` (`add_edit_location_page.dart`), `CreateOutingStepScaffold` (`create_outing_page.dart`), `PlaceDetailsScaffoldBody` (`discover_place_details_page.dart`), `DiscoverMapSurface` (`discover_page.dart`), `OutingChatVoiceController`, and `OutingChatAppBar`, `OutingChatBody`, `OutingChatVoiceBubble`, and `OutingChatVoiceRecorderBar` (`outing_chat_page.dart`).
+- **Outing Chat Header & WhatsApp-Style Voice Notes via Socket.IO**:
+  - `OutingChatAppBar` prominently displays **`outing.title`** (actual outing name) with overlapping participant avatars, live emerald connection indicator, recording/typing subtitle (`outing:recording` takes precedence over `outing:typing`), and an info button linking to `EventPage`.
+  - Forward-only Prisma migration `20261230000000_chat_voice_messages` adds `message_type`, `audio_media_id`, `audio_duration_ms`, and `audio_waveform` to `chat_messages` with CHECK constraints and FK to `media_assets`.
+  - Backend `audio-validation.ts` enforces real magic-byte sniffing and 5 MB max size for chat audio uploads (`audio/mp4`, `audio/m4a`, `audio/aac`, `audio/mpeg`, `audio/ogg`, `audio/webm`); `media.datasource.ts` links chat voice assets via `chat_messages_via_audio_media_id` for participant-only signed delivery and deletion protection.
+  - Socket.IO gateway adds `outing:recording` (ephemeral server-derived identity, rate-limited, auto-stopped on `leave`/`disconnect`/`send_voice`) and `outing:send_voice` (ack with persisted message + `outing:message` fan-out), keeping REST `POST /api/outings/:outingId/messages` as the canonical fallback.
+  - Flutter uses injectable `ChatVoiceRecorder` (`record`) and `ChatVoicePlayer` (`audioplayers`) with `RECORD_AUDIO` / `NSMicrophoneUsageDescription` permissions, live recording waveform bar, playable waveform bubbles with RTL-aware seeking, and voice delete-only action sheets (editing disabled for voice notes).
+  - Note: Nano Banana 3 concept mockups for the remaining 38 screens remain pending built-in quota reset (~04:22 AM local time); implementation proceeded from the 12 finalized showcase designs.
+

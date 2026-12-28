@@ -23,11 +23,11 @@ class AppTheme {
           brightness: brightness,
         ).copyWith(
           primary: palette.brand,
-          onPrimary: dark ? const Color(0xFF271144) : Colors.white,
+          onPrimary: Colors.white,
           primaryContainer: palette.brandSoft,
           onPrimaryContainer: palette.brandStrong,
           secondary: palette.brandStrong,
-          onSecondary: dark ? const Color(0xFF271144) : Colors.white,
+          onSecondary: Colors.white,
           secondaryContainer: palette.brandSoft,
           onSecondaryContainer: palette.brandStrong,
           surface: palette.surface,
@@ -36,7 +36,7 @@ class AppTheme {
           outline: palette.textMuted,
           outlineVariant: palette.border,
           error: palette.danger,
-          onError: dark ? const Color(0xFF451D2C) : Colors.white,
+          onError: Colors.white,
           errorContainer: palette.dangerSoft,
           onErrorContainer: palette.danger,
           surfaceContainerLowest: palette.background,
@@ -54,15 +54,15 @@ class AppTheme {
           headlineLarge: fonts.headlineLarge?.copyWith(
             fontSize: AppTypography.display,
             height: 1.15,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
           ),
           headlineSmall: fonts.headlineSmall?.copyWith(
             fontSize: AppTypography.heading,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
           ),
           titleLarge: fonts.titleLarge?.copyWith(
             fontSize: 20,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
           ),
           titleMedium: fonts.titleMedium?.copyWith(
             fontSize: AppTypography.title,
@@ -174,9 +174,11 @@ class AppTheme {
         clipBehavior: Clip.antiAlias,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: palette.textPrimary,
-        contentTextStyle: text.bodyMedium?.copyWith(color: palette.background),
-        actionTextColor: dark ? scheme.onPrimary : palette.brandStrong,
+        backgroundColor: dark ? palette.surfaceSoft : palette.textPrimary,
+        contentTextStyle: text.bodyMedium?.copyWith(
+          color: dark ? palette.textPrimary : palette.background,
+        ),
+        actionTextColor: dark ? palette.brandStrong : palette.brandSoftBorder,
         behavior: SnackBarBehavior.floating,
         shape: control,
         elevation: 0,

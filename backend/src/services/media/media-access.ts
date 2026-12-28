@@ -3,6 +3,7 @@ import { prisma } from "../../config/database.js";
 import type { MediaAsset, MediaPurpose } from "../../types/media/media.types.js";
 import { ForbiddenError, NotFoundError } from "../../utils/errors.js";
 import { isPlaceCurator } from "../auth/place-curator.js";
+import { assertCanChat } from "../chat/chat-access.js";
 import { assertEligibleVoter } from "../outings/outing-participants.js";
 
 /**
@@ -56,9 +57,7 @@ export async function assertCanUploadPurpose(input: {
     }
     case "chat": {
       if (!entityId) throw new ForbiddenError("outingId is required for chat media");
-      const outing = await prisma.outings.findUnique({ where: { id: entityId } });
-      if (!outing) throw new NotFoundError("Outing");
-      await assertEligibleVoter(outing, uid);
+      await assertCanChat(entityId, uid);
       return;
     }
     case "place":

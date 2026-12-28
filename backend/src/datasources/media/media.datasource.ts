@@ -13,6 +13,7 @@ const relations = {
   users_via_profile_media_id: { select: { id: true }, take: 1 },
   groups_via_profile_media_id: { select: { id: true }, take: 1 },
   outings_via_cover_media_id: { select: { id: true }, take: 1 },
+  chat_messages_via_audio_media_id: { select: { outing_id: true }, take: 1 },
   place_images_via_media_asset_id: {
     where: { publication_status: "published" }, select: { place_id: true }, take: 1,
   },
@@ -31,7 +32,9 @@ function r2Asset(row: MediaAssetRow): MediaAsset {
     visibility: row.visibility, status: row.status, owner_id: row.owner_user_id,
     user_id: row.users_via_profile_media_id[0]?.id ?? null,
     group_id: row.groups_via_profile_media_id[0]?.id ?? null,
-    outing_id: row.outings_via_cover_media_id[0]?.id ?? null,
+    outing_id: row.outings_via_cover_media_id[0]?.id ??
+      row.chat_messages_via_audio_media_id[0]?.outing_id ??
+      null,
     place_id: row.place_images_via_media_asset_id[0]?.place_id ?? null,
     created_at: row.created_at, updated_at: row.updated_at, verified_at: row.verified_at,
     upload_expires_at: row.upload_expires_at,
@@ -138,6 +141,7 @@ export class MediaDatasource {
         { brand_assets_via_media_asset_id: { some: {} } },
         { outings_via_cover_media_id: { some: {} } },
         { outing_vote_options_via_cover_media_id: { some: {} } },
+        { chat_messages_via_audio_media_id: { some: {} } },
       ] } });
       const [reviewReference] = await tx.$queryRaw<{ attached: boolean }[]>`
         SELECT EXISTS(SELECT FROM place_review_images WHERE media_asset_id=${id}::uuid) AS attached`;

@@ -61,12 +61,11 @@ class _LiquidGlassNavigationItemState extends State<LiquidGlassNavigationItem> {
     final motionReduced = AppMotion.reduce(context);
     final highContrast = MediaQuery.highContrastOf(context);
     final palette = context.palette;
-    final colors = context.colors;
     final progress = widget.progress;
     final inactiveColor = highContrast
         ? palette.textPrimary
         : palette.textSecondary;
-    final activeColor = highContrast ? colors.onPrimary : palette.brandStrong;
+    final activeColor = Colors.white;
     final color = Color.lerp(inactiveColor, activeColor, progress)!;
     final outlinedIcon = widget.item.icon;
     final filledIcon = widget.item.selectedIcon ?? outlinedIcon;

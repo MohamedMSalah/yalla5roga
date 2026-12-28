@@ -4,6 +4,7 @@ import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/member_display_name.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
+import 'package:yalla_5roga/features/chat/data/services/chat_voice_player.dart';
 import 'package:yalla_5roga/features/chat/domain/entities/chat_message.dart';
 import 'package:yalla_5roga/features/chat/presentation/widgets/message_bubble.dart';
 import 'package:yalla_5roga/features/chat/presentation/widgets/chat_date_separator.dart';
@@ -22,6 +23,7 @@ class OutingChatMessageList extends StatefulWidget {
     this.onRetry,
     this.highlightedMessageId,
     this.onVisibleMessage,
+    this.voicePlayer,
   });
   final List<ChatMessage> messages;
   final List<GroupMember> members;
@@ -32,6 +34,7 @@ class OutingChatMessageList extends StatefulWidget {
   final ValueChanged<ChatMessage>? onEdit, onDelete, onRetry;
   final String? highlightedMessageId;
   final bool Function(ChatMessage)? onVisibleMessage;
+  final ChatVoicePlayer? voicePlayer;
   @override
   State<OutingChatMessageList> createState() => _OutingChatMessageListState();
 }
@@ -62,7 +65,7 @@ class _OutingChatMessageListState extends State<OutingChatMessageList> {
       for (final message in widget.messages.reversed) {
         if (message.sentAt == null ||
             message.id.startsWith('local_') ||
-            message.text.isEmpty ||
+            message.isDeleted ||
             message.senderId == widget.currentUserId) {
           continue;
         }
@@ -201,7 +204,7 @@ class _OutingChatMessageListState extends State<OutingChatMessageList> {
             ? MemberDisplayName.resolve(member)
             : context.l10n.chatUnknownSender;
         final mutable =
-            mine && message.text.isNotEmpty && !message.id.startsWith('local_');
+            mine && !message.isDeleted && !message.id.startsWith('local_');
         final bubble = MessageBubble(
           highlighted: message.id == widget.highlightedMessageId,
           message: message,
@@ -209,7 +212,8 @@ class _OutingChatMessageListState extends State<OutingChatMessageList> {
           mine: mine,
           grouped: grouped,
           members: widget.members,
-          onEdit: mutable && widget.onEdit != null
+          voicePlayer: widget.voicePlayer,
+          onEdit: mutable && !message.isVoice && widget.onEdit != null
               ? () => widget.onEdit!(message)
               : null,
           onDelete: mutable && widget.onDelete != null

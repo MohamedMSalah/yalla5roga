@@ -419,6 +419,7 @@ class AppDependencies {
     late final AppSyncProvider sync;
     final outingChat = OutingChatProvider(
       repository: chatRepository,
+      mediaUploads: mediaUploads,
       sendUpdates: queue.updates,
       onQueued: () => sync.sendsChanged(),
       persistLiveMessage: chatRepository.persistLiveMessage,

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:yalla_5roga/core/error/app_error_feedback.dart';
+import 'package:yalla_5roga/core/media/media_upload_service.dart';
+import 'package:yalla_5roga/core/utils/client_uuid.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_socket_client.dart';
 import 'package:yalla_5roga/features/chat/domain/entities/chat_message.dart';
 import 'package:yalla_5roga/features/chat/domain/outing_chat_message_merge.dart';
@@ -15,6 +17,7 @@ class OutingChatProvider extends ChangeNotifier {
   OutingChatProvider({
     required this.repository,
     OutingChatSocketClient? socketClient,
+    this._mediaUploads,
     Stream<ChatMessage>? sendUpdates,
     this.onQueued,
     this.persistLiveMessage,
@@ -22,6 +25,7 @@ class OutingChatProvider extends ChangeNotifier {
     Duration typingInactivityTimeout = const Duration(seconds: 3),
     Duration typingRemoteExpiry = const Duration(seconds: 5),
     void Function(String outingId, bool isTyping)? emitTypingOverride,
+    this._emitRecordingOverride,
   }) : _socket = socketClient {
     _typing = ChatTypingController(
       emitInterval: typingEmitInterval,
@@ -38,14 +42,20 @@ class OutingChatProvider extends ChangeNotifier {
 
   final OutingChatRepository repository;
   final OutingChatSocketClient? _socket;
+  final MediaUploadService? _mediaUploads;
+  late final void Function(String outingId, bool isRecording)?
+  _emitRecordingOverride;
   final VoidCallback? onQueued;
   final Future<void> Function(ChatMessage)? persistLiveMessage;
   StreamSubscription<ChatMessage>? _sendSub;
 
   StreamSubscription<ChatMessage>? _messageSub;
   StreamSubscription<OutingChatTypingSocketEvent>? _typingSub;
+  StreamSubscription<OutingChatRecordingSocketEvent>? _recordingSub;
   StreamSubscription<bool>? _connectionSub;
   late final ChatTypingController _typing;
+  final _recordingRemote =
+      <String, Map<String, ({String displayName, Timer timer})>>{};
 
   var _messages = <String, List<ChatMessage>>{};
   var _loading = <String, bool>{};
@@ -108,8 +118,25 @@ class OutingChatProvider extends ChangeNotifier {
       messagesFor(outingId).isEmpty &&
       !hasLoaded(outingId);
 
+  bool get canUploadVoice => _mediaUploads != null;
+
   List<TypingParticipant> typingUsersFor(String outingId) =>
       _typing.typingUsersFor(outingId, excludeUserId: _currentUserId);
+
+  List<TypingParticipant> recordingUsersFor(String outingId) {
+    final map = _recordingRemote[outingId];
+    if (map == null || map.isEmpty) return const [];
+    return List.unmodifiable([
+      for (final entry in map.entries)
+        if (_currentUserId == null ||
+            _currentUserId!.isEmpty ||
+            entry.key != _currentUserId)
+          TypingParticipant(
+            userId: entry.key,
+            displayName: entry.value.displayName,
+          ),
+    ]);
+  }
 
   void notifyTyping(String outingId, String text) {
     if (_disposed || !_activeOutings.containsKey(outingId)) return;
@@ -119,6 +146,16 @@ class OutingChatProvider extends ChangeNotifier {
   void stopTyping(String outingId) {
     if (_disposed) return;
     _typing.stopLocalTyping(outingId);
+  }
+
+  void notifyRecording(String outingId, bool isRecording) {
+    if (_disposed || !_activeOutings.containsKey(outingId)) return;
+    final override = _emitRecordingOverride;
+    if (override != null) {
+      override(outingId, isRecording);
+    } else {
+      _socket?.emitRecording(outingId: outingId, isRecording: isRecording);
+    }
   }
 
   /// Opens REST history and joins the outing Socket.IO room for live delivery.
@@ -135,9 +172,11 @@ class OutingChatProvider extends ChangeNotifier {
     if (socket != null) {
       _messageSub ??= socket.messages.listen(_onSocketMessage);
       _typingSub ??= socket.typingEvents.listen(_onSocketTyping);
+      _recordingSub ??= socket.recordingEvents.listen(_onSocketRecording);
       _connectionSub ??= socket.connectionChanges.listen((connected) {
         if (!connected) {
           _typing.clearAll(emitStop: false);
+          _clearAllRecording();
         }
         notifyListeners();
       });
@@ -164,12 +203,15 @@ class OutingChatProvider extends ChangeNotifier {
     if (subscriptions == 0) return;
     _activeOutings.remove(outingId);
     _typing.clearOuting(outingId, emitStop: true);
+    _clearRecordingForOuting(outingId);
     if (_activeOutings.isEmpty) {
       unawaited(_messageSub?.cancel());
       unawaited(_typingSub?.cancel());
+      unawaited(_recordingSub?.cancel());
       unawaited(_connectionSub?.cancel());
       _messageSub = null;
       _typingSub = null;
+      _recordingSub = null;
       _connectionSub = null;
     }
     await _socket?.leaveOuting(outingId);
@@ -314,6 +356,142 @@ class OutingChatProvider extends ChangeNotifier {
     return ok;
   }
 
+  Future<bool> sendVoiceMessage({
+    required String outingId,
+    required String filePath,
+    required int durationMs,
+    required List<int> waveform,
+    required String senderId,
+    required String senderName,
+    String? avatar,
+    Future<UploadedMedia> Function({
+      required String path,
+      required String outingId,
+    })?
+    uploadOverride,
+  }) async {
+    if (isSending(outingId)) return false;
+    notifyRecording(outingId, false);
+    final uploader =
+        uploadOverride ??
+        (_mediaUploads == null
+            ? null
+            : ({required String path, required String outingId}) =>
+                  _mediaUploads.uploadLocalAudio(
+                    path: path,
+                    outingId: outingId,
+                  ));
+    if (uploader == null) return false;
+
+    final generation = _generation;
+    _currentUserId = senderId;
+    final clientMessageId = newClientUuid();
+    final now = DateTime.now();
+    final localId = 'local_$clientMessageId';
+    final pending = ChatMessage(
+      id: localId,
+      clientMessageId: clientMessageId,
+      outingId: outingId,
+      sender: senderName,
+      text: '',
+      time: '${now.hour}:${now.minute.toString().padLeft(2, '0')}',
+      isMine: true,
+      avatar: avatar,
+      senderId: senderId,
+      sentAt: now,
+      deliveryStatus: MessageDeliveryStatus.pending,
+      messageType: ChatMessageType.voice,
+      audioDurationMs: durationMs,
+      audioWaveform: List.unmodifiable(waveform),
+      localAudioPath: filePath,
+    );
+    _messages[outingId] = upsertOutingChatMessage(
+      messagesFor(outingId),
+      pending,
+    );
+    _sending[outingId] = true;
+    notifyListeners();
+
+    try {
+      final uploaded = await uploader(path: filePath, outingId: outingId);
+      if (generation != _generation) return false;
+
+      ChatMessage? saved;
+      final socket = _socket;
+      if (socket != null && socket.isRoomConnected(outingId)) {
+        saved = await socket.sendVoiceMessage(
+          outingId: outingId,
+          audioMediaId: uploaded.mediaId,
+          audioDurationMs: durationMs,
+          audioWaveform: waveform,
+          clientMessageId: clientMessageId,
+        );
+      }
+
+      if (saved == null) {
+        final result = await repository.sendVoiceMessage(
+          outingId: outingId,
+          audioMediaId: uploaded.mediaId,
+          audioDurationMs: durationMs,
+          audioWaveform: waveform,
+          senderId: senderId,
+          senderName: senderName,
+          clientMessageId: clientMessageId,
+          avatar: avatar,
+        );
+        if (generation != _generation) return false;
+        result.fold((failure) {
+          _errorMessage = AppErrorFeedback.messageOf(failure);
+          AppErrorFeedback.report(
+            failure,
+            kind: AppErrorKind.send,
+            context: 'sendOutingChatVoice',
+          );
+        }, (remote) => saved = remote);
+      }
+
+      if (generation != _generation) return false;
+      final canonical = saved;
+      if (canonical != null) {
+        final remaining = messagesFor(outingId)
+            .where((m) => m.id != localId)
+            .toList();
+        final enriched = canonical.copyWith(
+          isMine: true,
+          localAudioPath: filePath,
+          deliveryStatus: MessageDeliveryStatus.sent,
+        );
+        _messages[outingId] = upsertOutingChatMessage(remaining, enriched);
+        unawaited(persistLiveMessage?.call(enriched));
+        _errorMessage = null;
+        return true;
+      }
+      _messages[outingId] = [
+        for (final m in messagesFor(outingId))
+          if (m.id == localId)
+            m.copyWith(deliveryStatus: MessageDeliveryStatus.failed)
+          else
+            m,
+      ];
+      return false;
+    } catch (_) {
+      if (generation != _generation) return false;
+      _messages[outingId] = [
+        for (final m in messagesFor(outingId))
+          if (m.id == localId)
+            m.copyWith(deliveryStatus: MessageDeliveryStatus.failed)
+          else
+            m,
+      ];
+      return false;
+    } finally {
+      if (generation == _generation) {
+        _sending[outingId] = false;
+        notifyListeners();
+      }
+    }
+  }
+
   Future<bool> mutateMessage(
     String outingId,
     String messageId, {
@@ -375,11 +553,14 @@ class OutingChatProvider extends ChangeNotifier {
     _generation++;
     unawaited(_messageSub?.cancel());
     unawaited(_typingSub?.cancel());
+    unawaited(_recordingSub?.cancel());
     unawaited(_connectionSub?.cancel());
     _messageSub = null;
     _typingSub = null;
+    _recordingSub = null;
     _connectionSub = null;
     _typing.clearAll(emitStop: false);
+    _clearAllRecording();
     _loadingOlder.clear();
     _liveDuringLoad.clear();
     _activeOutings.clear();
@@ -408,9 +589,11 @@ class OutingChatProvider extends ChangeNotifier {
     _activeOutings.clear();
     _messageSub?.cancel();
     _typingSub?.cancel();
+    _recordingSub?.cancel();
     _connectionSub?.cancel();
     _sendSub?.cancel();
     _typing.dispose();
+    _clearAllRecording();
     unawaited(_socket?.dispose() ?? Future<void>.value());
     super.dispose();
   }
@@ -418,6 +601,56 @@ class OutingChatProvider extends ChangeNotifier {
   void _onSocketTyping(OutingChatTypingSocketEvent event) {
     if (_disposed || !_activeOutings.containsKey(event.outingId)) return;
     _typing.handleRemoteEvent(event, currentUserId: _currentUserId);
+  }
+
+  void _onSocketRecording(OutingChatRecordingSocketEvent event) {
+    if (_disposed || !_activeOutings.containsKey(event.outingId)) return;
+    if (_currentUserId != null &&
+        _currentUserId!.isNotEmpty &&
+        event.userId == _currentUserId) {
+      return;
+    }
+    if (!event.isRecording) {
+      _clearRecordingUser(event.outingId, event.userId);
+      return;
+    }
+    final outingMap = _recordingRemote.putIfAbsent(event.outingId, () => {});
+    outingMap[event.userId]?.timer.cancel();
+    final timer = Timer(const Duration(seconds: 6), () {
+      if (_disposed) return;
+      _clearRecordingUser(event.outingId, event.userId);
+    });
+    outingMap[event.userId] = (
+      displayName: event.displayName.trim(),
+      timer: timer,
+    );
+    notifyListeners();
+  }
+
+  void _clearRecordingUser(String outingId, String userId) {
+    final map = _recordingRemote[outingId];
+    final removed = map?.remove(userId);
+    if (removed == null) return;
+    removed.timer.cancel();
+    if (map!.isEmpty) _recordingRemote.remove(outingId);
+    notifyListeners();
+  }
+
+  void _clearRecordingForOuting(String outingId) {
+    final map = _recordingRemote.remove(outingId);
+    if (map == null) return;
+    for (final entry in map.values) {
+      entry.timer.cancel();
+    }
+  }
+
+  void _clearAllRecording() {
+    for (final map in _recordingRemote.values) {
+      for (final entry in map.values) {
+        entry.timer.cancel();
+      }
+    }
+    _recordingRemote.clear();
   }
 
   void _onSocketMessage(ChatMessage message) {
@@ -429,6 +662,7 @@ class OutingChatProvider extends ChangeNotifier {
     }
     if (message.senderId != null && message.senderId!.isNotEmpty) {
       _typing.clearRemoteUser(outingId, message.senderId!);
+      _clearRecordingUser(outingId, message.senderId!);
     }
 
     unawaited(persistLiveMessage?.call(message));

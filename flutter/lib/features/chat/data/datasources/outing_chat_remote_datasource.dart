@@ -22,6 +22,15 @@ abstract class OutingChatDataSource {
     required String senderName,
     required String clientMessageId,
   });
+  Future<ChatMessage> sendVoiceMessage({
+    required String outingId,
+    required String audioMediaId,
+    required int audioDurationMs,
+    required List<int> audioWaveform,
+    required String senderId,
+    required String senderName,
+    required String clientMessageId,
+  });
   Future<OutingChatReadResult> markRead(String outingId);
 }
 
@@ -78,6 +87,50 @@ class OutingChatRemoteDataSourceImpl implements OutingChatDataSource {
         sender: senderName,
         text: apiString(payload['text']) ?? text,
         isMine: true,
+        senderId:
+            apiString(payload['sender_id']) ??
+            apiString(payload['senderId']) ??
+            senderId,
+        sentAt:
+            DateTime.tryParse(
+              apiString(payload['sent_at']) ??
+                  apiString(payload['sentAt']) ??
+                  '',
+            ) ??
+            DateTime.now(),
+      );
+    } on DioException catch (error) {
+      throw _unwrap(error);
+    }
+  }
+
+  @override
+  Future<ChatMessage> sendVoiceMessage({
+    required String outingId,
+    required String audioMediaId,
+    required int audioDurationMs,
+    required List<int> audioWaveform,
+    required String senderId,
+    required String senderName,
+    required String clientMessageId,
+  }) async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        ApiConstants.outingChatMessages(outingId),
+        data: {
+          'messageType': 'voice',
+          'audioMediaId': audioMediaId,
+          'audioDurationMs': audioDurationMs,
+          'audioWaveform': audioWaveform,
+          'clientMessageId': clientMessageId,
+        },
+        options: Options(extra: {expectedUserIdKey: senderId}),
+      );
+      final payload = apiPayload(response.data);
+      return ChatMessageModel.fromJson(payload, outingId: outingId).copyWith(
+        sender: senderName,
+        isMine: true,
+        messageType: ChatMessageType.voice,
         senderId:
             apiString(payload['sender_id']) ??
             apiString(payload['senderId']) ??

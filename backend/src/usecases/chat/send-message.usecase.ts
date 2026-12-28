@@ -21,7 +21,15 @@ export class SendMessageUseCase {
   ) {}
 
   async execute(input: CreateChatMessageInput): Promise<ChatMessage> {
-    if (!input.outing_id || !input.sender_id || !input.text?.trim()) {
+    const isVoice = input.message_type === "voice";
+    if (!input.outing_id || !input.sender_id) {
+      throw new ValidationError("outing_id and sender_id are required");
+    }
+    if (isVoice) {
+      if (!input.audio_media_id) {
+        throw new ValidationError("audio_media_id is required for voice messages");
+      }
+    } else if (!input.text?.trim()) {
       throw new ValidationError("outing_id, sender_id, and text are required");
     }
 
@@ -48,13 +56,21 @@ export class SendMessageUseCase {
           )
       : null);
     // Reuse the committed tokens on retries, including after member/name changes.
-    const text = existing ? existing.text : await canonicalizeMentions(input.text, outing);
+    const text = existing
+      ? existing.text
+      : input.text?.trim()
+        ? await canonicalizeMentions(input.text, outing)
+        : "";
     if (!existing) await this.guard(input.outing_id, input.sender_id);
     const message = existing ??
       (await this.chat.createMessage({
       outing_id: input.outing_id,
       sender_id: input.sender_id,
+      message_type: isVoice ? "voice" : "text",
       text,
+      audio_media_id: isVoice ? input.audio_media_id ?? null : null,
+      audio_duration_ms: isVoice ? input.audio_duration_ms ?? null : null,
+      audio_waveform: isVoice ? input.audio_waveform ?? null : null,
       client_message_id: input.client_message_id ?? null,
     }));
 

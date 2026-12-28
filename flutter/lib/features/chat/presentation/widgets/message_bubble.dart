@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import 'package:yalla_5roga/core/widgets/user_avatar.dart';
+import 'package:yalla_5roga/features/chat/data/services/chat_voice_player.dart';
 import 'package:yalla_5roga/features/chat/domain/entities/chat_message.dart';
 import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_mention_text.dart';
+import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_voice_bubble.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 
 class MessageBubble extends StatelessWidget {
@@ -20,16 +24,20 @@ class MessageBubble extends StatelessWidget {
     this.onDelete,
     this.onRetry,
     this.highlighted = false,
+    this.voicePlayer,
   });
+
   final ChatMessage message;
   final String name;
   final bool mine, grouped;
   final bool highlighted;
   final List<GroupMember> members;
   final VoidCallback? onEdit, onDelete, onRetry;
+  final ChatVoicePlayer? voicePlayer;
 
   Future<void> _actions(BuildContext context) async {
-    final editable = onEdit != null && message.canEditAt(DateTime.now());
+    final editable =
+        !message.isVoice && onEdit != null && message.canEditAt(DateTime.now());
     final result = await AppBottomSheet.show<String>(
       context: context,
       builder: (sheet) => Column(
@@ -38,17 +46,18 @@ class MessageBubble extends StatelessWidget {
         children: [
           Text(context.l10n.messageOptions, style: context.texts.titleMedium),
           const SizedBox(height: AppSpacing.sm),
-          ListTile(
-            leading: const Icon(Icons.edit_outlined),
-            title: Text(context.l10n.editMessage),
-            subtitle: Text(
-              editable
-                  ? context.l10n.messageEditWindow
-                  : context.l10n.messageEditExpired,
+          if (!message.isVoice)
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(context.l10n.editMessage),
+              subtitle: Text(
+                editable
+                    ? context.l10n.messageEditWindow
+                    : context.l10n.messageEditExpired,
+              ),
+              enabled: editable,
+              onTap: editable ? () => Navigator.pop(sheet, 'edit') : null,
             ),
-            enabled: editable,
-            onTap: editable ? () => Navigator.pop(sheet, 'edit') : null,
-          ),
           ListTile(
             leading: Icon(Icons.delete_outline, color: context.colors.error),
             title: Text(
@@ -69,15 +78,22 @@ class MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = mine
-        ? context.colors.onPrimary
-        : context.palette.textPrimary;
+    final palette = context.palette;
+    final foreground = mine ? Colors.white : palette.textPrimary;
     final status = switch (message.deliveryStatus) {
       MessageDeliveryStatus.pending => context.l10n.chatMessagePending,
       MessageDeliveryStatus.failed => context.l10n.chatMessageFailed,
       _ => null,
     };
-    final actions = mine && message.text.isNotEmpty && onDelete != null;
+    final deleted = message.isDeleted;
+    final actions = mine && !deleted && onDelete != null;
+    final radius = BorderRadiusDirectional.only(
+      topStart: const Radius.circular(20),
+      topEnd: const Radius.circular(20),
+      bottomStart: Radius.circular(mine ? 20 : 6),
+      bottomEnd: Radius.circular(mine ? 6 : 20),
+    );
+
     final card = Semantics(
       hint: actions ? context.l10n.messageOptions : null,
       customSemanticsActions: actions
@@ -99,40 +115,46 @@ class MessageBubble extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             border: highlighted
-                ? Border.all(color: context.colors.primary, width: 2)
+                ? Border.all(color: AppColors.warmGold, width: 2)
+                : mine
+                ? Border.all(color: Colors.white.withValues(alpha: 0.16))
+                : Border.all(color: palette.border),
+            gradient: mine ? AppPalette.chatOutgoingGradient : null,
+            color: mine ? null : palette.surface,
+            borderRadius: radius,
+            boxShadow: mine
+                ? AppShadows.glow(AppColors.vividMagenta, alpha: 0.18)
                 : null,
-            color: mine ? context.colors.primary : context.palette.surfaceMuted,
-            borderRadius: BorderRadiusDirectional.only(
-              topStart: const Radius.circular(AppRadii.card),
-              topEnd: const Radius.circular(AppRadii.card),
-              bottomStart: Radius.circular(
-                mine ? AppRadii.card : AppRadii.small,
-              ),
-              bottomEnd: Radius.circular(mine ? AppRadii.small : AppRadii.card),
-            ),
           ),
           child: Column(
             crossAxisAlignment: mine
                 ? CrossAxisAlignment.end
                 : CrossAxisAlignment.start,
             children: [
-              if (message.text.isEmpty)
+              if (deleted)
                 Text(
                   context.l10n.messageDeleted,
                   style: context.texts.bodyMedium?.copyWith(
-                    color: foreground,
+                    color: foreground.withValues(alpha: 0.85),
                     fontStyle: FontStyle.italic,
                   ),
+                )
+              else if (message.isVoice)
+                OutingChatVoiceBubble(
+                  message: message,
+                  mine: mine,
+                  foreground: foreground,
+                  player: voicePlayer,
                 )
               else
                 OutingChatMentionText(
                   text: message.text,
                   members: members,
                   style: (context.texts.bodyMedium ?? const TextStyle())
-                      .copyWith(color: foreground, height: 1.35),
+                      .copyWith(color: foreground, height: 1.38),
                   mentionStyle: (context.texts.bodyMedium ?? const TextStyle())
                       .copyWith(
-                        color: mine ? foreground : context.palette.brandStrong,
+                        color: mine ? Colors.white : palette.brandStrong,
                         fontWeight: FontWeight.w700,
                       ),
                 ),
@@ -153,8 +175,8 @@ class MessageBubble extends StatelessWidget {
                           : context.l10n.formatTime(message.sentAt!.toLocal()),
                       style: context.texts.labelSmall?.copyWith(
                         color: mine
-                            ? foreground
-                            : context.palette.textSecondary,
+                            ? Colors.white.withValues(alpha: 0.85)
+                            : palette.textSecondary,
                       ),
                     ),
                     if (mine)
@@ -167,14 +189,16 @@ class MessageBubble extends StatelessWidget {
                           _ => Icons.check,
                         },
                         size: 14,
-                        color: foreground,
+                        color: Colors.white.withValues(alpha: 0.90),
                         semanticLabel: status,
                       ),
                     if (status != null)
                       Text(
                         status,
                         style: context.texts.labelSmall?.copyWith(
-                          color: foreground,
+                          color: mine
+                              ? Colors.white.withValues(alpha: 0.90)
+                              : palette.textSecondary,
                         ),
                       ),
                   ],
@@ -194,6 +218,7 @@ class MessageBubble extends StatelessWidget {
         ),
       ),
     );
+
     return Padding(
       padding: EdgeInsets.only(top: grouped ? AppSpacing.xs : AppSpacing.md),
       child: Align(
@@ -225,7 +250,9 @@ class MessageBubble extends StatelessWidget {
                         child: Text(
                           name,
                           style: context.texts.labelMedium?.copyWith(
-                            color: context.palette.brandStrong,
+                            color: mine
+                                ? palette.brandStrong
+                                : AppColors.vividMagenta,
                             fontWeight: FontWeight.w700,
                           ),
                         ),

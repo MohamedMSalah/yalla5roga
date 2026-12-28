@@ -16,7 +16,7 @@ class InviteFriendsBanner extends StatelessWidget {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final l10n = context.l10n;
     final radius = BorderRadius.circular(GroupsStyle.actionRadius);
-    const secondary = Color(0xFFE8D3F9);
+    const secondary = Color(0xF0FFF5FF);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
@@ -27,7 +27,7 @@ class InviteFriendsBanner extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: radius,
           gradient: GroupsStyle.shine,
-          border: Border.all(color: const Color(0xFF9452C0)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -55,7 +55,7 @@ class InviteFriendsBanner extends StatelessWidget {
                           width: 43,
                           height: 43,
                           decoration: BoxDecoration(
-                            color: const Color(0x63221235),
+                            color: Colors.white.withValues(alpha: 0.18),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: const Icon(

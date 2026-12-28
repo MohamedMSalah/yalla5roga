@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:yalla_5roga/core/theme/app_colors.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/features/chat/presentation/providers/outing_chat_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
@@ -71,103 +73,117 @@ class OutingChatBar extends StatelessWidget {
                     ? '${l10n.outingChat}, ${l10n.outingUnreadMessages(unread)}'
                     : l10n.outingChat,
                 child: Material(
-                  color: bg,
+                  color: enabled ? Colors.transparent : bg,
                   borderRadius: corners,
                   clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: disabled ? null : onTap,
-                    borderRadius: corners,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minHeight: OutingInfoStyle.chatBarHeight,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
+                  child: Ink(
+                    decoration: BoxDecoration(
+                      gradient: enabled ? AppPalette.actionGradient : null,
+                      color: enabled ? null : bg,
+                      borderRadius: corners,
+                      boxShadow: enabled
+                          ? AppShadows.glow(AppColors.vividMagenta, alpha: 0.30)
+                          : null,
+                    ),
+                    child: InkWell(
+                      onTap: disabled ? null : onTap,
+                      borderRadius: corners,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: OutingInfoStyle.chatBarHeight,
                         ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.chat_bubble_rounded,
-                              size: OutingInfoStyle.chatIconSize,
-                              color: fg,
-                            ),
-                            const SizedBox(width: OutingInfoStyle.itemSpacing),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    l10n.outingChat,
-                                    style: style.type(
-                                      16,
-                                      weight: FontWeight.w700,
-                                      color: fg,
-                                      height: 1.2,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 1),
-                                  Text(
-                                    secondaryText,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: style.type(
-                                      12,
-                                      color: secondaryFg,
-                                      height: 1.2,
-                                    ),
-                                  ),
-                                ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.chat_bubble_rounded,
+                                size: OutingInfoStyle.chatIconSize,
+                                color: fg,
                               ),
-                            ),
-                            if (unread > 0) ...[
                               const SizedBox(
-                                width: OutingInfoStyle.compactSpacing,
+                                width: OutingInfoStyle.itemSpacing,
                               ),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      l10n.outingChat,
+                                      style: style.type(
+                                        16,
+                                        weight: FontWeight.w700,
+                                        color: fg,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      secondaryText,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: style.type(
+                                        12,
+                                        color: secondaryFg,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (unread > 0) ...[
+                                const SizedBox(
+                                  width: OutingInfoStyle.compactSpacing,
+                                ),
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: enabled
+                                        ? AppColors.warmGold
+                                        : style.accent,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 3,
+                                    ),
+                                    child: Text(
+                                      badgeText,
+                                      style: style.type(
+                                        12,
+                                        weight: FontWeight.w800,
+                                        color: enabled
+                                            ? AppColors.indigoInk
+                                            : Colors.white,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(width: 6),
                               DecoratedBox(
                                 decoration: BoxDecoration(
-                                  color: enabled ? Colors.white : style.accent,
-                                  borderRadius: BorderRadius.circular(999),
+                                  shape: BoxShape.circle,
+                                  color: enabled ? Colors.white : style.surface,
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                    vertical: 3,
-                                  ),
-                                  child: Text(
-                                    badgeText,
-                                    style: style.type(
-                                      12,
-                                      weight: FontWeight.w700,
-                                      color: enabled
-                                          ? AppColors.brand700
-                                          : Colors.white,
-                                      height: 1.2,
-                                    ),
+                                  padding: const EdgeInsets.all(3),
+                                  child: Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 24,
+                                    color: enabled
+                                        ? AppColors.brand700
+                                        : style.muted,
                                   ),
                                 ),
                               ),
                             ],
-                            const SizedBox(width: 6),
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: enabled ? Colors.white : style.surface,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(3),
-                                child: Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 24,
-                                  color: enabled
-                                      ? AppColors.brand700
-                                      : style.muted,
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),

@@ -1,3 +1,5 @@
+import { chatAudioMimeTypes, MAX_CHAT_AUDIO_BYTES } from "../services/media/audio-validation.js";
+
 /**
  * Media storage configuration (Cloudflare R2 via S3-compatible API).
  *
@@ -32,10 +34,13 @@ export type MediaConfig = {
   signedGetUrlTtlSeconds: number;
   /** Maximum accepted upload size in bytes. */
   maxUploadBytes: number;
+  /** Maximum accepted voice-note audio upload size in bytes. */
+  maxAudioUploadBytes: number;
   cleanupIntervalMs: number;
   /** Base URL used by the mock adapter's local upload/download routes. */
   mockBaseUrl: string;
   allowedMimeTypes: string[];
+  allowedAudioMimeTypes: string[];
 };
 
 const PLACEHOLDER_PUBLIC_BASE = "https://media.example.com";
@@ -110,12 +115,20 @@ export function getMediaConfig(settings: NodeJS.ProcessEnv = process.env): Media
     uploadUrlTtlSeconds: Math.min(envInt("MEDIA_UPLOAD_URL_TTL_SECONDS", 900), 900),
     signedGetUrlTtlSeconds: Math.min(envInt("MEDIA_SIGNED_URL_TTL_SECONDS", 300), 300),
     maxUploadBytes: Math.min(envInt("MEDIA_MAX_UPLOAD_BYTES", 10 * 1024 * 1024), 10 * 1024 * 1024),
+    maxAudioUploadBytes: Math.min(
+      envInt("MEDIA_MAX_AUDIO_UPLOAD_BYTES", MAX_CHAT_AUDIO_BYTES),
+      Math.min(envInt("MEDIA_MAX_UPLOAD_BYTES", 10 * 1024 * 1024), 10 * 1024 * 1024),
+    ),
     cleanupIntervalMs: envInt("MEDIA_CLEANUP_INTERVAL_MS", 60 * 60 * 1000),
     mockBaseUrl: env("MEDIA_MOCK_BASE_URL") ?? "http://localhost:3000",
     allowedMimeTypes:
       env("MEDIA_ALLOWED_MIME_TYPES")?.split(",").map((m) => m.trim()).filter(
         Boolean,
       ) ?? DEFAULT_ALLOWED_MIME_TYPES,
+    allowedAudioMimeTypes:
+      env("MEDIA_ALLOWED_AUDIO_MIME_TYPES")?.split(",").map((m) => m.trim()).filter(
+        Boolean,
+      ) ?? [...chatAudioMimeTypes],
   };
 }
 

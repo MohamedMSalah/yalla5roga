@@ -270,6 +270,48 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
   }
 
   @override
+  Future<Either<Failure, ChatMessage>> sendVoiceMessage({
+    required String outingId,
+    required String audioMediaId,
+    required int audioDurationMs,
+    required List<int> audioWaveform,
+    required String senderId,
+    required String senderName,
+    required String clientMessageId,
+    String? avatar,
+  }) async {
+    final generation = _generation;
+    final result = await guardRemote(
+      networkInfo,
+      () => remote.sendVoiceMessage(
+        outingId: outingId,
+        audioMediaId: audioMediaId,
+        audioDurationMs: audioDurationMs,
+        audioWaveform: audioWaveform,
+        senderId: senderId,
+        senderName: senderName,
+        clientMessageId: clientMessageId,
+      ),
+      reason: 'sendOutingChatVoice',
+    );
+    if (generation != _generation) return const Left(AuthFailure());
+    return await result.fold<Future<Either<Failure, ChatMessage>>>(
+      (failure) async => Left(failure),
+      (saved) async {
+        final enriched = saved.copyWith(
+          outingId: outingId,
+          isMine: true,
+          avatar: saved.avatar ?? avatar,
+          senderId: senderId,
+          deliveryStatus: MessageDeliveryStatus.sent,
+        );
+        await _upsert(outingId, enriched);
+        return Right(enriched);
+      },
+    );
+  }
+
+  @override
   Future<Either<Failure, OutingChatReadResult>> markRead(String outingId) {
     return guardRemote(
       networkInfo,
@@ -378,7 +420,7 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
     }
     for (final message in remoteMessages) {
       if (message.id.isEmpty) continue;
-      if (byId[message.id]?.text.isEmpty == true && message.text.isNotEmpty) {
+      if (byId[message.id]?.isDeleted == true && !message.isDeleted) {
         continue;
       }
       byId[message.id] = message;

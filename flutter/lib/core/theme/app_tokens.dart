@@ -12,10 +12,10 @@ abstract final class AppSpacing {
 }
 
 abstract final class AppRadii {
-  static const small = 10.0;
-  static const control = 14.0;
-  static const card = 17.0;
-  static const sheet = 24.0;
+  static const small = 12.0;
+  static const control = 16.0;
+  static const card = 24.0;
+  static const sheet = 28.0;
   static const pill = 999.0;
 }
 
@@ -39,9 +39,16 @@ abstract final class AppTypography {
 
 abstract final class AppShadows {
   static List<BoxShadow> card(Color color) => [
-    BoxShadow(color: color, blurRadius: 16, offset: const Offset(0, 4)),
+    BoxShadow(color: color, blurRadius: 18, offset: const Offset(0, 6)),
   ];
   static List<BoxShadow> floating(Color color) => [
-    BoxShadow(color: color, blurRadius: 24, offset: const Offset(0, 8)),
+    BoxShadow(color: color, blurRadius: 28, offset: const Offset(0, 10)),
+  ];
+  static List<BoxShadow> glow(Color color, {double alpha = 0.35}) => [
+    BoxShadow(
+      color: color.withValues(alpha: alpha),
+      blurRadius: 18,
+      offset: const Offset(0, 6),
+    ),
   ];
 }

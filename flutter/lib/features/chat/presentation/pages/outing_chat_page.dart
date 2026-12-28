@@ -1,32 +1,44 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/member_display_name.dart';
-import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
+import 'package:yalla_5roga/core/widgets/app_page_background.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
+import 'package:yalla_5roga/features/chat/data/services/chat_voice_player.dart';
+import 'package:yalla_5roga/features/chat/data/services/chat_voice_recorder.dart';
 import 'package:yalla_5roga/features/chat/domain/entities/chat_message.dart';
 import 'package:yalla_5roga/features/chat/presentation/providers/chat_mentions.dart';
 import 'package:yalla_5roga/features/chat/presentation/providers/chat_typing.dart';
 import 'package:yalla_5roga/features/chat/presentation/providers/outing_chat_provider.dart';
+import 'package:yalla_5roga/features/chat/presentation/providers/outing_chat_voice_controller.dart';
+import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_app_bar.dart';
+import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_body.dart';
 import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_composer.dart';
 import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_connection_status.dart';
-import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_mention_picker.dart';
-import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_timeline.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
+import 'package:yalla_5roga/features/outings/presentation/pages/event_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 
 class OutingChatPage extends StatefulWidget {
-  const OutingChatPage({super.key, required this.event, this.messageId});
+  const OutingChatPage({
+    super.key,
+    required this.event,
+    this.messageId,
+    this.voiceRecorder,
+    this.voicePlayer,
+  });
 
   final HeroSlide event;
   final String? messageId;
+  final ChatVoiceRecorder? voiceRecorder;
+  final ChatVoicePlayer? voicePlayer;
 
   @override
   State<OutingChatPage> createState() => _OutingChatPageState();
@@ -58,6 +70,18 @@ class _OutingChatPageState extends State<OutingChatPage>
   bool _targetResolved = false;
   Animation<double>? _routeAnimation;
 
+  late final OutingChatVoiceController _voice = OutingChatVoiceController(
+    recorder: widget.voiceRecorder,
+  )..addListener(_onVoiceChanged);
+  ChatVoicePlayer? _ownedPlayer;
+
+  void _onVoiceChanged() {
+    if (mounted) setState(() {});
+  }
+
+  ChatVoicePlayer get _player =>
+      widget.voicePlayer ?? (_ownedPlayer ??= AudioPlayersChatVoicePlayer());
+
   String get _outingId => widget.event.id;
 
   void _routeStatus(AnimationStatus status) {
@@ -71,6 +95,7 @@ class _OutingChatPageState extends State<OutingChatPage>
       setState(() {});
     } else {
       _chat?.stopTyping(_outingId);
+      if (_voice.isRecording) unawaited(_cancelRecording());
     }
   }
 
@@ -122,6 +147,7 @@ class _OutingChatPageState extends State<OutingChatPage>
         _subscribed = false;
         _closeMentionMenu();
         _chat?.stopTyping(_outingId);
+        if (_voice.isRecording) unawaited(_cancelRecording());
         unawaited(_chat?.unsubscribe(_outingId));
       }
     });
@@ -136,6 +162,7 @@ class _OutingChatPageState extends State<OutingChatPage>
     _closeTimer?.cancel();
     _scheduledClose = null;
     _editing = null;
+    if (_voice.isRecording) unawaited(_cancelRecording());
     _selectedMentions.clear();
     _ignoreMentionUpdates = true;
     _controller.clear();
@@ -226,10 +253,14 @@ class _OutingChatPageState extends State<OutingChatPage>
     _outings?.closeOuting(_outingId);
     _closeTimer?.cancel();
     _editExpiryTimer?.cancel();
-    // Fire-and-forget leave; provider outlives this page and emits typing stop.
+    _voice
+      ..removeListener(_onVoiceChanged)
+      ..dispose();
+    unawaited(_ownedPlayer?.dispose());
     final chat = _chat;
     if (chat != null && _subscribed) {
       _subscribed = false;
+      chat.notifyRecording(_outingId, false);
       unawaited(chat.unsubscribe(_outingId));
     }
     _controller.removeListener(_onTextChanged);
@@ -251,10 +282,61 @@ class _OutingChatPageState extends State<OutingChatPage>
     _closeTimer = Timer(delay, () {
       if (mounted) {
         _chat?.stopTyping(_outingId);
+        if (_voice.isRecording) unawaited(_cancelRecording());
         _closeMentionMenu();
         setState(() {});
       }
     });
+  }
+
+  Future<void> _startRecording() async {
+    final outing = _liveOuting(_outings ?? context.read<OutingsProvider>());
+    if (outing.isChatClosed || _voice.isRecording) return;
+    _closeMentionMenu();
+    _chat?.stopTyping(_outingId);
+    _focusNode.unfocus();
+    final started = await _voice.start(
+      onMaxDuration: () {
+        if (mounted && _voice.isRecording) unawaited(_sendRecording());
+      },
+    );
+    if (!mounted) return;
+    if (!started) {
+      AppSnackBar.showError(context.l10n.micPermissionDenied);
+      return;
+    }
+    _chat?.notifyRecording(_outingId, true);
+  }
+
+  Future<void> _cancelRecording() async {
+    await _voice.cancel();
+    _chat?.notifyRecording(_outingId, false);
+  }
+
+  Future<void> _sendRecording() async {
+    if (!_voice.isRecording) return;
+    final note = await _voice.stop();
+    _chat?.notifyRecording(_outingId, false);
+    if (!mounted) return;
+    if (note == null) {
+      AppSnackBar.showError(context.l10n.voiceMessageTooShort);
+      return;
+    }
+    final user = context.read<AuthProvider>().user;
+    if (user == null) return;
+    final chat = _chat ?? context.read<OutingChatProvider>();
+    final sent = await chat.sendVoiceMessage(
+      outingId: _outingId,
+      filePath: note.path,
+      durationMs: note.durationMs,
+      waveform: note.waveform,
+      senderId: user.id,
+      senderName: user.name,
+      avatar: user.imageUrl,
+    );
+    if (!sent && mounted) {
+      AppSnackBar.showError(context.l10n.voiceUploadUnavailable);
+    }
   }
 
   void _onTextChanged() {
@@ -274,7 +356,6 @@ class _OutingChatPageState extends State<OutingChatPage>
         ..addAll(retained);
     }
     _previousValue = next;
-
     if (_ignoreMentionUpdates) return;
 
     final outing = _outings?.findById(_outingId) ?? widget.event;
@@ -287,7 +368,6 @@ class _OutingChatPageState extends State<OutingChatPage>
       if (!_mentionMenuFromButton) _clearInlineMention();
       return;
     }
-
     final mention = chatMentionAt(next.text, selection.baseOffset);
     if (mention == null) {
       if (!_mentionMenuFromButton) _clearInlineMention();
@@ -324,8 +404,7 @@ class _OutingChatPageState extends State<OutingChatPage>
   }
 
   void _toggleMentionMenu() {
-    final outing =
-        context.read<OutingsProvider>().findById(_outingId) ?? widget.event;
+    final outing = _liveOuting(_outings ?? context.read<OutingsProvider>());
     if (outing.isChatClosed) return;
     if (_mentionMenuFromButton || _mentionQuery != null) {
       _closeMentionMenu();
@@ -350,17 +429,13 @@ class _OutingChatPageState extends State<OutingChatPage>
     final name = MemberDisplayName.resolve(member);
     final text = _controller.text;
     final selection = _controller.selection;
-    final int replaceStart;
-    final int replaceEnd;
-    if (_mentionStart != null) {
-      replaceStart = _mentionStart!;
-      replaceEnd = selection.isValid
-          ? selection.baseOffset.clamp(replaceStart, text.length)
-          : text.length;
-    } else {
-      replaceStart = selection.isValid ? selection.start : text.length;
-      replaceEnd = selection.isValid ? selection.end : text.length;
-    }
+    final replaceStart =
+        _mentionStart ?? (selection.isValid ? selection.start : text.length);
+    final replaceEnd = _mentionStart != null
+        ? (selection.isValid
+              ? selection.baseOffset.clamp(replaceStart, text.length)
+              : text.length)
+        : (selection.isValid ? selection.end : text.length);
     final result = insertChatMention(
       text: text,
       replaceStart: replaceStart,
@@ -393,8 +468,7 @@ class _OutingChatPageState extends State<OutingChatPage>
 
   Future<void> _send() async {
     final draft = _controller.value;
-    final outing =
-        context.read<OutingsProvider>().findById(_outingId) ?? widget.event;
+    final outing = _liveOuting(_outings ?? context.read<OutingsProvider>());
     if (outing.isChatClosed || draft.text.trim().isEmpty) return;
     _chat?.stopTyping(_outingId);
     final text = encodeChatMentions(draft.text, _selectedMentions);
@@ -551,14 +625,24 @@ class _OutingChatPageState extends State<OutingChatPage>
     final currentUserId = currentUser?.id;
     final messages = chat.messagesFor(_outingId);
 
-    final typingUsers = chat.typingUsersFor(_outingId);
-    final typingNames = [
-      for (final typingUser in typingUsers)
-        membersById[typingUser.userId] != null
-            ? MemberDisplayName.resolve(membersById[typingUser.userId]!)
-            : typingUser.displayName,
+    final recordingNames = [
+      for (final user in chat.recordingUsersFor(_outingId))
+        membersById[user.userId] != null
+            ? MemberDisplayName.resolve(membersById[user.userId]!)
+            : user.displayName,
     ];
-    final typingText = formatTypingIndicator(l10n, typingNames);
+    final recordingText = formatRecordingIndicator(l10n, recordingNames);
+    final typingNames = [
+      for (final user in chat.typingUsersFor(_outingId))
+        membersById[user.userId] != null
+            ? MemberDisplayName.resolve(membersById[user.userId]!)
+            : user.displayName,
+    ];
+    final statusText =
+        recordingText ?? formatTypingIndicator(l10n, typingNames);
+    final groupName = outing.groupId == null
+        ? null
+        : groups.findById(outing.groupId!)?.name;
 
     final allEligibleExcludingSelf = chatMentionCandidates(
       members,
@@ -586,108 +670,72 @@ class _OutingChatPageState extends State<OutingChatPage>
 
     return Scaffold(
       backgroundColor: context.palette.background,
-      appBar: AppPageBar(
-        backBackground: context.colors.primary,
-        backForeground: context.colors.onPrimary,
-        title: l10n.outingChat,
-        subtitle: outing.title,
-        status: typingText == null
-            ? null
-            : Semantics(
-                liveRegion: true,
-                child: Text(
-                  typingText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: context.palette.brandStrong,
-                    fontSize: 11.sp,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+      appBar: OutingChatAppBar(
+        outingTitle: outing.title,
+        members: members,
+        isConnected: chat.isRoomConnected(_outingId) || chat.isSocketConnected,
+        statusText: statusText,
+        statusIsRecording: recordingText != null,
+        groupName: groupName,
+        onInfoTap: () => Get.to(() => EventPage(event: outing)),
       ),
-      body: Center(
-        child: SizedBox(
-          width: Responsive.contentMaxWidth,
-          child: Column(
-            children: [
-              OutingChatConnectionStatus(chat: chat, outingId: _outingId),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) => Stack(
-                    children: [
-                      Column(
-                        children: [
-                          OutingChatTimeline(
-                            outingId: _outingId,
-                            chat: chat,
-                            messages: messages,
-                            members: members,
-                            closed: closed,
-                            currentUserId: currentUserId,
-                            currentUserName: currentUser?.name,
-                            highlightedMessageId: widget.messageId,
-                            onVisibleMessage: _recordVisibleMessage,
-                            onEdit: _edit,
-                          ),
-                        ],
-                      ),
-                      if (showMentions) ...[
-                        Positioned.fill(
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.translucent,
-                            onTap: _closeMentionMenu,
-                            child: const SizedBox.expand(),
-                          ),
-                        ),
-                        PositionedDirectional(
-                          start: AppSpacing.compact,
-                          end: AppSpacing.compact,
-                          bottom: AppSpacing.sm,
-                          child: OutingChatMentionPicker(
-                            key: ValueKey('mention_picker_$_mentionSessionId'),
-                            members: mentionCandidates,
-                            title: l10n.mentionSomeone,
-                            emptyLabel: emptyMentionLabel,
-                            isLoading: _loadingParticipants,
-                            loadingLabel: l10n.mentionLoadingParticipants,
-                            errorMessage: _participantsError,
-                            onRetry: () =>
-                                _loadParticipants(forceRefresh: true),
-                            showSearch: showSearch,
-                            searchHint: l10n.mentionSearchHint,
-                            searchQuery: _mentionSearchQuery,
-                            onSearchChanged: (query) =>
-                                setState(() => _mentionSearchQuery = query),
-                            onClose: _closeMentionMenu,
-                            maxHeight: (constraints.maxHeight - AppSpacing.md)
-                                .clamp(0.0, 260.0),
-                            onSelected: _insertMention,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+      body: AppPageBackground(
+        child: Center(
+          child: SizedBox(
+            width: Responsive.contentMaxWidth,
+            child: Column(
+              children: [
+                OutingChatConnectionStatus(chat: chat, outingId: _outingId),
+                OutingChatBody(
+                  outingId: _outingId,
+                  chat: chat,
+                  messages: messages,
+                  members: members,
+                  closed: closed,
+                  currentUserId: currentUserId,
+                  currentUserName: currentUser?.name,
+                  highlightedMessageId: widget.messageId,
+                  onVisibleMessage: _recordVisibleMessage,
+                  onEdit: _edit,
+                  showMentions: showMentions,
+                  mentionSessionId: _mentionSessionId,
+                  mentionCandidates: mentionCandidates,
+                  emptyMentionLabel: emptyMentionLabel,
+                  loadingParticipants: _loadingParticipants,
+                  participantsError: _participantsError,
+                  showSearch: showSearch,
+                  mentionSearchQuery: _mentionSearchQuery,
+                  onRetryParticipants: () =>
+                      _loadParticipants(forceRefresh: true),
+                  onSearchChanged: (query) =>
+                      setState(() => _mentionSearchQuery = query),
+                  onCloseMentions: _closeMentionMenu,
+                  onSelectMention: _insertMention,
+                  voicePlayer: _player,
                 ),
-              ),
-              OutingChatComposer(
-                closed: closed,
-                controller: _controller,
-                focusNode: _focusNode,
-                hintText: _editing != null
-                    ? l10n.editMessage
-                    : l10n.writeMessage,
-                busy: chat.isSending(_outingId),
-                mentionMenuOpen: showMentions,
-                onMention: closed ? null : _toggleMentionMenu,
-                onCancelEdit: _editing == null ? null : _cancelEdit,
-                chatClosedLabel: l10n.chatClosed,
-                chatClosedHint: l10n.chatCompletionHint,
-                onSend: _send,
-              ),
-            ],
+                OutingChatComposer(
+                  closed: closed,
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  hintText: _editing != null
+                      ? l10n.editMessage
+                      : l10n.writeMessage,
+                  busy: chat.isSending(_outingId),
+                  mentionMenuOpen: showMentions,
+                  onMention: closed ? null : _toggleMentionMenu,
+                  onCancelEdit: _editing == null ? null : _cancelEdit,
+                  chatClosedLabel: l10n.chatClosed,
+                  chatClosedHint: l10n.chatCompletionHint,
+                  onSend: _send,
+                  isRecording: _voice.isRecording,
+                  recordingDuration: _voice.elapsed,
+                  recordingLevels: _voice.levels,
+                  onStartRecording: closed ? null : _startRecording,
+                  onCancelRecording: _cancelRecording,
+                  onSendRecording: _sendRecording,
+                ),
+              ],
+            ),
           ),
         ),
       ),

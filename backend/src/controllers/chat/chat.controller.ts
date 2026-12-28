@@ -52,10 +52,15 @@ export class ChatController {
     try {
       if (!req.user?.uid) throw new UnauthorizedError();
 
+      const isVoice = req.body.messageType === "voice";
       const message = await this.sendMessage.execute({
         outing_id: req.params.outingId as string,
         sender_id: req.user.uid,
-        text: req.body.text,
+        message_type: isVoice ? "voice" : "text",
+        text: req.body.text ?? "",
+        audio_media_id: isVoice ? req.body.audioMediaId : null,
+        audio_duration_ms: isVoice ? req.body.audioDurationMs : null,
+        audio_waveform: isVoice ? req.body.audioWaveform ?? null : null,
         client_message_id: req.body.clientMessageId ?? null,
       });
 

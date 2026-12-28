@@ -54,6 +54,7 @@ import {
  *     description: >
  *       The sender is the authenticated Firebase UID and must have current accepted outing participation.
  *       Sending is allowed in draft, voting and confirmed states until scheduled_at plus two hours; afterwards 409 CHAT_CLOSED is returned.
+ *       Supports both text messages (`messageType: "text"`, default) and WhatsApp-style voice notes (`messageType: "voice"`, referencing a confirmed chat audio asset via `audioMediaId`, `audioDurationMs`, and optional `audioWaveform`).
  *       Pass clientMessageId to make retries idempotent. Stable mention tokens in text are validated against current chat participants and use canonical Neon display names. Mention notifications share one message/recipient event key and never notify the sender.
  *     operationId: sendOutingMessage
  *     parameters:

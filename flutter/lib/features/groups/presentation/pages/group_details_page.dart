@@ -15,9 +15,9 @@ import 'package:yalla_5roga/features/groups/presentation/pages/group_info_page.d
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_skeleton.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_details_widgets.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_pending_invitations_banner.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_background.dart';
 import 'package:yalla_5roga/core/widgets/group_page_list.dart';
-import 'package:yalla_5roga/core/widgets/app_card.dart';
 import 'package:yalla_5roga/core/widgets/group_page_menu_action.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/lists/group_outings_list.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
@@ -203,7 +203,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
                             ),
                             if (group.pendingMembers.isNotEmpty) ...[
                               AppSpacing.compact.w.gapH,
-                              _PendingInvitationsBanner(
+                              GroupPendingInvitationsBanner(
                                 pendingCount: group.pendingMembers.length,
                                 hasUnregistered: group.pendingMembers.any(
                                   (m) =>
@@ -255,63 +255,6 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _PendingInvitationsBanner extends StatelessWidget {
-  const _PendingInvitationsBanner({
-    required this.pendingCount,
-    required this.hasUnregistered,
-    required this.onView,
-    required this.onReshare,
-  });
-
-  final int pendingCount;
-  final bool hasUnregistered;
-  final VoidCallback onView;
-  final VoidCallback onReshare;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final palette = context.palette;
-    return AppCard(
-      radius: 16,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.mail_outline, color: palette.warning, size: 20),
-              8.gapW,
-              Expanded(
-                child: Text(
-                  '${l10n.pendingInvitationsTitle} (${l10n.n(pendingCount)})',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-              TextButton(
-                onPressed: onView,
-                child: Text(l10n.seeAll),
-              ),
-            ],
-          ),
-          if (hasUnregistered)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                onPressed: onReshare,
-                icon: Icon(
-                  Icons.share_outlined,
-                  size: 16,
-                  color: palette.brandStrong,
-                ),
-                label: Text(l10n.reshareOnWhatsApp),
-              ),
-            ),
-        ],
       ),
     );
   }

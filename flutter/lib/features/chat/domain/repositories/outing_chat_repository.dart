@@ -27,6 +27,17 @@ abstract class OutingChatRepository {
     String? avatar,
   });
 
+  Future<Either<Failure, ChatMessage>> sendVoiceMessage({
+    required String outingId,
+    required String audioMediaId,
+    required int audioDurationMs,
+    required List<int> audioWaveform,
+    required String senderId,
+    required String senderName,
+    required String clientMessageId,
+    String? avatar,
+  }) async => const Left(CacheFailure('Voice messages are not configured'));
+
   Future<Either<Failure, OutingChatReadResult>> markRead(String outingId);
 
   Future<Either<Failure, ChatMessage>> mutateMessage(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
 import 'package:yalla_5roga/core/widgets/app_error_state.dart';
+import 'package:yalla_5roga/features/chat/data/services/chat_voice_player.dart';
 import 'package:yalla_5roga/features/chat/domain/entities/chat_message.dart';
 import 'package:yalla_5roga/features/chat/presentation/providers/outing_chat_provider.dart';
 import 'package:yalla_5roga/features/chat/presentation/widgets/outing_chat_message_list.dart';
@@ -22,6 +23,7 @@ class OutingChatTimeline extends StatelessWidget {
     required this.highlightedMessageId,
     required this.onVisibleMessage,
     required this.onEdit,
+    this.voicePlayer,
   });
 
   final String outingId;
@@ -34,6 +36,7 @@ class OutingChatTimeline extends StatelessWidget {
   final String? highlightedMessageId;
   final bool Function(ChatMessage) onVisibleMessage;
   final ValueChanged<ChatMessage> onEdit;
+  final ChatVoicePlayer? voicePlayer;
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +69,7 @@ class OutingChatTimeline extends StatelessWidget {
               currentUserId: currentUserId,
               currentUserName: currentUserName,
               loadingOlder: chat.isLoadingOlder(outingId),
+              voicePlayer: voicePlayer,
               onLoadOlder: chat.hasOlder(outingId)
                   ? () => chat.loadOlder(outingId)
                   : null,
