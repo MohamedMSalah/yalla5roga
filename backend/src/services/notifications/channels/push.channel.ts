@@ -13,6 +13,19 @@ function errorCode(error: unknown): string {
   return typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : "messaging/unknown-error";
 }
 
+export function partitionTokensByChannelVersion<T extends { renderer_version: number }>(
+  tokens: T[],
+  isControl: boolean,
+): Array<{ channelVersion: 1 | 2; tokens: T[] }> {
+  if (isControl) return tokens.length ? [{ channelVersion: 1, tokens }] : [];
+  const v2 = tokens.filter(token => token.renderer_version >= 3);
+  const v1 = tokens.filter(token => token.renderer_version < 3);
+  const groups: Array<{ channelVersion: 1 | 2; tokens: T[] }> = [];
+  if (v2.length) groups.push({ channelVersion: 2, tokens: v2 });
+  if (v1.length) groups.push({ channelVersion: 1, tokens: v1 });
+  return groups;
+}
+
 export class PushChannel implements NotificationChannelSender {
   readonly channel = "push";
   constructor(private readonly messaging = () => { initFirebase(); return getMessaging(); }) {}
@@ -29,11 +42,12 @@ export class PushChannel implements NotificationChannelSender {
     const type = String(resolved.type ?? "system");
     const expiry = Date.parse(String(resolved.expiresAt ?? ""));
     if (Number.isFinite(expiry) && expiry <= Date.now()) return skip("notification_expired");
-    const payload = buildNativePush({
+    const isControl = controlTypes.has(type);
+    const baseData = {
       ...resolved, eventId: input.eventId, pushId: input.eventId, recipientUserId: uid,
-      notificationType: type, actionType: controlTypes.has(type) ? "update" : "open",
+      notificationType: type, actionType: isControl ? "update" : "open",
       createdAt: resolved.createdAt ?? new Date().toISOString(),
-    }, controlTypes.has(type), input.expiresAt);
+    };
 
     const logs = await prisma.notification_delivery_logs.findMany({
       where: { event_id: input.eventId, provider: "fcm" }, select: { response: true },
@@ -53,29 +67,32 @@ export class PushChannel implements NotificationChannelSender {
     const errors = new Set<string>();
     let retryCount = 0;
     // Sequential bounded batches bound provider load; other devices retain their registrations.
-    for (let start = 0; start < tokens.length; start += 500) {
-      const chunk = tokens.slice(start, start + 500);
-      try {
-        const result = await messaging.sendEachForMulticast({ ...payload, tokens: chunk.map(token => token.token) });
-        for (const [index, token] of chunk.entries()) {
-          const response = result.responses[index];
-          if (response?.success) { acceptedTokenIds.push(token.id); continue; }
-          const code = errorCode(response?.error);
+    for (const group of partitionTokensByChannelVersion(tokens, isControl)) {
+      const payload = buildNativePush(baseData, isControl, input.expiresAt, group.channelVersion);
+      for (let start = 0; start < group.tokens.length; start += 500) {
+        const chunk = group.tokens.slice(start, start + 500);
+        try {
+          const result = await messaging.sendEachForMulticast({ ...payload, tokens: chunk.map(token => token.token) });
+          for (const [index, token] of chunk.entries()) {
+            const response = result.responses[index];
+            if (response?.success) { acceptedTokenIds.push(token.id); continue; }
+            const code = errorCode(response?.error);
+            errors.add(code);
+            if (invalidTokenCodes.has(code)) {
+              invalidTokenIds.push(token.id);
+              await prisma.user_fcm_tokens.updateMany({
+                where: { id: token.id, user_id: uid, token: token.token, last_seen_at: token.last_seen_at },
+                data: { invalidated_at: new Date() },
+              });
+            } else if (permanentCodes.has(code)) terminalTokenIds.push(token.id);
+            else retryCount++;
+          }
+        } catch (error) {
+          const code = errorCode(error);
           errors.add(code);
-          if (invalidTokenCodes.has(code)) {
-            invalidTokenIds.push(token.id);
-            await prisma.user_fcm_tokens.updateMany({
-              where: { id: token.id, user_id: uid, token: token.token, last_seen_at: token.last_seen_at },
-              data: { invalidated_at: new Date() },
-            });
-          } else if (permanentCodes.has(code)) terminalTokenIds.push(token.id);
-          else retryCount++;
+          if (permanentCodes.has(code)) terminalTokenIds.push(...chunk.map(token => token.id));
+          else retryCount += chunk.length;
         }
-      } catch (error) {
-        const code = errorCode(error);
-        errors.add(code);
-        if (permanentCodes.has(code)) terminalTokenIds.push(...chunk.map(token => token.id));
-        else retryCount += chunk.length;
       }
     }
     const failed = retryCount > 0 || terminalTokenIds.length > 0;

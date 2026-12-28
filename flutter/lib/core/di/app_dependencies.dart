@@ -238,18 +238,10 @@ class AppDependencies {
 
     MemberDisplayName.memberByPhoneLookup = groupsRepository.memberByPhone;
 
-    OutingChatProvider? activeChat;
-    SocketSmartMeetupRealtime? activeMeetupRealtime;
     final localNotifications = LocalNotificationsService(
       language: () => locale.locale.languageCode,
       client: apiClient,
       currentUserId: uid,
-      isViewingChat: (id) =>
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-          activeChat?.isViewing(id) == true,
-      isViewingMeetup: (id) =>
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-          activeMeetupRealtime?.isViewingSession(id) == true,
     );
     final notificationActions = NotificationActionDispatcher(
       handler: InteractiveNotificationHandler(apiClient),
@@ -283,6 +275,9 @@ class AppDependencies {
         language: () => locale.locale.languageCode,
       ),
       currentUserId: uid,
+      onRendererVersionRegistered: (version) => version >= 3
+          ? localNotifications.deleteLegacyChannels()
+          : localNotifications.ensureLegacyChannels(),
     );
     firebaseAuth.beforeSignOut = () async {
       final previous = uid();
@@ -424,7 +419,6 @@ class AppDependencies {
       persistLiveMessage: chatRepository.persistLiveMessage,
       socketClient: outingChatSocket,
     );
-    activeChat = outingChat;
     String? notificationAccount;
     auth.addListener(() {
       final next = auth.isAuthenticated ? auth.user?.id : null;
@@ -500,7 +494,7 @@ class AppDependencies {
     };
     activeSync = sync;
     final meetup = repos.smartMeetup();
-    activeMeetupRealtime = SocketSmartMeetupRealtime(
+    final activeMeetupRealtime = SocketSmartMeetupRealtime(
       outingChatSocket,
       () => auth.isAuthenticated ? auth.user?.id : null,
     );

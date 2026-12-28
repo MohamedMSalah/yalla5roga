@@ -25,6 +25,7 @@ export async function resolvePush(
   uid: string,
   payload: Record<string, unknown>,
   inboxEventKey?: string | null,
+  options?: { allowSentDepartureReminder?: boolean },
 ) {
   const payloadType = String(payload.type ?? payload.notificationType ?? "system");
   // Previously stored acceptance notifications reused the pending-invitation type.
@@ -176,7 +177,14 @@ export async function resolvePush(
     if (type === "departure_reminder") {
       const valid = await prisma.$transaction(async tx => {
         const reminder = await tx.departure_reminders.findFirst({
-          where: { user_id: uid, outing_id: outing.id, notification_event_id: String(data.eventId ?? ""), status: "processing" },
+          where: {
+            user_id: uid,
+            outing_id: outing.id,
+            notification_event_id: String(data.eventId ?? ""),
+            status: options?.allowSentDepartureReminder
+              ? { in: ["processing", "sent"] }
+              : "processing",
+          },
         });
         if (!reminder) return false;
         const current = await new DepartureReminderEligibilityPolicy().resolve(tx, uid, outing.id, new Date());
@@ -229,7 +237,7 @@ export async function resolvePush(
       if (!prefs.reminders) return null;
     } else if (type.includes("attendance") || type === "arrival_changed") {
       if (!prefs.attendance) return null;
-    } else if (!type.startsWith("chat") && !prefs.outings) return null;
+    } else if (!type.startsWith("chat") && type !== "outing_invite" && !prefs.outings) return null;
   } else if (data.groupId && type !== "group_invite") {
     if (
       !prefs.groupEvents ||

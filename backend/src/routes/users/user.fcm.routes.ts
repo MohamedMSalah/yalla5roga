@@ -11,7 +11,7 @@ import { UnauthorizedError } from "../../utils/errors.js";
 const bodySchema = z.object({
   token: z.string().trim().min(10).max(512),
   platform: z.string().trim().max(20).optional().nullable(),
-  notificationVersion: z.number().int().min(1).max(2).optional(),
+  notificationVersion: z.number().int().min(1).max(3).optional(),
   previousToken: z.string().trim().min(10).max(512).optional(),
   language: z.enum(["en", "ar"]).optional(),
 });
@@ -48,9 +48,9 @@ const unregister = new UnregisterFcmTokenUseCase();
  *                 nullable: true
  *               notificationVersion:
  *                 type: integer
- *                 enum: [1, 2]
+ *                 enum: [1, 2, 3]
  *                 default: 1
- *                 description: "Renderer contract version. All versions receive visible alerts and silent controls."
+ *                 description: "Renderer contract version. All versions receive visible alerts and silent controls; version 3 uses high-importance yalla_*_v2 Android channels."
  *               previousToken:
  *                 type: string
  *                 description: Previous token for this installation; retires only the current account's association.

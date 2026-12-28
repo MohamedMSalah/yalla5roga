@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
@@ -43,7 +45,15 @@ class _PermissionsPageState extends State<PermissionsPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) access.refresh();
+    if (state == AppLifecycleState.resumed) {
+      unawaited(() async {
+        await access.refresh();
+        if (mounted &&
+            access.states[Permission.notification]?.isGranted == true) {
+          await context.read<FcmProvider?>()?.refreshToken();
+        }
+      }());
+    }
   }
 
   @override

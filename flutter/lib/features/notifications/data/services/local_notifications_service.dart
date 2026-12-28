@@ -36,17 +36,14 @@ class LocalNotificationsService {
   LocalNotificationsService({
     this.client,
     this.currentUserId,
-    this.isViewingChat,
-    this.isViewingMeetup,
     this.language,
-  });
+    PrivateNotificationStore? store,
+  }) : _store = store ?? PrivateNotificationStore();
   final ApiClient? client;
   final String? Function()? currentUserId;
-  final bool Function(String)? isViewingChat;
-  final bool Function(String)? isViewingMeetup;
   final String Function()? language;
   final _plugin = FlutterLocalNotificationsPlugin();
-  final _store = PrivateNotificationStore();
+  final PrivateNotificationStore _store;
   final _presenting = <(String, String)>{};
   final _pendingRemovals = <String, Set<String>>{};
   var _initialized = false;
@@ -66,6 +63,9 @@ class LocalNotificationsService {
   static const _nativeActions = MethodChannel(
     'yalla5roga/chat_notification_actions',
   );
+  static const channelVersion = 2;
+  static String channelIdFor(String key, {int version = channelVersion}) =>
+      'yalla_${key}_v$version';
   static const _channels = <String, String>{
     'chat': 'Chat messages',
     'mentions': 'Direct mentions',
@@ -204,13 +204,10 @@ class LocalNotificationsService {
     for (final entry in _channels.entries) {
       await android?.createNotificationChannel(
         AndroidNotificationChannel(
-          'yalla_${entry.key}_v1',
+          channelIdFor(entry.key),
           _channelLabel(entry.key),
           description: _channelLabel(entry.key),
-          importance:
-              const {'mentions', 'invitations', 'reminders'}.contains(entry.key)
-              ? Importance.high
-              : Importance.defaultImportance,
+          importance: Importance.high,
           playSound: true,
           enableVibration: true,
           showBadge: true,
@@ -227,6 +224,42 @@ class LocalNotificationsService {
       for (final id in pending) {
         await removeInboxNotification(uid, id);
       }
+    }
+  }
+
+  /// Ensures legacy v1 channels exist when an older backend rejects v3 tokens.
+  Future<void> ensureLegacyChannels() async {
+    if (!_initialized) return;
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    for (final entry in _channels.entries) {
+      await android?.createNotificationChannel(
+        AndroidNotificationChannel(
+          channelIdFor(entry.key, version: 1),
+          _channelLabel(entry.key),
+          description: _channelLabel(entry.key),
+          importance: Importance.high,
+          playSound: true,
+          enableVibration: true,
+          showBadge: true,
+        ),
+      );
+    }
+  }
+
+  /// Removes superseded v1 channels after the backend confirms v2 channel routing.
+  Future<void> deleteLegacyChannels() async {
+    if (!_initialized) return;
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    for (final key in _channels.keys) {
+      await android?.deleteNotificationChannel(
+        channelId: channelIdFor(key, version: 1),
+      );
     }
   }
 
@@ -378,13 +411,7 @@ class LocalNotificationsService {
     String notificationId, {
     required bool update,
   }) async {
-    if (!update &&
-        ((incoming.destination == NotificationDestination.chat &&
-                incoming.outingId != null &&
-                isViewingChat?.call(incoming.outingId!) == true) ||
-            (incoming.data['sessionId'] != null &&
-                isViewingMeetup?.call(incoming.data['sessionId']!) == true)))
-      return;
+    // An open chat or meetup still receives its eligible system alerts.
     if (await _store.getBool(_pushEnabledKey(uid)) == false) {
       await _cancel(incoming);
       return;
@@ -439,10 +466,6 @@ class LocalNotificationsService {
         'lockScreenPreview': 'false',
       });
     }
-    if (payload.outingId != null &&
-        payload.destination == NotificationDestination.chat &&
-        isViewingChat?.call(payload.outingId!) == true)
-      return;
     if (currentUserId?.call() != uid) return;
     await _render(payload, silent: update);
     await _store.setBool(seenKey, true);
@@ -583,16 +606,14 @@ class LocalNotificationsService {
       body: hideIosPreview ? _l10n.notifications : body,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'yalla_${category}_v1',
+          channelIdFor(category),
           _channelLabel(category),
           icon: p.data['actionFailure'] == 'true'
               ? 'ic_notification_error'
               : p.androidSmallIcon,
           color: AppColors.brand600,
-          importance: p.highPriority
-              ? Importance.high
-              : Importance.defaultImportance,
-          priority: p.highPriority ? Priority.high : Priority.defaultPriority,
+          importance: Importance.high,
+          priority: Priority.high,
           groupKey: _notificationGroup(p),
           groupAlertBehavior: GroupAlertBehavior.children,
           category: chat ? AndroidNotificationCategory.message : null,
@@ -715,7 +736,7 @@ class LocalNotificationsService {
       body: _l10n.notifications,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'yalla_${category}_v1',
+          channelIdFor(category),
           _channelLabel(category),
           tag: tag,
           icon: latest.androidSmallIcon,
