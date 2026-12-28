@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:yalla_5roga/core/utils/app_permissions.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/animated_icon_switch.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
+import 'package:yalla_5roga/features/notifications/presentation/providers/fcm_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 
 class NotificationMasterSwitch extends StatefulWidget {
@@ -23,8 +25,19 @@ class _NotificationMasterSwitchState extends State<NotificationMasterSwitch> {
     try {
       final provider = context.read<NotificationsProvider>();
       await provider.setPushEnabled(value);
-      if (mounted && provider.pushEnabled == value)
+      if (mounted && provider.pushEnabled == value) {
         widget.onChanged?.call(value);
+      }
+      if (value &&
+          mounted &&
+          provider.pushEnabled &&
+          !await AppPermissions.isNotificationGranted &&
+          mounted) {
+        await AppPermissions.promptNotificationAccess(context.l10n);
+        if (mounted && await AppPermissions.isNotificationGranted && mounted) {
+          await context.read<FcmProvider?>()?.afterPermissionPrompt();
+        }
+      }
     } catch (_) {
       if (mounted) AppSnackBar.show(context.l10n.tryAgain);
     } finally {

@@ -13,11 +13,13 @@ class PushMessagingRepositoryImpl implements PushMessagingRepository {
     required this.messaging,
     this.tokenRemote,
     this.currentUserId,
+    this.onRendererVersionRegistered,
   });
 
   final FcmMessagingService messaging;
   final FcmTokenRemoteDataSource? tokenRemote;
   final String? Function()? currentUserId;
+  final Future<void> Function(int acceptedVersion)? onRendererVersionRegistered;
   final _registrations = <String, Future<void>>{};
   Future<void> _registrationQueue = Future.value();
   String? _registeredKey;
@@ -120,7 +122,7 @@ class PushMessagingRepositoryImpl implements PushMessagingRepository {
     int epoch,
   ) async {
     try {
-      await remote.register(
+      final acceptedVersion = await remote.register(
         token,
         expectedUserId: uid,
         previousToken: messaging.previousToken ?? _registeredToken,
@@ -132,6 +134,11 @@ class PushMessagingRepositoryImpl implements PushMessagingRepository {
         _retryCount = 0;
         _retry?.cancel();
         _retry = null;
+        try {
+          await onRendererVersionRegistered?.call(acceptedVersion);
+        } catch (_) {
+          debugPrint('[FCM] Channel migration deferred');
+        }
       }
     } catch (_) {
       debugPrint('[FCM] Device registration deferred');
