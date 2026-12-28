@@ -17,7 +17,6 @@ model users {
   profile_media_id                           String?                        @db.Uuid
   default_country_id                         String?                        @db.Uuid
   preferred_language                         String                         @default("en") @db.VarChar(35)
-  default_transport_mode                     transportation_mode?
   location_onboarding_completed              Boolean                        @default(false)
   status                                     users_status                   @default(active)
   deleted_at                                 DateTime?                      @db.Timestamptz(6)
@@ -1229,7 +1228,6 @@ model outing_draft_places {
 model saved_places {
   user_id                                                String                        @db.VarChar(128)
   place_id                                               String                        @db.Uuid
-  preferred_transport_mode                               transportation_mode?
   saved_at                                               DateTime                      @default(now()) @db.Timestamptz(6)
   users_ref                                              users                         @relation("saved_places_user_id_users", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "saved_places_user_id_fkey")
   places_ref                                             places                        @relation("saved_places_place_id_places", fields: [place_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "saved_places_place_id_fkey")
@@ -1249,7 +1247,6 @@ model saved_locations {
   longitude                                                 Float                         @db.DoublePrecision
   approximate_area                                          String?                       @db.VarChar(150)
   address                                                   String?                       @db.VarChar(1000)
-  preferred_transport_mode                                  transportation_mode?
   privacy_mode                                              saved_location_privacy              @default(approximate)
   last_client_edit_id                                        String?                             @db.Uuid
   created_at                                                DateTime                            @default(now()) @db.Timestamptz(6)
@@ -1297,7 +1294,6 @@ model starting_location_overrides {
   saved_place_id         String?                                 @db.Uuid
   latitude               Float?                                  @db.DoublePrecision
   longitude              Float?                                  @db.DoublePrecision
-  transport_mode         transportation_mode?
   consent_policy_version String?                                 @db.VarChar(64)
   expires_at             DateTime                                @db.Timestamptz(6)
   created_at             DateTime                                @default(now()) @db.Timestamptz(6)
@@ -1368,7 +1364,6 @@ model meetup_participants {
   location_status                                    meetup_participants_location_status
   manual_latitude                                    Float?                                   @db.DoublePrecision
   manual_longitude                                   Float?                                   @db.DoublePrecision
-  transport_mode                                     transportation_mode?
   location_expires_at                                DateTime?                                @db.Timestamptz(6)
   created_at                                         DateTime                                 @default(now()) @db.Timestamptz(6)
   updated_at                                         DateTime                                 @default(now()) @db.Timestamptz(6)

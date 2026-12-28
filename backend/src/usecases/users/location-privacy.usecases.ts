@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { LocationPrivacyRepository, type LocationPrivacy, visibilityFromStorage } from "../../repositories/users/location-privacy.repository.js";
 import { SavedLocationRepository } from "../../repositories/users/saved-location.repository.js";
-import { configuredRoutingCapabilities } from "../../services/routing/valhalla-route-preview.service.js";
 import { LocationPrivacyPolicy } from "../../services/users/location-privacy-policy.js";
 import { LocationUsageAuthorizationService } from "../../services/users/location-usage-authorization.service.js";
 import {
@@ -10,7 +9,6 @@ import {
   type LocationVisibility,
 } from "../../types/users/location-privacy.types.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../utils/errors.js";
-import type { TransportationMode } from "../../types/users/transportation.types.js";
 import type { EffectiveStartingLocation } from "../../types/users/saved-location.types.js";
 
 const defaultVisibility: LocationVisibility = "APPROXIMATE";
@@ -18,8 +16,6 @@ const defaultVisibility: LocationVisibility = "APPROXIMATE";
 type PreferencesPatch = {
   privacy?: LocationVisibility;
   expectedPrivacy?: LocationVisibility;
-  transportation?: TransportationMode;
-  expectedTransportation?: TransportationMode;
   privateRoutingEnabled?: boolean;
   consentPolicyVersion?: string;
 };
@@ -38,9 +34,7 @@ class LocationPrivacyUseCase {
 
   protected async settings(tx: Prisma.TransactionClient, owner: { id: string; created_at: Date }) {
     const privacy = await this.repository.get(tx, owner.id);
-    const startingPoint = this.policy.hasValidConsent(privacy)
-      ? this.policy.startingPoint(await this.repository.getStartingPoint(tx, owner.id))
-      : null;
+    const startingPoint = this.policy.hasValidConsent(privacy) ? this.policy.startingPoint(await this.repository.getStartingPoint(tx, owner.id)) : null;
     return this.settingsProjection(owner, privacy, Boolean(startingPoint));
   }
 
@@ -152,7 +146,6 @@ type PreferenceOwner = Awaited<ReturnType<LocationPrivacyUseCase["owner"]>>;
 export class CurrentUserLocationPreferencesUseCase extends LocationPrivacyUseCase {
   constructor(
     private readonly savedLocations = new SavedLocationRepository(),
-    private readonly capabilities = configuredRoutingCapabilities,
   ) { super(); }
 
   execute(userId: string, includeLocations = false) {
@@ -164,32 +157,13 @@ export class CurrentUserLocationPreferencesUseCase extends LocationPrivacyUseCas
   }
 
   private async readOrUpdate(userId: string, patch?: PreferencesPatch, includeLocations = false) {
-    const supportedTransportation = (await this.capabilities())
-      .filter(mode => mode.supports_matrices && mode.can_store_preference)
-      .map(mode => mode.mode);
     return this.repository.transaction(async tx => {
-      let owner = await this.owner(tx, userId, Boolean(patch));
+      const owner = await this.owner(tx, userId, Boolean(patch));
       let privacy = await this.repository.get(tx, userId);
       if (patch) {
         const currentPrivacy = privacy?.location_visibility ?? defaultVisibility;
-        const currentTransportation = owner.default_transport_mode ?? "CAR";
         if (patch.privacy !== currentPrivacy && patch.expectedPrivacy !== undefined && patch.expectedPrivacy !== currentPrivacy) {
           throw new ConflictError("Location privacy changed on another device");
-        }
-        if (patch.transportation !== currentTransportation && patch.expectedTransportation !== undefined &&
-          patch.expectedTransportation !== currentTransportation) {
-          throw new ConflictError("Default transportation changed on another device");
-        }
-        if (patch.transportation && patch.transportation !== currentTransportation) {
-          if (!supportedTransportation.includes(patch.transportation)) {
-            throw new ConflictError("Transportation is unavailable for Smart Meetup", "TRANSPORTATION_UNAVAILABLE");
-          }
-          owner = await tx.users.update({
-            where: { id: userId }, data: { default_transport_mode: patch.transportation },
-            select: {
-              id: true, created_at: true, updated_at: true, default_transport_mode: true, location_onboarding_completed: true,
-            },
-          });
         }
         const useConsent = patch.privateRoutingEnabled;
         const consent = useConsent === undefined ? {} : this.consentPatch(useConsent, privacy, patch.consentPolicyVersion);
@@ -207,7 +181,7 @@ export class CurrentUserLocationPreferencesUseCase extends LocationPrivacyUseCas
       const defaultLocation = collection ? collection.defaultLocation : await this.savedLocations.getDefault(userId, tx);
       const preferences = this.project(owner, privacy, defaultLocation);
       return {
-        ...preferences, supportedTransportation,
+        ...preferences,
         ...(collection && { locations: collection.locations }),
       };
     });
@@ -220,7 +194,6 @@ export class CurrentUserLocationPreferencesUseCase extends LocationPrivacyUseCas
       ...settings, version,
       defaultLocation,
       defaultLocationId: defaultLocation?.source === "saved_location" ? defaultLocation.reference_id : null,
-      defaultTransportation: owner.default_transport_mode ?? "CAR",
       globalPrivacy: settings.location_visibility,
       privateRoutingEnabled: settings.automatic_meetup_location_usage_enabled,
       locationOnboardingCompleted: defaultLocation?.source === "saved_location",

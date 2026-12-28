@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:dio/dio.dart';
+import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/core/constants/api_constants.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
@@ -48,6 +49,10 @@ class GeocodingHttpRepository implements LocationRepository {
         'query': query,
         'language': language,
       }, token);
+      if (!remote.available && local.isEmpty && !token.isCancelled) {
+        final hits = await _onlineCatalog(query, language, cancelled);
+        if (hits.isNotEmpty) return LocationLookup(hits: hits);
+      }
       final byPoint = <(String, double, double), LocationHit>{
         for (final hit in [...remote.hits, ...local])
           (hit.name.toLowerCase(), hit.latitude, hit.longitude): hit,
@@ -59,7 +64,12 @@ class GeocodingHttpRepository implements LocationRepository {
         cacheSeconds: remote.cacheSeconds,
       );
     } on Exception {
-      if (local.isEmpty || token.isCancelled) rethrow;
+      if (token.isCancelled) rethrow;
+      if (local.isEmpty) {
+        final hits = await _onlineCatalog(query, language, cancelled);
+        if (hits.isEmpty) rethrow;
+        return LocationLookup(hits: hits);
+      }
       return LocationLookup(hits: local);
     }
   }
@@ -78,28 +88,51 @@ class GeocodingHttpRepository implements LocationRepository {
         limit: 5,
         cancelled: cancelled,
       );
-      return [
-        for (final place in local.places)
-          if ((place.latitude, place.longitude) case (
-            final latitude?,
-            final longitude?,
-          ))
-            LocationHit(
-              id: place.id,
-              catalogPlaceId: place.id,
-              name: place.localizedName(l10n),
-              area: place.localizedArea(l10n),
-              address: place.address.trim().isEmpty
-                  ? null
-                  : place.address.trim(),
-              governorate: place.localizedGovernorate(l10n),
-              latitude: latitude,
-              longitude: longitude,
-            ),
-      ];
+      return _hits(local.places, l10n);
     } on Exception {
       return const [];
     }
+  }
+
+  Future<List<LocationHit>> _onlineCatalog(
+    String query,
+    String language,
+    Future<void> cancelled,
+  ) async {
+    final source = catalog;
+    if (source is! DiscoverRepository) return const [];
+    try {
+      final result = await (source as DiscoverRepository).queryPlaces(
+        PlaceFilters(search: query, pageSize: 5),
+        cancelled: cancelled,
+      );
+      return result.fold<List<LocationHit>>(
+        (_) => const <LocationHit>[],
+        (places) => _hits(places, L10n(Locale(language))),
+      );
+    } on Exception {
+      return const [];
+    }
+  }
+
+  List<LocationHit> _hits(List<SuggestedPlace> places, L10n l10n) {
+    return [
+      for (final place in places)
+        if ((place.latitude, place.longitude) case (
+          final latitude?,
+          final longitude?,
+        ))
+          LocationHit(
+            id: place.id,
+            catalogPlaceId: place.id,
+            name: place.localizedName(l10n),
+            area: place.localizedArea(l10n),
+            address: place.address.trim().isEmpty ? null : place.address.trim(),
+            governorate: place.localizedGovernorate(l10n),
+            latitude: latitude,
+            longitude: longitude,
+          ),
+    ];
   }
 
   Future<LocationLookup> _lookup(

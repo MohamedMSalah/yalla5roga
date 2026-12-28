@@ -14,9 +14,6 @@ class ApiConstants {
       '/api/users/me/departure-reminder-preferences';
   static String myDepartureReminder(String id) =>
       '${outing(id)}/my-departure-reminder';
-  static String myMeetupRoute(String id, String placeId) =>
-      '${smartMeetup(id)}/recommendations/$placeId/my-route';
-  static String myOutingRoute(String id) => '${outing(id)}/my-route';
   static String meetupResults(String id) => '${smartMeetup(id)}/results';
   static String calculateMeetup(String id) => '${smartMeetup(id)}/calculate';
   static String meetupCalculation(String id, String calculationId) =>
@@ -59,8 +56,6 @@ class ApiConstants {
 
   // User
   static const String profile = '/api/users/cuser';
-  static const String transportationPreferences =
-      '/api/users/me/transportation-preferences';
   static const String routingCapabilities = '/api/routing/capabilities';
   static const String savedLocations = '/api/users/cuser/locations';
   static String savedLocation(String id) =>

@@ -1,4 +1,4 @@
-import 'transportation_preference.dart';
+import 'package:yalla_5roga/core/transportation/transportation_mode.dart';
 
 class RoutingCapabilities {
   const RoutingCapabilities({

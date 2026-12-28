@@ -34,7 +34,6 @@ import '../widgets/group_meetup_map_participants_sheet.dart';
 import '../widgets/group_meetup_preferences.dart';
 import '../widgets/meetup_preferences_bottom_sheet.dart';
 import '../widgets/meetup_venue_selection_sheet.dart';
-import '../widgets/meetup_transportation_section.dart';
 import '../widgets/smart_meetup_map_canvas.dart';
 import '../widgets/smart_meetup_realtime_route.dart';
 import '../widgets/stale_meetup_result_dialog.dart';
@@ -527,17 +526,6 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
         () => DiscoverPlaceDetailsPage(
           placeId: placeId,
           initialPlace: row.place,
-          overviewExtra: MeetupTransportationSection(
-            search: search,
-            account: account,
-            expiresAt: session.expiresAt,
-            request: (
-              sessionId: session.id,
-              calculationId: calculationId,
-              placeId: placeId,
-              inputVersion: results.inputVersion,
-            ),
-          ),
         ),
       );
     } finally {

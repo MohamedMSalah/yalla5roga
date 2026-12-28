@@ -1,4 +1,3 @@
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
 
 import 'saved_location.dart';
 
@@ -12,7 +11,6 @@ class DefaultStartingLocation {
     required this.latitude,
     required this.longitude,
     this.approximateArea,
-    this.preferredTransportationMode,
   });
 
   DefaultStartingLocation.personal(SavedLocation location)
@@ -23,7 +21,6 @@ class DefaultStartingLocation {
         latitude: location.latitude,
         longitude: location.longitude,
         approximateArea: location.approximateArea,
-        preferredTransportationMode: location.preferredTransportationMode,
       );
 
   final StartingLocationSource source;
@@ -33,18 +30,6 @@ class DefaultStartingLocation {
   final double longitude;
   final String? approximateArea;
 
-  final TransportationMode? preferredTransportationMode;
-
-  DefaultStartingLocation withTransportation(TransportationMode? mode) =>
-      DefaultStartingLocation(
-        source: source,
-        referenceId: referenceId,
-        name: name,
-        latitude: latitude,
-        longitude: longitude,
-        approximateArea: approximateArea,
-        preferredTransportationMode: mode,
-      );
 
   bool matches(StartingLocationSource source, String id) =>
       this.source == source && referenceId == id;

@@ -1,4 +1,3 @@
-import { GetMeetupTransportationUseCase } from "../../usecases/meetups/meetup-transportation.usecases.js";
 import { ownerResponse } from "../users/saved-location.controller.js";
 import type { Request, Response } from "express";
 import { MeetupDiscoveryUseCases } from "../../usecases/meetups/meetup-discovery.usecases.js";
@@ -35,7 +34,6 @@ export class MeetupSessionController {
     const results = new GetMeetupResultsUseCase(flow);
     const refreshResults = new RefreshMeetupResultsUseCase(results);
     const discovery = new MeetupDiscoveryUseCases(results);
-    const transportation = new GetMeetupTransportationUseCase(results);
     const readiness = new GetMeetupReadinessUseCase(get);
     const preferences = new UpdateMeetupPreferencesUseCase(flow);
     const getPreferences = new GetMeetupPreferencesUseCase(flow);
@@ -55,9 +53,6 @@ export class MeetupSessionController {
       true, req.body.preferences, req.body.area_ids, req.body.search_preferences), 202);
     this.currentSearch = ownerResponse((uid, req) => discovery.status(scope(uid, req)));
     this.searchStatus = ownerResponse((uid, req) => discovery.status(scope(uid, req), searchId(req)));
-    this.transportation = ownerResponse((uid, req, res) => whileConnected(res, signal =>
-      transportation.execute(uid, scope(uid, req).sessionId, String(req.query.calculation_id).toLowerCase(),
-        String(req.params.placeId).toLowerCase(), Number(req.query.input_version), signal)));
     this.searchResults = ownerResponse((uid, req) => discovery.accumulated(scope(uid, req), searchId(req),
       typeof req.query.batch_id === "string" ? req.query.batch_id.toLowerCase() : undefined));
     this.searchMore = ownerResponse((uid, req) => discovery.more(scope(uid, req), searchId(req),
@@ -84,7 +79,6 @@ export class MeetupSessionController {
   readonly restartSearch;
   readonly currentSearch;
   readonly searchStatus;
-  readonly transportation;
   readonly searchResults;
   readonly searchMore;
   readonly cancelSearch;

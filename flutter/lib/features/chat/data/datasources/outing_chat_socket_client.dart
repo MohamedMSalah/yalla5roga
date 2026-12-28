@@ -288,6 +288,23 @@ class OutingChatSocketClient {
           );
         }
       });
+      // Treat voting messages as invalidations, never as a private ballot.
+      // AppSync coalesces these with data:changed by outing ID.
+      for (final topic in const [
+        'outing:voting_round_updated',
+        'outing:voting_tie_detected',
+        'outing:voting_revote_started',
+        'outing:location_confirmed',
+      ]) {
+        socket.on(topic, (raw) {
+          if (_disposed || session != _session || _socket != socket) return;
+          final id = _asStringKeyedMap(raw)?['outingId'];
+          if (id is! String || id.isEmpty || id.contains('/')) return;
+          _dataController.add(
+            RealtimeChange(kind: 'outing', id: id, session: session),
+          );
+        });
+      }
       for (final change in SmartMeetupChange.values) {
         if (change == SmartMeetupChange.discovery) continue;
         socket.on(change.topic, (raw) {

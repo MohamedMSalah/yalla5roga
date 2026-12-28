@@ -127,7 +127,8 @@ class MessageComposer extends StatelessWidget {
                                     child: Row(
                                       // Fixed physical LEFT position for @ in both Arabic and English.
                                       textDirection: TextDirection.ltr,
-                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
                                       children: [
                                         Semantics(
                                           button: true,
@@ -137,7 +138,8 @@ class MessageComposer extends StatelessWidget {
                                             key: const ValueKey(
                                               'chat_mention_button',
                                             ),
-                                            tooltip: context.l10n.mentionSomeone,
+                                            tooltip:
+                                                context.l10n.mentionSomeone,
                                             style: IconButton.styleFrom(
                                               minimumSize: const Size(
                                                 AppSizes.touchTarget,
@@ -167,13 +169,12 @@ class MessageComposer extends StatelessWidget {
                                               maxLength: 2000,
                                               textInputAction:
                                                   TextInputAction.newline,
-                                              buildCounter:
-                                                  (
-                                                    context, {
-                                                    required currentLength,
-                                                    required isFocused,
-                                                    maxLength,
-                                                  }) => null,
+                                              buildCounter: (
+                                                context, {
+                                                required currentLength,
+                                                required isFocused,
+                                                maxLength,
+                                              }) => null,
                                               decoration: InputDecoration(
                                                 hintText: hintText,
                                                 isDense: true,
@@ -181,7 +182,8 @@ class MessageComposer extends StatelessWidget {
                                                 border: InputBorder.none,
                                                 enabledBorder: InputBorder.none,
                                                 focusedBorder: InputBorder.none,
-                                                disabledBorder: InputBorder.none,
+                                                disabledBorder:
+                                                    InputBorder.none,
                                                 errorBorder: InputBorder.none,
                                                 focusedErrorBorder:
                                                     InputBorder.none,
@@ -209,9 +211,10 @@ class MessageComposer extends StatelessWidget {
                                         context.l10n.digits(
                                           '${value.text.length}/2000',
                                         ),
-                                        style: context.texts.labelSmall?.copyWith(
-                                          color: context.palette.textMuted,
-                                        ),
+                                        style: context.texts.labelSmall
+                                            ?.copyWith(
+                                              color: context.palette.textMuted,
+                                            ),
                                       ),
                                     ),
                                 ],
@@ -227,6 +230,16 @@ class MessageComposer extends StatelessWidget {
                                     ? context.l10n.sendMessage
                                     : context.l10n.saveChanges,
                                 style: IconButton.styleFrom(
+                                  backgroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .primary,
+                                  foregroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .onPrimary,
+                                  disabledBackgroundColor:
+                                      context.palette.brandSoft,
+                                  disabledForegroundColor:
+                                      context.palette.textSecondary,
                                   minimumSize: const Size(
                                     AppSizes.touchTarget,
                                     AppSizes.touchTarget,

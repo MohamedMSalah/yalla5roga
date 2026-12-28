@@ -479,7 +479,7 @@ Flutter lives under `flutter/lib/features/saved_locations/` and opens from Setti
 
 `features/saved_locations/presentation/widgets/personal_locations_map.dart` provides the map toggle and marker details. `core/maps/personal_location_map_layer.dart` owns the corresponding MapLibre source and layers.
 
-Transportation preferences span `backend/src/types/users/transportation.types.ts`, the transportation preference repository and use cases, `backend/src/services/users/effective-transportation-resolver.ts`, `backend/src/routes/routing.routes.ts`, and `flutter/lib/features/transportation/`. Existing saved location and bookmark handlers own their per-record inputs.
+Outing directions use outing_directions.dart and AppLauncher. The backend comparison service in backend/src/services/meetups/transportation-recommendation.service.ts supplies caller-only routing and departure estimates.
 
 ## Location privacy
 

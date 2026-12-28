@@ -1,7 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
 
 import '../entities/default_starting_location.dart';
 import '../entities/saved_location.dart';
@@ -21,8 +20,4 @@ abstract interface class SavedLocationsRepository {
     String referenceId,
   );
   Future<Either<Failure, Unit>> clearDefault();
-  Future<Either<Failure, TransportationMode?>> updateBookmarkTransportation(
-    String id,
-    TransportationMode? mode,
-  );
 }

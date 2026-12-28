@@ -480,7 +480,7 @@ Current-user operations require Firebase Bearer authentication and identify the 
 | GET, PATCH, DELETE | `/api/users/cuser/locations/:locationId` | Reads, edits or removes an owned location. DELETE returns the selected replacement or null |
 | PUT | `/api/users/cuser/locations/default` | Selects the owned point in `{ "locationId": "<UUID>" }` and returns `defaultLocationId` and `defaultLocation` |
 | GET, PATCH | `/api/users/cuser/location-preferences` | Reads or atomically updates the caller's account location preferences |
-| PUT | `/api/users/cuser/location-preferences/transportation` | Accepts `{ "transportation": "WALKING" }` and an optional `expectedTransportation` |
+
 | PUT | `/api/users/cuser/location-preferences/privacy` | Accepts `{ "privacy": "HIDDEN" }` and an optional `expectedPrivacy` |
 | PUT | `/api/users/cuser/location-preferences/private-routing` | Accepts `{ "enabled": true, "consentPolicyVersion": "smart-meetup-location-v1" }`. Disabling requires only `enabled` |
 | GET | `/api/users/cuser/location-preferences/private-routing/excluded-groups` | Lists your current private-routing exclusions |
@@ -505,7 +505,7 @@ Released compatibility routes below share the same owner checks and default inva
 | PUT | `/api/users/me/default-starting-location` | Replaces the default and returns the effective starting point |
 | DELETE | `/api/users/me/default-starting-location` | Returns success with no selection when the account has no saved locations. Returns 409 while a personal location exists |
 
-Create requires `name`, `location_type` (`home`, `work`, `gym`, `university`, `parents_house`, `custom`), `latitude`, and `longitude`. The optional `approximate_area`, `address`, and `place_id` accept null. Create and PATCH also accept nullable `preferred_transportation_mode` and `privacy_mode` (`private`, `approximate` or `authorized_exact`; default `approximate`). `group_permissions` is an optional array of up to 100 `{group_id, privacy_mode}` entries; every group must be one the caller currently belongs to, and supplying the array replaces the stored permissions. Reads return transportation, privacy and group permissions. PATCH accepts one or more fields. Coordinates in a PATCH must be supplied together. Location responses add `id`, `is_default`, `created_at`, and `updated_at`. The boolean is true when the owner's preference directly references that personal location.
+Create requires `name`, `location_type` (`home`, `work`, `gym`, `university`, `parents_house`, `custom`), `latitude`, and `longitude`. The optional `approximate_area`, `address`, and `place_id` accept null. Create and PATCH also accept `privacy_mode` (`private`, `approximate` or `authorized_exact`; default `approximate`). `group_permissions` is an optional array of up to 100 `{group_id, privacy_mode}` entries; every group must be one the caller currently belongs to, and supplying the array replaces the stored permissions. Reads return transportation, privacy and group permissions. PATCH accepts one or more fields. Coordinates in a PATCH must be supplied together. Location responses add `id`, `is_default`, `created_at`, and `updated_at`. The boolean is true when the owner's preference directly references that personal location.
 
 Both create routes accept the optional boolean `first_location_only`. Flutter onboarding sends it with a stable account-scoped `client_id` and omits privacy, group permissions, transportation and default switches. Under the owner lock the server creates the default or returns the current default for a replay of the same ID. A different existing default returns 409 without inserting a row, even with an explicit default flag. A successful setup response has `is_default: true`. Deploy the API before enabling this client because older strict validators reject the extra field.
 
@@ -515,19 +515,9 @@ The compatibility PUT accepts `{ "source": "saved_location", "referenceId": "<ow
 
 `locationOnboardingCompleted` and `location_onboarding_completed` reflect whether the owner currently has at least one valid saved location (derived on read and kept transactionally synchronized in `users.location_onboarding_completed` on create and delete, resetting to `false` when the last saved location is deleted). Login, signup, and owner profile responses include `location_onboarding_completed`. Other-account profile summaries omit this field.
 
-## Transportation preferences
+## Routing capabilities
 
-| Method | Path | Result |
-| --- | --- | --- |
-| GET, PATCH | `/api/users/me/transportation-preferences` | Read, set or clear the caller’s transportation preference. The V2 storage field is `users.default_transport_mode` |
-| POST | `/api/users/me/saved-locations` | Create a personal location with an optional `preferred_transportation_mode` |
-| PATCH | `/api/users/me/saved-locations/{id}` | Update the caller's location, including `preferred_transportation_mode` |
-| PATCH | `/api/places/{id}/save` | Set or clear `preferred_transportation_mode` on the caller's existing bookmark |
-| GET | `/api/routing/capabilities` | Public capability flags by transportation mode |
-
-All preference mutations require Firebase authentication. Accepted identifiers are `CAR`, `MOTORCYCLE`, `METRO`, and `WALKING`. Send JSON `null` to clear a value. Omitting the transportation field from a personal-location patch preserves its current value. Saved-location reads, the selected default starting location, and saved bookmark reads include their stored preference. A missing or foreign saved record returns 404, and invalid values return 400.
-
-Capabilities report preference storage and the operations enabled by the configured engine. `CAR`, `WALKING`, `BICYCLE`, `MOTORCYCLE`, `MOTOR_SCOOTER` and `TAXI` support road matrices and routes on the pinned sidecar. `METRO` is a valid preference, and its route flag requires verified transit tiles. Its matrix flag stays false. Disabled routing reports `ROUTING_NOT_CONFIGURED`, and a failed graph health check reports `ROUTING_TEMPORARILY_UNAVAILABLE`.
+GET /api/routing/capabilities reports engine support. The can_store_preference flag remains false for older readers. Preference mutation endpoints have been retired.
 
 ## Smart Meetup location privacy
 
@@ -612,7 +602,7 @@ Session responses embed `preferences`. Use the UUIDs from filter options for `co
 
 A session has its own lifecycle status, calculation status, input version and expiry. Active sessions return counts and display-safe participant readiness, with an optional verified district. Closed sessions return null readiness. Roster or coordinate input is rejected with 400. Pending invitees and removed members receive 403.
 
-Smart Meetup search accepts geographic and catalog preferences and runs without routing. The transportation endpoint separately reports which modes can reach a selected branch.
+Smart Meetup search accepts geographic and catalog preferences and runs without routing.
 
 ## Quick Meetup
 
@@ -622,7 +612,7 @@ Every request requires Firebase authentication. Successful responses use the sta
 | --- | --- | --- |
 | POST | `/api/smart-meetups/standalone` | Empty body. Opens or resumes the owner's active standalone session. |
 | GET | `/api/smart-meetups/{sessionId}/participants` | Lists the owner projection and active guest points. |
-| POST | `/api/smart-meetups/{sessionId}/participants` | Requires both coordinates. Accepts optional nullable display name, approximate area and transportation. Returns the updated session with 201. |
+| POST | /api/smart-meetups/{sessionId}/participants | Requires both coordinates. Accepts optional display name and approximate area. |
 | PATCH | `/api/smart-meetups/{sessionId}/participants/{participantId}` | Accepts at least one editable field. Changing coordinates requires both. Returns the updated session. |
 | DELETE | `/api/smart-meetups/{sessionId}/participants/{participantId}` | Removes the identified guest and returns the updated session. |
 
@@ -641,12 +631,12 @@ PUT replaces the caller's override. Use `location_source` with one of the payloa
 
 | Source | Required fields besides `location_source` |
 | --- | --- |
-| `DEFAULT` | `transportation_mode` or `consent_policy_version` |
+| DEFAULT | consent_policy_version or routing_consent_policy_version |
 | `PERSONAL_LOCATION` | `personal_location_id`, `consent_policy_version` |
 | `SAVED_PLACE` | `saved_place_id` (catalog place ID from the caller's bookmark), `consent_policy_version` |
 | `MANUAL_POINT` | `latitude`, `longitude`, `consent_policy_version` |
 
-The last three sources accept optional `transportation_mode`. Sending the current version from GET records explicit calculation consent for the selected point in this context. Smart Meetup may also use a default covered by automatic consent. For an individual outing, authorize its default point by sending the contextual policy version with `DEFAULT`. A transport-only request leaves location authorization as is for Smart Meetup and leaves the default unavailable in an individual outing. Group exclusions apply to both forms of location consent. The response includes `status`, nullable `location` with the temporary indicator, `transportation` with its source, nullable `override` with expiry, `input_version` and the current `consent_policy_version`. The returned version is the meetup input version or outing travel input version. Invalid source shapes return 400. A stale consent version or closed context returns 409. Missing owner-scoped location references return 404. Group readiness continues to omit private planning inputs. The owner response also supplies `routing_consent_policy_version` and `routing_consent_granted`. Send the current routing version in PUT only after the owner explicitly permits the private routing engine to use the selected source. Existing context-only permissions continue to authorize location readiness. Reset clears the routing permission for the context.
+Sending the current version from GET records explicit calculation consent for the selected point in this context. Smart Meetup may also use a default covered by automatic consent. For an individual outing, authorize its default point by sending the contextual policy version with `DEFAULT`. Group exclusions apply to both forms of location consent. The response includes `status`, nullable `location` with the temporary indicator, nullable `override` with expiry, `input_version` and the current `consent_policy_version`. The returned version is the meetup input version or outing travel input version. Invalid source shapes return 400. A stale consent version or closed context returns 409. Missing owner-scoped location references return 404. Group readiness continues to omit private planning inputs. The owner response also supplies `routing_consent_policy_version` and `routing_consent_granted`. Send the current routing version in PUT only after the owner explicitly permits the private routing engine to use the selected source. Existing context-only permissions continue to authorize location readiness. Reset clears the routing permission for the context.
 
 
 ## Place ratings and reviews
@@ -676,23 +666,9 @@ The additive `rating_statistics` property uses the ratings response shape in cat
 Top Rated sets `pagination.rating_ranking_available` to `false` when the global eligible count is zero. The branch statistics retain their actual values. For ranked pagination, send `next_cursor` with the same filters. A rating or prior change that invalidates the cursor returns HTTP 409, and the client requests page one again. Offset callers can continue using the compatible offset API. Rating-dependent responses use `Cache-Control: no-store`.
 
 
-## Personal Smart Meetup transportation
+## Private outing routes
 
-`GET /api/smart-meetups/{sessionId}/recommendations/{placeId}/transportation?calculation_id={id}&input_version={version}` requires Firebase authentication and current group membership. The calculation and branch must be current and accessible. Request parameters identify the recommendation. The server resolves points and the member identity.
-
-The private response returns `placeId`, `inputVersion` and `options`. Each option contains `mode`, `durationSeconds`, `distanceMeters`, `isAvailable`, `isBest` and the detailed `availability` status. Available estimates are sorted by ascending duration and the first receives Best. Unavailable options follow with null measurements. Authentication and access failures return 401 or 403. Unknown branches return 404. A closed session or stale input version returns 409. Unsupported services, missing private-routing consent and provider failures appear in the option statuses. A committed incremental branch can still be routed to while its search is current and the published branch stays eligible at the same coordinates.
-
-## Personal route preview
-
-| Endpoint | Inputs |
-| --- | --- |
-| GET /api/smart-meetups/{sessionId}/recommendations/{placeId}/my-route | Required query parameters: calculation_id (UUID) and input_version (positive integer) |
-| GET /api/outings/{outingId}/my-route | The current confirmed venue is resolved from the outing snapshot. |
-
-Both operations require Firebase authentication and return private, non-cacheable responses. Request bodies and extra query parameters, including member identifiers and origin or destination coordinates, return 400. The backend uses the caller's effective start and transportation and the authorized venue. Meetup previews require a current READY or PARTIAL result and a venue in that result. A stale result or unavailable destination returns 409. Ineligible callers receive 403, and missing contexts or recommendations return 404.
-
-The 200 data envelope includes input_version, expires_at, starting_location_status, a nullable origin, destination, mode and a tagged routing result. AVAILABLE includes distance_meters, duration_seconds, calculated_at, estimate_quality, capabilities, and geometry. Geometry is a GeoJSON LineString with finite [longitude, latitude] pairs and at least two distinct points. Valhalla previews use `ESTIMATED` quality and include the graph version. Disabled or saturated infrastructure returns `ROUTING_UNAVAILABLE`. An engine-confirmed disconnected pair returns `NO_ROUTE`. `ROUTING_CONSENT_REQUIRED` means the caller needs to authorize the private engine in the starting-location editor. Other states cover unsupported modes, missing inputs and invalid route responses. [OpenStreetMap data attribution and ODbL](https://www.openstreetmap.org/copyright)
-
+GET /api/outings/{outingId}/my-route requires authentication and a confirmed venue. The caller's private route and departure estimates require routing authorization. The server compares available Valhalla road routes by duration. No account, bookmark, saved point or outing stores a preferred mode. The private response retains the fastest route and includes options with extra_seconds relative to that route. Unavailable routes are omitted. Flutter launches Google Maps independently of this endpoint.
 
 ## Location requests and departure reminders
 
@@ -703,7 +679,7 @@ All operations require Bearer authentication and return a private, no-store resp
 | POST | `/api/smart-meetups/{sessionId}/location-requests` | Accepts `target_user_id`. Returns `REQUESTED`, `COOLDOWN` with UTC `retry_at`, or `UNAVAILABLE`. Outsiders, self-requests and Quick Meetup sessions receive 403. Closed group sessions receive 409. |
 | GET | `/api/users/me/departure-reminder-preferences` | Returns `enabled`, `preparation_buffer_minutes` and `updated_at`. The implicit default is false, 10 minutes and null. |
 | PATCH | `/api/users/me/departure-reminder-preferences` | Updates one or both settings. Preparation values are 0, 5, 10, 15 and 30. |
-| GET | `/api/outings/{outingId}/my-departure-reminder` | Returns current eligibility and the caller's own authorized starting location label and effective transportation preference. |
+| GET | /api/outings/{outingId}/my-departure-reminder | Returns the caller’s reminder eligibility and travel estimate status. |
 | PUT | `/api/outings/{outingId}/my-departure-reminder` | Uses the same eligibility checks as GET. Its body accepts no estimate, location, schedule or user fields. Eligible requests return `ROUTING_UNAVAILABLE` with null journey and departure fields until a trusted backend source is configured. |
 | DELETE | `/api/outings/{outingId}/my-departure-reminder` | Removes the caller's pending reminder if present and returns null. |
 

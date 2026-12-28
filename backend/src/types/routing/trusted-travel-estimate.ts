@@ -16,7 +16,7 @@ export interface TrustedTravelEstimate {
 }
 
 export type TrustedTravelEstimateInputs = Pick<TrustedTravelEstimate,
-  "userId" | "outingId" | "venueVersion" | "startingLocationVersion" | "outingScheduleVersion" | "transportationMode">;
+  "userId" | "outingId" | "venueVersion" | "startingLocationVersion" | "outingScheduleVersion">;
 
 export interface TrustedTravelEstimateSource {
   available?(): boolean;

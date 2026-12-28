@@ -1,14 +1,6 @@
 export const transportationModes = ["CAR", "MOTORCYCLE", "METRO", "WALKING", "BICYCLE", "MOTOR_SCOOTER", "TAXI"] as const;
 export type TransportationMode = typeof transportationModes[number];
 
-export type TransportationPreferences = {
-  default_transportation_mode: TransportationMode | null;
-};
-
-export type SavedTransportationPreference = {
-  preferred_transportation_mode: TransportationMode | null;
-};
-
 export interface RoutingCapabilities {
   mode: TransportationMode;
   can_store_preference: boolean;
@@ -26,7 +18,7 @@ export const routingUnavailableReason = "ROUTING_NOT_CONFIGURED";
 
 export const routingCapabilities: readonly RoutingCapabilities[] = transportationModes.map((mode) => ({
   mode,
-  can_store_preference: true,
+  can_store_preference: false,
   supports_routes: false,
   supports_matrices: false,
   supports_distance: false,

@@ -63,24 +63,23 @@ class StartingLocationOverrideUseCase {
       `;
       if (!membership?.allowed) throw new ForbiddenError("Accepted outing participation required");
       const end = this.outingExpiry(outing);
-      if (!end) throw new ConflictError("Outing has no scheduled time");
-      expiresAt = end;
+      expiresAt = end ?? new Date(Date.now() + sixHours);
     }
     const now = new Date();
     if (expiresAt <= now) throw new ConflictError("Starting location context has expired");
     const owner = await tx.users.findUniqueOrThrow({ where: { id: userId }, select: {
-      user_location_privacy_via_user_id: true, default_transport_mode: true,
+      user_location_privacy_via_user_id: true,
     } });
     const excluded = groupId !== null && Boolean(await this.privacy.getExclusion(tx, userId, groupId));
     return { now, expiresAt, linkedOutingId, owner: { userId, groupId, excluded, privacy: projectPrivacy(owner.user_location_privacy_via_user_id),
-      accountMode: owner.default_transport_mode } };
+       } };
   }
 
   protected async effective(tx: Prisma.TransactionClient, context: StartingLocationContext,
     scope: Awaited<ReturnType<StartingLocationOverrideUseCase["scope"]>>, locationOnly = false) {
     const { owner, now, linkedOutingId } = scope;
     const effective = (await this.resolver.resolveMany(tx, context, [owner], now, linkedOutingId, locationOnly)).get(owner.userId)!;
-    const { location, temporary, transportation } = effective;
+    const { location, temporary } = effective;
     const override = effective.override && (context.kind === "outing" || effective.override.meetup_session_id === context.id)
       ? effective.override : null;
     const version = context.kind === "meetup"
@@ -93,11 +92,10 @@ class StartingLocationOverrideUseCase {
       view: {
         status: effective.status,
         location: location && { ...location.point, name: location.name, name_ar: location.name_ar, temporary },
-        transportation,
         override: override && {
           location_source: override.location_source,
           personal_location_id: override.personal_location_id, saved_place_id: override.saved_place_id,
-          latitude: override.latitude, longitude: override.longitude, transportation_mode: override.transportation_mode,
+          latitude: override.latitude, longitude: override.longitude,
           expires_at: override.expires_at < scope.expiresAt ? override.expires_at : scope.expiresAt,
         },
         input_version: version,

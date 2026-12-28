@@ -22,12 +22,10 @@ import 'package:yalla_5roga/core/cache/cached_remote.dart';
 import 'package:yalla_5roga/core/config/app_config.dart';
 import 'package:yalla_5roga/core/di/repository_factory.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/meetup_discovery_repository.dart';
-import 'package:yalla_5roga/features/smart_meetup/domain/repositories/meetup_transportation_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/repositories/smart_meetup_repository.dart';
 import 'package:yalla_5roga/features/notifications/domain/repositories/location_travel_notification_repository.dart';
 import 'package:yalla_5roga/features/smart_meetup/data/datasources/socket_smart_meetup_realtime.dart';
 import 'package:yalla_5roga/features/smart_meetup/domain/smart_meetup_realtime.dart';
-import 'package:yalla_5roga/features/route_preview/domain/route_preview_repository.dart';
 import 'package:yalla_5roga/features/starting_location/domain/repositories/starting_location_repository.dart';
 import 'package:yalla_5roga/core/localization/locale_provider.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_resources.dart';
@@ -70,7 +68,6 @@ import 'package:yalla_5roga/features/outings/presentation/providers/saved_outing
 import 'package:yalla_5roga/features/saved_locations/domain/usecases/saved_location_usecases.dart';
 import 'package:yalla_5roga/features/location_privacy/presentation/providers/location_privacy_provider.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/providers/saved_locations_provider.dart';
-import 'package:yalla_5roga/features/transportation/presentation/providers/transportation_preferences_provider.dart';
 import 'package:yalla_5roga/features/setting/presentation/providers/settings_provider.dart';
 import 'package:yalla_5roga/features/shell/presentation/providers/shell_provider.dart';
 
@@ -89,7 +86,6 @@ class AppDependencies {
     required this.savedOutings,
     required this.savedLocations,
     required this.locationPrivacy,
-    required this.transportationPreferences,
     required this.shell,
     required this.groups,
     required this.discover,
@@ -100,11 +96,9 @@ class AppDependencies {
     required this.geocoding,
     required this.smartMeetup,
     required this.meetupDiscovery,
-    required this.meetupTransportation,
     required this.locationTravelNotifications,
     required this.smartMeetupRealtime,
     required this.startingLocation,
-    required this.routePreview,
     required this.prefs,
     required this.sync,
     required this.invitations,
@@ -125,7 +119,6 @@ class AppDependencies {
   final SavedOutingsProvider savedOutings;
   final SavedLocationsProvider savedLocations;
   final LocationPrivacyProvider locationPrivacy;
-  final TransportationPreferencesProvider transportationPreferences;
   final ShellProvider shell;
   final GroupsProvider groups;
   final DiscoverProvider discover;
@@ -136,11 +129,9 @@ class AppDependencies {
   final LocationRepository geocoding;
   final SmartMeetupRepository smartMeetup;
   final MeetupDiscoveryRepository meetupDiscovery;
-  final MeetupTransportationRepository meetupTransportation;
   final LocationTravelNotificationRepository locationTravelNotifications;
   final SmartMeetupRealtime smartMeetupRealtime;
   final StartingLocationRepository startingLocation;
-  final RoutePreviewRepository routePreview;
   final SharedPreferences prefs;
   final AppSyncProvider sync;
   final InvitationsProvider invitations;
@@ -366,11 +357,6 @@ class AppDependencies {
     final savedLocationsRepository = repos.savedLocations(
       activeLocationsAccount,
     );
-    final transportationPreferences = TransportationPreferencesProvider(
-      savedLocationsRepository,
-      activeLocationsAccount(),
-      cache: personalLocationCache,
-    );
     final savedLocations = SavedLocationsProvider(
       SavedLocationUseCases(savedLocationsRepository),
       activeLocationsAccount(),
@@ -442,7 +428,6 @@ class AppDependencies {
       final next = auth.isAuthenticated ? auth.user?.id : null;
       savedLocations.bindAccount(next);
       locationPrivacy.bindAccount(next);
-      transportationPreferences.bindAccount(next);
       if (next == notificationAccount) return;
       placeRatingUpdates.clear();
       discover.clear();
@@ -492,7 +477,6 @@ class AppDependencies {
         await Future.wait([
           savedLocations.invalidateLoaded(),
           locationPrivacy.refreshLoaded(),
-          transportationPreferences.refreshLoaded(),
         ]);
       },
       onLocationGroupMembershipChanged: locationPrivacy.invalidateGroup,
@@ -537,7 +521,6 @@ class AppDependencies {
       savedOutings: savedOutings,
       savedLocations: savedLocations,
       locationPrivacy: locationPrivacy,
-      transportationPreferences: transportationPreferences,
       shell: shell,
       groups: groups,
       discover: discover,
@@ -547,11 +530,9 @@ class AppDependencies {
       geocoding: repos.geocoding(discoverRepository),
       smartMeetup: meetup,
       meetupDiscovery: meetup,
-      meetupTransportation: meetup,
       locationTravelNotifications: repos.locationTravelNotifications(),
       smartMeetupRealtime: activeMeetupRealtime,
       startingLocation: repos.startingLocation(),
-      routePreview: repos.routePreview(),
       prefs: prefs,
       invitations: invitations,
       mediaUrls: mediaUrls,

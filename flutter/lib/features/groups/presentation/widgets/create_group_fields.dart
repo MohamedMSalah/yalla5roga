@@ -41,6 +41,7 @@ class CreateGroupFields extends StatelessWidget {
           inputFormatters: [
             InputFormatters.maxLength(AppConstants.maxNameLength),
           ],
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           validator: (value) => Validators.name(value, l10n),
         ),
         Responsive.spaceMd.gapH,

@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/widgets/app_alert.dart';
+import 'package:yalla_5roga/core/utils/client_uuid.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
@@ -21,12 +25,32 @@ import '../widgets/saved_locations_design.dart';
 class FirstLocationPage extends StatefulWidget {
   const FirstLocationPage({
     super.key,
-    required this.setupClientId,
-    required this.onSignOut,
-  });
+    required String this.setupClientId,
+    required VoidCallback this.onSignOut,
+  }) : expectedSession = null,
+       initialPoint = null,
+       initialType = null,
+       startGps = false,
+       makeDefault = false;
 
-  final String setupClientId;
-  final VoidCallback onSignOut;
+  const FirstLocationPage.add({
+    super.key,
+    this.expectedSession,
+    this.initialPoint,
+    this.initialType,
+    this.startGps = false,
+    this.makeDefault = false,
+  }) : setupClientId = null,
+       onSignOut = null;
+
+  final String? setupClientId;
+  final VoidCallback? onSignOut;
+  final int? expectedSession;
+  final LatLng? initialPoint;
+  final SavedLocationType? initialType;
+  final bool startGps;
+  final bool makeDefault;
+  bool get onboarding => setupClientId != null;
 
   @override
   State<FirstLocationPage> createState() => _FirstLocationPageState();
@@ -44,8 +68,19 @@ class _FirstLocationPageState extends State<FirstLocationPage> {
   @override
   void initState() {
     super.initState();
-    _session = context.read<SavedLocationsProvider>().session;
+    _type = widget.initialType ?? SavedLocationType.home;
+    _session =
+        widget.expectedSession ??
+        context.read<SavedLocationsProvider>().session;
     _selection = FirstLocationSelection(context.read<LocationRepository>());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_active) return;
+      if (widget.initialPoint case final point?) {
+        _tap(point);
+      } else if (widget.startGps) {
+        unawaited(_gps());
+      }
+    });
   }
 
   @override
@@ -117,9 +152,36 @@ class _FirstLocationPageState extends State<FirstLocationPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  late final _clientId = widget.setupClientId ?? newClientUuid();
+  SavedLocationDraft? _draft() => _selection.draft(
+    _name.text,
+    _type,
+    _clientId,
+    onboarding: widget.onboarding,
+    makeDefault: widget.makeDefault,
+  );
+  bool _confirming = false;
+  Future<void> _close() async {
+    if (widget.onboarding || _saving || _confirming) return;
+    if (_edited || _selection.point != null) {
+      final l = context.l10n;
+      _confirming = true;
+      final confirmed = await AppAlert.confirm(
+        title: l.creationDiscardTitle,
+        message: l.savedLocationDiscardPrompt,
+        confirmText: l.creationDiscard,
+        cancelText: l.cancel,
+        destructive: true,
+      );
+      _confirming = false;
+      if (!mounted || !confirmed) return;
+    }
+    Navigator.of(context).pop();
+  }
+
   Future<void> _save() async {
     final provider = context.read<SavedLocationsProvider>();
-    final draft = _selection.draft(_name.text, _type, widget.setupClientId);
+    final draft = _draft();
     if (!_active ||
         provider.isBusy ||
         _saving ||
@@ -130,8 +192,15 @@ class _FirstLocationPageState extends State<FirstLocationPage> {
     FocusScope.of(context).unfocus();
     setState(() => _saving = true);
     // The account gate alone advances to MainShell after a confirmed default.
-    final saved = await provider.save(draft, queueOffline: false);
+    final saved = await provider.save(
+      draft,
+      queueOffline: !widget.onboarding && !widget.makeDefault,
+    );
     if (!mounted || !_active) return;
+    if (saved && !widget.onboarding) {
+      Navigator.of(context).pop(true);
+      return;
+    }
     setState(() => _saving = false);
     if (provider.writeFailure case final failure? when !saved) {
       _error(FailureMessageMapper.localize(failure, context.l10n));
@@ -145,8 +214,11 @@ class _FirstLocationPageState extends State<FirstLocationPage> {
           (SavedLocationsProvider p) => p.isBusy || !p.matchesSession(_session),
         ) ||
         _saving;
-    return PopScope(
+    return PopScope<bool>(
       canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_close());
+      },
       child: Theme(
         data: AppPalette.discoverTheme(Theme.of(context)),
         child: ListenableBuilder(
@@ -177,10 +249,7 @@ class _FirstLocationPageState extends State<FirstLocationPage> {
     final margin = dense ? 10.0 : 14.0;
     final innerWidth = size.maxWidth - 2 * margin;
     final gap = SizedBox(height: dense ? 4 : 10);
-    final canSave =
-        !locked &&
-        (_selection.draft(_name.text, _type, widget.setupClientId)?.isValid ??
-            false);
+    final canSave = !locked && (_draft()?.isValid ?? false);
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(13),
       borderSide: BorderSide(color: p.brandSoftBorder, width: 1.4),
@@ -188,14 +257,24 @@ class _FirstLocationPageState extends State<FirstLocationPage> {
     final fields = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          l.savedLocationSetUpFirst,
-          textAlign: TextAlign.center,
-          style: context.texts.titleLarge?.copyWith(
-            fontSize: dense ? 20 : 23,
-            fontWeight: FontWeight.w800,
-            color: p.brandStrong,
-          ),
+        Row(
+          children: [
+            if (!widget.onboarding) BackButton(onPressed: _close),
+            Expanded(
+              child: Text(
+                widget.onboarding
+                    ? l.savedLocationSetUpFirst
+                    : l.savedLocationAdd,
+                textAlign: TextAlign.center,
+                style: context.texts.titleLarge?.copyWith(
+                  fontSize: dense ? 20 : 23,
+                  fontWeight: FontWeight.w800,
+                  color: p.brandStrong,
+                ),
+              ),
+            ),
+            if (!widget.onboarding) const SizedBox(width: 48),
+          ],
         ),
         gap,
         FirstLocationTypes(
@@ -293,22 +372,25 @@ class _FirstLocationPageState extends State<FirstLocationPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SavedLocationsAction(
-          label: l.savedLocationSaveAndContinue,
+          label: widget.onboarding
+              ? l.savedLocationSaveAndContinue
+              : l.savedLocationSave,
           icon: Icons.check_rounded,
           loading: _saving,
           onPressed: canSave ? _save : null,
         ),
-        TextButton(
-          onPressed: locked ? null : widget.onSignOut,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            foregroundColor: p.brandStrong,
+        if (widget.onboarding)
+          TextButton(
+            onPressed: locked ? null : widget.onSignOut,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              foregroundColor: p.brandStrong,
+            ),
+            child: Text(
+              l.logOut,
+              style: const TextStyle(decoration: TextDecoration.underline),
+            ),
           ),
-          child: Text(
-            l.logOut,
-            style: const TextStyle(decoration: TextDecoration.underline),
-          ),
-        ),
       ],
     );
     return Padding(
@@ -330,8 +412,10 @@ class _FirstLocationPageState extends State<FirstLocationPage> {
                     gap,
                     summary,
                     gap,
-                    explanation,
-                    gap,
+                    if (widget.onboarding || widget.makeDefault) ...[
+                      explanation,
+                      gap,
+                    ],
                   ]),
                 ),
               ],
@@ -343,8 +427,10 @@ class _FirstLocationPageState extends State<FirstLocationPage> {
               gap,
               summary,
               gap,
-              explanation,
-              gap,
+              if (widget.onboarding || widget.makeDefault) ...[
+                explanation,
+                gap,
+              ],
               actions,
             ]),
     );

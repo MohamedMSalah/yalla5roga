@@ -565,7 +565,8 @@ class _OutingChatPageState extends State<OutingChatPage>
       query: '',
       currentUserId: currentUserId,
     );
-    final showMentions = !closed && (_mentionMenuFromButton || _mentionQuery != null);
+    final showMentions =
+        !closed && (_mentionMenuFromButton || _mentionQuery != null);
     final activeQuery = _mentionMenuFromButton
         ? _mentionSearchQuery
         : _mentionQuery;
@@ -586,6 +587,8 @@ class _OutingChatPageState extends State<OutingChatPage>
     return Scaffold(
       backgroundColor: context.palette.background,
       appBar: AppPageBar(
+        backBackground: context.colors.primary,
+        backForeground: context.colors.onPrimary,
         title: l10n.outingChat,
         subtitle: outing.title,
         status: typingText == null

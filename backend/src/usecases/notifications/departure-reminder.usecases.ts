@@ -47,8 +47,8 @@ export class ScheduleDepartureReminderUseCase {
     if (!inputs || !start || !origin || !destination || reason) return unavailable(reason ?? "OUTING_UNAVAILABLE");
     if (current?.status === "sent") return unavailable("ALREADY_SENT");
     const inputFingerprint = fingerprint([inputs, view.preparation_buffer_minutes, travelInputVersion]);
-    const scheduledView = (row: { duration_seconds: number; scheduled_send_at: Date }) => ({
-      ...view, status: "SCHEDULED", estimated_journey_seconds: row.duration_seconds,
+    const scheduledView = (row: { transport_mode: string; duration_seconds: number; scheduled_send_at: Date }) => ({
+      ...view, transportation_mode: row.transport_mode, status: "SCHEDULED", estimated_journey_seconds: row.duration_seconds,
       suggested_departure_at: new Date(start.getTime() - row.duration_seconds * 1000), scheduled_send_at: row.scheduled_send_at,
     });
     if (current?.input_fingerprint === inputFingerprint && current.status === "pending" && current.scheduled_send_at > now) {
@@ -72,11 +72,11 @@ export class ScheduleDepartureReminderUseCase {
       if (schedule) await this.repository.save(tx, outingId, uid, {
         scheduled_send_at: sendAt, input_fingerprint: inputFingerprint,
         deduplication_key: fingerprint(["departure", inputFingerprint, checkedAt]), duration_seconds: estimate.durationSeconds,
-        preparation_minutes: view.preparation_buffer_minutes, transport_mode: inputs.transportationMode,
+        preparation_minutes: view.preparation_buffer_minutes, transport_mode: estimate.transportationMode,
         travel_input_version: travelInputVersion,
       });
       return {
-        ...view, status: schedule ? "SCHEDULED" : "AVAILABLE", estimated_journey_seconds: estimate.durationSeconds,
+        ...view, transportation_mode: estimate.transportationMode, status: schedule ? "SCHEDULED" : "AVAILABLE", estimated_journey_seconds: estimate.durationSeconds,
         suggested_departure_at: departure, scheduled_send_at: schedule ? sendAt : null,
       };
     });

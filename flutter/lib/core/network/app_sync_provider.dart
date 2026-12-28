@@ -480,7 +480,15 @@ class AppSyncProvider extends ChangeNotifier with WidgetsBindingObserver {
           );
         });
       case 'group_activity':
-        if (event.id case final id?) _activityIds.add(id);
+        if (event.id case final id?) {
+          _activityIds.add(id);
+          // Reconcile a missed round event without refreshing for chat badges.
+          final vote = event.payload?['voting_outing_id'];
+          if (_visibleGroupIds.contains(id) && vote is String &&
+              vote.isNotEmpty && !vote.contains('/')) {
+            _outingIds.add(vote);
+          }
+        }
       case 'membership':
         _chatDirty = true;
         _outingsDirty = true;

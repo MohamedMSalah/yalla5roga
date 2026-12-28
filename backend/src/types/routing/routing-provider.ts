@@ -23,7 +23,7 @@ export type RoutingProfile = {
 export type RoutingMeasurement = Pick<RouteAlternative, "distance_meters" | "duration_seconds">;
 export type RoutingUnavailable = {
   status: "UNREACHABLE" | "UNSUPPORTED_TRANSPORTATION" | "TEMPORARILY_UNAVAILABLE" | "ROUTING_ERROR" |
-    "ROUTING_CONSENT_REQUIRED" | "STARTING_LOCATION_REQUIRED" | "TRANSPORTATION_MODE_REQUIRED";
+    "ROUTING_CONSENT_REQUIRED" | "STARTING_LOCATION_REQUIRED";
   reason?: string;
 };
 export type RoutingOutcome<T> = { status: "REACHABLE"; value: T } | RoutingUnavailable;
@@ -50,7 +50,7 @@ export interface RoutingProvider {
 
 export const travelEstimateStatuses = [
   "REACHABLE", "UNREACHABLE", "UNSUPPORTED_TRANSPORTATION", "TEMPORARILY_UNAVAILABLE", "ROUTING_ERROR",
-  "ROUTING_CONSENT_REQUIRED", "STARTING_LOCATION_REQUIRED", "TRANSPORTATION_MODE_REQUIRED",
+  "ROUTING_CONSENT_REQUIRED", "STARTING_LOCATION_REQUIRED",
 ] as const;
 
 export interface TravelEstimate {

@@ -1,4 +1,3 @@
-import { transportationModes } from "../types/users/transportation.types.js";
 import { extendSavedLocationsOpenApi } from "./saved-locations-openapi.js";
 import { extendLocationPrivacyOpenApi } from "./location-privacy-openapi.js";
 import { extendRoutePreviewOpenApi } from "./route-preview-openapi.js";
@@ -1647,9 +1646,8 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
         }),
         SavedPlace: {
           type: "object",
-          required: ["user_id", "place_id", "saved_at", "preferred_transportation_mode"],
+          required: ["user_id", "place_id", "saved_at"],
           properties: { user_id: firebaseUid, place_id: uuid, saved_at: dateTime,
-            preferred_transportation_mode: { type: "string", nullable: true, enum: [...transportationModes, null] },
           },
         },
         SavedPlaceResponse: itemResponse("SavedPlace"),

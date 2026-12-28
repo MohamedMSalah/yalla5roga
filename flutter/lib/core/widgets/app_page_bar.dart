@@ -12,6 +12,8 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
     this.showBack = true,
     this.backIcon = Icons.arrow_back,
     this.onBack,
+    this.backForeground,
+    this.backBackground,
     this.trailingIcon,
     this.onTrailingTap,
     this.trailing,
@@ -23,6 +25,7 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? status;
   final bool showBack;
   final IconData backIcon;
+  final Color? backForeground, backBackground;
   final VoidCallback? onBack;
   final IconData? trailingIcon;
   final VoidCallback? onTrailingTap;
@@ -60,6 +63,8 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
             if (showBack)
               AppIconButton(
                 icon: backIcon,
+                foreground: backForeground,
+                background: backBackground,
                 tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                 onTap: onBack ?? Get.back,
               )
@@ -91,10 +96,7 @@ class AppPageBar extends StatelessWidget implements PreferredSizeWidget {
                         fontSize: 10.sp,
                       ),
                     ),
-                  if (status != null) ...[
-                    const SizedBox(height: 2),
-                    status!,
-                  ],
+                  if (status != null) ...[const SizedBox(height: 2), status!],
                 ],
               ),
             ),

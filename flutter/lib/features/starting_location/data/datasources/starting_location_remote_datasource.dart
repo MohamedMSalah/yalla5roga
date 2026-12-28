@@ -3,7 +3,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:yalla_5roga/core/constants/api_constants.dart';
 import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/dio_interceptors.dart';
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
 
 import '../../domain/entities/effective_starting_location.dart';
 
@@ -53,7 +52,6 @@ class StartingLocationRemoteDataSource {
       data: <String, Object?>{
         'location_source': override.source.code,
         if (scope.context == StartingLocationContext.outing)
-          'transportation_mode': ?override.transportation?.code,
         'consent_policy_version': ?consentPolicyVersion,
         'routing_consent_policy_version': ?override.routingConsentPolicyVersion,
         if (override.source == OverrideLocationSource.personal)
@@ -76,8 +74,6 @@ class StartingLocationRemoteDataSource {
         : LatLng(latitude.toDouble(), longitude.toDouble());
   }
 
-  static TransportationMode? _mode(Object? code) =>
-      TransportationMode.values.where((mode) => mode.code == code).firstOrNull;
 
   Future<EffectiveStartingLocation> _decode(
     StartingLocationScope scope,
@@ -90,10 +86,6 @@ class StartingLocationRemoteDataSource {
     final data = body!['data'] as Map<String, dynamic>;
     final location = data['location'] as Map<String, dynamic>?;
     final override = data['override'] as Map<String, dynamic>?;
-    final showTransportation = scope.context == StartingLocationContext.outing;
-    final transportation = showTransportation
-        ? data['transportation'] as Map<String, dynamic>?
-        : null;
     return EffectiveStartingLocation(
       status: EffectiveLocationStatus.values.firstWhere(
         (status) => status.code == data['status'],
@@ -107,9 +99,6 @@ class StartingLocationRemoteDataSource {
       name: location?['name'] as String?,
       arabicName: location?['name_ar'] as String?,
       temporaryLocation: location?['temporary'] == true,
-      transportation: _mode(transportation?['mode']),
-      temporaryTransportation:
-          transportation?['source'] == 'temporary_override',
       expiresAt: override == null
           ? null
           : DateTime.parse(override['expires_at'] as String),
@@ -124,9 +113,6 @@ class StartingLocationRemoteDataSource {
                           override['saved_place_id'])
                       as String?,
               point: _point(override),
-              transportation: showTransportation
-                  ? _mode(override['transportation_mode'])
-                  : null,
             ),
     );
   }

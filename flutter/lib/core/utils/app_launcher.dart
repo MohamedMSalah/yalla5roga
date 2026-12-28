@@ -1,3 +1,4 @@
+import 'package:latlong2/latlong.dart';
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -123,7 +124,15 @@ class AppLauncher {
     }
   }
 
+  static bool _isValidCoordinate(LatLng? point) =>
+      point != null &&
+      point.latitude.isFinite &&
+      point.longitude.isFinite &&
+      point.latitude.abs() <= 90 &&
+      point.longitude.abs() <= 180;
+
   static Future<bool> openDirections({
+    LatLng? origin,
     double? latitude,
     double? longitude,
     required String query,
@@ -131,11 +140,18 @@ class AppLauncher {
     final destination = latitude != null && longitude != null
         ? '$latitude,$longitude'
         : query.trim();
-    if (destination.isEmpty) return false;
+    if ((latitude != null &&
+            longitude != null &&
+            !_isValidCoordinate(LatLng(latitude, longitude))) ||
+        destination.isEmpty ||
+        (origin != null && !_isValidCoordinate(origin)))
+      return false;
     try {
       return await launchUrl(
         Uri.https('www.google.com', '/maps/dir/', {
           'api': '1',
+          if (origin != null)
+            'origin': '${origin.latitude},${origin.longitude}',
           'destination': destination,
         }),
         mode: LaunchMode.externalApplication,

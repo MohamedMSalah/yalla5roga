@@ -3,9 +3,6 @@ import 'package:yalla_5roga/core/error/exception_mapper.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
 
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
-import 'package:yalla_5roga/features/transportation/domain/entities/routing_capabilities.dart';
-import 'package:yalla_5roga/features/transportation/domain/repositories/transportation_preferences_repository.dart';
 
 import '../../domain/entities/default_starting_location.dart';
 import '../../domain/entities/saved_location.dart';
@@ -14,7 +11,7 @@ import '../../domain/repositories/saved_locations_repository.dart';
 import '../datasources/saved_locations_remote_datasource.dart';
 
 class SavedLocationsRepositoryImpl
-    implements SavedLocationsRepository, TransportationPreferencesRepository {
+    implements SavedLocationsRepository {
   const SavedLocationsRepositoryImpl(
     this._remote,
     this._network,
@@ -68,33 +65,6 @@ class SavedLocationsRepositoryImpl
     StartingLocationSource source,
     String referenceId,
   ) => _request((owner) => _remote.setDefault(owner, source, referenceId));
-
-  @override
-  Future<Either<Failure, TransportationPreference>>
-  getTransportationPreference() =>
-      _request(_remote.getTransportationPreference);
-
-  @override
-  Future<Either<Failure, TransportationPreference>>
-  updateTransportationPreference(
-    TransportationMode? mode, {
-    TransportationPreference? expected,
-  }) => _request(
-    (owner) =>
-        _remote.updateTransportationPreference(owner, mode, expected: expected),
-  );
-
-  @override
-  Future<Either<Failure, List<RoutingCapabilities>>> getRoutingCapabilities() =>
-      _request(_remote.getRoutingCapabilities);
-
-  @override
-  Future<Either<Failure, TransportationMode?>> updateBookmarkTransportation(
-    String id,
-    TransportationMode? mode,
-  ) => _request(
-    (owner) => _remote.updateBookmarkTransportation(owner, id, mode),
-  );
 
   @override
   Future<Either<Failure, Unit>> clearDefault() => _request((owner) async {

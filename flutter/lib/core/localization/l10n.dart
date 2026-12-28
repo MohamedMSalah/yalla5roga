@@ -176,10 +176,6 @@ class L10n {
     'Enable push notifications and reminders for this account.',
     'فعّل الإشعارات والتذكيرات للحساب ده.',
   );
-  String get departureTransportationRequired => _t(
-    'Choose a transportation mode to continue.',
-    'اختار وسيلة مواصلات عشان تكمّل.',
-  );
   String get departureRoutingUnavailable => _t(
     'Departure times will be available when journey estimates are supported.',
     'وقت التحرك هيظهر لما تقدير مدة الرحلة يبقى متاح.',
@@ -212,6 +208,8 @@ class L10n {
   String get meetupGuestName => _t('Name (optional)', 'الاسم (اختياري)');
   String get meetupGuestNameTooLong =>
       _t('Use up to 60 characters.', 'اكتب ٦٠ حرف أو أقل.');
+  String get reviewMeetupStart =>
+      _t('Review starting point', 'راجع نقطة البداية');
   String get meetupStartingPoint => _t('Starting point', 'نقطة البداية');
   String get meetupPickPoint =>
       _t('Choose a starting point', 'اختار نقطة بداية');
@@ -668,18 +666,6 @@ class L10n {
       _t('Public transportation', 'المواصلات العامة');
 
   String get transportationTitle => _t('Transportation', 'المواصلات');
-  String get transportationDefault =>
-      _t('Default transportation', 'المواصلات الافتراضية');
-  String get transportationDefaultHint => _t(
-    'Used when your starting location has no transportation preference.',
-    'بتُستخدم لما نقطة البداية ما يكونش لها وسيلة مواصلات مفضلة.',
-  );
-  String get transportationLocation =>
-      _t('Preferred transportation', 'المواصلات المفضلة');
-  String get transportationLocationHint => _t(
-    'With no preference, your account default applies.',
-    'لو مفيش تفضيل، بيتستخدم الاختيار الافتراضي لحسابك.',
-  );
   String get transportationCar => _t('Car', 'عربية');
   String get transportationMotorcycle => _t('Motorcycle', 'موتوسيكل');
   String get transportationMetro => _t('Metro', 'مترو');
@@ -889,10 +875,6 @@ class L10n {
   );
   String get startingSaveInMyLocations =>
       _t('Also save to My Locations', 'احفظ كمان في أماكني');
-  String get startingTransportationFallback => _t(
-    'With no temporary preference, use the selected location’s preference or your account default.',
-    'لو مفيش تفضيل مؤقت، هنستخدم مواصلات المكان المختار أو التفضيل الافتراضي للحساب.',
-  );
   String get startingDefaultIndicator => _t('Default', 'افتراضي');
   String get startingNotDefault => _t('Not default', 'مش افتراضي');
   String get startingSetDefault =>
@@ -1156,32 +1138,7 @@ class L10n {
   };
   String get placeReviewsUnavailable =>
       _t('Reviews are not available yet', 'التقييمات غير متاحة حالياً');
-  String get routePreviewTitle => _t('My route preview', 'معاينة مساري');
-  String get routePreviewDestination => _t('Destination', 'الوجهة');
-  String get routePreviewDistance =>
-      _t('Estimated distance', 'المسافة المقدرة');
-  String get routePreviewDuration =>
-      _t('Estimated travel time', 'مدة الرحلة المقدرة');
-  String get routePreviewNoEstimate => _t('Unavailable', 'غير متاح');
-  String get routePreviewPrimary => _t('Suggested route', 'المسار المقترح');
-  String get routePreviewUnsupported => _t(
-    'Routes are unavailable for this transportation method.',
-    'المسارات غير متاحة لوسيلة التنقل هذه.',
-  );
-  String get routePreviewChooseMode => _t(
-    'Choose a transportation method to preview a route.',
-    'اختر وسيلة تنقل لمعاينة المسار.',
-  );
-  String get routePreviewNoRoute => _t(
-    'No route was found for this trip.',
-    'لم يتم العثور على مسار لهذه الرحلة.',
-  );
-  String get routePreviewUnavailable => _t(
-    'Route estimates are currently unavailable.',
-    'تقديرات المسار غير متاحة حاليًا.',
-  );
-  String get routePreviewExternal =>
-      _t('Open in external navigation', 'فتح في تطبيق الملاحة');
+  String get directionsOrigin => _t('Choose a starting point', 'اختار نقطة البداية');
   String get routePreviewChangeStart =>
       _t('Change starting location', 'تغيير نقطة البداية');
   String get routePreviewRefreshMeetup => _t(
@@ -2477,6 +2434,10 @@ class L10n {
       _t('Start an outing to vote together.', 'ابدأ خروجة للتصويت معًا.');
   String get groupLocationPending =>
       _t('Location pending', 'لم يُحدد المكان بعد');
+  String get leaveAndDeleteGroup =>
+      _t('Leave and delete group', 'مغادرة وحذف المجموعة');
+  String get leaveAndDeleteGroupTitle =>
+      _t('Leave and delete group?', 'مغادرة وحذف المجموعة؟');
   String get groupLastOwnerCannotLeave => _t(
     'The last owner cannot leave while the group has other members.',
     'لا يمكن للمالك الأخير المغادرة طالما في المجموعة أعضاء آخرون.',
@@ -2487,8 +2448,8 @@ class L10n {
   );
   String groupExitMessage(String name, {required bool delete}) => delete
       ? _t(
-          'Permanently delete “$name”? Groups with outings cannot be deleted.',
-          'هل تريد حذف «$name» نهائيًا؟ لا يمكن حذف مجموعة تحتوي على خروجات.',
+          'You are the last member of “$name”. Leaving will permanently delete the group and all of its outings.',
+          'أنت العضو الأخير في «$name». المغادرة ستحذف المجموعة وجميع خروجاتها نهائيًا.',
         )
       : _t(
           'Leave “$name”? You will lose access to resources exclusive to group members.',
@@ -2514,8 +2475,8 @@ class L10n {
   String get leaveGroup => _t('Leave Group', 'مغادرة المجموعة');
   String get leaveGroupTitle => _t('Leave Group?', 'مغادرة المجموعة؟');
   String get leaveSoleOwnerMessage => _t(
-    'You are the only member. Leaving will delete this group. Groups with outings cannot be deleted.',
-    'إنت العضو الوحيد. خروجك هيمسح الجروب. الجروب اللي فيه خروجات ماينفعش يتمسح.',
+    'You are the last member. Leaving will permanently delete this group and all of its outings.',
+    'أنت العضو الأخير. المغادرة ستحذف هذه المجموعة وجميع خروجاتها نهائيًا.',
   );
   String get leaveGroupMessage => _t(
     'Are you sure you want to leave this group?',
@@ -3496,12 +3457,14 @@ class L10n {
     'تمت إضافة رقمك تلقائيًا كمالك للجروب.',
   );
   String inviteeSummaryTitle(int total) =>
-      _t('$total selected friends', '${n(total)} أصدقاء محددين');
-  String inviteeSummaryRegistered(int count) => _t(
+      total == 1
+          ? _t('1 selected friend', 'صديق واحد محدد')
+          : _t('$total selected friends', '${n(total)} أصدقاء محددين');
+  String inviteeSummaryRegistered(int count) => count == 1 ? _t('1 already uses Yalla 5roga.', 'صديق واحد يستخدم يلا خروجة بالفعل.') : _t(
     '$count already use Yalla 5roga.',
     '${n(count)} يستخدمون يلا خروجة بالفعل.',
   );
-  String inviteeSummaryUnregistered(int count) => _t(
+  String inviteeSummaryUnregistered(int count) => count == 1 ? _t('1 needs a WhatsApp invitation.', 'صديق واحد يحتاج دعوة واتساب.') : _t(
     '$count need a WhatsApp invitation.',
     '${n(count)} يحتاجون دعوة واتساب.',
   );

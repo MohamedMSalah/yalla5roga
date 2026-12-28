@@ -15,8 +15,6 @@ import 'package:yalla_5roga/features/discover/presentation/providers/discover_pr
 import 'package:yalla_5roga/features/saved_locations/presentation/pages/add_edit_location_page.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/providers/saved_locations_provider.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/location_source_selector.dart';
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
-import 'package:yalla_5roga/core/widgets/transportation_mode_selector.dart';
 
 import '../../domain/entities/effective_starting_location.dart';
 import '../../domain/repositories/starting_location_repository.dart';
@@ -149,7 +147,6 @@ class _AccountEditorState extends State<_AccountEditor>
   Future<bool> _save(StartingLocationOverride override, String? consent) async {
     final saved =
         override.source == OverrideLocationSource.defaultLocation &&
-            override.transportation == null &&
             consent == null &&
             override.routingConsentPolicyVersion == null
         ? await _location.reset()
@@ -206,13 +203,15 @@ class _AccountEditorState extends State<_AccountEditor>
             TextButton.icon(
               onPressed: _location.loading ? null : () => _edit(value),
               icon: const Icon(Icons.edit_location_alt_outlined),
-              label: Text(l.routePreviewChangeStart),
+              label: Text(
+                widget.scope.context == StartingLocationContext.meetup
+                    ? l.reviewMeetupStart
+                    : l.routePreviewChangeStart,
+              ),
             ),
           if (value != null && !widget.actionOnly)
             EffectiveStartingLocationCard(
               value: value,
-              showTransportation:
-                  widget.scope.context == StartingLocationContext.outing,
               onEdit: _location.loading ? null : () => _edit(value),
               onReset: _location.loading ? null : _reset,
             ),
@@ -252,7 +251,6 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
   String? _reference;
   String? _label;
   LatLng? _point;
-  TransportationMode? _mode;
   LocationSelectionMethod? _picker;
   MapLocationIssue? _issue;
   bool _selecting = false;
@@ -269,9 +267,9 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
     _reference = previous?.referenceId;
     _label = widget.initial.temporaryLocation ? widget.initial.name : null;
     _point = previous?.point;
-    _mode = previous?.transportation;
     _routingConsent = widget.initial.routingConsentGranted;
     _consent =
+        widget.initial.status != EffectiveLocationStatus.consentRequired &&
         previous != null &&
         (_routingConsent ||
             previous.source != OverrideLocationSource.defaultLocation);
@@ -357,10 +355,6 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
         source: _source,
         referenceId: _reference,
         point: _point,
-        transportation:
-            widget.location.scope.context == StartingLocationContext.outing
-            ? _mode
-            : null,
         routingConsentPolicyVersion: _routingConsent
             ? widget.location.value?.routingConsentPolicyVersion
             : null,
@@ -391,7 +385,11 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final needsConsent = _source != OverrideLocationSource.defaultLocation;
+    final usingDefault = _source == OverrideLocationSource.defaultLocation;
+    final needsConsent =
+        !usingDefault ||
+        (widget.location.scope.context == StartingLocationContext.meetup &&
+            widget.initial.status == EffectiveLocationStatus.consentRequired);
     final status = widget.location.value?.status;
     final contextAvailable =
         status != null && status != EffectiveLocationStatus.excluded;
@@ -444,22 +442,13 @@ class _EditStartingLocationState extends State<_EditStartingLocation> {
                 child: Text(l.startingSaveInMyLocations),
               ),
             ),
-          if (widget.location.scope.context ==
-              StartingLocationContext.outing) ...[
-            Text(l.transportationLocation, style: context.texts.titleSmall),
-            Text(l.startingTransportationFallback),
-            TransportationModeSelector(
-              value: _mode,
-              onChanged: _busy ? null : (mode) => setState(() => _mode = mode),
-            ),
-          ],
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _consent,
             title: Text(
-              needsConsent
-                  ? l.startingContextConsent
-                  : l.startingDefaultContextConsent,
+              usingDefault
+                  ? l.startingDefaultContextConsent
+                  : l.startingContextConsent,
             ),
             onChanged: _busy
                 ? null

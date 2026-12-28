@@ -7,7 +7,6 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/features/location_privacy/presentation/providers/location_privacy_provider.dart';
-import 'package:yalla_5roga/features/transportation/presentation/providers/transportation_preferences_provider.dart';
 
 import '../../domain/entities/saved_location.dart';
 import '../providers/saved_locations_provider.dart';
@@ -39,10 +38,6 @@ class _MyLocationsPageState extends State<MyLocationsPage> {
       unawaited(provider.refresh());
       final privacy = context.read<LocationPrivacyProvider>();
       unawaited(privacy.ensureSettings());
-      final transportation = context.read<TransportationPreferencesProvider>();
-      if (transportation.preference == null) {
-        unawaited(transportation.refresh());
-      }
     });
   }
 

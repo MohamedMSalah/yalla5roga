@@ -23,7 +23,7 @@ export class RouteService implements RoutePreviewService {
     const matrices = graph?.supportsMatrices === true && matrixRestriction === null;
     const isochrones = graph?.supportsIsochrones === true && !transit;
     return {
-      mode, can_store_preference: true, supports_routes: routes, supports_matrices: matrices,
+      mode, can_store_preference: false, supports_routes: routes, supports_matrices: matrices,
       supports_distance: routes || matrices, supports_duration: routes || matrices,
       supports_alternatives: false, supports_isochrones: isochrones, supports_departure_time: false,
       unavailability_reason_code: graph === null ? "ROUTING_TEMPORARILY_UNAVAILABLE" :

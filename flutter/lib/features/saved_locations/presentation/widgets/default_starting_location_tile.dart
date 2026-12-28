@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
-import 'package:yalla_5roga/core/widgets/transportation_mode_selector.dart';
-
 import '../../domain/entities/default_starting_location.dart';
 import '../../domain/entities/saved_location.dart';
 import 'saved_locations_design.dart';
@@ -15,14 +12,12 @@ class DefaultStartingLocationTile extends StatelessWidget {
     required this.onSelect,
     this.personalLocation,
     this.onClear,
-    this.onTransportationChanged,
   });
 
   final DefaultStartingLocation? location;
   final SavedLocation? personalLocation;
   final VoidCallback? onSelect;
   final VoidCallback? onClear;
-  final ValueChanged<TransportationMode?>? onTransportationChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -84,24 +79,6 @@ class DefaultStartingLocationTile extends StatelessWidget {
               ),
             ),
           ),
-          if (selected?.source == StartingLocationSource.savedPlace)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    l.transportationLocation,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  Text(l.transportationLocationHint),
-                  TransportationModeSelector(
-                    value: selected?.preferredTransportationMode,
-                    onChanged: onTransportationChanged,
-                  ),
-                ],
-              ),
-            ),
           if (selected != null && onClear != null)
             Align(
               alignment: AlignmentDirectional.centerEnd,

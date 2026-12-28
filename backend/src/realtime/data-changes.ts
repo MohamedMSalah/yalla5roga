@@ -7,7 +7,8 @@ import { outingRoundId } from "../services/outings/outing-v2.js";
 import { SmartMeetupRealtimeService } from "../services/meetups/smart-meetup-realtime.service.js";
 
 export type DataChange =
-  | { kind: "group" | "membership" | "outing" | "outings" | "group_activity"; id: string }
+  | { kind: "group" | "membership" | "outing" | "outings"; id: string }
+  | { kind: "group_activity"; id: string; payload?: { voting_outing_id: string } }
   | { kind: "attendance"; id: string; payload: { user_id: string; status: string; updated_at: string };
     }
   | { kind: "profile" | "inbox" | "personal_locations" };
@@ -130,8 +131,9 @@ export async function publishGroupChange(
   }
 }
 
-export function emitGroupActivity(groupId: string | null | undefined, users: readonly string[]) {
-  if (groupId && users.length) emitDataChange({ kind: "group_activity", id: groupId }, users);
+export function emitGroupActivity(groupId: string | null | undefined, users: readonly string[], votingOutingId?: string) {
+  if (groupId && users.length) emitDataChange({ kind: "group_activity", id: groupId,
+    ...(votingOutingId && { payload: { voting_outing_id: votingOutingId } }) }, users);
 }
 
 export async function publishOutingChange(
@@ -151,15 +153,15 @@ export async function publishOutingChange(
         logger.warn({ errorCode: errorCode(error) }, "Group activity scope lookup failed");
         return null;
       });
-    emitGroupActivity(outing?.group_id, recipients);
+    emitGroupActivity(outing?.group_id, recipients, votingEvent ? id : undefined);
   }
   if (!votingEvent) return;
   try {
     const [row] = await prisma.$queryRaw<Array<{
-      round_number: number; round_status: string; close_reason: string | null; outing_status: string;
+      group_id: string | null; round_number: number; round_status: string; close_reason: string | null; outing_status: string;
       winning_option_id: string | null; updated_at: Date; option_ids: string[]; tied_option_ids: string[];
     }>>`
-      SELECT r.round_number, r.status AS round_status, r.close_reason, o.status AS outing_status,
+      SELECT o.group_id, r.round_number, r.status AS round_status, r.close_reason, o.status AS outing_status,
              o.winning_option_id, o.updated_at,
              ARRAY(SELECT option_id FROM outing_voting_round_options
                    WHERE outing_id = o.id AND round_number = r.round_number ORDER BY option_id) AS option_ids,
@@ -170,6 +172,10 @@ export async function publishOutingChange(
       WHERE o.id = ${id}::uuid
     `;
     if (!row || (expectedRound !== undefined && row.round_number !== expectedRound)) return;
+    // The group card also needs ordinary ballot changes, not just round transitions.
+    if (kind === "outing" && votingEvent === "outing:voting_round_updated") {
+      emitGroupActivity(row.group_id, recipients, id);
+    }
     const votingState = row.outing_status === "cancelled" ? "cancelled" :
       row.outing_status === "confirmed" || row.winning_option_id ? "confirmed" :
       row.outing_status === "voting" && row.round_status === "closed" && row.tied_option_ids.length >= 2 ? "tie_pending" :

@@ -18,9 +18,6 @@ import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_privacy_card.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_locations_design.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_locations_header.dart';
-import 'package:yalla_5roga/features/saved_locations/presentation/widgets/transportation_selector.dart';
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
-import 'package:yalla_5roga/features/transportation/presentation/providers/transportation_preferences_provider.dart';
 
 typedef SavedLocationsView = ({
   bool active,
@@ -85,7 +82,6 @@ class SavedLocationsList extends StatelessWidget {
             await Future.wait([
               provider.recover(revalidate: true),
               context.read<LocationPrivacyProvider>().refreshSettings(),
-              context.read<TransportationPreferencesProvider>().refresh(),
             ]);
           },
           child: CustomScrollView(
@@ -113,27 +109,18 @@ class SavedLocationsList extends StatelessWidget {
                     return Padding(
                       key: keys[index],
                       padding: const EdgeInsets.only(bottom: 8),
-                      child:
-                          Selector<
-                            TransportationPreferencesProvider,
-                            TransportationMode?
-                          >(
-                            selector: (_, provider) =>
-                                provider.preference?.defaultMode,
-                            builder: (context, mode, _) => SavedLocationCard(
-                              location: change?.draft ?? location!,
-                              isDefault:
-                                  location != null && location.id == defaultId,
-                              inheritedTransportation: mode,
-                              pending: change != null,
-                              onTap: busy || change != null || location == null
-                                  ? null
-                                  : () => onEdit(location),
-                              onRemove: busy || change == null
-                                  ? null
-                                  : () => provider.discard(change),
-                            ),
-                          ),
+                      child: SavedLocationCard(
+                        location: change?.draft ?? location!,
+                        isDefault: location != null && location.id == defaultId,
+
+                        pending: change != null,
+                        onTap: busy || change != null || location == null
+                            ? null
+                            : () => onEdit(location),
+                        onRemove: busy || change == null
+                            ? null
+                            : () => provider.discard(change),
+                      ),
                     );
                   },
                 ),
@@ -196,8 +183,7 @@ class SavedLocationsList extends StatelessWidget {
                       ],
                       const SizedBox(height: 14),
                       const SavedLocationPrivacyCard(),
-                      const SizedBox(height: 10),
-                      const TransportationSelector(),
+
                       const SizedBox(height: 16),
                       SavedLocationsAction(
                         icon: Icons.add_rounded,

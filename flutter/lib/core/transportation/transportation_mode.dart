@@ -9,4 +9,7 @@ enum TransportationMode {
 
   const TransportationMode(this.code);
   final String code;
+
+  static TransportationMode? fromCode(Object? code) =>
+      values.where((mode) => mode.code == code).firstOrNull;
 }

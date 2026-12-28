@@ -1,4 +1,3 @@
-import type { SavedTransportationPreference, TransportationMode } from "./transportation.types.js";
 
 export const savedLocationTypes = ["home", "work", "university", "gym", "parents_house", "custom"] as const;
 export const startingLocationSources = ["saved_location", "saved_place"] as const;
@@ -19,7 +18,6 @@ export type SavedLocationInput = {
   approximate_area?: string | null;
   address?: string | null;
   place_id?: string | null;
-  preferred_transportation_mode?: TransportationMode | null;
   privacy_mode?: SavedLocationPrivacy;
   group_permissions?: SavedLocationGroupPermission[];
 };
@@ -44,7 +42,7 @@ export type StartingLocationSelection = {
   referenceId: string;
 };
 
-export type EffectiveStartingLocation = SavedTransportationPreference & {
+export type EffectiveStartingLocation = {
   source: StartingLocationSelection["source"];
   reference_id: string;
   name: string;

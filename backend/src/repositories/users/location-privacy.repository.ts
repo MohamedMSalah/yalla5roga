@@ -1,4 +1,4 @@
-import { Prisma, type transportation_mode, type user_location_privacy } from "@prisma/client";
+import { Prisma, type user_location_privacy } from "@prisma/client";
 import { prisma } from "../../config/database.js";
 import { entityImageSelect, entityImageUrl } from "../../services/media/entity-image.js";
 import type { LocationVisibility } from "../../types/users/location-privacy.types.js";
@@ -31,7 +31,6 @@ type PreferenceOwner = {
   id: string;
   created_at: Date;
   updated_at: Date;
-  default_transport_mode: transportation_mode | null;
   location_onboarding_completed: boolean;
 };
 
@@ -57,7 +56,7 @@ export class LocationPrivacyRepository {
 
   lockUsers(tx: Prisma.TransactionClient, ids: string[], edit = false) {
     return tx.$queryRaw<PreferenceOwner[]>`
-      SELECT id, created_at, updated_at, default_transport_mode, location_onboarding_completed
+      SELECT id, created_at, updated_at, location_onboarding_completed
       FROM users WHERE status='active' AND id IN (${Prisma.join(ids)})
       ORDER BY id ${edit ? Prisma.sql`FOR NO KEY UPDATE` : Prisma.sql`FOR SHARE`}
     `;

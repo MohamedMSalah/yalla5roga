@@ -151,10 +151,21 @@ class OutingChatBar extends StatelessWidget {
                               ),
                             ],
                             const SizedBox(width: 6),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 22,
-                              color: fg,
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: enabled ? Colors.white : style.surface,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(3),
+                                child: Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 24,
+                                  color: enabled
+                                      ? AppColors.brand700
+                                      : style.muted,
+                                ),
+                              ),
                             ),
                           ],
                         ),

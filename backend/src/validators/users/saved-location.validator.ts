@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { nullableTransportationMode } from "./transportation.validator.js";
 import {
   savedLocationPrivacyModes,
   savedLocationTypes,
@@ -18,7 +17,6 @@ const savedLocationFields = z.strictObject({
   approximate_area: z.string().trim().min(1).max(100).nullable().optional(),
   address: z.string().trim().min(1).max(1000).nullable().optional(),
   place_id: z.guid().nullable().optional(),
-  preferred_transportation_mode: nullableTransportationMode.optional(),
   privacy_mode: z.enum(savedLocationPrivacyModes).optional(),
   group_permissions: z
     .array(

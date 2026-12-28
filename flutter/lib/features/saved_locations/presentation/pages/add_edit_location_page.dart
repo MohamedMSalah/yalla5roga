@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'first_location_page.dart';
+
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -15,7 +17,6 @@ import 'package:yalla_5roga/core/widgets/app_alert.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
 import 'package:yalla_5roga/core/widgets/app_offline_indicator.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
 
 import '../../domain/entities/default_starting_location.dart';
 import '../../domain/entities/saved_location.dart';
@@ -26,14 +27,13 @@ import '../widgets/saved_locations_design.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_address_picker.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_selected_address.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_gps_feedback.dart';
-import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_transportation_options.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_privacy_options.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_name_field.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_default_option.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/widgets/saved_location_editor_actions.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/providers/saved_location_address_provider.dart';
 
-class AddEditLocationPage extends StatefulWidget {
+class AddEditLocationPage extends StatelessWidget {
   const AddEditLocationPage({
     super.key,
     this.existing,
@@ -52,10 +52,33 @@ class AddEditLocationPage extends StatefulWidget {
   final int? expectedSession;
 
   @override
-  State<AddEditLocationPage> createState() => _AddEditLocationPageState();
+  Widget build(BuildContext context) {
+    final location = existing;
+    if (location == null) {
+      return FirstLocationPage.add(
+        initialPoint: initialPoint,
+        expectedSession: expectedSession,
+        initialType: initialType,
+        startGps: initialMethod == LocationSelectionMethod.gps,
+        makeDefault: makeDefault,
+      );
+    }
+    return _EditLocationPage(
+      existing: location,
+      expectedSession: expectedSession,
+    );
+  }
 }
 
-class _AddEditLocationPageState extends State<AddEditLocationPage> {
+class _EditLocationPage extends StatefulWidget {
+  const _EditLocationPage({required this.existing, this.expectedSession});
+  final SavedLocation existing;
+  final int? expectedSession;
+  @override
+  State<_EditLocationPage> createState() => _AddEditLocationPageState();
+}
+
+class _AddEditLocationPageState extends State<_EditLocationPage> {
   final _query = TextEditingController();
   final _name = TextEditingController();
   final _map = YallaMapController();
@@ -66,8 +89,6 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
   late final LatLng _initialCenter;
   LocationSearchProvider? _search;
   SavedLocationType? _type;
-  TransportationMode? _transportation;
-  bool _transportationChanged = false;
   late SavedLocationPrivacy _privacy;
   late final Set<String> _exactGroups;
   LatLng? _point;
@@ -75,14 +96,14 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
   String? _area;
   String? _placeId;
   MapLocationIssue? _locationIssue;
-  late bool _setAsDefault = widget.makeDefault;
+  bool _setAsDefault = false;
   bool _choosing = false;
   bool _submitting = false;
   bool _deleting = false;
   bool _confirmingDiscard = false;
   bool _started = false;
   bool _edited = false;
-  bool _mapInteracted = false;
+
   bool _manuallyNamed = false;
   bool _nameEdited = false;
   bool _saveAttempted = false;
@@ -97,22 +118,19 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
     _session =
         widget.expectedSession ??
         context.read<SavedLocationsProvider>().session;
-    _type = existing?.type ?? widget.initialType;
-    _name.text = existing?.name ?? '';
-    _manuallyNamed = existing != null;
-    _transportation = existing?.preferredTransportationMode;
-    _privacy = existing?.privacyMode ?? SavedLocationPrivacy.approximate;
+    _type = existing.type;
+    _name.text = existing.name;
+    _manuallyNamed = true;
+    _privacy = existing.privacyMode;
     _exactGroups = {
-      for (final permission in existing?.groupPermissions ?? const [])
+      for (final permission in existing.groupPermissions)
         if (permission.privacyMode == SavedLocationPrivacy.authorizedExact)
           permission.groupId,
     };
-    _placeId = existing?.placeId;
-    _address = existing?.address;
-    _area = existing?.approximateArea;
-    _point = existing == null
-        ? widget.initialPoint
-        : LatLng(existing.latitude, existing.longitude);
+    _placeId = existing.placeId;
+    _address = existing.address;
+    _area = existing.approximateArea;
+    _point = LatLng(existing.latitude, existing.longitude);
     _initialCenter = _point ?? cairoMapCenter;
   }
 
@@ -138,20 +156,6 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
         unawaited(provider.refresh());
       }
       if (_privacy == SavedLocationPrivacy.authorizedExact) _loadGroups();
-      if (widget.initialMethod == LocationSelectionMethod.gps) {
-        unawaited(_chooseGps());
-      } else {
-        if (_mapKey.currentContext case final mapContext?
-            when widget.initialMethod == LocationSelectionMethod.map) {
-          unawaited(Scrollable.ensureVisible(mapContext));
-        }
-        if (widget.initialPoint case final point?
-            when widget.existing == null) {
-          _resolve(point);
-        } else if (_point == null) {
-          unawaited(_focusAuthorizedPosition());
-        }
-      }
     });
   }
 
@@ -163,19 +167,12 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
       ? ''
       : type.label(context.l10n);
 
-  bool _isFirst(SavedLocationsProvider provider) =>
-      widget.existing == null &&
-      provider.hasLoaded &&
-      provider.locations.isEmpty &&
-      provider.pending.isEmpty;
-
   bool _isCurrentDefault(SavedLocationsProvider provider) =>
-      widget.existing != null &&
       (provider.defaultLocation?.matches(
-            StartingLocationSource.savedLocation,
-            widget.existing!.id,
-          ) ??
-          false);
+        StartingLocationSource.savedLocation,
+        widget.existing.id,
+      ) ??
+      false);
 
   void _selectType(SavedLocationType type) {
     if (_type == type) return;
@@ -201,14 +198,6 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
     _query.dispose();
     _name.dispose();
     super.dispose();
-  }
-
-  Future<void> _focusAuthorizedPosition() async {
-    const location = MapLocation();
-    final result = await location.locate(requestPermission: false);
-    final point = result.point ?? (await location.previous())?.point;
-    if (!mounted || !_active || _edited || _choosing || _point != null) return;
-    if (point != null && !_mapInteracted) _map.focus(point);
   }
 
   Future<void> _chooseGps() async {
@@ -307,11 +296,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
       approximateArea: _area,
       address: _address,
       placeId: _placeId,
-      preferredTransportationMode: _transportationChanged
-          ? _transportation
-          : existing?.preferredTransportationMode,
-      clearTransportationPreference:
-          _transportationChanged && _transportation == null,
+
       privacyMode: _privacy,
       groupPermissions: [
         if (_privacy == SavedLocationPrivacy.authorizedExact)
@@ -322,9 +307,9 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
             ),
       ],
       setAsDefault: _setAsDefault,
-      clientId: existing == null ? _clientId : null,
-      clientEditId: existing == null ? null : _clientId,
-      baseUpdatedAt: existing?.updatedAt,
+
+      clientEditId: _clientId,
+      baseUpdatedAt: existing.updatedAt,
     );
   }
 
@@ -339,7 +324,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
       _submitting = true;
       _saveAttempted = true;
     });
-    final saved = await provider.save(draft, id: widget.existing?.id);
+    final saved = await provider.save(draft, id: widget.existing.id);
     if (!mounted || !_active) return;
     if (saved) {
       Navigator.of(context).pop(true);
@@ -350,7 +335,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
 
   Future<void> _delete(SavedLocationsProvider provider) async {
     final existing = widget.existing;
-    if (existing == null || _locked || !_active) return;
+    if (_locked || !_active) return;
     final l = context.l10n;
     final confirmed = await AppAlert.confirm(
       title: l.savedLocationDelete,
@@ -401,9 +386,9 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
         ? context.watch<GroupsProvider?>()
         : null;
     final busy = _locked || _choosing || provider.isBusy;
-    final first = _isFirst(provider);
+
     final currentDefault = _isCurrentDefault(provider);
-    final isEditing = widget.existing != null;
+
     final canSave = !busy && (_draft()?.isValid ?? false);
     return PopScope<bool>(
       canPop: !_locked && (!_edited || !_active),
@@ -413,7 +398,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
         }
       },
       child: SavedLocationsScaffold(
-        title: isEditing ? l.savedLocationEdit : l.savedLocationAdd,
+        title: l.savedLocationEdit,
         body: !_active
             ? AppEmptyState(message: l.dataLoadFailed)
             : ListView(
@@ -468,7 +453,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
                             pinIcon: _type?.icon ?? Icons.place_rounded,
                             query: _query,
                             onSelected: _selectPoint,
-                            onMapMoved: () => _mapInteracted = true,
+                            onMapMoved: () {},
                             onGps: _chooseGps,
                             onClear: _clearSearch,
                             onHit: _useHit,
@@ -493,7 +478,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
                             SavedLocationGpsFeedback(issue: issue),
                           const SizedBox(height: 14),
                           SavedLocationDefaultOption(
-                            first: first,
+                            first: false,
                             currentDefault: currentDefault,
                             selected: _setAsDefault,
                             onChanged: busy
@@ -519,17 +504,6 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
                                     12,
                                   ),
                               children: [
-                                SavedLocationTransportationOptions(
-                                  mode: _transportation,
-                                  onChanged: busy
-                                      ? null
-                                      : (mode) => setState(() {
-                                          _transportation = mode;
-                                          _transportationChanged = true;
-                                          _edited = true;
-                                        }),
-                                ),
-                                const SizedBox(height: 10),
                                 SavedLocationPrivacyOptions(
                                   busy: busy,
                                   groups: groups,
@@ -561,7 +535,7 @@ class _AddEditLocationPageState extends State<AddEditLocationPage> {
                           SavedLocationEditorActions(
                             failure: provider.writeFailure,
                             showFailure: _saveAttempted,
-                            isEditing: isEditing,
+                            isEditing: true,
                             saving: _submitting,
                             onSave: canSave ? _submit : null,
                             onDelete: busy ? null : () => _delete(provider),

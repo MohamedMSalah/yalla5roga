@@ -1,9 +1,9 @@
 import '../../domain/entities/routing_capabilities.dart';
-import 'transportation_preference_model.dart';
+import 'package:yalla_5roga/core/transportation/transportation_mode.dart';
 
 abstract final class RoutingCapabilitiesModel {
   static RoutingCapabilities? fromJson(Map<String, dynamic> json) {
-    final mode = TransportationPreferenceModel.modeFromJson(json['mode']);
+    final mode = TransportationMode.fromCode(json['mode']);
     if (mode == null) return null;
     return RoutingCapabilities(
       mode: mode,

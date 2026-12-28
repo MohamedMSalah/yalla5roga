@@ -6,7 +6,6 @@ import userFcmRoutes from "./user.fcm.routes.js";
 import userProfileRoutes, { userDeletionRoutes } from "./user.profile.routes.js";
 import userSavedLocationRoutes from "./user.saved-location.routes.js";
 import userLocationPrivacyRoutes from "./user.location-privacy.routes.js";
-import userTransportationRoutes from "./user.transportation.routes.js";
 import userSyncRoutes from "./user.sync.routes.js";
 
 const api = Router();
@@ -19,7 +18,6 @@ api.use(authMiddleware);
 api.use(userFcmRoutes);
 api.use(userSavedLocationRoutes);
 api.use(userLocationPrivacyRoutes);
-api.use(userTransportationRoutes);
 api.use(userProfileRoutes);
 
 const router = Router();

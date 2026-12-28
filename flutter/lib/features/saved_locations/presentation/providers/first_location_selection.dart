@@ -149,12 +149,19 @@ class FirstLocationSelection extends ChangeNotifier {
     return null;
   }
 
-  SavedLocationDraft? draft(String name, SavedLocationType type, String id) {
+  SavedLocationDraft? draft(
+    String name,
+    SavedLocationType type,
+    String id, {
+    bool onboarding = true,
+    bool makeDefault = false,
+  }) {
     final selected = point;
     if (selected == null || moving || locating) return null;
     return SavedLocationDraft(
       clientId: id,
-      firstLocationOnly: true,
+      firstLocationOnly: onboarding,
+      setAsDefault: makeDefault,
       name: name.trim(),
       type: type,
       latitude: selected.latitude,

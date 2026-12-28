@@ -96,7 +96,7 @@ export class TravelMatrixService {
     Exclude<RoutingOutcome<never>, { status: "REACHABLE" }> | null {
     if (!validRoutingPoint(participant.origin)) return { status: "STARTING_LOCATION_REQUIRED" };
     if (!participant.routingAuthorized) return { status: "ROUTING_CONSENT_REQUIRED" };
-    if (!participant.profile) return { status: "TRANSPORTATION_MODE_REQUIRED" };
+    if (!participant.profile) return { status: "ROUTING_ERROR" };
     const restriction = this.provider?.matrixRestriction(participant.profile);
     if (restriction) return { status: "UNSUPPORTED_TRANSPORTATION", reason: restriction };
     if (!validRoutingPoint(destination.point)) return { status: "ROUTING_ERROR", reason: "DESTINATION_COORDINATES_UNAVAILABLE" };

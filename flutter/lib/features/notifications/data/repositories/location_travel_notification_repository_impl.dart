@@ -2,7 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:yalla_5roga/core/error/exception_mapper.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
-import 'package:yalla_5roga/features/transportation/data/models/transportation_preference_model.dart';
+import 'package:yalla_5roga/core/transportation/transportation_mode.dart';
 
 import '../../domain/repositories/location_travel_notification_repository.dart';
 import '../datasources/location_travel_notification_remote_datasource.dart';
@@ -75,7 +75,7 @@ class LocationTravelNotificationRepositoryImpl
       hasLocation: location != null,
       locationName: location?['name'] as String?,
       arabicLocationName: location?['name_ar'] as String?,
-      mode: TransportationPreferenceModel.modeFromJson(
+      mode: TransportationMode.fromCode(
         data['transportation_mode'],
       ),
       journeySeconds: data['estimated_journey_seconds'] as int?,

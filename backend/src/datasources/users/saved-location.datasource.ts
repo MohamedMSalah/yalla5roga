@@ -21,7 +21,6 @@ const locationFields = {
   approximate_area: true,
   address: true,
   place_id: true,
-  preferred_transport_mode: true,
   privacy_mode: true,
   created_at: true,
   updated_at: true,
@@ -44,7 +43,6 @@ const personalPointFields = {
   approximate_area: true,
   location_type: true,
   place_id: true,
-  preferred_transport_mode: true,
   privacy_mode: true,
 } as const;
 
@@ -57,7 +55,7 @@ export class SavedLocationDataSource {
 
   async create(
     userId: string,
-    { preferred_transportation_mode, privacy_mode, group_permissions, ...input }: SavedLocationInput,
+    { privacy_mode, group_permissions, ...input }: SavedLocationInput,
     clientId?: string,
     setAsDefault = false,
     firstOnly = false,
@@ -65,7 +63,6 @@ export class SavedLocationDataSource {
     const data = {
       ...input,
       privacy_mode,
-      preferred_transport_mode: preferred_transportation_mode,
       user_id: userId,
     };
     return this.transaction(userId, async (tx) => {
@@ -126,7 +123,7 @@ export class SavedLocationDataSource {
   update(
     userId: string,
     id: string,
-    { preferred_transportation_mode, privacy_mode, group_permissions, ...input }: Partial<SavedLocationInput>,
+    { privacy_mode, group_permissions, ...input }: Partial<SavedLocationInput>,
     setAsDefault = false,
     edit?: { id: string; base: Date },
   ) {
@@ -134,7 +131,6 @@ export class SavedLocationDataSource {
     const data = {
       ...input,
       privacy_mode,
-      preferred_transport_mode: preferred_transportation_mode,
       last_client_edit_id: edit?.id ?? null,
     };
     if (!setAsDefault && !edit && group_permissions === undefined) {

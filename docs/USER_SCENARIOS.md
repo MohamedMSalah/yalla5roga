@@ -588,15 +588,11 @@ Implemented and checked via static analysis and local served Swagger/HTTP fixtur
 
 ## My Locations
 
-Open **Settings → My Locations** to manage Home, Work, Gym, University, Parents' House, and custom locations. Each compact card shows the location icon, name, address or area, the default marker, its transportation mode and its privacy mode. Below the saved locations are **Location Privacy**, **Default Transportation** and **Add Location**. In **Add Location**, choose a type, then search for an address or place, move the map beneath the fixed pin and confirm, or use current GPS. The form resolves a readable address where available and keeps the confirmed coordinates. **Custom** asks for a name. The same form chooses the location's own transportation mode (or inherits the account default) and its privacy mode. Turn on **Set as default starting location** to make that point the default when saving. Use **Change default starting location** to choose a personal location or Saved Place. When the default is empty, the button says **Choose default starting location**.
+Use **Settings → My Locations** to add, edit and manage saved points. The first saved point becomes the account default. Subsequent additions preserve the existing default.
 
 The current default displays **Default**. Use a saved entry's menu to make it the default, remove the designation, or delete the entry. Only one location is the active default. Deleting the default location, removing its bookmark, or clearing the preference returns the card to its setup state. Previously loaded locations and pending saves are available offline on the same device. Adds and edits marked **Waiting to sync** are replayed when the connection returns. Deletion and default changes made from the list require a connection. Map picking is available independently of GPS permission and depends on the map data available to the device.
 
 In Discover, the outing location pickers and the full-screen venue map, **My Locations** toggles the owner's pins. Tap a pin to see its type, area and default status, edit or delete a personal location, or choose a default. A linked place opens the existing Place Details. A bookmark used as the default can be managed from the same sheet. **Use as Starting Location** selects the point for the current app session and centers the map.
-
-## Choose preferred transportation
-
-Open **Settings → My Locations** and use the **Default Transportation** link to choose a default or clear it. Edit an individual personal location to choose its own mode or inherit the account default. For a Saved Place used as the default starting point, set its mode on the default starting location card. Smart Meetup uses each participant's default location transportation and falls back to Car when none is set. Route calculations are unavailable, and preferences can be saved independently.
 
 ## Manage Smart Meetup location privacy
 
@@ -624,13 +620,13 @@ A search batch can return up to 10 venues. A venue can match even if a participa
 
 Open **Smart Meetup** from Home Quick Actions. Select **Quick Meetup**, or choose **Choose Existing Group** to plan with an accepted group. Quick Meetup opens your private planning map with your authorized default starting point when available.
 
-Tap **Add guest** and pick an approximate point or public landmark. You can add a display name and transportation preference, then edit or remove that entry from its menu. Guest points are planning estimates. You can save the meetup preference while routing is unavailable. Reopening Quick Meetup resumes the active session for up to 24 hours. Cancelling or expiry clears the guest points.
+Tap **Add guest** and pick an approximate point or public landmark. You can add a display name, then edit or remove that entry from its menu. Guest points are planning estimates. You can save the meetup preference while routing is unavailable. Reopening Quick Meetup resumes the active session for up to 24 hours. Cancelling or expiry clears the guest points.
 
 In either meetup, the session creator can open **Meetup preferences**, select **Cairo Governorate**, **Giza Governorate** or both. Choose any optional categories, budget levels, minimum rating and place priorities. Close the sheet to discard edits, or tap **Apply Preferences** to share them with the session. **Reset** clears the other filters and keeps the selected governorates. Current selections appear as chips in the meetup planning area.
 
 ## Use a temporary starting point
 
-On Group Smart Meetup, Quick Meetup or an eligible outing, open **Edit starting point**. Select a My Locations entry, a Saved Place, current GPS or a map point. Confirm that the selected point can be used to calculate travel for this plan and tap **Save changes**. To change transportation only, keep **Default starting location** selected and choose a mode. To use the default point for an individual outing, confirm its use for that outing. Reset also clears this contextual permission. To keep a GPS or map point for later, tap **Also save to My Locations**, enter a name and save it there. Tap **Reset to default** to clear the temporary choices. The card shows the effective point and transportation when you return.
+On Group Smart Meetup, Quick Meetup or an eligible outing, open **Edit starting point**. Select a My Locations entry, a Saved Place, current GPS or a map point. Confirm that the selected point can be used to calculate travel for this plan and tap **Save changes**. To use the default point for an individual outing, confirm its use for that outing. Reset also clears this contextual permission. To keep a GPS or map point for later, tap **Also save to My Locations**, enter a name and save it there. Tap **Reset to default** to clear the temporary choices. The card shows the effective point when you return.
 
 
 ## Rate a place branch
@@ -639,9 +635,9 @@ Open a catalog branch and select **Reviews**. Pick an integer number of stars an
 
 In Discover, open **Rating** to choose **Top Rated**, set a minimum of **3.0**, **3.5**, **4.0**, **4.5** or **5.0**, or apply both. Top Rated uses confidence-aware order. Place cards show the actual average and rating count. Unrated places appear after rated places in Top Rated when there is no minimum filter. Choose **Any rating** to clear this group while keeping the search and other filters.
 
-## Preview my route
+## Get directions
 
-From a confirmed, scheduled outing, tap **My route preview** to see the effective starting point, destination and transportation method. From a current Smart Meetup recommendation, tap **View route** to draw your road route on the meetup map. After allowing the private routing engine in **Edit starting point**, car, walking, bicycle, motorcycle, motor scooter and taxi previews can show the route and its estimated distance and duration. Metro requires a graph with a usable metro itinerary. When routing is unavailable, the map shows the authorized endpoint pins. Tap **Change starting location** to update the point or transportation for this plan. If a meetup calculation becomes stale, return to recommendations and refresh. **Open in external navigation** opens directions to the venue coordinates.
+In Outing Details, **Directions** opens Google Maps with the venue and an origin from **My Locations**. A single saved point opens directly. With several, choose a point for this trip. With none, add a location first. Cancelling leaves the outing and account default unchanged. Google Maps receives the chosen coordinates when directions are requested.
 
 
 ## Location setup requests and departure reminder preferences

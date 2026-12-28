@@ -69,7 +69,7 @@ export class MeetupParticipantResolver {
           select: { visibility_override: true, routing_usage_override: true },
         },
         users_ref: { select: {
-        name: true, default_transport_mode: true, user_location_privacy_via_user_id: true,
+        name: true, user_location_privacy_via_user_id: true,
       } } },
     });
     const eligible = session.outing_id === null ? members : await this.outingMembers(tx, session.outing_id, members);
@@ -77,7 +77,7 @@ export class MeetupParticipantResolver {
       eligible.map(({ user_id, users_ref: user, group_location_privacy_overrides_via_group_id_user_id: overrides }) => {
         const privacy = projectPrivacy(user.user_location_privacy_via_user_id);
         const group = overrides[0];
-        return { userId: user_id, groupId, privacy, accountMode: user.default_transport_mode,
+        return { userId: user_id, groupId, privacy,
           excluded: group?.routing_usage_override === false,
           groupVisibility: group?.visibility_override };
       }), new Date(), session.outing_id, !meetupSearchPolicy.routeRanking,
@@ -90,7 +90,7 @@ export class MeetupParticipantResolver {
       inputs.push([user_id, joined_at, location.dependency,
         ...(meetupSearchPolicy.routeRanking ? [users.user_location_privacy_via_user_id?.authorization_revision] : [])]);
       locationParticipants.push({ id: user_id, origin: location.location?.point ?? null,
-        ...(meetupSearchPolicy.routeRanking && location.routingAuthorized && { routingMode: location.transportation.mode }),
+        ...(meetupSearchPolicy.routeRanking && location.routingAuthorized && { routingMode: "WALKING" as const }),
         locationAuthorized: location.locationAuthorized });
       participants.push({
         display_name: users.name.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu, "").trim() || "Member",

@@ -1,4 +1,3 @@
-import 'package:yalla_5roga/features/transportation/data/models/transportation_preference_model.dart';
 
 import '../../domain/entities/default_starting_location.dart';
 
@@ -15,9 +14,6 @@ abstract final class DefaultStartingLocationModel {
         latitude: (json['latitude'] as num).toDouble(),
         longitude: (json['longitude'] as num).toDouble(),
         approximateArea: json['approximate_area'] as String?,
-        preferredTransportationMode: TransportationPreferenceModel.modeFromJson(
-          json['preferred_transportation_mode'],
-        ),
       );
 
   static Map<String, Object?> selection(
@@ -38,8 +34,5 @@ abstract final class DefaultStartingLocationModel {
     'latitude': location.latitude,
     'longitude': location.longitude,
     'approximate_area': location.approximateArea,
-    ...TransportationPreferenceModel.locationPatch(
-      location.preferredTransportationMode,
-    ),
   };
 }

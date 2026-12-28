@@ -22,8 +22,8 @@ import type {
 type Tx = Prisma.TransactionClient;
 const invitationLifetimeMs = 7 * 24 * 3_600_000;
 
-function savedPlaceView({ preferred_transport_mode, ...saved }: SavedPlaceRow): SavedPlace {
-  return { ...saved, preferred_transportation_mode: preferred_transport_mode };
+function savedPlaceView(saved: SavedPlaceRow): SavedPlace {
+  return saved;
 }
 type SavedPlaceRow = Prisma.saved_placesGetPayload<object>;
 

@@ -3,7 +3,6 @@ import {
   locationUsagePolicyVersion,
   locationVisibilityValues,
 } from "../types/users/location-privacy.types.js";
-import { transportationModes } from "../types/users/transportation.types.js";
 
 type Schema = Record<string, unknown>;
 
@@ -61,15 +60,12 @@ export function extendLocationPrivacyOpenApi(spec: {
     },
   });
   const settings = ref("LocationPrivacySettings");
-  const transportation = { type: "string", enum: transportationModes };
   const preferencePath = "/api/users/cuser/location-preferences";
   const groupPath = "/api/groups/{groupId}/cuser/location-privacy";
   const preferenceSettings = {
     ...privacySettings,
     defaultLocationId: { ...uuid, nullable: true },
     defaultLocation: { ...spec.components.schemas.EffectiveStartingLocation, nullable: true },
-    defaultTransportation: { ...transportation, default: "CAR" },
-    supportedTransportation: { type: "array", items: transportation },
     globalPrivacy: visibility,
     privateRoutingEnabled: flag,
     locationOnboardingCompleted: flag,
@@ -94,15 +90,14 @@ export function extendLocationPrivacyOpenApi(spec: {
   const preferences = ref("CurrentUserLocationPreferences");
   const groupPreference = ref("CurrentUserGroupLocationPrivacy");
   const visibilityBody = object({ privacy: visibility, expectedPrivacy: visibility }, ["privacy"]);
-  const transportationBody = object({ transportation, expectedTransportation: transportation }, ["transportation"]);
   const preferenceErrors = { ...ownerErrors, ...validation, 409: error("Conflict") };
   const groupWriteErrors = { ...groupErrors, 409: error("Conflict") };
   const preferenceChanges = {
     ...object({
-      privacy: visibility, expectedPrivacy: visibility, transportation, expectedTransportation: transportation,
+      privacy: visibility, expectedPrivacy: visibility,
       privateRoutingEnabled: flag, consentPolicyVersion: version,
     }, []),
-    anyOf: [{ required: ["privacy"] }, { required: ["transportation"] }, { required: ["privateRoutingEnabled"] }],
+    anyOf: [{ required: ["privacy"] }, { required: ["privateRoutingEnabled"] }],
   };
   spec.paths[preferencePath] = {
     get: operation("getCuserLocationPreferences", "Read your location preferences", preferences, ownerErrors),
@@ -112,10 +107,6 @@ export function extendLocationPrivacyOpenApi(spec: {
   spec.paths[preferencePath + "/privacy"] = {
     put: operation("setCuserLocationPrivacy", "Set your default location visibility", preferences, preferenceErrors,
       { requestBody: body(visibilityBody), description: "Existing group visibility overrides are preserved." }),
-  };
-  spec.paths[preferencePath + "/transportation"] = {
-    put: operation("setCuserTransportation", "Set your default transportation", preferences, preferenceErrors,
-      { requestBody: body(transportationBody), description: "The requested mode must support Smart Meetup matrices." }),
   };
   spec.paths[preferencePath + "/private-routing"] = {
     put: operation("setCuserPrivateRouting", "Change your Smart Meetup private routing authorization", preferences, preferenceErrors,

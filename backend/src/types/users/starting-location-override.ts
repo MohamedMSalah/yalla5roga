@@ -1,5 +1,5 @@
 
-import type { starting_location_overrides, transportation_mode } from "@prisma/client";
+import type { starting_location_overrides } from "@prisma/client";
 
 export const overrideSource = {
   DEFAULT: "default_location",
@@ -8,10 +8,9 @@ export const overrideSource = {
   MANUAL_POINT: "manual_point",
 } as const;
 
-export type StartingLocationOverride = Omit<starting_location_overrides, "source_type" | "saved_location_id" | "transport_mode"> & {
+export type StartingLocationOverride = Omit<starting_location_overrides, "source_type" | "saved_location_id"> & {
   location_source: keyof typeof overrideSource;
   personal_location_id: string | null;
-  transportation_mode: transportation_mode | null;
 };
 
 // Context-only use does not extend the account's automatic Smart Meetup policy.
@@ -25,7 +24,6 @@ export type StartingLocationContext =
 
 export type StartingLocationOverrideInput = {
   routing_consent_policy_version?: string;
-  transportation_mode?: transportation_mode | null;
 } & (
   | { location_source: "DEFAULT"; consent_policy_version?: string }
   | { location_source: "PERSONAL_LOCATION"; personal_location_id: string; consent_policy_version: string }

@@ -4,46 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
-import 'package:yalla_5roga/core/utils/app_launcher.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
 import 'package:yalla_5roga/core/widgets/app_hero.dart';
-import 'package:yalla_5roga/core/widgets/app_page_bar.dart';
-import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/place_cover_image.dart';
-import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_details_page.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing_enums.dart';
-import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place_location.dart';
 import 'package:yalla_5roga/features/outings/presentation/outing_info_l10n.dart';
-import 'package:yalla_5roga/features/saved_locations/presentation/widgets/personal_locations_map.dart';
 
 import 'outing_info_style.dart';
-
-Future<void> openOutingVenue(
-  BuildContext context,
-  PlaceLocation location, {
-  bool directions = true,
-}) async {
-  final launch = directions ? AppLauncher.openDirections : AppLauncher.openMaps;
-  final opened = await launch(
-    latitude: location.latitude,
-    longitude: location.longitude,
-    query: location.label,
-  );
-  if (!opened && context.mounted) {
-    AppSnackBar.show(context.l10n.couldNotOpenLink);
-  }
-}
 
 class OutingLocationSection extends StatefulWidget {
   const OutingLocationSection({
     super.key,
     required this.location,
-    required this.canView,
     this.imageUrl = '',
     this.vibe = OutingVibe.food,
     this.thumbnailKey,
@@ -52,7 +28,6 @@ class OutingLocationSection extends StatefulWidget {
   });
 
   final PlaceLocation? location;
-  final bool Function(BuildContext) canView;
   final String imageUrl;
   final OutingVibe vibe;
   final GlobalKey? thumbnailKey;
@@ -87,19 +62,6 @@ class _OutingLocationSectionState extends State<OutingLocationSection> {
   void dispose() {
     _distanceExpiry?.cancel();
     super.dispose();
-  }
-
-  void _viewMap(PlaceLocation location) {
-    if (!location.hasCoordinates) {
-      openOutingVenue(context, location, directions: false);
-      return;
-    }
-    final canView = widget.canView;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => _OutingVenueMap(location: location, canView: canView),
-      ),
-    );
   }
 
   String _resolveImageUrl(BuildContext context, PlaceLocation location) {
@@ -203,7 +165,6 @@ class _OutingLocationSectionState extends State<OutingLocationSection> {
         : () => Get.to(() => DiscoverPlaceDetailsPage(placeId: placeId));
     final resolvedImageUrl = _resolveImageUrl(context, location);
     final directionsHandler = widget.onDirections;
-    final canViewMap = location.hasCoordinates || location.label.isNotEmpty;
 
     final placeRow = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: _thumbSize),
@@ -244,10 +205,9 @@ class _OutingLocationSectionState extends State<OutingLocationSection> {
                               LatLng(location.latitude!, location.longitude!),
                             )
                           : null;
-                      final distanceText =
-                          km != null && km.isFinite
-                              ? l10n.catalogDistanceLabel(km)
-                              : null;
+                      final distanceText = km != null && km.isFinite
+                          ? l10n.catalogDistanceLabel(km)
+                          : null;
                       if (location.vicinity.isEmpty && distanceText == null) {
                         return const SizedBox.shrink();
                       }
@@ -259,10 +219,7 @@ class _OutingLocationSectionState extends State<OutingLocationSection> {
                             if (location.vicinity.isNotEmpty)
                               Text(
                                 location.vicinity,
-                                style: style.type(
-                                  13,
-                                  color: style.secondary,
-                                ),
+                                style: style.type(13, color: style.secondary),
                               ),
                             if (distanceText != null)
                               Padding(
@@ -319,162 +276,22 @@ class _OutingLocationSectionState extends State<OutingLocationSection> {
             )
           else
             placeRow,
-          if (canViewMap || directionsHandler != null) ...[
-            const SizedBox(height: OutingInfoStyle.itemSpacing),
-            LayoutBuilder(
-              builder: (context, limits) {
-                final stacked =
-                    limits.maxWidth < 250 ||
-                    MediaQuery.textScalerOf(context).scale(14) > 22;
-                final shape = RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                    OutingInfoStyle.buttonRadius,
-                  ),
-                );
-                final textStyle = style.type(
-                  14,
-                  weight: FontWeight.w600,
-                  height: 1.2,
-                );
-                const padding = EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                );
-
-                final viewMapButton = OutlinedButton.icon(
-                  onPressed: canViewMap ? () => _viewMap(location) : null,
-                  icon: const Icon(
-                    Icons.map_outlined,
-                    size: OutingInfoStyle.buttonIconSize,
-                  ),
-                  label: Text(
-                    l10n.outingViewMap,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: style.text,
-                    backgroundColor: style.control,
-                    side: BorderSide(color: style.border),
-                    shape: shape,
-                    padding: padding,
-                    minimumSize: const Size(0, OutingInfoStyle.buttonMinHeight),
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                    textStyle: textStyle,
-                  ),
-                );
-
-                final directionsButton = FilledButton.icon(
-                  onPressed: directionsHandler,
-                  icon: const Icon(
-                    Icons.directions_rounded,
-                    size: OutingInfoStyle.buttonIconSize,
-                  ),
-                  label: Text(
-                    l10n.outingDirections,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  style: FilledButton.styleFrom(
-                    foregroundColor: style.palette.brandStrong,
-                    backgroundColor: style.palette.brandSoft,
-                    disabledForegroundColor: style.muted,
-                    disabledBackgroundColor: style.surfaceMuted,
-                    elevation: 0,
-                    shape: shape.copyWith(
-                      side: BorderSide(
-                        color: directionsHandler == null
-                            ? style.border
-                            : style.palette.brandSoftBorder,
-                      ),
-                    ),
-                    padding: padding,
-                    minimumSize: const Size(0, OutingInfoStyle.buttonMinHeight),
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                    textStyle: textStyle,
-                  ),
-                );
-
-                if (stacked) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      viewMapButton,
-                      const SizedBox(height: OutingInfoStyle.compactSpacing),
-                      directionsButton,
-                    ],
-                  );
-                }
-
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: viewMapButton),
-                      const SizedBox(width: OutingInfoStyle.itemSpacing),
-                      Expanded(child: directionsButton),
-                    ],
-                  ),
-                );
-              },
+          if (directionsHandler != null) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  alignment: Alignment.center,
+                ),
+                onPressed: directionsHandler,
+                icon: const Icon(Icons.directions_rounded),
+                label: Text(l10n.outingDirections, textAlign: TextAlign.center),
+              ),
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _OutingVenueMap extends StatefulWidget {
-  const _OutingVenueMap({required this.location, required this.canView});
-  final PlaceLocation location;
-  final bool Function(BuildContext) canView;
-
-  @override
-  State<_OutingVenueMap> createState() => _OutingVenueMapState();
-}
-
-class _OutingVenueMapState extends State<_OutingVenueMap> {
-  final _controller = YallaMapController();
-  late final _location = widget.location;
-  late final _places = [
-    Place(
-      id: _location.placeId?.isNotEmpty == true ? _location.placeId! : 'venue',
-      name: _location.name,
-      area: _location.area,
-      categoryId: _location.categoryId,
-      latitude: _location.latitude,
-      longitude: _location.longitude,
-    ),
-  ];
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!widget.canView(context)) {
-      return Scaffold(
-        appBar: AppPageBar(title: context.l10n.outingViewMap),
-        body: Center(child: Text(context.l10n.dataLoadFailed)),
-      );
-    }
-    return Scaffold(
-      appBar: AppPageBar(title: _location.name),
-      body: PersonalLocationsMap(
-        controller: _controller,
-        builder: (context, markers, onTap) => YallaMapView(
-          controller: _controller,
-          personalLocations: markers,
-          onPersonalLocationTap: onTap,
-          center: LatLng(_location.latitude!, _location.longitude!),
-          zoom: 15,
-          places: _places,
-          controlsTop: 0,
-        ),
       ),
     );
   }

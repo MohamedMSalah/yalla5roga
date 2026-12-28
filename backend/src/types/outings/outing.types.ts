@@ -81,7 +81,6 @@ export type OutingDraft = Pick<outing_drafts, "id" | "user_id" | "group_id" | "t
 };
 export type SavedOuting = saved_outings;
 export type SavedPlace = Pick<saved_places, "user_id" | "place_id" | "saved_at"> & {
-  preferred_transportation_mode: saved_places["preferred_transport_mode"];
   places?: Awaited<ReturnType<import("../../repositories/places/catalog.repository.js").CatalogRepository["byIds"]>>[number] | null;
 };
 

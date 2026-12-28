@@ -1,6 +1,6 @@
 import 'package:dartz/dartz.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
+import 'package:yalla_5roga/core/transportation/transportation_mode.dart';
 
 enum LocationRequestStatus { requested, cooldown, unavailable }
 

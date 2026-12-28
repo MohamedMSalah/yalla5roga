@@ -1,5 +1,4 @@
 import 'package:latlong2/latlong.dart';
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
 
 enum StartingLocationContext { meetup, outing }
 
@@ -30,7 +29,6 @@ class StartingLocationOverride {
     required this.source,
     this.referenceId,
     this.point,
-    this.transportation,
     this.routingConsentPolicyVersion,
   });
 
@@ -38,7 +36,6 @@ class StartingLocationOverride {
   final OverrideLocationSource source;
   final String? referenceId;
   final LatLng? point;
-  final TransportationMode? transportation;
 }
 
 class EffectiveStartingLocation {
@@ -53,8 +50,6 @@ class EffectiveStartingLocation {
     this.name,
     this.arabicName,
     this.temporaryLocation = false,
-    this.transportation,
-    this.temporaryTransportation = false,
     this.expiresAt,
   });
 
@@ -68,7 +63,5 @@ class EffectiveStartingLocation {
   final String? name;
   final String? arabicName;
   final bool temporaryLocation;
-  final TransportationMode? transportation;
-  final bool temporaryTransportation;
   final DateTime? expiresAt;
 }

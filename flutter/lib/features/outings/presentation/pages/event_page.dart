@@ -19,7 +19,9 @@ import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart'
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing_enums.dart';
-import 'package:yalla_5roga/features/outings/domain/entities/place_location.dart';
+
+import '../widgets/outing_directions.dart';
+
 import 'package:yalla_5roga/features/outings/presentation/outing_info_l10n.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/edit_outing_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
@@ -37,8 +39,6 @@ import 'package:yalla_5roga/features/outings/presentation/widgets/outing_manual_
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_overview.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_participants_row.dart';
 import 'package:yalla_5roga/features/outings/presentation/widgets/outing_vote_widget.dart';
-import 'package:yalla_5roga/features/route_preview/presentation/pages/route_preview_page.dart';
-import 'package:yalla_5roga/features/starting_location/domain/entities/effective_starting_location.dart';
 
 enum OutingDetailsSection { placeVoting, attendance }
 
@@ -355,14 +355,6 @@ class _EventPageState extends State<EventPage>
     // account-scoped details before exposing actions or showing content.
     final loading = available && live == null && _loadingDetails;
     final tied = live?.status == OutingStatus.voting && details.tied;
-    bool canViewDetails(BuildContext routeContext) {
-      final uid = routeContext.select((AuthProvider auth) => auth.user?.id);
-      final authorized = routeContext.select(
-        (OutingsProvider store) =>
-            store.findById(id) != null && !store.isUnavailable(id),
-      );
-      return uid == userId && authorized;
-    }
 
     final location =
         live != null &&
@@ -507,16 +499,11 @@ class _EventPageState extends State<EventPage>
                           vibe: live.primaryVibe,
                           thumbnailKey: _coverKey,
                           heroTag: widget.coverHeroTag,
-                          canView: canViewDetails,
                           onDirections:
                               location != null &&
                                   (location.hasCoordinates ||
                                       location.label.isNotEmpty)
-                              ? () => _openDirections(
-                                  live,
-                                  location,
-                                  participant: participant,
-                                )
+                              ? () => _openDirections(live.id)
                               : null,
                         ),
                         const SizedBox(height: OutingInfoStyle.sectionSpacing),
@@ -539,10 +526,8 @@ class _EventPageState extends State<EventPage>
                           OutingParticipantsRow(
                             outing: live,
                             participantCount: details.participantCount,
-                            onTap: () => OutingGoingSheet.show(
-                              live,
-                              viewerId: userId,
-                            ),
+                            onTap: () =>
+                                OutingGoingSheet.show(live, viewerId: userId),
                           ),
                         ],
                         if (participant) ...[
@@ -592,32 +577,27 @@ class _EventPageState extends State<EventPage>
     }
   }
 
-  void _openDirections(
-    Outing outing,
-    PlaceLocation location, {
-    required bool participant,
-  }) {
-    final canPreviewRoute =
-        participant &&
-        outing.status == OutingStatus.confirmed &&
-        _editable(outing) &&
-        outing.scheduledAt != null &&
-        location.hasCoordinates;
-    if (canPreviewRoute) {
-      Navigator.of(context).push<void>(
-        MaterialPageRoute(
-          builder: (_) => RoutePreviewPage(
-            target: (
-              scope: (context: StartingLocationContext.outing, id: outing.id),
-              recommendation: null,
-            ),
-            fallbackDestination: location,
-          ),
-        ),
-      );
-      return;
+  bool _openingDirections = false;
+
+  Future<void> _openDirections(String id) async {
+    if (_openingDirections || !_sameAccount) return;
+    _openingDirections = true;
+    try {
+      await openOutingDirections(context, () {
+        if (!mounted || !_sameAccount) return null;
+        final store = context.read<OutingsProvider>();
+        final outing = store.findById(id);
+        if (store.isUnavailable(id) ||
+            outing == null ||
+            outing.status == OutingStatus.voting ||
+            outing.status == OutingStatus.draft) {
+          return null;
+        }
+        return outing.location;
+      });
+    } finally {
+      _openingDirections = false;
     }
-    unawaited(openOutingVenue(context, location, directions: true));
   }
 
   Future<void> _openManualInvite(String url) async {

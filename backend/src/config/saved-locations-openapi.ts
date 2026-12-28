@@ -25,7 +25,6 @@ export function extendSavedLocationsOpenApi(spec: {
   };
   const area = nullable(text(100));
   const mode = { type: "string", enum: transportationModes };
-  const storedMode = { ...mode, nullable: true, enum: [...transportationModes, null] };
   const privacy = { type: "string", enum: savedLocationPrivacyModes };
   const groupPermission = {
     type: "object",
@@ -40,7 +39,6 @@ export function extendSavedLocationsOpenApi(spec: {
     approximate_area: area,
     address: nullable(text(1000)),
     place_id: nullable(uuid),
-    preferred_transportation_mode: storedMode,
     privacy_mode: privacy,
     group_permissions: { type: "array", maxItems: 100, items: groupPermission },
   };
@@ -62,7 +60,7 @@ export function extendSavedLocationsOpenApi(spec: {
   const point = { name: "Home", latitude: 30.0444, longitude: 31.2357, approximate_area: "Cairo" };
   const createExample = {
     ...point, location_type: "home", address: null, place_id: null,
-    preferred_transportation_mode: null, privacy_mode: "approximate", group_permissions: [],
+    privacy_mode: "approximate", group_permissions: [],
   };
   const location = {
     ...createExample, id: exampleId, is_default: false,
@@ -70,7 +68,7 @@ export function extendSavedLocationsOpenApi(spec: {
   };
   const effective = {
     ...point, source: "saved_location", reference_id: exampleId,
-    location_type: "home", place_id: null, preferred_transportation_mode: null,
+    location_type: "home", place_id: null,
     privacy_mode: "approximate", is_default: true,
   };
   const ref = (schema: string) => ({ $ref: `#/components/schemas/${schema}` });
@@ -101,15 +99,11 @@ export function extendSavedLocationsOpenApi(spec: {
   };
   const effectiveSchema = object({
     source: { type: "string", enum: ["saved_location"] }, reference_id: uuid, name: text(100), ...coordinates, approximate_area: area,
-    location_type: input.location_type, place_id: input.place_id, preferred_transportation_mode: storedMode,
+    location_type: input.location_type, place_id: input.place_id,
     privacy_mode: privacy, is_default: { type: "boolean", enum: [true] },
   });
-  const account = object({ default_transportation_mode: storedMode });
-  const bookmark = object({ preferred_transportation_mode: storedMode });
   const flag = { type: "boolean" };
   Object.assign(spec.components.schemas, {
-    TransportationPreferences: account,
-    SavedTransportationPreference: bookmark,
     RoutingCapabilities: object({
       mode,
       can_store_preference: flag,
@@ -139,26 +133,10 @@ export function extendSavedLocationsOpenApi(spec: {
     EffectiveStartingLocation: effectiveSchema,
   });
 
-  const accountExample = { default_transportation_mode: "CAR" };
-  const accountResponse = response(ref("TransportationPreferences"), accountExample);
-  spec.paths[root + "/transportation-preferences"] = {
-    get: operation("Read your default transportation preference", "getTransportationPreferences", {
-      200: accountResponse, ...missing,
-    }),
-    patch: operation("Set or clear your default transportation preference", "updateTransportationPreferences", {
-      200: accountResponse, ...invalid, ...missing,
-    }, { requestBody: body(ref("TransportationPreferences"), accountExample) }),
-  };
-  const bookmarkExample = { preferred_transportation_mode: "METRO" };
-  spec.paths["/api/places/{id}/save"].patch = operation(
-    "Set or clear your bookmark transportation preference", "updateSavedPlaceTransportationPreference", {
-      200: response(ref("SavedTransportationPreference"), bookmarkExample), ...invalid, ...missing,
-    }, { tags: ["Places"], parameters: params, requestBody: body(ref("SavedTransportationPreference"), bookmarkExample) },
-  );
   spec.paths["/api/routing/capabilities"] = {
     get: {
       tags: ["System"],
-      summary: "List transportation preference and routing support by mode",
+      summary: "List routing support by mode",
       description: "Calculation support reflects the configured engine. The Egypt road graph supports car, motorcycle and walking. Metro requires transit data.",
       operationId: "getRoutingCapabilities",
       security: [],
@@ -187,8 +165,8 @@ export function extendSavedLocationsOpenApi(spec: {
     get: operation("List your saved locations and location settings", "listCuserLocations", {
       200: response(ref("CurrentUserLocations"), {
         locations: [{ ...location, is_default: true }], defaultLocation: effective,
-        defaultLocationId: exampleId, defaultTransportation: "CAR", globalPrivacy: "APPROXIMATE",
-        privateRoutingEnabled: false, version: location.updated_at, supportedTransportation: ["CAR"],
+        defaultLocationId: exampleId, globalPrivacy: "APPROXIMATE",
+        privateRoutingEnabled: false, version: location.updated_at,
         locationOnboardingCompleted: true,
         location_visibility: "APPROXIMATE", automatic_meetup_location_usage_enabled: false,
         location_usage_consent_at: null, consent_policy_version: null,

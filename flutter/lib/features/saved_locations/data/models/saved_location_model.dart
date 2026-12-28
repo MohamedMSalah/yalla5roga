@@ -1,4 +1,3 @@
-import 'package:yalla_5roga/features/transportation/data/models/transportation_preference_model.dart';
 
 import '../../domain/entities/saved_location.dart';
 
@@ -13,9 +12,6 @@ abstract final class SavedLocationModel {
     address: json['address'] as String?,
     placeId: json['place_id'] as String?,
     isDefault: json['is_default'] == true,
-    preferredTransportationMode: TransportationPreferenceModel.modeFromJson(
-      json['preferred_transportation_mode'],
-    ),
     privacyMode: SavedLocationPrivacy.fromApi(json['privacy_mode'] as String?),
     groupPermissions: _permissionsFromJson(json['group_permissions']),
     createdAt: DateTime.parse(json['created_at'] as String),
@@ -43,11 +39,6 @@ abstract final class SavedLocationModel {
     if (draft.clientEditId != null) 'client_edit_id': draft.clientEditId,
     if (draft.baseUpdatedAt != null)
       'base_updated_at': draft.baseUpdatedAt!.toUtc().toIso8601String(),
-    if (draft.clearTransportationPreference ||
-        draft.preferredTransportationMode != null)
-      ...TransportationPreferenceModel.locationPatch(
-        draft.preferredTransportationMode,
-      ),
   };
 
   static SavedLocationDraft draftFromJson(
@@ -60,12 +51,6 @@ abstract final class SavedLocationModel {
     approximateArea: json['approximate_area'] as String?,
     address: json['address'] as String?,
     placeId: json['place_id'] as String?,
-    preferredTransportationMode: TransportationPreferenceModel.modeFromJson(
-      json['preferred_transportation_mode'],
-    ),
-    clearTransportationPreference:
-        json.containsKey('preferred_transportation_mode') &&
-        json['preferred_transportation_mode'] == null,
     privacyMode: SavedLocationPrivacy.fromApi(json['privacy_mode'] as String?),
     groupPermissions: _permissionsFromJson(json['group_permissions']),
     setAsDefault: json['set_as_default'] == true,

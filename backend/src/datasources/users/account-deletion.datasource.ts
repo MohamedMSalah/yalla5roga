@@ -254,7 +254,7 @@ async function recordDeletionTransaction(uid: string, proof: DeletionProof) {
     await tx.users.update({
       where: { id: uid }, data: {
         name: "Deleted account", password_hash: null, profile_media_id: null,
-        default_country_id: null, preferred_language: "en", default_transport_mode: null,
+        default_country_id: null, preferred_language: "en",
         location_onboarding_completed: false,
       },
     });

@@ -45,9 +45,8 @@ export class DepartureReminderEligibilityPolicy {
     const starting = canReadLocation ? await this.startingLocation.read(tx, uid, { kind: "outing", id: outingId }) : null;
     const effective = starting?.effective;
     const location = effective?.location;
-    const mode = effective?.transportation.mode ?? null;
     const starting_location = location ? { name: location.name, name_ar: location.name_ar, temporary: location.temporary } : null;
-    const view = { ...preferences, starting_location, transportation_mode: mode };
+    const view = { ...preferences, starting_location, transportation_mode: null };
     const [place] = outing.selected_place_id ? await tx.$queryRaw<Array<{ latitude: number; longitude: number }>>`
       SELECT latitude,longitude FROM discoverable_places WHERE id=${outing.selected_place_id}::uuid
     ` : [];
@@ -60,15 +59,14 @@ export class DepartureReminderEligibilityPolicy {
       : !preferences.enabled ? "OPT_IN_REQUIRED"
       : !notifications?.push_enabled || !notifications.reminders_enabled ? "NOTIFICATIONS_DISABLED"
       : !location ? "STARTING_LOCATION_REQUIRED"
-      : !mode ? "TRANSPORTATION_MODE_REQUIRED"
       : !starting?.routingAuthorized ? "ROUTING_CONSENT_REQUIRED"
       : null;
     const travelInputVersion = outing.travel_input_version;
-    if (reason || !effective || !location || !mode || !start || lat == null || lon == null) {
+    if (reason || !effective || !location || !start || lat == null || lon == null) {
       return { view, reason: reason ?? "OUTING_UNAVAILABLE", start: null, inputs: null, travelInputVersion };
     }
     const inputs: TrustedTravelEstimateInputs = {
-      userId: uid, outingId, transportationMode: mode,
+      userId: uid, outingId,
       venueVersion: fingerprint([outingId, outing.selected_place_id, lat, lon]),
       startingLocationVersion: fingerprint([uid, effective.input_version, starting?.dependency]),
       outingScheduleVersion: fingerprint([outingId, start, outing.ends_at]),
@@ -83,7 +81,7 @@ export class DepartureReminderEligibilityPolicy {
   matches(estimate: TrustedTravelEstimate, inputs: TrustedTravelEstimateInputs, now: Date) {
     return estimate.userId === inputs.userId && estimate.outingId === inputs.outingId &&
       estimate.venueVersion === inputs.venueVersion && estimate.startingLocationVersion === inputs.startingLocationVersion &&
-      estimate.outingScheduleVersion === inputs.outingScheduleVersion && estimate.transportationMode === inputs.transportationMode &&
+      estimate.outingScheduleVersion === inputs.outingScheduleVersion &&
       estimate.reference.length > 0 && estimate.reference.length <= 128 &&
       Number.isSafeInteger(estimate.durationSeconds) && estimate.durationSeconds >= 0 && estimate.durationSeconds <= 7 * 86_400 &&
       estimate.calculatedAt <= now && now.getTime() - estimate.calculatedAt.getTime() <= 15 * 60_000 &&

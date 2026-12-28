@@ -1,6 +1,4 @@
-import { transportation_mode } from "@prisma/client";
 import { catalogExplanationCodes } from "../types/meetups/meetup-result.js";
-import { meetupTransportationModes, transportationAvailability } from "../types/meetups/transportation-recommendation.js";
 import { discoveryStages } from "../types/meetups/meetup-discovery.js";
 import { meetupOptimizations } from "../types/meetups/meetup-session.js";
 import {
@@ -95,7 +93,6 @@ export function extendMeetupOpenApi(spec: {
     readiness: { ...readiness, nullable: true } };
   spec.components.schemas.GroupMeetupSession = object({ ...sessionFields, session_type: choices(["GROUP"]), group_id: uuid });
   const nullableString = { type: "string", nullable: true };
-  const mode = { ...choices(Object.values(transportation_mode)), nullable: true };
   const coordinate = (max: number) => ({ type: "number", minimum: -max, maximum: max });
   const groupSession = ref("GroupMeetupSession");
   const session = groupSession;
@@ -285,30 +282,6 @@ export function extendMeetupOpenApi(spec: {
   spec.paths[search] = {
     get: operation("getMeetupDiscoveryStatus", "Read durable search and latest batch status as a current member", bySearch, discovery),
   };
-  spec.components.schemas.MeetupTransportationOption = object({
-    mode: choices(meetupTransportationModes),
-    isAvailable: { ...flag, description: "True when routing returned both a duration and a distance." },
-    availability: choices(transportationAvailability), durationSeconds: measurement, distanceMeters: measurement,
-    isBest: { ...flag, description: "True only for the first available option after sorting by duration." },
-  });
-  spec.components.schemas.MeetupTransportationRecommendations = object({
-    placeId: uuid, inputVersion: version,
-    options: { type: "array", minItems: meetupTransportationModes.length, maxItems: meetupTransportationModes.length,
-      items: ref("MeetupTransportationOption") },
-  });
-  const transportation = operation("getMeetupTransportation", "Read personal transportation options for a recommended place",
-    ["sessionId", "placeId"], ref("MeetupTransportationRecommendations"));
-  spec.paths[path + "/recommendations/{placeId}/transportation"] = { get: {
-    ...transportation,
-    parameters: [...transportation.parameters,
-      { in: "query", name: "calculation_id", required: true, schema: uuid },
-      { in: "query", name: "input_version", required: true, schema: { ...version, maximum: Number.MAX_SAFE_INTEGER } }],
-    description: "Uses the authenticated member’s authorized starting location for a current batch and branch. "
-      + "No member identifier or coordinates may be supplied. "
-      + "Available options are ordered by duration and exactly one fastest option is Best when any option is available. "
-      + "Unavailable options follow with null measurements. Unsupported graph modes and routing failures are reported per mode. "
-      + "The private response contains no origin, geometry or other member’s estimates.",
-  } };
   const accumulated = operation("getMeetupDiscoveryResults", "Read committed recommendations in discovery order", bySearch,
     ref("MeetupDiscoveryResults"));
   spec.paths[search + "/results"] = { get: {
@@ -334,11 +307,10 @@ export function extendMeetupOpenApi(spec: {
     status: choices(["READY", "CONSENT_REQUIRED", "GROUP_EXCLUDED", "STARTING_LOCATION_REQUIRED"]),
     location: { ...object({ latitude: coordinate(90), longitude: coordinate(180),
       name: nullableString, name_ar: nullableString, temporary: flag }), nullable: true },
-    transportation: object({ mode, source: choices(["temporary_override", "saved_location", "user_default", "unspecified"]) }),
     override: { ...object({
       location_source: choices(overrideSources), personal_location_id: { ...uuid, nullable: true },
       saved_place_id: { ...uuid, nullable: true }, latitude: { ...latitude, nullable: true },
-      longitude: { ...longitude, nullable: true }, transportation_mode: mode,
+      longitude: { ...longitude, nullable: true },
       expires_at: { type: "string", format: "date-time" },
     }), nullable: true },
     input_version: { type: "integer", minimum: 1 },
@@ -349,11 +321,10 @@ export function extendMeetupOpenApi(spec: {
   spec.components.schemas.ContextEffectiveStartingLocation = effective;
   const consent = { type: "string", minLength: 1, maxLength: 64 };
   const routingConsent = { ...consent, description: "Send only after explicit consent to use the point in the private routing engine." };
-  const temporaryInputs = { consent_policy_version: consent, transportation_mode: mode, routing_consent_policy_version: routingConsent };
+  const temporaryInputs = { consent_policy_version: consent, routing_consent_policy_version: routingConsent };
   const overrideBody = { oneOf: [
-    { ...object({ location_source: choices(["DEFAULT"]), transportation_mode: mode,
+    { ...object({ location_source: choices(["DEFAULT"]),
       consent_policy_version: consent, routing_consent_policy_version: routingConsent }, ["location_source"]), anyOf: [
-      { required: ["transportation_mode"], properties: { transportation_mode: choices(Object.values(transportation_mode)) } },
       { required: ["consent_policy_version"] },
       { required: ["routing_consent_policy_version"] },
     ] },
@@ -369,9 +340,9 @@ export function extendMeetupOpenApi(spec: {
   ]) {
     const data = ref("ContextEffectiveStartingLocation");
     spec.paths["/api/" + collection + "/{" + param + "}/my-starting-location"] = {
-      get: operation("get" + context + "StartingLocation", "Read your effective starting location and transportation", [param], data),
-      put: { ...operation("set" + context + "StartingLocation", "Set your temporary starting location or transportation", [param], data, overrideBody, true),
-        description: "For a temporary point or reference, confirm context-only calculation use by sending the current consent policy version from GET. DEFAULT can change transportation without authorizing a point. For an outing, use the current contextual consent policy version to authorize the default starting point. Automatic consent covers Smart Meetup location readiness. Also send the routing consent policy version after the caller explicitly permits use by the private routing engine. Group exclusions remain enforced." },
+      get: operation("get" + context + "StartingLocation", "Read your effective starting location", [param], data),
+      put: { ...operation("set" + context + "StartingLocation", "Set your temporary starting location", [param], data, overrideBody, true),
+        description: "For a temporary point or reference, confirm context-only calculation use by sending the current consent policy version from GET. For an outing, use the current contextual consent policy version to authorize the default starting point. Automatic consent covers Smart Meetup location readiness. Also send the routing consent policy version after the caller explicitly permits use by the private routing engine. Group exclusions remain enforced." },
       delete: operation("clear" + context + "StartingLocation", "Reset to your authorized default inputs", [param], data),
     };
   }

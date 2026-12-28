@@ -8,7 +8,6 @@ import type {
   SavedLocationUpdate,
   StartingLocationSelection,
 } from "../../types/users/saved-location.types.js";
-import type { TransportationMode } from "../../types/users/transportation.types.js";
 import { ConflictError, NotFoundError, ValidationError } from "../../utils/errors.js";
 import type { ISavedLocationRepository } from "./i-saved-location.repository.js";
 
@@ -18,13 +17,11 @@ type SavedLocationRow = Awaited<ReturnType<SavedLocationDataSource["create"]>>;
 
 function withDefault({
   _count,
-  preferred_transport_mode,
   saved_location_group_permissions_via_saved_location_id,
   ...location
 }: SavedLocationRow): SavedLocation {
   return {
     ...location,
-    preferred_transportation_mode: preferred_transport_mode,
     group_permissions: saved_location_group_permissions_via_saved_location_id.map((permission) => ({
       group_id: permission.group_id,
       privacy_mode: permission.privacy_mode,
@@ -39,7 +36,6 @@ function effectivePoint(
   approximate_area: string | null,
   location_type: SavedLocationInput["location_type"],
   place_id: string | null,
-  preferred_transportation_mode: TransportationMode | null,
   privacy_mode: EffectiveStartingLocation["privacy_mode"],
 ): EffectiveStartingLocation | null {
   const { latitude, longitude, name } = point;
@@ -59,7 +55,6 @@ function effectivePoint(
     approximate_area,
     location_type,
     place_id,
-    preferred_transportation_mode,
     privacy_mode,
     is_default: true,
   };
@@ -69,8 +64,8 @@ type Sources = NonNullable<Awaited<ReturnType<SavedLocationDataSource["getDefaul
 
 function projectDefault(savedLocation: Sources["saved_locations_ref"]) {
   if (!savedLocation) return null;
-  const { id, approximate_area, location_type, place_id, preferred_transport_mode, privacy_mode } = savedLocation;
-  return effectivePoint(id, savedLocation, approximate_area, location_type, place_id, preferred_transport_mode, privacy_mode);
+  const { id, approximate_area, location_type, place_id, privacy_mode } = savedLocation;
+  return effectivePoint(id, savedLocation, approximate_area, location_type, place_id, privacy_mode);
 }
 
 export class SavedLocationRepository implements ISavedLocationRepository {
@@ -97,7 +92,7 @@ export class SavedLocationRepository implements ISavedLocationRepository {
     const selected = locations.find(location => location.is_default);
     const defaultLocation = selected
       ? effectivePoint(selected.id, selected, selected.approximate_area, selected.location_type,
-        selected.place_id, selected.preferred_transportation_mode, selected.privacy_mode)
+        selected.place_id, selected.privacy_mode)
       : null;
     return { locations, defaultLocation };
   }

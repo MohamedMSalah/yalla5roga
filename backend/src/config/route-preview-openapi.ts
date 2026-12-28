@@ -11,20 +11,13 @@ export function extendRoutePreviewOpenApi(spec: Spec) {
   };
   const parameter = (name: string, location = "path", schema: object = { type: "string", format: "uuid" }) =>
     ({ name, in: location, required: true, schema });
-  const meetupInputVersion = {
-    ...parameter("input_version", "query", { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
-    description: "Current meetup input version from the outer search or calculation result.",
-  };
   for (const [path, operationId, parameters] of [
     ["/api/outings/{outingId}/my-route", "getMyOutingRoute", [parameter("outingId")]],
-    ["/api/smart-meetups/{sessionId}/recommendations/{placeId}/my-route", "getMyMeetupRoute",
-      [parameter("sessionId"), parameter("placeId"), parameter("calculation_id", "query"),
-        meetupInputVersion]],
   ] as const) {
     spec.paths[path] = { get: {
       operationId, parameters, tags: ["Routing"], security: [{ bearerAuth: [] }],
-      summary: "Read your personal route preview",
-      description: "Uses your authorized effective starting location and the server-resolved destination. Uses the caller’s explicit contextual routing consent and returns a LineString only on this route preview operation. Road data Â© OpenStreetMap contributors (ODbL).",
+      summary: "Compare your routes to a confirmed outing, fastest first",
+      description: "Requires private routing consent. Returns supported driving, taxi, motorcycle, scooter, cycling and walking routes for the caller only. Road data © OpenStreetMap contributors (ODbL).",
       responses: {
         200: {
           description: "Private, non-cacheable preview",

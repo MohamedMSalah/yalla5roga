@@ -4,7 +4,6 @@ import 'package:dartz/dartz.dart';
 import 'package:flutter/foundation.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
 
 import '../../domain/entities/default_starting_location.dart';
 import '../../domain/entities/saved_location.dart';
@@ -484,27 +483,6 @@ class SavedLocationsProvider extends ChangeNotifier {
     return _write(
       () => _locations.setDefault(source, id),
       (selected) => _applyView(locations, selected),
-    );
-  }
-
-  Future<bool> updateDefaultBookmarkTransportation(
-    TransportationMode? mode,
-  ) async {
-    final selected = defaultLocation;
-    if (selected == null ||
-        selected.source != StartingLocationSource.savedPlace ||
-        selected.preferredTransportationMode == mode) {
-      return false;
-    }
-    return _write(
-      () => _locations.updateBookmarkTransportation(selected.referenceId, mode),
-      (savedMode) {
-        final current = defaultLocation;
-        if (current != null &&
-            current.matches(selected.source, selected.referenceId)) {
-          defaultLocation = current.withTransportation(savedMode);
-        }
-      },
     );
   }
 

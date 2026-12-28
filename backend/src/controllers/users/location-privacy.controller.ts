@@ -47,7 +47,6 @@ export class CurrentUserLocationPreferencesController {
     this.get = ownerResponse(uid => preferences.execute(uid));
     this.update = ownerLocationMutation((uid, req) => preferences.update(uid, req.body));
     this.updateVisibility = this.update;
-    this.updateTransportation = this.update;
     this.updatePrivateRouting = ownerLocationMutation((uid, req) => preferences.update(uid, {
       privateRoutingEnabled: req.body.enabled, consentPolicyVersion: req.body.consentPolicyVersion,
     }));
@@ -63,7 +62,6 @@ export class CurrentUserLocationPreferencesController {
   readonly get;
   readonly update;
   readonly updateVisibility;
-  readonly updateTransportation;
   readonly updatePrivateRouting;
   readonly listGroups;
   readonly getGroup;

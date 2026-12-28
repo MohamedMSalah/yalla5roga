@@ -3,10 +3,6 @@ import 'package:yalla_5roga/core/constants/api_constants.dart';
 import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/dio_interceptors.dart';
 
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
-import 'package:yalla_5roga/features/transportation/domain/entities/routing_capabilities.dart';
-import 'package:yalla_5roga/features/transportation/data/models/transportation_preference_model.dart';
-import 'package:yalla_5roga/features/transportation/data/models/routing_capabilities_model.dart';
 
 import '../../domain/entities/default_starting_location.dart';
 import '../../domain/entities/saved_location.dart';
@@ -46,15 +42,23 @@ class SavedLocationsRemoteDataSource {
   Future<SavedLocationSnapshot> load(String owner) async {
     final data =
         await _read(owner, ApiConstants.savedLocations) as Map<String, dynamic>;
-    return (
-      locations: List<SavedLocation>.unmodifiable(
-        (data['locations'] as List).map(
-          (item) => SavedLocationModel.fromJson(item as Map<String, dynamic>),
-        ),
+    final locations = List<SavedLocation>.unmodifiable(
+      (data['locations'] as List).map(
+        (item) => SavedLocationModel.fromJson(item as Map<String, dynamic>),
       ),
-      defaultLocation: _readDefault(data),
+    );
+    return (
+      locations: locations,
+      defaultLocation: _readDefault(data) ?? soleServerDefault(locations),
     );
   }
+
+  // Only reconstruct a missing projection from an authoritative server flag.
+  // Do not promote offline drafts or infer consent from an account default.
+  static DefaultStartingLocation? soleServerDefault(List<SavedLocation> rows) =>
+      rows.length == 1 && rows.single.isDefault
+      ? DefaultStartingLocation.personal(rows.single)
+      : null;
 
   DefaultStartingLocation? _readDefault(Map<String, dynamic> data) =>
       switch (data['defaultLocation']) {
@@ -122,69 +126,6 @@ class SavedLocationsRemoteDataSource {
     if (!personal) return DefaultStartingLocationModel.fromJson(payload);
     return _readDefault(payload) ??
         (throw const FormatException('Missing default location'));
-  }
-
-  Future<TransportationPreference> getTransportationPreference(
-    String owner,
-  ) async => _transportation(
-    await _read(owner, ApiConstants.locationPreferences, coalesce: true),
-  );
-
-  TransportationPreference _transportation(Object? payload) {
-    final data = payload as Map<String, dynamic>;
-    return TransportationPreference(
-      defaultMode:
-          TransportationPreferenceModel.modeFromJson(
-            data['defaultTransportation'],
-          ) ??
-          TransportationMode.car,
-    );
-  }
-
-  Future<TransportationPreference> updateTransportationPreference(
-    String owner,
-    TransportationMode? mode, {
-    TransportationPreference? expected,
-  }) async {
-    final response = await _api.put<Map<String, dynamic>>(
-      '${ApiConstants.locationPreferences}/transportation',
-      data: {
-        'transportation': (mode ?? TransportationMode.car).code,
-        if (expected != null)
-          'expectedTransportation':
-              (expected.defaultMode ?? TransportationMode.car).code,
-      },
-      options: _bound(owner),
-    );
-    return _transportation(_payload(response));
-  }
-
-  Future<List<RoutingCapabilities>> getRoutingCapabilities(String owner) async {
-    final data = await _read(owner, ApiConstants.routingCapabilities) as List;
-    return List.unmodifiable(
-      data
-          .map(
-            (item) =>
-                RoutingCapabilitiesModel.fromJson(item as Map<String, dynamic>),
-          )
-          .whereType<RoutingCapabilities>(),
-    );
-  }
-
-  Future<TransportationMode?> updateBookmarkTransportation(
-    String owner,
-    String id,
-    TransportationMode? mode,
-  ) async {
-    final response = await _api.patch<Map<String, dynamic>>(
-      ApiConstants.savedPlace(id),
-      data: TransportationPreferenceModel.locationPatch(mode),
-      options: _bound(owner),
-    );
-    final data = _payload(response) as Map<String, dynamic>;
-    return TransportationPreferenceModel.modeFromJson(
-      data['preferred_transportation_mode'],
-    );
   }
 
   Future<void> clearDefault(String owner) async {

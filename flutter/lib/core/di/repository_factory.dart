@@ -7,9 +7,6 @@ import 'package:yalla_5roga/features/smart_meetup/data/repositories/smart_meetup
 import 'package:yalla_5roga/features/notifications/domain/repositories/location_travel_notification_repository.dart';
 import 'package:yalla_5roga/features/notifications/data/datasources/location_travel_notification_remote_datasource.dart';
 import 'package:yalla_5roga/features/notifications/data/repositories/location_travel_notification_repository_impl.dart';
-import 'package:yalla_5roga/features/route_preview/domain/route_preview_repository.dart';
-import 'package:yalla_5roga/features/route_preview/data/route_preview_remote_data_source.dart';
-import 'package:yalla_5roga/features/route_preview/data/route_preview_repository_impl.dart';
 import 'package:yalla_5roga/features/starting_location/domain/repositories/starting_location_repository.dart';
 import 'package:yalla_5roga/features/starting_location/data/datasources/starting_location_remote_datasource.dart';
 import 'package:yalla_5roga/features/starting_location/data/repositories/starting_location_repository_impl.dart';
@@ -182,10 +179,6 @@ class RepositoryFactory {
     return GeocodingHttpRepository(apiClient, catalog: catalog);
   }
 
-  RoutePreviewRepository routePreview() => RoutePreviewRepositoryImpl(
-    RoutePreviewRemoteDataSource(apiClient),
-    networkInfo,
-  );
 
   StartingLocationRepository startingLocation() =>
       StartingLocationRepositoryImpl(

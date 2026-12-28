@@ -396,7 +396,7 @@ For 2+ eligible locations, a unique positive leader confirms automatically. Tied
 
 ## My Locations and starting point — owner-approved 2026-11-26
 
-Users manage personal locations in Settings → My Locations. Saved locations appear first, with the default highlighted, followed by Change Default Start Location, Location Privacy, inline Default Transportation and Add Location. The shared Add/Edit form offers Home, Work, Gym, University, Parents’ House and Custom. All names are editable. Users can search for an address or place, select a point on the map, or use foreground GPS. Valid coordinates remain saveable without a resolved address.
+Users manage saved points and their default in Settings → My Locations.
 
 First Location Setup saves a named point as the account-wide default automatically. Home, Work, Gym, University, Family Home and Custom Location use the established personal location types. Manual names survive category changes. A map gesture, a search result or an explicit GPS fix is required. The initial map center is never saved implicitly. Optional address resolution cannot block a valid coordinate selection. This flow grants no routing or sharing consent.
 
@@ -404,7 +404,7 @@ The first personal location becomes the default. Deleting it selects the oldest 
 
 The My Locations map layer shows the owner's personal locations and the effective default in Discover and outing maps. A map user may select a point for the current session independently of the saved default.
 
-Account and saved-location transportation preferences are used by supported outing travel workflows. Smart Meetup uses authorized locations for search and lets the member compare transportation options for a selected result.
+In Outing Details, **Directions** opens Google Maps with the venue and an origin from **My Locations**. A single saved point opens directly. With several, choose a point for this trip. With none, add a location first. Cancelling leaves the outing and account default unchanged. Google Maps receives the chosen coordinates when directions are requested.
 
 ## Smart Meetup location privacy
 
@@ -426,9 +426,9 @@ Tapping a pin opens a dismissible card with place details and an action to use t
 
 Quick Meetup lets a signed-in planner add temporary guest points without a group or guest accounts. The planner alone can access the session and manage its guests. The current group-only backend does not serve standalone sessions.
 
-## Temporary starting location and transportation
+## Temporary starting location
 
-Registered participants can choose a temporary starting point for Group Smart Meetup. Individual outings also support transportation overrides. A temporary point requires explicit context-specific consent. Reset returns to authorized defaults. The choices expire with the plan. Voting candidates, confirmed venues and permanent defaults are preserved.
+Registered participants can choose a temporary starting point for Group Smart Meetup. A temporary point requires explicit context-specific consent. Reset returns to authorized defaults. The choices expire with the plan. Voting candidates, confirmed venues and permanent defaults are preserved.
 
 Outing Details no longer displays the starting point editor or the departure reminder card. Departure reminder preferences (toggle and preparation time) are configured exclusively in app Notification Settings (`Settings → Notifications`).
 

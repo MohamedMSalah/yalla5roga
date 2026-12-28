@@ -9,8 +9,8 @@ import { discoverableCatalogIds } from "./location-privacy.repository.js";
 const point = { latitude: true, longitude: true } as const;
 const catalog = { ...point, id: true, name: true, name_ar: true, areas_ref: { select: { name_en: true } }, updated_at: true } as const;
 const personal = { ...point, id: true, name: true, approximate_area: true, updated_at: true,
-  preferred_transport_mode: true, privacy_mode: true, places_ref: { select: catalog } } as const;
-const bookmark = { preferred_transport_mode: true, places_ref: { select: catalog } } as const;
+  privacy_mode: true, places_ref: { select: catalog } } as const;
+const bookmark = { places_ref: { select: catalog } } as const;
 
 type Personal = Prisma.saved_locationsGetPayload<{ select: typeof personal }>;
 type Bookmark = Prisma.saved_placesGetPayload<{ select: typeof bookmark }>;
@@ -22,16 +22,15 @@ function catalogPoint(row: Bookmark["places_ref"], publicIds: ReadonlySet<string
 
 function personalPoint(row: Personal | null, ids: ReadonlySet<string>) {
   if (!row) return null;
-  const { places_ref, preferred_transport_mode, ...point } = row;
+  const { places_ref, ...point } = row;
   return {
     ...point,
-    preferred_transportation_mode: preferred_transport_mode,
     place: places_ref && catalogPoint(places_ref, ids),
   };
 }
 
 function bookmarkPoint(row: Bookmark | null, ids: ReadonlySet<string>) {
-  return row && { preferred_transportation_mode: row.preferred_transport_mode, places: catalogPoint(row.places_ref, ids) };
+  return row && { places: catalogPoint(row.places_ref, ids) };
 }
 
 async function publicCatalog(tx: Prisma.TransactionClient, rows: ReadonlyArray<{ saved_locations_ref: Personal | null; saved_places_ref: Bookmark | null }>) {
@@ -78,8 +77,8 @@ export class StartingLocationOverrideRepository {
       include: { saved_locations_ref: { select: personal }, saved_places_ref: { select: bookmark } },
     });
     const ids = await publicCatalog(tx, rows);
-    return rows.map(({ source_type, saved_location_id, transport_mode, saved_locations_ref, saved_places_ref, ...row }) => ({
-      ...row, location_source: wireSource[source_type], personal_location_id: saved_location_id, transportation_mode: transport_mode,
+    return rows.map(({ source_type, saved_location_id, saved_locations_ref, saved_places_ref, ...row }) => ({
+      ...row, location_source: wireSource[source_type], personal_location_id: saved_location_id,
       personal_location: personalPoint(saved_locations_ref, ids), saved_place: bookmarkPoint(saved_places_ref, ids),
     }));
   }
@@ -127,11 +126,8 @@ export class StartingLocationOverrideRepository {
     input: StartingLocationOverrideInput, expiresAt: Date, now: Date) {
     const where = { user_id: userId, ...contextFields(context) };
     const previous = await tx.starting_location_overrides.findFirst({ where });
-    const retainMode = context.kind === "meetup" && input.transportation_mode === undefined &&
-      previous && previous.expires_at > now;
     const values = {
       source_type: overrideSource[input.location_source],
-      transport_mode: retainMode ? previous.transport_mode : input.transportation_mode ?? null,
       saved_location_id: input.location_source === "PERSONAL_LOCATION" ? input.personal_location_id : null,
       saved_place_id: input.location_source === "SAVED_PLACE" ? input.saved_place_id : null,
       latitude: input.location_source === "MANUAL_POINT" ? input.latitude : null,
@@ -139,7 +135,7 @@ export class StartingLocationOverrideRepository {
       consent_policy_version: input.routing_consent_policy_version ?? input.consent_policy_version ?? null,
     };
     if (previous && previous.expires_at > now && previous.expires_at.getTime() === expiresAt.getTime() &&
-        previous.source_type === values.source_type && previous.transport_mode === values.transport_mode &&
+        previous.source_type === values.source_type &&
         previous.saved_location_id === values.saved_location_id && previous.saved_place_id === values.saved_place_id &&
         previous.latitude === values.latitude && previous.longitude === values.longitude &&
         previous.consent_policy_version === values.consent_policy_version) return false;

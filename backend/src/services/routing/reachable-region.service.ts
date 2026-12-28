@@ -35,7 +35,7 @@ export class ReachableRegionService {
     const failures = participants.map((participant): Outcome | null => {
       if (!participant.routingAuthorized) return { status: "ROUTING_CONSENT_REQUIRED" };
       if (!validRoutingPoint(participant.origin)) return { status: "STARTING_LOCATION_REQUIRED" };
-      if (!participant.profile) return { status: "TRANSPORTATION_MODE_REQUIRED" };
+      if (!participant.profile) return { status: "ROUTING_ERROR" };
       const restriction = participant.profile.mode === "METRO" ? "TRANSIT_MATRIX_UNSUPPORTED" :
         provider?.matrixRestriction(participant.profile);
       if (restriction) return { status: "UNSUPPORTED_TRANSPORTATION", reason: restriction };

@@ -4,10 +4,8 @@ import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/dio_interceptors.dart';
 
 import '../../domain/entities/meetup_discovery.dart';
-import '../../domain/entities/meetup_transportation.dart';
 import '../../domain/entities/meetup_preferences.dart';
 import '../models/meetup_discovery_model.dart';
-import '../models/meetup_transportation_model.dart';
 import '../../domain/entities/meetup_results.dart';
 import '../../domain/entities/meetup_session.dart';
 import '../../domain/entities/standalone_participant.dart';
@@ -45,30 +43,6 @@ class SmartMeetupRemoteDataSource {
         ),
       );
 
-  Future<List<MeetupTransportationOption>> transportation(
-    String account,
-    MeetupTransportationRequest request, {
-    required Future<void> cancelled,
-  }) async {
-    final token = CancelToken();
-    cancelled.then((_) => token.cancel());
-    final path = ApiConstants.smartMeetup(request.sessionId);
-    return MeetupTransportationModel.fromJson(
-      await _payload(
-        _api.get<Map<String, dynamic>>(
-          '$path/recommendations/${request.placeId}/transportation',
-          queryParameters: {
-            'calculation_id': request.calculationId,
-            'input_version': request.inputVersion,
-          },
-          options: _bound(account),
-          cancelToken: token,
-          useSnapshots: false,
-        ),
-      ),
-      request,
-    );
-  }
 
   Future<MeetupDiscovery> submitSearch(
     String account,

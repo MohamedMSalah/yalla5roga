@@ -1,4 +1,4 @@
-export const meetupRoadModes = ["CAR", "MOTORCYCLE", "BICYCLE", "WALKING"] as const;
+export const meetupRoadModes = ["CAR", "TAXI", "WALKING", "BICYCLE", "MOTORCYCLE", "MOTOR_SCOOTER"] as const;
 export const meetupTransitModes = ["METRO", "PUBLIC_TRANSPORTATION"] as const;
 export const meetupTransportationModes = [...meetupRoadModes, ...meetupTransitModes] as const;
 export const transportationAvailability = ["AVAILABLE", "NO_ROUTE", "UNSUPPORTED", "TEMPORARILY_UNAVAILABLE",

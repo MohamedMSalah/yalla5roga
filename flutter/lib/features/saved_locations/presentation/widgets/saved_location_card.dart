@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
-import 'package:yalla_5roga/core/widgets/transportation_mode_chip.dart';
 
 import '../../domain/entities/saved_location.dart';
 import 'saved_locations_design.dart';
@@ -13,7 +11,7 @@ class SavedLocationCard extends StatelessWidget {
     super.key,
     required this.location,
     required this.isDefault,
-    this.inheritedTransportation,
+
     this.onTap,
     this.onRemove,
     this.pending = false,
@@ -21,7 +19,7 @@ class SavedLocationCard extends StatelessWidget {
 
   final SavedLocationDraft location;
   final bool isDefault;
-  final TransportationMode? inheritedTransportation;
+
   final VoidCallback? onTap;
   final VoidCallback? onRemove;
   final bool pending;
@@ -32,10 +30,6 @@ class SavedLocationCard extends StatelessWidget {
     final palette = context.palette;
     final detail =
         location.address ?? location.approximateArea ?? l.startingPointSelected;
-    final transportation =
-        location.preferredTransportationMode ??
-        inheritedTransportation ??
-        TransportationMode.car;
     return SavedLocationsSurface(
       selected: isDefault,
       onTap: onTap,
@@ -90,11 +84,6 @@ class SavedLocationCard extends StatelessWidget {
             runSpacing: AppSpacing.xs,
             children: [
               if (isDefault) _badge(context, l.startingDefaultIndicator),
-              _metaChip(
-                context,
-                icon: TransportationModeChip.icon(transportation),
-                label: TransportationModeChip.label(l, transportation),
-              ),
               _metaChip(
                 context,
                 icon: location.privacyMode.icon,

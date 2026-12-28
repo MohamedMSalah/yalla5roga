@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/transportation_mode_chip.dart';
 
 import '../../domain/entities/effective_starting_location.dart';
 
@@ -10,13 +9,11 @@ class EffectiveStartingLocationCard extends StatelessWidget {
     required this.value,
     required this.onEdit,
     required this.onReset,
-    this.showTransportation = true,
   });
 
   final EffectiveStartingLocation value;
   final VoidCallback? onEdit;
   final VoidCallback? onReset;
-  final bool showTransportation;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +51,6 @@ class EffectiveStartingLocationCard extends StatelessWidget {
                 ),
                 textDirection: TextDirection.ltr,
               ),
-            if (showTransportation) _transportationLabel(context),
             if (onEdit != null || value.override != null)
               Wrap(
                 spacing: 8,
@@ -75,14 +71,6 @@ class EffectiveStartingLocationCard extends StatelessWidget {
     );
   }
 
-  Widget _transportationLabel(BuildContext context) {
-    final l10n = context.l10n;
-    final mode = TransportationModeChip.label(l10n, value.transportation);
-    final transport = value.temporaryTransportation
-        ? '$mode · ${l10n.startingTemporary}'
-        : mode;
-    return Text('${l10n.transportationTitle} · $transport');
-  }
 }
 
 class ResetToDefaultAction extends StatelessWidget {

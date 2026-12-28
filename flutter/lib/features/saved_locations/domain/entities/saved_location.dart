@@ -1,4 +1,3 @@
-import 'package:yalla_5roga/features/transportation/domain/entities/transportation_preference.dart';
 
 enum SavedLocationType {
   home,
@@ -52,8 +51,6 @@ class SavedLocationDraft {
     this.approximateArea,
     this.address,
     this.placeId,
-    this.preferredTransportationMode,
-    this.clearTransportationPreference = false,
     this.privacyMode = SavedLocationPrivacy.approximate,
     this.groupPermissions = const [],
     this.setAsDefault = false,
@@ -70,8 +67,6 @@ class SavedLocationDraft {
   final String? approximateArea;
   final String? address;
   final String? placeId;
-  final TransportationMode? preferredTransportationMode;
-  final bool clearTransportationPreference;
   final SavedLocationPrivacy privacyMode;
   final List<SavedLocationGroupPermission> groupPermissions;
   final bool setAsDefault;
@@ -101,7 +96,6 @@ class SavedLocation extends SavedLocationDraft {
     super.approximateArea,
     super.address,
     super.placeId,
-    super.preferredTransportationMode,
     super.privacyMode,
     super.groupPermissions,
     this.isDefault = false,
@@ -125,7 +119,6 @@ class SavedLocation extends SavedLocationDraft {
           approximateArea: approximateArea,
           address: address,
           placeId: placeId,
-          preferredTransportationMode: preferredTransportationMode,
           privacyMode: privacyMode,
           groupPermissions: groupPermissions,
           isDefault: value,

@@ -69,7 +69,7 @@ const result = routeAlternativeSchema.extend({
 
 const failure = z.object({
   status: z.enum(["ROUTING_UNAVAILABLE", "MODE_UNSUPPORTED", "STARTING_LOCATION_REQUIRED",
-    "TRANSPORTATION_MODE_REQUIRED", "ROUTING_CONSENT_REQUIRED", "NO_ROUTE", "INVALID_ROUTE"]),
+    "ROUTING_CONSENT_REQUIRED", "NO_ROUTE", "INVALID_ROUTE"]),
   capabilities: capabilities.nullable(),
 });
 
@@ -85,4 +85,5 @@ export const routePreviewSchema = z.object({
   destination: routePointSchema,
   mode: z.enum(transportationModes).nullable(),
   routing: routeOutcomeSchema,
+  options: z.array(result.extend({ extra_seconds: z.number().nonnegative() })).max(6),
 });

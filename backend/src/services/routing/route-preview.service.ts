@@ -23,7 +23,7 @@ export class UnavailableRoutePreviewService implements RoutePreviewService {
 type Inputs = Omit<RouteRequest, "origin" | "destination" | "mode"> & {
   origin: RoutePoint | null;
   destination: RoutePoint;
-  mode: TransportationMode | null;
+  mode: TransportationMode;
   routingAuthorized: boolean;
 };
 
@@ -31,7 +31,6 @@ export async function resolveRoutePreview(service: RoutePreviewService, { origin
     Promise<RouteResult | RoutingFailure> {
   const capabilities = mode ? service.capabilities(mode) : null;
   if (!service.available) return { status: "ROUTING_UNAVAILABLE", capabilities };
-  if (!mode) return { status: "TRANSPORTATION_MODE_REQUIRED", capabilities };
   if (!origin) return { status: "STARTING_LOCATION_REQUIRED", capabilities };
   if (!routingAuthorized) return { status: "ROUTING_CONSENT_REQUIRED", capabilities };
   const outcome = routeOutcomeSchema.safeParse(await service.preview({ ...context, origin, destination, mode }));

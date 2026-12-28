@@ -177,7 +177,7 @@ The dependency report keeps separate R2 private and public media checks. No work
 
 ## Routing service boundary
 
-Smart Meetup uses PostGIS for geographic search and ranking. The transportation service uses Valhalla and its transit coverage after a place is selected. Approval of a routing feature or a passing local test does not establish availability on a deployed graph. Consult the [search workflow](development/SMART_MEETUP_SEARCH.md) and [Valhalla operations](development/VALHALLA_ROUTING.md) for capabilities and verification.
+Smart Meetup uses PostGIS for geographic search and ranking.
 
 ## 13. Notifications
 
@@ -354,9 +354,9 @@ Location responses derive `is_default` from the existing default relation. The e
 
 Saved-location writes can set the owner's default in the same transaction. Stable create IDs and guarded edits support retries through the existing routes. Edit replay checks the last accepted client edit ID and rejects writes when the server record has changed since the editor loaded.
 
-## Transportation preferences and capability
+## Calculated travel times
 
-Account preferences flow through the authenticated user route, transportation use cases, and Prisma repository. Personal location mutations extend the existing saved-location API. Bookmark patches use the caller's composite bookmark key. The effective resolver reads owner-scoped preferences on demand. The public capability endpoint reports calculation support independently from preference validation and storage.
+The caller's private route and departure estimates require routing authorization. The server compares available Valhalla road routes by duration. No account, bookmark, saved point or outing stores a preferred mode.
 
 ## Smart Meetup location privacy
 
