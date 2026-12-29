@@ -951,7 +951,13 @@ class _YallaMapViewState extends State<YallaMapView>
             current: current,
           );
         })
-        .catchError((Object error) {
+        .catchError((Object error, StackTrace stack) {
+          if (kDebugMode) {
+            debugPrint(
+              '[SmartMeetupRoads] ReachabilityMapLayer error: '
+              '${error.runtimeType}: $error\n$stack',
+            );
+          }
           // An optional overlay must not fail the map or place interaction.
           if (current()) _explorationFailedAt = generation;
         })

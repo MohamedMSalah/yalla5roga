@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 
 typedef ReachableMapRegion = ({
@@ -275,6 +276,11 @@ class ReachabilityMapLayer {
         if (!current()) return;
       }
       _installed = true;
+      if (kDebugMode) {
+        debugPrint(
+          '[SmartMeetupRoads] ReachabilityMapLayer installed below=$below',
+        );
+      }
     }
     final frame = latest();
     if (!identical(frame?.regions, _shown?.regions)) {
@@ -354,6 +360,12 @@ class ReachabilityMapLayer {
             primary: road.primary,
             opacity: road.opacity,
           ),
+        );
+      }
+      if (kDebugMode &&
+          (_shown?.roads.length ?? -1) != (frame?.roads.length ?? 0)) {
+        debugPrint(
+          '[SmartMeetupRoads] setRoads roads=${roads.length} highlights=${highlights.length}',
         );
       }
       await map.setGeoJsonSource(_roads, _collection(roads));

@@ -138,6 +138,12 @@ class MeetupReachabilityOverlay extends ValueNotifier<ReachabilityMapFrame?> {
   void applyRoadNetwork(MeetupRoadNetwork network) {
     if (_disposed) return;
     final engine = RoadNetworkBranchEngine(network);
+    if (kDebugMode) {
+      debugPrint(
+        '[SmartMeetupRoads] apply hasRoads=${engine.hasRoads} '
+        'prepared=${engine.segmentCount} reduced=$_reduced',
+      );
+    }
     if (!engine.hasRoads) {
       _roadEngine = null;
       _roadStart = null;
@@ -182,29 +188,64 @@ class MeetupReachabilityOverlay extends ValueNotifier<ReachabilityMapFrame?> {
         session == null ||
         _origins.isEmpty ||
         (!searching && result == null)) {
+      if (kDebugMode) {
+        debugPrint(
+          '[SmartMeetupRoads] skip animate=$animateSearch repo=${repo != null} '
+          'uid=${uid != null} session=${session != null} '
+          'origins=${_origins.length} searching=$searching hasResult=${result != null}',
+        );
+      }
       return;
     }
-    final searchId = result?.id ?? search.search?.id;
-    final batchKey = result?.batchId ?? '';
-    final key =
-        '${session.id}:${session.inputVersion}:${searchId ?? ''}:$batchKey';
+    final searchId = result?.id;
+    final stage = result == null ? 'initial' : 'search:${result.id}';
+    final key = '${session.id}:${session.inputVersion}:$stage';
     if (_roadFetchKey == key) return;
     _cancelRoadRequest();
     _roadFetchKey = key;
     final generation = _roadRequestGeneration;
     final token = CancelToken();
     _roadCancelToken = token;
+    if (kDebugMode) {
+      debugPrint(
+        '[SmartMeetupRoads] fetch stage=${result == null ? 'initial' : 'search'} '
+        'origins=${_origins.length} hasSearchId=${searchId != null} '
+        'inputV=${session.inputVersion}',
+      );
+    }
     unawaited(
       repo
           .roadNetwork(uid, session.id, searchId: searchId, cancelToken: token)
           .then((outcome) {
-            if (_disposed || generation != _roadRequestGeneration) return;
+            if (_disposed || generation != _roadRequestGeneration) {
+              if (kDebugMode) {
+                debugPrint(
+                  '[SmartMeetupRoads] discarded disposed=$_disposed '
+                  'genMatch=${generation == _roadRequestGeneration}',
+                );
+              }
+              return;
+            }
             _roadCancelToken = null;
             outcome.fold(
-              (_) {
+              (failure) {
+                if (kDebugMode) {
+                  debugPrint(
+                    '[SmartMeetupRoads] fail type=${failure.runtimeType} '
+                    'code=${failure.code} status=${failure.statusCode}',
+                  );
+                }
                 // Keep existing Smart Meetup experience cleanly without fabricating roads.
               },
               (network) {
+                if (kDebugMode) {
+                  debugPrint(
+                    '[SmartMeetupRoads] ok available=${network.available} '
+                    'segments=${network.segments.length} '
+                    'origins=${network.origins.length} '
+                    'hasCenter=${network.convergenceCenter != null}',
+                  );
+                }
                 if (network.available && network.segments.isNotEmpty) {
                   applyRoadNetwork(network);
                 }
