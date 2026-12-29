@@ -284,10 +284,23 @@ class _OutingLocationSectionState extends State<OutingLocationSection> {
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 48),
                   alignment: Alignment.center,
+                  backgroundColor: style.dark
+                      ? const Color(0xFFEDE9FE)
+                      : const Color(0xFF7C3AED),
+                  foregroundColor: style.dark
+                      ? const Color(0xFF1E1538)
+                      : Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                 ),
                 onPressed: directionsHandler,
                 icon: const Icon(Icons.directions_rounded),
-                label: Text(l10n.outingDirections, textAlign: TextAlign.center),
+                label: Text(
+                  l10n.outingDirections,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
           ],

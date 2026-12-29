@@ -161,11 +161,15 @@ class CreateOutingStepHeader extends StatelessWidget {
                   child: ColoredBox(
                     color: style.track,
                     child: FractionallySizedBox(
-                      widthFactor: details ? 1 : .11,
+                      widthFactor: details ? 1 : .5,
                       alignment: AlignmentDirectional.centerStart,
-                      child: SizedBox(
-                        height: 2.5,
-                        child: ColoredBox(color: style.active),
+                      child: const SizedBox(
+                        height: 3,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: AppPalette.actionGradient,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -310,16 +314,12 @@ class CreationSectionHeading extends StatelessWidget {
         DecoratedBox(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: LinearGradient(
-              colors: style.dark
-                  ? const [Color(0xFF3B1C65), Color(0xFF291247)]
-                  : [style.elevated, style.field],
-            ),
-            border: Border.all(color: style.border),
+            gradient: AppPalette.actionGradient,
+            boxShadow: AppShadows.glow(AppColors.vividMagenta, alpha: 0.30),
           ),
           child: SizedBox.square(
             dimension: 44,
-            child: Icon(icon, size: 25, color: style.accent),
+            child: Icon(icon, size: 24, color: Colors.white),
           ),
         ),
         const SizedBox(width: 12),

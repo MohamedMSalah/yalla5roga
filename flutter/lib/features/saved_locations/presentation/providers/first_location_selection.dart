@@ -43,6 +43,21 @@ class FirstLocationSelection extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Pre-populates an existing saved location without triggering a reverse-geocode call.
+  void seed({
+    required LatLng point,
+    String? address,
+    String? area,
+    String? placeId,
+  }) {
+    _reset();
+    this.point = point;
+    this.address = address;
+    this.area = area;
+    this.placeId = placeId;
+    notifyListeners();
+  }
+
   void touchStarted(LatLng? cameraCenter) {
     _touchOrigin = cameraCenter;
     if (locating) {
@@ -155,13 +170,21 @@ class FirstLocationSelection extends ChangeNotifier {
     String id, {
     bool onboarding = true,
     bool makeDefault = false,
+    bool isEditing = false,
+    SavedLocationPrivacy? privacyMode,
+    List<SavedLocationGroupPermission>? groupPermissions,
+    DateTime? baseUpdatedAt,
   }) {
     final selected = point;
     if (selected == null || moving || locating) return null;
     return SavedLocationDraft(
-      clientId: id,
+      clientId: isEditing ? null : id,
+      clientEditId: isEditing ? id : null,
+      baseUpdatedAt: baseUpdatedAt,
       firstLocationOnly: onboarding,
       setAsDefault: makeDefault,
+      privacyMode: privacyMode ?? SavedLocationPrivacy.approximate,
+      groupPermissions: groupPermissions ?? const [],
       name: name.trim(),
       type: type,
       latitude: selected.latitude,

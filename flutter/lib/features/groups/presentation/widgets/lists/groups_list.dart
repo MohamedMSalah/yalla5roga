@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:yalla_5roga/features/chat/presentation/pages/outing_chat_page.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_role.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/group_activity_page.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
@@ -89,6 +90,8 @@ typedef _CardData = ({
   String image,
   int? members,
   int? outings,
+  bool isOwner,
+  List<String> memberAvatars,
   GroupActivityCounts activity,
 });
 
@@ -111,6 +114,11 @@ class _GroupListItem extends StatelessWidget {
             image: group.image,
             members: group.acceptedMemberCount,
             outings: counts == null ? null : counts[id] ?? 0,
+            isOwner: group.cuserRole == GroupRole.owner,
+            memberAvatars: group.acceptedRoster
+                .take(4)
+                .map((m) => m.avatar)
+                .toList(growable: false),
             activity: groups.activityFor(id),
           );
         },
@@ -123,6 +131,8 @@ class _GroupListItem extends StatelessWidget {
                 image: data.image,
                 members: data.members,
                 outings: data.outings,
+                isOwner: data.isOwner,
+                memberAvatars: data.memberAvatars,
                 onTap: () => onOpenGroup(id),
                 activity: data.activity,
                 onActivity: (kind) {

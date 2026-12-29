@@ -9,6 +9,7 @@ import 'package:yalla_5roga/features/groups/presentation/widgets/cards/group_bio
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_hero_card.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_history_links.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_info_actions_section.dart';
+import 'package:yalla_5roga/features/groups/presentation/widgets/group_management_card.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_member_preview.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_page_chrome.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/group_personal_settings.dart';
@@ -62,22 +63,19 @@ class GroupInfoSections extends StatelessWidget {
           memberCount: group.acceptedMemberCount,
           outingCount: outings,
           role: role,
+          members: members,
         ),
         const SizedBox(height: 14),
         SectionHeader(title: l10n.groupManagementTitle),
         const SizedBox(height: 8),
-        if (onEditName != null)
-          ListTile(
-            leading: const Icon(Icons.edit_outlined),
-            title: Text(l10n.groupName),
-            onTap: onEditName,
+        if (onEditName != null || onEditImage != null) ...[
+          GroupManagementCard(
+            groupName: group.name,
+            onEditName: onEditName,
+            onEditImage: onEditImage,
           ),
-        if (onEditImage != null)
-          ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
-            title: Text(l10n.changeGroupImage),
-            onTap: onEditImage,
-          ),
+          const SizedBox(height: 12),
+        ],
         GroupBioCard(bio: group.bio, onSave: onSaveBio),
         if (canParticipate) ...[
           const SizedBox(height: 14),

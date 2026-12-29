@@ -100,10 +100,26 @@ class OutingInfoPanel extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Ink(
         decoration: BoxDecoration(
-          color: gradient == null ? (color ?? style.surface) : null,
-          gradient: gradient,
+          color: gradient == null && !style.dark
+              ? (color ?? style.surface)
+              : null,
+          gradient:
+              gradient ??
+              (color == null && style.dark
+                  ? const LinearGradient(
+                      begin: AlignmentDirectional.topStart,
+                      end: AlignmentDirectional.bottomEnd,
+                      colors: [Color(0xFF1F193B), Color(0xFF16112B)],
+                    )
+                  : null),
           borderRadius: corners,
-          border: Border.all(color: outline ?? style.border),
+          border: Border.all(
+            color:
+                outline ??
+                (style.dark
+                    ? Colors.white.withValues(alpha: 0.11)
+                    : style.border),
+          ),
         ),
         child: onTap == null
             ? Padding(padding: padding, child: child)
@@ -126,6 +142,7 @@ class OutingIconBox extends StatelessWidget {
     this.containerSize = OutingInfoStyle.iconContainerSize,
     this.background,
     this.foreground,
+    this.gradient,
     this.radius = OutingInfoStyle.innerRadius,
   });
 
@@ -134,6 +151,7 @@ class OutingIconBox extends StatelessWidget {
   final double containerSize;
   final Color? background;
   final Color? foreground;
+  final Gradient? gradient;
   final double radius;
 
   @override
@@ -144,13 +162,18 @@ class OutingIconBox extends StatelessWidget {
       height: containerSize,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: background ?? style.palette.brandSoft,
+        color: gradient == null
+            ? (background ?? style.palette.brandSoft)
+            : null,
+        gradient: gradient,
         borderRadius: BorderRadius.circular(radius),
       ),
       child: Icon(
         icon,
         size: size,
-        color: foreground ?? style.palette.brandStrong,
+        color:
+            foreground ??
+            (gradient != null ? Colors.white : style.palette.brandStrong),
       ),
     );
   }

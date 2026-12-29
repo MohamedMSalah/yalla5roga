@@ -44,7 +44,9 @@ class CreateOutingDetailsStep extends StatelessWidget {
         final validLocation = form.validateLocation(l10n) == null;
         VoidCallback? submit;
         if (validLocation && !offline && !locked && !sending) {
-          if (!form.specialEvent && form.nameController.text.trim().isEmpty) {
+          if (!form.nameLocked &&
+              !form.specialEvent &&
+              form.nameController.text.trim().isEmpty) {
             submit = () => AppSnackBar.showError(l10n.enterOutingNameFirst);
           } else if (form.validateDetails(l10n) == null) {
             submit = onCreate;
@@ -91,10 +93,14 @@ class CreateOutingDetailsStep extends StatelessWidget {
                           ),
                         ),
                       CreationPrimaryButton(
-                        label: form.specialEvent
+                        label: form.isEditing
+                            ? l10n.saveChanges
+                            : form.specialEvent
                             ? l10n.createSpecialEvent
                             : l10n.creationSubmit,
-                        icon: Icons.send_outlined,
+                        icon: form.isEditing
+                            ? Icons.check_rounded
+                            : Icons.send_outlined,
                         loading: sending,
                         onPressed: submit,
                       ),
@@ -105,15 +111,16 @@ class CreateOutingDetailsStep extends StatelessWidget {
                         onPressed: locked ? null : onBack,
                         child: Text(l10n.back),
                       ),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: style.muted,
+                      if (!form.isEditing)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: style.muted,
+                          ),
+                          onPressed: locked || form.draftError(l10n) != null
+                              ? null
+                              : onSaveDraft,
+                          child: Text(l10n.saveDraft),
                         ),
-                        onPressed: locked || form.draftError(l10n) != null
-                            ? null
-                            : onSaveDraft,
-                        child: Text(l10n.saveDraft),
-                      ),
                     ],
                   ),
                 ),

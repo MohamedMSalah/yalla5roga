@@ -16,8 +16,10 @@ class FirstLocationContent extends StatelessWidget {
     required this.size,
     required this.onboarding,
     required this.makeDefault,
+    this.isEditing = false,
     required this.locked,
     required this.saving,
+    this.deleting = false,
     required this.canSave,
     required this.edited,
     required this.type,
@@ -32,14 +34,17 @@ class FirstLocationContent extends StatelessWidget {
     required this.onMapTap,
     required this.onGps,
     required this.onSave,
+    this.onDelete,
     this.onSignOut,
   });
 
   final BoxConstraints size;
   final bool onboarding;
   final bool makeDefault;
+  final bool isEditing;
   final bool locked;
   final bool saving;
+  final bool deleting;
   final bool canSave;
   final bool edited;
   final SavedLocationType type;
@@ -54,6 +59,7 @@ class FirstLocationContent extends StatelessWidget {
   final ValueChanged<LatLng> onMapTap;
   final VoidCallback onGps;
   final VoidCallback onSave;
+  final VoidCallback? onDelete;
   final VoidCallback? onSignOut;
 
   @override
@@ -74,10 +80,31 @@ class FirstLocationContent extends StatelessWidget {
       children: [
         Row(
           children: [
-            if (!onboarding) BackButton(onPressed: onClose),
+            if (!onboarding)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: p.isDark
+                      ? const Color(0xFF231C3F).withValues(alpha: 0.85)
+                      : p.surface,
+                  border: Border.all(
+                    color: p.isDark
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : p.border,
+                  ),
+                ),
+                child: BackButton(
+                  color: p.textSecondary,
+                  onPressed: onClose,
+                ),
+              ),
             Expanded(
               child: Text(
-                onboarding ? l.savedLocationSetUpFirst : l.savedLocationAdd,
+                onboarding
+                    ? l.savedLocationSetUpFirst
+                    : isEditing
+                    ? l.savedLocationEdit
+                    : l.savedLocationAdd,
                 textAlign: TextAlign.center,
                 style: context.texts.titleLarge?.copyWith(
                   fontSize: dense ? 20 : 23,
@@ -182,11 +209,32 @@ class FirstLocationContent extends StatelessWidget {
         SavedLocationsAction(
           label: onboarding
               ? l.savedLocationSaveAndContinue
+              : isEditing
+              ? l.saveChanges
               : l.savedLocationSave,
           icon: Icons.check_rounded,
           loading: saving,
           onPressed: canSave ? onSave : null,
         ),
+        if (isEditing && onDelete != null)
+          TextButton.icon(
+            onPressed: locked || deleting ? null : onDelete,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              foregroundColor: p.danger,
+            ),
+            icon: deleting
+                ? SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: p.danger,
+                    ),
+                  )
+                : const Icon(Icons.delete_outline_rounded, size: 18),
+            label: Text(l.savedLocationDelete),
+          ),
         if (onboarding)
           TextButton(
             onPressed: locked ? null : onSignOut,

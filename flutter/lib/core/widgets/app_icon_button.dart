@@ -78,7 +78,7 @@ class AppIconButton extends StatelessWidget {
       children: [
         InkWell(
           onTap: isLoading ? null : onTap,
-          borderRadius: BorderRadius.circular(12.r),
+          customBorder: const CircleBorder(),
           child: SizedBox.square(
             dimension: side,
             child: Center(
@@ -89,9 +89,19 @@ class AppIconButton extends StatelessWidget {
                 height: face,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: background ?? palette.surface,
-                  borderRadius: BorderRadius.circular(12.r),
-                  border: Border.all(color: borderColor ?? palette.border),
+                  shape: BoxShape.circle,
+                  color:
+                      background ??
+                      (palette.isDark
+                          ? const Color(0xFF231C3F).withValues(alpha: 0.85)
+                          : palette.surface),
+                  border: Border.all(
+                    color:
+                        borderColor ??
+                        (palette.isDark
+                            ? Colors.white.withValues(alpha: 0.14)
+                            : palette.border),
+                  ),
                 ),
                 child: glyph,
               ),
@@ -105,7 +115,7 @@ class AppIconButton extends StatelessWidget {
             child: Container(
               padding: Responsive.padding(horizontal: 5, vertical: 2),
               decoration: BoxDecoration(
-                color: badgeColor ?? AppColors.rose500,
+                color: badgeColor ?? AppColors.sunsetCoral,
                 borderRadius: BorderRadius.circular(999.r),
                 border: Border.all(color: palette.background, width: 2.w),
               ),

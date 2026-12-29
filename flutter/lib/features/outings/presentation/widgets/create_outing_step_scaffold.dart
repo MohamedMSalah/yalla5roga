@@ -58,7 +58,9 @@ class CreateOutingStepScaffold extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     OutingCreationAppBar(
-                      title: form.specialEvent
+                      title: form.isEditing
+                          ? l10n.editOuting
+                          : form.specialEvent
                           ? l10n.createSpecialEvent
                           : l10n.creationTitle,
                       onBack: locked ? null : onBack,

@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/app_launcher.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
@@ -126,6 +127,7 @@ class _PlaceOverviewState extends State<PlaceOverview> {
         if (place.address.isNotEmpty || place.area.isNotEmpty)
           _PlaceInfoRow(
             icon: Icons.location_on_outlined,
+            gradient: AppPalette.actionGradient,
             text: place.address.isEmpty
                 ? [
                     place.localizedArea(l10n),
@@ -136,16 +138,19 @@ class _PlaceOverviewState extends State<PlaceOverview> {
         if (place.openingHours.isNotEmpty)
           _PlaceInfoRow(
             icon: Icons.schedule_outlined,
+            gradient: AppPalette.tealGlowGradient,
             text: place.openingHours,
           ),
         if (place.distanceKm != null)
           _PlaceInfoRow(
             icon: Icons.near_me_outlined,
+            gradient: AppPalette.tealGlowGradient,
             text: l10n.catalogDistanceLabel(place.distanceKm!),
           ),
         if (place.priceMin != null || place.priceMax != null)
           _PlaceInfoRow(
             icon: Icons.payments_outlined,
+            gradient: AppPalette.indigoGradient,
             text: [
               if (place.priceMin != null)
                 l10n.formatPrice(place.priceMin!, place.currency),
@@ -156,12 +161,14 @@ class _PlaceOverviewState extends State<PlaceOverview> {
         if (place.phone.isNotEmpty)
           _PlaceInfoRow(
             icon: Icons.call_outlined,
+            gradient: AppPalette.indigoGradient,
             text: place.phone,
             onTap: () => AppLauncher.open('tel:${place.phone}'),
           ),
         if (place.website.isNotEmpty)
           _PlaceInfoRow(
             icon: Icons.language_outlined,
+            gradient: AppPalette.indigoGradient,
             text: l10n.placeWebsite,
             onTap: () => AppLauncher.open(place.website),
           ),
@@ -229,25 +236,65 @@ class _PlaceOverviewState extends State<PlaceOverview> {
 }
 
 class _PlaceInfoRow extends StatelessWidget {
-  const _PlaceInfoRow({required this.icon, required this.text, this.onTap});
+  const _PlaceInfoRow({
+    required this.icon,
+    required this.text,
+    this.gradient,
+    this.onTap,
+  });
   final IconData icon;
   final String text;
+  final Gradient? gradient;
   final VoidCallback? onTap;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-    child: InkWell(
-      onTap: onTap,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: context.palette.textSecondary),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(child: Text(text, style: context.texts.bodyMedium)),
-        ],
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: p.isDark ? const Color(0xFF1F193B) : p.surfaceMuted,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(
+            color: p.isDark ? Colors.white.withValues(alpha: 0.10) : p.border,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: gradient ?? AppPalette.actionGradient,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 19, color: Colors.white),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: context.texts.bodyMedium?.copyWith(
+                      color: p.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _PlaceValueRow extends StatelessWidget {

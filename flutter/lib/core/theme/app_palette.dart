@@ -115,11 +115,11 @@ class AppPalette extends ThemeExtension<AppPalette> {
   static const selectionHighlight = Color(0xFFA855F7);
   static const gradientText = Color(0xFFFFFFFF);
 
-  /// Primary CTA gradient: Electric Violet → Vivid Magenta → Sunset Coral.
+  /// Primary CTA gradient: Electric Violet → Vivid Magenta-Pink (matches reference mockups).
   static const actionGradient = LinearGradient(
-    begin: AlignmentDirectional.topStart,
-    end: AlignmentDirectional.bottomEnd,
-    colors: [Color(0xFF7C3AED), Color(0xFFD93B87), Color(0xFFE85A34)],
+    begin: AlignmentDirectional.centerStart,
+    end: AlignmentDirectional.centerEnd,
+    colors: [AppColors.electricViolet, AppColors.vividMagenta],
   );
 
   /// Hero banner & celebratory surface gradient tied to the Cairo sunset logo.
@@ -131,6 +131,34 @@ class AppPalette extends ThemeExtension<AppPalette> {
       AppColors.vividMagenta,
       AppColors.sunsetTangerine,
     ],
+  );
+
+  /// Teal-cyan glow gradient for Smart Meet CTA and hours tiles.
+  static const tealGlowGradient = LinearGradient(
+    begin: AlignmentDirectional.centerStart,
+    end: AlignmentDirectional.centerEnd,
+    colors: [Color(0xFF0F766E), Color(0xFF0891B2), Color(0xFF22D3EE)],
+  );
+
+  /// Warm coral-sunset gradient for calendar tiles and unread pills.
+  static const coralGradient = LinearGradient(
+    begin: AlignmentDirectional.topStart,
+    end: AlignmentDirectional.bottomEnd,
+    colors: [Color(0xFFF43F5E), AppColors.sunsetTangerine],
+  );
+
+  /// Indigo-violet gradient for group tiles and secondary gradient CTAs.
+  static const indigoGradient = LinearGradient(
+    begin: AlignmentDirectional.topStart,
+    end: AlignmentDirectional.bottomEnd,
+    colors: [Color(0xFF6D28D9), AppColors.vividViolet],
+  );
+
+  /// Outing date badge gradient (THU 31 DEC).
+  static const dateBadgeGradient = LinearGradient(
+    begin: AlignmentDirectional.topStart,
+    end: AlignmentDirectional.bottomEnd,
+    colors: [AppColors.electricViolet, AppColors.vividMagenta],
   );
 
   /// Active floating bottom-nav capsule gradient.

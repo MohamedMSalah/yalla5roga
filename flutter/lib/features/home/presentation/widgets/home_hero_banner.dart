@@ -120,6 +120,29 @@ class HomeHeroBanner extends StatelessWidget {
                                     color: onHeroMuted,
                                   ),
                                 ),
+                                const SizedBox(height: 10),
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.white.withValues(alpha: 0.22),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.42,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Directionality.of(context) ==
+                                            TextDirection.rtl
+                                        ? Icons.arrow_back_rounded
+                                        : Icons.arrow_forward_rounded,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                ),
                               ],
                             ),
                           ),

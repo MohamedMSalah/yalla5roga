@@ -64,15 +64,25 @@ class CreateOutingBasicsStep extends StatelessWidget {
         _CreationFieldCard(
           icon: Icons.title_rounded,
           label: form.specialEvent ? l10n.eventName : l10n.outingName,
+          trailing: form.nameLocked
+              ? Icon(Icons.lock_outline_rounded, size: 18, color: style.muted)
+              : null,
           child: TextFormField(
             controller: form.nameController,
+            readOnly: form.nameLocked,
+            enabled: !form.nameLocked,
             textInputAction: TextInputAction.done,
             inputFormatters: [
               InputFormatters.maxLength(AppConstants.maxOutingNameLength),
             ],
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            validator: (value) => Validators.outingName(value, l10n),
-            style: _fieldValueStyle(context),
+            autovalidateMode: form.nameLocked
+                ? AutovalidateMode.disabled
+                : AutovalidateMode.onUserInteraction,
+            validator: form.nameLocked
+                ? null
+                : (value) => Validators.outingName(value, l10n),
+            style: _fieldValueStyle(context)
+                ?.copyWith(color: form.nameLocked ? style.muted : style.ink),
             decoration: InputDecoration(
               isDense: true,
               filled: false,
@@ -80,6 +90,7 @@ class CreateOutingBasicsStep extends StatelessWidget {
               contentPadding: const EdgeInsets.symmetric(vertical: 4),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
               errorBorder: InputBorder.none,
               focusedErrorBorder: InputBorder.none,
@@ -151,6 +162,7 @@ class _CreationFieldCard extends StatelessWidget {
     this.helper,
     this.error,
     this.child,
+    this.trailing,
     this.onTap,
     this.nested = false,
   });
@@ -158,7 +170,7 @@ class _CreationFieldCard extends StatelessWidget {
   final IconData icon;
   final String label;
   final String? value, helper, error;
-  final Widget? child;
+  final Widget? child, trailing;
   final VoidCallback? onTap;
   final bool nested;
 
@@ -211,7 +223,12 @@ class _CreationFieldCard extends StatelessWidget {
               ],
             ),
           ),
-          if (onTap != null)
+          if (trailing != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 8, top: 8),
+              child: trailing!,
+            )
+          else if (onTap != null)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 8, top: 8),
               child: Icon(context.chevronForward, size: 19, color: style.muted),

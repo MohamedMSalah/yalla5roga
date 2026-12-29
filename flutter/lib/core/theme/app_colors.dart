@@ -27,15 +27,15 @@ class AppColors {
   static const cobaltBlue = Color(0xFF3B82F6);
   static const warmGold = Color(0xFFFBBF24);
 
-  // Dark canvas & translucent velvet-plum glass tokens.
+  // Dark canvas & translucent velvet-plum glass tokens (Cairo Nightlife v2).
   static const twilight950 = Color(0xFF0B0917);
   static const twilight900 = Color(0xFF15102E);
-  static const velvetSurface = Color(0xFF1C1635);
-  static const velvetMuted = Color(0xFF241D42);
-  static const velvetSoft = Color(0xFF2E2452);
-  static const velvetBorder = Color(0xFF382D5E);
+  static const velvetSurface = Color(0xFF19142F);
+  static const velvetMuted = Color(0xFF231C3F);
+  static const velvetSoft = Color(0xFF2D2350);
+  static const velvetBorder = Color(0xFF342958);
   static const navDockDark = Color(0xFF1A1430);
-  static const inputFillDark = Color(0xFF17122B);
+  static const inputFillDark = Color(0xFF16112B);
 
   // Light canvas & daylight lavender tokens.
   static const daylightBg = Color(0xFFF7F5FF);

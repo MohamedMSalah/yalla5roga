@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_network_image.dart';
 import 'package:yalla_5roga/core/widgets/app_pressable.dart';
@@ -45,25 +46,27 @@ class HomeHeader extends StatelessWidget {
                         dimension: avatarTargetSize,
                         child: Center(
                           child: DecoratedBox(
-                            position: DecorationPosition.foreground,
-                            decoration: BoxDecoration(
+                            decoration: const BoxDecoration(
                               shape: BoxShape.circle,
-                              border: Border.all(color: style.avatarRing),
+                              gradient: AppPalette.sunsetGradient,
                             ),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: style.avatar,
-                              ),
-                              child: AppNetworkImage(
-                                url: photo ?? '',
-                                width: avatarSize,
-                                height: avatarSize,
-                                radius: avatarSize / 2,
-                                placeholder: Icon(
-                                  Icons.person_rounded,
-                                  color: style.accent,
-                                  size: avatarSize / 2,
+                            child: Padding(
+                              padding: const EdgeInsets.all(2.2),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: style.avatar,
+                                ),
+                                child: AppNetworkImage(
+                                  url: photo ?? '',
+                                  width: avatarSize,
+                                  height: avatarSize,
+                                  radius: avatarSize / 2,
+                                  placeholder: Icon(
+                                    Icons.person_rounded,
+                                    color: style.accent,
+                                    size: avatarSize / 2,
+                                  ),
                                 ),
                               ),
                             ),

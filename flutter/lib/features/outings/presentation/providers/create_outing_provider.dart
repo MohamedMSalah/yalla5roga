@@ -33,24 +33,49 @@ class CreateOutingProvider extends ChangeNotifier {
     MeetupResultHandoffModel? meetupSelection,
     this.saved,
     this.draft,
+    this.editingOuting,
     bool specialEvent = false,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now,
        _group = group,
        _groupLocked =
-           group != null && !specialEvent && !(draft?.specialEvent ?? false),
+           editingOuting != null ||
+           (group != null && !specialEvent && !(draft?.specialEvent ?? false)),
        _specialEvent =
            specialEvent ||
+           (editingOuting != null &&
+               (editingOuting.type == OutingType.specialEvent ||
+                   editingOuting.occasion != OutingOccasion.none)) ||
            (draft?.specialEvent ?? false) ||
            (saved?.occasion ?? OutingOccasion.none) != OutingOccasion.none,
        _draftId = draft?.id ?? _newDraftId() {
     _deadlineNow = _now();
-    if (draft == null) _date = _now().add(const Duration(days: 1));
+    if (draft == null && editingOuting == null) {
+      _date = _now().add(const Duration(days: 1));
+    }
     nameController = TextEditingController(
-      text: saved?.title ?? draft?.title ?? '',
+      text: editingOuting?.title ?? saved?.title ?? draft?.title ?? '',
     );
     nameController.addListener(notifyListeners);
-    if (_specialEvent) _occasion = OutingOccasion.birthday;
+    if (editingOuting case final existing?) {
+      _vibe = existing.votePlaces.firstOrNull?.vibe.index ?? 0;
+      _occasion = existing.occasion;
+      if (existing.scheduledAt case final scheduled?) {
+        final local = scheduled.toLocal();
+        _date = DateTime(local.year, local.month, local.day);
+        _time = TimeOfDay(hour: local.hour, minute: local.minute);
+      }
+      if (existing.groupId case final gid?) {
+        _group = _groups.cast<Group?>().firstWhere(
+          (item) => item?.id == gid,
+          orElse: () => group,
+        );
+      }
+      _initialLocation = existing.location;
+      if (existing.location case final loc?) _applyLocation(loc);
+    } else {
+      if (_specialEvent) _occasion = OutingOccasion.birthday;
+    }
     if (initialPlaces.isNotEmpty) {
       _selectedPlaces = _normalizeSelection(initialPlaces);
       _vibe = _selectedPlaces.first.vibe.index;
@@ -129,6 +154,8 @@ class CreateOutingProvider extends ChangeNotifier {
   final String Function(OutingOccasion) _specialEventImage;
   final SavedOuting? saved;
   final OutingDraft? draft;
+  final Outing? editingOuting;
+  PlaceLocation? _initialLocation;
   final bool _specialEvent;
   final bool _groupLocked;
   final String _draftId;
@@ -264,8 +291,51 @@ class CreateOutingProvider extends ChangeNotifier {
 
   bool get allGuestsSelected => _guestIds.length == contacts.length;
 
+  bool get isEditing => editingOuting != null;
+  bool get nameLocked => isEditing;
+
+  bool get locationChanged {
+    final before = _initialLocation;
+    final after = _selectedPlaces.firstOrNull;
+    if (before == null && after == null) return false;
+    if (before == null || after == null) return true;
+    final afterId = after.id.isEmpty ? null : after.id;
+    return before.placeId != afterId ||
+        before.name != after.name ||
+        before.latitude != after.latitude ||
+        before.longitude != after.longitude;
+  }
+
+  /// Builds a PATCH payload for edit mode. Never includes `'title'`.
+  Map<String, dynamic> buildUpdateChanges() {
+    final existing = editingOuting;
+    if (existing == null) return const {};
+    final changes = <String, dynamic>{};
+    if (scheduledAt != existing.scheduledAt?.toLocal()) {
+      changes['scheduled_at'] = scheduledAt.toUtc().toIso8601String();
+    }
+    if (_specialEvent && _occasion != existing.occasion) {
+      changes['occasion'] = _occasion.name;
+    }
+    final loc = _selectedPlaces.firstOrNull;
+    if (locationChanged && loc != null) {
+      changes['location_name'] = loc.name;
+      if (loc.id.isNotEmpty && !loc.id.startsWith('private:')) {
+        changes['location_place_id'] = loc.id;
+      }
+      if (loc.area.isNotEmpty) changes['location_area'] = loc.area;
+      if (loc.address.isNotEmpty) changes['location_address'] = loc.address;
+      if (loc.latitude != null && loc.longitude != null) {
+        changes['location_latitude'] = loc.latitude;
+        changes['location_longitude'] = loc.longitude;
+      }
+    }
+    return changes;
+  }
+
   bool get multiPlaceMode => _selectedPlaces.length > 1;
-  int get maxSelections => _specialEvent ? 1 : OutingsProvider.maxVotePlaces;
+  int get maxSelections =>
+      _specialEvent || isEditing ? 1 : OutingsProvider.maxVotePlaces;
 
   DateTime get minDate {
     final now = _now();
@@ -409,7 +479,7 @@ class CreateOutingProvider extends ChangeNotifier {
   }
 
   String? validateDetails(L10n l10n) =>
-      Validators.outingName(nameController.text, l10n) ??
+      (nameLocked ? null : Validators.outingName(nameController.text, l10n)) ??
       scheduleError(l10n) ??
       audienceError(l10n) ??
       (multiPlaceMode ? validateVotingDeadlineNow(l10n) : null);

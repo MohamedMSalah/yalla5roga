@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/widgets/app_avatar_stack.dart';
 import 'package:yalla_5roga/core/widgets/app_card.dart';
 import 'package:yalla_5roga/core/widgets/outing_date_badge.dart';
 
@@ -15,6 +16,7 @@ class OutingCard extends StatelessWidget {
     required this.badge,
     required this.onTap,
     this.subtitleIcon = Icons.groups_outlined,
+    this.memberAvatars = const [],
     this.footer,
     this.action,
   });
@@ -23,18 +25,21 @@ class OutingCard extends StatelessWidget {
   final Widget badge;
   final Widget? footer, action;
   final IconData subtitleIcon;
+  final List<String> memberAvatars;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final t = context.texts;
-    final border = Color.alphaBlend(p.brand.withValues(alpha: .10), p.border);
+    final border = p.isDark
+        ? Colors.white.withValues(alpha: 0.11)
+        : Color.alphaBlend(p.brand.withValues(alpha: .10), p.border);
     return AppCard(
-      color: p.surface,
+      color: p.isDark ? null : p.surface,
       showBorder: true,
       borderColor: border,
-      radius: 18,
+      radius: 22,
       padding: const EdgeInsets.all(AppSpacing.compact),
       onTap: onTap,
       child: LayoutBuilder(
@@ -145,10 +150,20 @@ class OutingCard extends StatelessWidget {
                     Expanded(child: details),
                   ],
                 ),
-              if (footer != null || action != null) ...[
+              if (memberAvatars.isNotEmpty ||
+                  footer != null ||
+                  action != null) ...[
                 const SizedBox(height: AppSpacing.sm),
                 Row(
                   children: [
+                    if (memberAvatars.isNotEmpty) ...[
+                      AppAvatarStack(
+                        urls: memberAvatars,
+                        size: 22,
+                        maxVisible: 3,
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(child: footer ?? const SizedBox.shrink()),
                     ?action,
                   ],
