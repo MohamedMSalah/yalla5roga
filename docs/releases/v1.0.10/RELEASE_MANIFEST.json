@@ -1,0 +1,209 @@
+{
+  "version": "1.0.10",
+  "build": 12,
+  "applicationId": "com.example.yalla_5roga",
+  "tag": "v1.0.10",
+  "source": "4c32813ee1b95d9a9be51405a47e28e01d90a760",
+  "mergedCommits": {
+    "previousMain": "c8a5e3e2874e0b2b92a3ed8032c126dc81880465",
+    "voiceNotesBranch": "feature/voice-notes-reliability (a067b7f25845ddcd822a26822166e7f46696e3bf)",
+    "voiceNotesMerge": "34fcf335",
+    "discoverCardsBranch": "feature/discover-and-message-cards-v2 (df4b8ba1cbaecf1d55e50227ecc4f3b36b5d04a3)",
+    "discoverCardsMerge": "ca59801d",
+    "releasePrepCommit": "4c32813ee1b95d9a9be51405a47e28e01d90a760"
+  },
+  "signing": {
+    "subject": "CN=Yalla 5roga, O=Yalla 5roga, L=Cairo, C=EG",
+    "sha256": "3ca542c29819d8cc764f925023992521c64264a3cdb951ef7e9c60f6dd3f6612"
+  },
+  "backend": {
+    "unchanged": false,
+    "deployedSource": "4c32813ee1b95d9a9be51405a47e28e01d90a760",
+    "sourceTreeFingerprint": "ab243309c3d060a0d6465bb3affd42f2093215005baeede9308d4f376fd9e03b",
+    "imageDigest": "sha256:aba6a0740b898231baff0ecaf52156d3ec741715716206009b313ade0c9cc05a",
+    "imageTags": [
+      "yalla5roga-backend:production-amd64",
+      "yalla5roga-backend:production",
+      "yalla5roga-backend:v110-4c32813e"
+    ],
+    "rollbackImageDigest": "sha256:f5be8ca08005d2963669cfc277bf02a141ab892abe00e50ccec1b13cce8e429b",
+    "rollbackTags": [
+      "yalla5roga-backend:before-4c32813e",
+      "yalla5roga-backend:recover",
+      "yalla5roga-backend:recover-amd64"
+    ],
+    "host": "193.122.55.127",
+    "origin": "https://193-122-55-127.sslip.io",
+    "previousSlot": "backend-blue (127.0.0.1:3000, retired)",
+    "activeSlot": "backend-green (127.0.0.1:3001, healthy)",
+    "deploymentStrategy": "blue-green (yalla5roga-update backend local)",
+    "deepHealth": {
+      "backend": true,
+      "valhalla": true,
+      "infrastructure": true
+    },
+    "publicEndpoints": {
+      "root": 200,
+      "socketIoPolling": 200,
+      "anonymousUsersCuser": "401 (APP_CHECK_REQUIRED)",
+      "anonymousOutings": "401 (APP_CHECK_REQUIRED)",
+      "apiDocs": 404,
+      "externalHealthReady": 404
+    }
+  },
+  "database": {
+    "engine": "PostgreSQL 18.7 + PostGIS 3.6.4 (self-hosted on Oracle Cloud)",
+    "unchanged": true,
+    "applied": 36,
+    "pending": 0,
+    "newMigrationsRequired": 0,
+    "latest": "20261231000000_smart_meetup_default_location_routing",
+    "backup": {
+      "file": "20261229T220836Z.dump",
+      "bytes": 19758150,
+      "sha256": "d14bb808b9ce18ac30c59d0081df019597c68c6287ee4acbc73f2adbc6509304",
+      "pgRestoreEntries": 2047,
+      "r2EncryptedObject": "backups/postgres/20261229T220836Z.dump.age",
+      "r2EncryptedBytes": 19763166,
+      "r2Etag": "7ca5bc027e623ce697a195774037b6c1",
+      "localCopyVerified": true
+    }
+  },
+  "graphify": {
+    "nodes": 18616,
+    "edges": 33601,
+    "communities": 433,
+    "command": "graphify update .",
+    "status": "updated",
+    "verifiedSymbols": [
+      "ChatVoiceAudioCache",
+      "RecordChatVoiceRecorder",
+      "AudioPlayersChatVoicePlayer",
+      "OutingChatVoiceController",
+      "ChatNotificationCard",
+      "GroupCard",
+      "LandmarkAction",
+      "GroupDatasource"
+    ]
+  },
+  "githubRelease": {
+    "tag": "v1.0.10",
+    "url": "https://github.com/MohamedMSalah/yalla5roga/releases/tag/v1.0.10",
+    "assets": [
+      {
+        "name": "Yalla5roga-v1.0.10-arm64-v8a.apk",
+        "abi": "arm64-v8a",
+        "versionCode": 2012,
+        "bytes": 50604159,
+        "sha256": "0ab8585f35af97b737cdaa366fc31163d85545663e9c8a2d91f38c0663ed121d",
+        "md5": "14959800919e8e2ff13ed36861256e68",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.10/Yalla5roga-v1.0.10-arm64-v8a.apk",
+        "httpHead": 200,
+        "verified": true
+      },
+      {
+        "name": "Yalla5roga-v1.0.10-armeabi-v7a.apk",
+        "abi": "armeabi-v7a",
+        "versionCode": 1012,
+        "bytes": 43976935,
+        "sha256": "06cad587683ddce4d17695e7b4729d696bf59f8309d05ea4792e8946aa9f05c2",
+        "md5": "62b6067f79bd2110fe19bb849e35811c",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.10/Yalla5roga-v1.0.10-armeabi-v7a.apk",
+        "httpHead": 200,
+        "verified": true
+      },
+      {
+        "name": "Yalla5roga-v1.0.10-x86_64.apk",
+        "abi": "x86_64",
+        "versionCode": 4012,
+        "bytes": 53243383,
+        "sha256": "b38ddb6a723b2425317eaec6fdfc51d7f1a2e1b5ef0ff3a687ede864e444b415",
+        "md5": "4f8369921ac0bb83092e4b78760f1276",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.10/Yalla5roga-v1.0.10-x86_64.apk",
+        "httpHead": 200,
+        "verified": true
+      }
+    ]
+  },
+  "drive": {
+    "folder": "https://drive.google.com/drive/folders/19yohCMPJr9UcoA8UvzYYcxw2-g-euy-W",
+    "updatedInPlace": true,
+    "duplicates": 0,
+    "files": [
+      {
+        "id": "1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB",
+        "name": "Yalla5roga-v1.0.10-arm64-v8a.apk",
+        "abi": "arm64-v8a",
+        "versionCode": 2012,
+        "bytes": 50604159,
+        "sha256": "0ab8585f35af97b737cdaa366fc31163d85545663e9c8a2d91f38c0663ed121d",
+        "url": "https://drive.google.com/file/d/1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-29T22:15:38.202Z",
+        "httpHead": 200,
+        "status": "updated"
+      },
+      {
+        "id": "1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm",
+        "name": "Yalla5roga-v1.0.10-armeabi-v7a.apk",
+        "abi": "armeabi-v7a",
+        "versionCode": 1012,
+        "bytes": 43976935,
+        "sha256": "06cad587683ddce4d17695e7b4729d696bf59f8309d05ea4792e8946aa9f05c2",
+        "url": "https://drive.google.com/file/d/1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-29T22:18:07.023Z",
+        "httpHead": 200,
+        "status": "updated"
+      },
+      {
+        "id": "1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl",
+        "name": "Yalla5roga-v1.0.10-x86_64.apk",
+        "abi": "x86_64",
+        "versionCode": 4012,
+        "bytes": 53243383,
+        "sha256": "b38ddb6a723b2425317eaec6fdfc51d7f1a2e1b5ef0ff3a687ede864e444b415",
+        "url": "https://drive.google.com/file/d/1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-29T22:20:54.544Z",
+        "httpHead": 200,
+        "status": "updated"
+      }
+    ]
+  },
+  "flutter": {
+    "symbolsPath": "C:\\Users\\m0ham\\.yalla5roga-symbols\\android\\1798580094947",
+    "stagedArtifactsDir": "D:\\Work space\\My projects\\Yalla5roga\\release-artifacts\\v1.0.10"
+  },
+  "tests": {
+    "backendTypecheck": "PASS",
+    "backendBuild": "PASS",
+    "openApiValidation": "PASS (216 operations matched, 2 explicit local storage transports excluded)",
+    "prismaValidate": "PASS (36 migrations, 0 pending)",
+    "backendTargetedSuite": "98 passed, 0 failed, 3 skipped",
+    "backendOfflineSuite": "578 passed, 0 failed, 51 skipped",
+    "flutterAnalyzeLibErrors": 0,
+    "flutterAnalyzeLibWarnings": 0,
+    "flutterAnalyzeInfoPreExisting": 61,
+    "flutterNotificationFixSuite": "6 passed, 0 failed",
+    "flutterFullSuite": "665 passed, 3 skipped, 16 pre-existing failures (0 new regressions)",
+    "physicalDevice": {
+      "serial": "RKGYA00YY1W",
+      "model": "SM-A566B (arm64-v8a, Android 17)",
+      "installedVersion": "1.0.10 (versionCode 2012)",
+      "verified": [
+        "APK install -r succeeded",
+        "App launched signed in as Mohamed with Cairo Nightlife v2 Home UI",
+        "Live [OutingChatSocket] connected to Oracle backend-green-1",
+        "Live GET /api/places/recommendations HTTP 200 (2.5ms) from flutter client",
+        "Smart Meet on unified AppMap rendered 9 places found, Giza/Nile tiles, participant markers, and participants sheet",
+        "Zero crashes or AndroidRuntime exceptions in logcat"
+      ],
+      "pendingManualOrTwoDevice": [
+        "User was actively interacting with Smart Meet on device during verification; automated taps paused to avoid interrupting.",
+        "Discover landmark sheet, Groups tab cards, Notifications expandable ChatNotificationCard, Arabic RTL toggle, and live voice-note record/send/delete remain for user manual spot-check on device.",
+        "Two-device physical voice-note delivery not claimed (only 1 physical device connected; 2-user HTTP + Socket.IO E2E passed in automated backend tests)."
+      ]
+    }
+  }
+}
