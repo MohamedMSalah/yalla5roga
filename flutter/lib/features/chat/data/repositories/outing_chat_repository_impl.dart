@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:dartz/dartz.dart';
 import 'package:yalla_5roga/core/error/exception_mapper.dart';
+import 'package:yalla_5roga/core/media/media_reference.dart';
+import 'package:yalla_5roga/core/media/media_upload_service.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/chat_send_queue.dart';
 import 'package:yalla_5roga/features/chat/domain/outing_chat_message_merge.dart';
 
@@ -24,6 +28,7 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
     required this.networkInfo,
     RequestDeduper? deduper,
     this.sendQueue,
+    this.mediaUploads,
   }) : _deduper = deduper ?? RequestDeduper();
 
   final OutingChatRemoteDataSourceImpl remote;
@@ -31,12 +36,77 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
   final NetworkInfo networkInfo;
   final RequestDeduper _deduper;
   final ChatSendQueue? sendQueue;
+  final MediaUploadService? mediaUploads;
 
   Future<bool> flushSends() async {
     if (!await networkInfo.isConnected) return true;
     return await sendQueue?.flush((pending) async {
           final outingId = pending.outingId!;
           final generation = _generation;
+          if (pending.isVoice) {
+            var mediaId = parseMediaId(pending.audioUrl);
+            if (mediaId == null) {
+              final uploader = mediaUploads;
+              final localPath = pending.localAudioPath;
+              if (uploader == null) {
+                throw const ServerException(
+                  'Voice uploads are not configured',
+                  'UNAVAILABLE',
+                  503,
+                );
+              }
+              if (localPath == null ||
+                  localPath.isEmpty ||
+                  !await File(localPath).exists()) {
+                throw const ServerException(
+                  'Voice recording file is no longer available',
+                  'MISSING_LOCAL_FILE',
+                  422,
+                );
+              }
+              try {
+                final uploaded = await uploader.uploadLocalAudio(
+                  path: localPath,
+                  outingId: outingId,
+                );
+                mediaId = uploaded.mediaId;
+                await updateQueuedVoiceMessage(
+                  pending.copyWith(audioUrl: uploaded.reference),
+                );
+              } on MediaUploadException catch (error) {
+                final lower = error.message.toLowerCase();
+                final permanent =
+                    lower.contains('missing') ||
+                    lower.contains('empty') ||
+                    lower.contains('limit') ||
+                    lower.contains('corrupted') ||
+                    lower.contains('unsupported') ||
+                    lower.contains('permission');
+                if (permanent) {
+                  throw ServerException(error.message, 'INVALID_MEDIA', 422);
+                }
+                throw NetworkException(error.message);
+              }
+            }
+            final saved = await remote.sendVoiceMessage(
+              outingId: outingId,
+              audioMediaId: mediaId,
+              audioDurationMs: (pending.audioDurationMs ?? 500).clamp(
+                500,
+                300_000,
+              ),
+              audioWaveform: pending.audioWaveform,
+              senderId: pending.senderId!,
+              senderName: pending.sender,
+              clientMessageId: pending.clientMessageId!,
+            );
+            final enriched = saved.copyWith(
+              localAudioPath: pending.localAudioPath,
+              deliveryStatus: MessageDeliveryStatus.sent,
+            );
+            if (generation == _generation) await _upsert(outingId, enriched);
+            return enriched;
+          }
           final saved = await remote.sendMessage(
             outingId: outingId,
             text: pending.text,
@@ -356,6 +426,40 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
     } catch (_) {
       return const Left(CacheFailure('Could not save the pending message'));
     }
+  }
+
+  @override
+  Future<Either<Failure, ChatMessage>> enqueueVoiceMessage(
+    ChatMessage message,
+  ) async {
+    final queue = sendQueue;
+    if (queue == null || message.clientMessageId == null) {
+      return Right(message);
+    }
+    try {
+      await queue.add(message);
+      return Right(message);
+    } on AppException catch (error) {
+      return Left(ExceptionMapper.toFailure(error));
+    } catch (_) {
+      return const Left(CacheFailure('Could not save the pending voice note'));
+    }
+  }
+
+  @override
+  Future<void> updateQueuedVoiceMessage(ChatMessage message) async {
+    final queue = sendQueue;
+    if (queue == null || message.clientMessageId == null) return;
+    try {
+      await queue.add(message);
+    } catch (_) {
+      // Best-effort queue update; in-memory state stays authoritative.
+    }
+  }
+
+  @override
+  Future<void> removeQueuedVoiceMessage(String clientMessageId) async {
+    await sendQueue?.remove(clientMessageId);
   }
 
   @override

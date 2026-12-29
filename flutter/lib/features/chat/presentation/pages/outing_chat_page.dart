@@ -93,9 +93,12 @@ class _OutingChatPageState extends State<OutingChatPage>
     if (!mounted) return;
     if (state == AppLifecycleState.resumed) {
       setState(() {});
-    } else {
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
       _chat?.stopTyping(_outingId);
       if (_voice.isRecording) unawaited(_cancelRecording());
+      unawaited(_player.stop());
     }
   }
 
@@ -148,6 +151,7 @@ class _OutingChatPageState extends State<OutingChatPage>
         _closeMentionMenu();
         _chat?.stopTyping(_outingId);
         if (_voice.isRecording) unawaited(_cancelRecording());
+        unawaited(_player.stop());
         unawaited(_chat?.unsubscribe(_outingId));
       }
     });
@@ -163,6 +167,7 @@ class _OutingChatPageState extends State<OutingChatPage>
     _scheduledClose = null;
     _editing = null;
     if (_voice.isRecording) unawaited(_cancelRecording());
+    unawaited(_player.stop());
     _selectedMentions.clear();
     _ignoreMentionUpdates = true;
     _controller.clear();
@@ -295,14 +300,33 @@ class _OutingChatPageState extends State<OutingChatPage>
     _closeMentionMenu();
     _chat?.stopTyping(_outingId);
     _focusNode.unfocus();
+    await _player.stop();
+    if (!mounted) return;
     final started = await _voice.start(
       onMaxDuration: () {
         if (mounted && _voice.isRecording) unawaited(_sendRecording());
       },
+      onHeartbeat: () {
+        if (mounted && _voice.isRecording) {
+          _chat?.notifyRecording(_outingId, true);
+        }
+      },
+      onInterrupted: () {
+        if (!mounted) return;
+        _chat?.notifyRecording(_outingId, false);
+        AppSnackBar.showError(context.l10n.voiceRecordingInterrupted);
+      },
     );
     if (!mounted) return;
     if (!started) {
-      AppSnackBar.showError(context.l10n.micPermissionDenied);
+      final error = _voice.lastError;
+      final message = switch (error) {
+        VoiceRecordingError.permissionPermanentlyDenied =>
+          context.l10n.micPermissionPermanentlyDenied,
+        VoiceRecordingError.initFailed => context.l10n.voiceRecordingFailed,
+        _ => context.l10n.micPermissionDenied,
+      };
+      AppSnackBar.showError(message);
       return;
     }
     _chat?.notifyRecording(_outingId, true);
@@ -319,7 +343,12 @@ class _OutingChatPageState extends State<OutingChatPage>
     _chat?.notifyRecording(_outingId, false);
     if (!mounted) return;
     if (note == null) {
-      AppSnackBar.showError(context.l10n.voiceMessageTooShort);
+      final error = _voice.lastError;
+      AppSnackBar.showError(
+        error == VoiceRecordingError.tooShort
+            ? context.l10n.voiceMessageTooShort
+            : context.l10n.voiceRecordingFailed,
+      );
       return;
     }
     final user = context.read<AuthProvider>().user;
@@ -334,7 +363,7 @@ class _OutingChatPageState extends State<OutingChatPage>
       senderName: user.name,
       avatar: user.imageUrl,
     );
-    if (!sent && mounted) {
+    if (!sent && mounted && chat.errorMessage == null) {
       AppSnackBar.showError(context.l10n.voiceUploadUnavailable);
     }
   }

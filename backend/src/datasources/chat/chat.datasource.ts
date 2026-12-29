@@ -146,7 +146,12 @@ export class ChatDatasource {
           }
           const audioAsset = await tx.media_assets.findUnique({
             where: { id: data.audio_media_id },
-            include: { chat_messages_via_audio_media_id: { select: { outing_id: true }, take: 1 } },
+            include: {
+              chat_messages_via_audio_media_id: {
+                select: { id: true, outing_id: true, sender_id: true, client_message_id: true },
+                take: 1,
+              },
+            },
           });
           if (!audioAsset) throw new NotFoundError("Media asset");
           if (audioAsset.owner_user_id !== data.sender_id) {
@@ -155,9 +160,18 @@ export class ChatDatasource {
           if (audioAsset.purpose !== "chat" || audioAsset.status !== "ready" || !audioAsset.mime_type?.startsWith("audio/")) {
             throw new ValidationError("Voice message requires a confirmed chat audio asset");
           }
-          const linkedOuting = audioAsset.chat_messages_via_audio_media_id[0]?.outing_id;
-          if (linkedOuting && linkedOuting !== data.outing_id) {
-            throw new ConflictError("Audio asset belongs to another outing");
+          const linked = audioAsset.chat_messages_via_audio_media_id[0];
+          if (linked) {
+            if (linked.outing_id !== data.outing_id) {
+              throw new ConflictError("Audio asset belongs to another outing");
+            }
+            if (
+              linked.sender_id !== data.sender_id ||
+              !data.client_message_id ||
+              linked.client_message_id !== data.client_message_id
+            ) {
+              throw new ConflictError("Audio asset is already attached to another message");
+            }
           }
         }
         const message = withSender(await tx.chat_messages.create({
@@ -312,6 +326,17 @@ export class ChatDatasource {
       if (!changed.count) {
         if (!text && !saved.text && !saved.audio_url) return saved;
         throw new ConflictError(saved.text || saved.audio_url ? "MESSAGE_EDIT_WINDOW_EXPIRED" : "MESSAGE_DELETED");
+      }
+      if (!text && current.audio_media_id) {
+        const remaining = await tx.chat_messages.count({
+          where: { audio_media_id: current.audio_media_id },
+        });
+        if (remaining === 0) {
+          await tx.media_assets.updateMany({
+            where: { id: current.audio_media_id, status: "ready" },
+            data: { status: "archived" },
+          });
+        }
       }
       const inbox = await tx.notifications.findMany({
         where: { event_key: { startsWith: `chat_message:${id}:` } },

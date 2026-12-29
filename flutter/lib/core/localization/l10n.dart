@@ -3615,11 +3615,14 @@ class L10n {
     'تبقى الدعوات المعلقة محفوظة حتى لو تم إغلاق واتساب.',
   );
 
-  String get recordVoiceMessage => _t('Record voice message', 'تسجيل رسالة صوتية');
-  String get stopAndSendVoice => _t('Send voice message', 'إرسال الرسالة الصوتية');
+  String get recordVoiceMessage =>
+      _t('Record voice message', 'تسجيل رسالة صوتية');
+  String get stopAndSendVoice =>
+      _t('Send voice message', 'إرسال الرسالة الصوتية');
   String get cancelVoiceRecording => _t('Cancel recording', 'إلغاء التسجيل');
   String get recordingVoiceStatus => _t('Recording…', 'جاري التسجيل…');
-  String get playVoiceMessage => _t('Play voice message', 'تشغيل الرسالة الصوتية');
+  String get playVoiceMessage =>
+      _t('Play voice message', 'تشغيل الرسالة الصوتية');
   String get pauseVoiceMessage => _t('Pause voice message', 'إيقاف مؤقت');
   String get voiceMessageLabel => _t('Voice message', 'رسالة صوتية');
   String get voiceMessageTooShort => _t(
@@ -3630,6 +3633,26 @@ class L10n {
     'Microphone permission is required to record voice messages.',
     'لازم تسمح بالوصول للميكروفون لتسجيل الرسائل الصوتية.',
   );
+  String get micPermissionPermanentlyDenied => _t(
+    'Microphone access is blocked. Enable it in Settings to record voice notes.',
+    'الوصول للميكروفون محظور. فعّله من الإعدادات لتسجيل الرسائل الصوتية.',
+  );
+  String get voiceRecordingFailed => _t(
+    'Could not record voice note. Please try again.',
+    'تعذّر تسجيل الرسالة الصوتية. حاول مرة أخرى.',
+  );
+  String get voiceRecordingInterrupted =>
+      _t('Recording was interrupted.', 'تم إيقاف التسجيل بسبب مقاطعة صوتية.');
+  String get voicePlaybackFailed => _t(
+    'Could not play voice note. Tap to retry.',
+    'تعذّر تشغيل الرسالة الصوتية. اضغط لإعادة المحاولة.',
+  );
+  String get voiceAudioUnavailable => _t(
+    'Audio file is unavailable right now.',
+    'الملف الصوتي غير متاح حالياً.',
+  );
+  String get voiceUploadingStatus => _t('Uploading…', 'جاري الرفع…');
+  String get voiceVerifyingStatus => _t('Verifying…', 'جاري التحقق…');
   String get voiceUploadUnavailable => _t(
     'Voice messages are temporarily unavailable.',
     'الرسائل الصوتية غير متاحة حالياً.',

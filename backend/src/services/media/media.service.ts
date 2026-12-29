@@ -53,6 +53,14 @@ const PURPOSE_KEY_PREFIX: Record<MediaPurpose, string> = {
 const PLACE_OBJECT_KEY = /^(?:places|brands)\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp|gif)$/;
 const UPLOAD_PREFIX = "uploads/";
 const verifying = new Map<string, Promise<MediaAsset>>();
+const verifyingImages = new Set<string>();
+const verifyingAudio = new Set<string>();
+const MAX_CONCURRENT_IMAGE_VERIFICATIONS = 2;
+const MAX_CONCURRENT_AUDIO_VERIFICATIONS = 16;
+
+function baseMimeType(value: string | null | undefined): string {
+  return value?.split(";")[0]?.trim().toLowerCase() ?? "";
+}
 
 function extensionFor(mimeType: string): string {
   switch (mimeType) {
@@ -249,8 +257,17 @@ export class MediaService {
 
     const existing = verifying.get(asset.id);
     if (existing) return existing;
-    if (verifying.size >= 2) throw new AppError(503, "Image validation busy; try again");
-    const work = this.promoteUpload(asset).finally(() => verifying.delete(asset.id));
+    const isAudio = asset.purpose === "chat" && Boolean(asset.mime_type && isChatAudioMimeType(asset.mime_type));
+    const bucketSet = isAudio ? verifyingAudio : verifyingImages;
+    const limit = isAudio ? MAX_CONCURRENT_AUDIO_VERIFICATIONS : MAX_CONCURRENT_IMAGE_VERIFICATIONS;
+    if (bucketSet.size >= limit) {
+      throw new AppError(503, isAudio ? "Audio validation busy; try again" : "Image validation busy; try again");
+    }
+    bucketSet.add(asset.id);
+    const work = this.promoteUpload(asset).finally(() => {
+      verifying.delete(asset.id);
+      bucketSet.delete(asset.id);
+    });
     verifying.set(asset.id, work);
     return work;
   }
@@ -271,7 +288,7 @@ export class MediaService {
       throw new ConflictError("Upload metadata is incomplete; request a new upload URL");
     }
     const stat = await staging.stat(asset.object_key);
-    if (!stat || stat.size !== asset.file_size || stat.contentType !== asset.mime_type) {
+    if (!stat || stat.size !== asset.file_size || baseMimeType(stat.contentType) !== baseMimeType(asset.mime_type)) {
       await this.rejectUpload(asset, staging);
       throw new ConflictError("Uploaded object was not found in storage or did not match the upload intent");
     }

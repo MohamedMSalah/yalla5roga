@@ -4,6 +4,10 @@ import { assertCanChat } from "../../services/chat/chat-access.js";
 import { emitOutingMessage } from "../../realtime/chat-emitter.js";
 import { prisma } from "../../config/database.js";
 import { canonicalizeMentions } from "../../services/chat/chat-mentions.js";
+import {
+  MAX_CHAT_AUDIO_DURATION_MS,
+  MIN_CHAT_AUDIO_DURATION_MS,
+} from "../../services/media/audio-validation.js";
 import type {
   ChatMessage,
   CreateChatMessageInput,
@@ -28,6 +32,15 @@ export class SendMessageUseCase {
     if (isVoice) {
       if (!input.audio_media_id) {
         throw new ValidationError("audio_media_id is required for voice messages");
+      }
+      if (
+        !Number.isSafeInteger(input.audio_duration_ms) ||
+        (input.audio_duration_ms as number) < MIN_CHAT_AUDIO_DURATION_MS ||
+        (input.audio_duration_ms as number) > MAX_CHAT_AUDIO_DURATION_MS
+      ) {
+        throw new ValidationError(
+          `audio_duration_ms must be between ${MIN_CHAT_AUDIO_DURATION_MS} and ${MAX_CHAT_AUDIO_DURATION_MS}`,
+        );
       }
     } else if (!input.text?.trim()) {
       throw new ValidationError("outing_id, sender_id, and text are required");
@@ -78,9 +91,10 @@ export class SendMessageUseCase {
     const audience = await outingRealtimeUsers(input.outing_id, false);
     await emitOutingMessage(input.outing_id, message, audience);
 
-    emitDataChange({ kind: "inbox" }, audience.filter((id) => id !== input.sender_id),
-    );
-    if (!existing) emitGroupActivity(outing.group_id, audience.filter((id) => id !== input.sender_id));
+    if (!existing) {
+      emitDataChange({ kind: "inbox" }, audience.filter((id) => id !== input.sender_id));
+      emitGroupActivity(outing.group_id, audience.filter((id) => id !== input.sender_id));
+    }
     return message;
   }
 }

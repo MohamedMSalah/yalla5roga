@@ -109,7 +109,10 @@ class RepositoryFactory {
     );
   }
 
-  OutingChatRepositoryImpl outingChat(ChatSendQueue sendQueue) {
+  OutingChatRepositoryImpl outingChat(
+    ChatSendQueue sendQueue, {
+    MediaUploadService? mediaUploads,
+  }) {
     return OutingChatRepositoryImpl(
       remote: _outingChatRemote,
       local: OutingChatLocalDataSourceImpl(
@@ -118,6 +121,7 @@ class RepositoryFactory {
         origin: config.apiBaseUrl,
       ),
       sendQueue: sendQueue,
+      mediaUploads: mediaUploads,
       networkInfo: networkInfo,
     );
   }
@@ -178,7 +182,6 @@ class RepositoryFactory {
   LocationRepository geocoding(DiscoverLocalCatalog catalog) {
     return GeocodingHttpRepository(apiClient, catalog: catalog);
   }
-
 
   StartingLocationRepository startingLocation() =>
       StartingLocationRepositoryImpl(

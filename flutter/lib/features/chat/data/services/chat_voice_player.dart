@@ -1,8 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:yalla_5roga/core/media/media_reference.dart';
 import 'package:yalla_5roga/core/media/media_url_resolver.dart';
+import 'package:yalla_5roga/features/chat/data/services/chat_voice_audio_cache.dart';
+
+enum VoicePlaybackError { unavailable, networkFailed, playbackFailed }
 
 @immutable
 class VoicePlaybackState {
@@ -12,6 +18,8 @@ class VoicePlaybackState {
     this.isLoading = false,
     this.position = Duration.zero,
     this.duration = Duration.zero,
+    this.error,
+    this.errorMessageId,
   });
 
   final String? activeMessageId;
@@ -19,8 +27,12 @@ class VoicePlaybackState {
   final bool isLoading;
   final Duration position;
   final Duration duration;
+  final VoicePlaybackError? error;
+  final String? errorMessageId;
 
   bool isActiveFor(String messageId) => activeMessageId == messageId;
+  bool hasErrorFor(String messageId) =>
+      error != null && errorMessageId == messageId;
 }
 
 abstract class ChatVoicePlayer {
@@ -40,12 +52,16 @@ abstract class ChatVoicePlayer {
 class AudioPlayersChatVoicePlayer implements ChatVoicePlayer {
   AudioPlayersChatVoicePlayer({
     AudioPlayer? player,
-    Future<String?> Function(String reference)? resolveUrl,
+    ChatVoiceAudioCache? audioCache,
+    Future<String?> Function(String reference, {bool forceRefresh})? resolveUrl,
+    String? Function()? uidProvider,
+    this._downloadDio,
   }) : _player = player ?? AudioPlayer(),
-       _resolveUrl =
-           resolveUrl ??
-           ((ref) async =>
-               MediaUrlResolver.active?.resolveReference(ref) ?? ref) {
+       _audioCache = audioCache ?? ChatVoiceAudioCache.active,
+       _resolveUrl = resolveUrl ?? _defaultResolveUrl,
+       _uidProvider =
+           uidProvider ?? (() => MediaUrlResolver.active?.currentUserId) {
+    unawaited(_configureAudioContext());
     _positionSub = _player.onPositionChanged.listen((position) {
       final current = _state.value;
       if (current.activeMessageId == null) return;
@@ -84,17 +100,54 @@ class AudioPlayersChatVoicePlayer implements ChatVoicePlayer {
     });
   }
 
+  static Future<String?> _defaultResolveUrl(
+    String reference, {
+    bool forceRefresh = false,
+  }) async {
+    final resolver = MediaUrlResolver.active;
+    if (resolver != null) {
+      return resolver.resolveFreshReference(
+        reference,
+        forceRefresh: forceRefresh,
+      );
+    }
+    return isMediaReference(reference) ? null : reference;
+  }
+
   final AudioPlayer _player;
-  final Future<String?> Function(String reference) _resolveUrl;
+  final ChatVoiceAudioCache? _audioCache;
+  final Future<String?> Function(String reference, {bool forceRefresh})
+  _resolveUrl;
+  final String? Function() _uidProvider;
+  final Dio? _downloadDio;
   final _state = ValueNotifier<VoicePlaybackState>(const VoicePlaybackState());
 
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<Duration>? _durationSub;
   StreamSubscription<void>? _completeSub;
   StreamSubscription<PlayerState>? _playerStateSub;
+  int _requestGeneration = 0;
+  bool _disposed = false;
 
   @override
   ValueListenable<VoicePlaybackState> get state => _state;
+
+  Future<void> _configureAudioContext() async {
+    try {
+      await _player.setAudioContext(
+        AudioContext(
+          android: const AudioContextAndroid(
+            contentType: AndroidContentType.speech,
+            usageType: AndroidUsageType.media,
+            audioFocus: AndroidAudioFocus.gainTransient,
+          ),
+          iOS: AudioContextIOS(category: AVAudioSessionCategory.playback),
+        ),
+      );
+    } catch (_) {
+      // Safe fallback in unit tests or platforms without audio context support.
+    }
+  }
 
   @override
   Future<void> toggle({
@@ -103,6 +156,7 @@ class AudioPlayersChatVoicePlayer implements ChatVoicePlayer {
     String? localPath,
     int? fallbackDurationMs,
   }) async {
+    if (_disposed) return;
     final current = _state.value;
     if (current.isActiveFor(messageId)) {
       if (current.isPlaying) {
@@ -113,7 +167,10 @@ class AudioPlayersChatVoicePlayer implements ChatVoicePlayer {
       return;
     }
 
+    final gen = ++_requestGeneration;
     await _player.stop();
+    if (_disposed || gen != _requestGeneration) return;
+
     final fallback = Duration(milliseconds: fallbackDurationMs ?? 0);
     _state.value = VoicePlaybackState(
       activeMessageId: messageId,
@@ -122,47 +179,136 @@ class AudioPlayersChatVoicePlayer implements ChatVoicePlayer {
     );
 
     Source? source;
-    if (localPath != null && localPath.isNotEmpty) {
-      source = DeviceFileSource(localPath);
-    } else if (audioUrl != null && audioUrl.isNotEmpty) {
-      final resolved = await _resolveUrl(audioUrl);
-      if (resolved != null && resolved.isNotEmpty) {
-        source = UrlSource(resolved);
+    VoicePlaybackError failure = VoicePlaybackError.unavailable;
+    try {
+      if (localPath != null && localPath.isNotEmpty) {
+        final localFile = File(localPath);
+        if (await localFile.exists() && await localFile.length() > 16) {
+          source = DeviceFileSource(localPath);
+        }
       }
+      if (source == null && audioUrl != null && audioUrl.isNotEmpty) {
+        final assetId = parseMediaId(audioUrl);
+        final cache = _audioCache;
+        final uid = _uidProvider();
+        if (assetId != null && cache != null && uid != null && uid.isNotEmpty) {
+          final cached = await cache.getCached(uid, assetId);
+          if (_disposed || gen != _requestGeneration) return;
+          if (cached != null) {
+            source = DeviceFileSource(cached.path);
+          } else {
+            final downloaded = await _downloadWithRefresh(
+              cache: cache,
+              uid: uid,
+              assetId: assetId,
+              reference: audioUrl,
+            );
+            if (_disposed || gen != _requestGeneration) return;
+            source = downloaded == null
+                ? null
+                : DeviceFileSource(downloaded.path);
+          }
+        } else {
+          final resolved = await _resolveUrl(audioUrl, forceRefresh: false);
+          if (_disposed || gen != _requestGeneration) return;
+          if (resolved != null && resolved.isNotEmpty) {
+            source = UrlSource(resolved);
+          }
+        }
+      }
+    } on DioException {
+      if (_disposed || gen != _requestGeneration) return;
+      failure = VoicePlaybackError.networkFailed;
+      source = null;
+    } catch (_) {
+      if (_disposed || gen != _requestGeneration) return;
+      failure = VoicePlaybackError.playbackFailed;
+      source = null;
     }
+
+    if (_disposed || gen != _requestGeneration) return;
     if (source == null) {
-      _state.value = const VoicePlaybackState();
+      _state.value = VoicePlaybackState(
+        error: failure,
+        errorMessageId: messageId,
+      );
       return;
     }
     try {
       await _player.play(source);
     } catch (_) {
-      _state.value = const VoicePlaybackState();
+      if (_disposed || gen != _requestGeneration) return;
+      _state.value = VoicePlaybackState(
+        error: VoicePlaybackError.playbackFailed,
+        errorMessageId: messageId,
+      );
+    }
+  }
+
+  Future<File?> _downloadWithRefresh({
+    required ChatVoiceAudioCache cache,
+    required String uid,
+    required String assetId,
+    required String reference,
+  }) async {
+    final url = await _resolveUrl(reference, forceRefresh: false);
+    if (url == null || url.isEmpty) return null;
+    try {
+      return await cache.downloadAndCache(
+        uid: uid,
+        assetId: assetId,
+        url: url,
+        dio: _downloadDio,
+      );
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      if (status != 401 && status != 403) rethrow;
+      final freshUrl = await _resolveUrl(reference, forceRefresh: true);
+      if (freshUrl == null || freshUrl.isEmpty) rethrow;
+      return cache.downloadAndCache(
+        uid: uid,
+        assetId: assetId,
+        url: freshUrl,
+        dio: _downloadDio,
+      );
     }
   }
 
   @override
   Future<void> seek(String messageId, Duration position) async {
-    if (!_state.value.isActiveFor(messageId)) return;
-    await _player.seek(position);
     final current = _state.value;
+    if (!current.isActiveFor(messageId)) return;
+    final target = current.duration > Duration.zero
+        ? Duration(
+            milliseconds: position.inMilliseconds.clamp(
+              0,
+              current.duration.inMilliseconds,
+            ),
+          )
+        : (position < Duration.zero ? Duration.zero : position);
+    await _player.seek(target);
+    if (_disposed || !_state.value.isActiveFor(messageId)) return;
+    final latest = _state.value;
     _state.value = VoicePlaybackState(
-      activeMessageId: current.activeMessageId,
-      isPlaying: current.isPlaying,
-      isLoading: current.isLoading,
-      position: position,
-      duration: current.duration,
+      activeMessageId: latest.activeMessageId,
+      isPlaying: latest.isPlaying,
+      isLoading: latest.isLoading,
+      position: target,
+      duration: latest.duration,
     );
   }
 
   @override
   Future<void> stop() async {
+    _requestGeneration++;
     await _player.stop();
-    _state.value = const VoicePlaybackState();
+    if (!_disposed) _state.value = const VoicePlaybackState();
   }
 
   @override
   Future<void> dispose() async {
+    _disposed = true;
+    _requestGeneration++;
     await _positionSub?.cancel();
     await _durationSub?.cancel();
     await _completeSub?.cancel();

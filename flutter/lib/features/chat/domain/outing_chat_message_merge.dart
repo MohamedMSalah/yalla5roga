@@ -11,8 +11,8 @@ List<ChatMessage> upsertOutingChatMessage(
   final isServer = !isLocalPendingMessageId(message.id);
   // Deletion is terminal. A delayed send response/socket echo cannot restore it.
   if (isServer &&
-      message.text.isNotEmpty &&
-      items.any((item) => item.id == message.id && item.text.isEmpty)) {
+      !message.isDeleted &&
+      items.any((item) => item.id == message.id && item.isDeleted)) {
     return items;
   }
   if (!isServer &&
@@ -22,16 +22,37 @@ List<ChatMessage> upsertOutingChatMessage(
       )) {
     return items;
   }
+
+  String? preservedLocalPath = message.localAudioPath;
+  if (isServer && !message.isDeleted && preservedLocalPath == null) {
+    for (final item in items) {
+      final matches =
+          item.id == message.id ||
+          (isLocalPendingMessageId(item.id) && _sameOptimistic(item, message));
+      if (matches &&
+          item.localAudioPath != null &&
+          item.localAudioPath!.isNotEmpty) {
+        preservedLocalPath = item.localAudioPath;
+        break;
+      }
+    }
+  }
+
+  final mergedMessage =
+      preservedLocalPath != null && preservedLocalPath != message.localAudioPath
+      ? message.copyWith(localAudioPath: preservedLocalPath)
+      : message;
+
   final without = <ChatMessage>[
     for (final item in items)
-      if (item.id != message.id &&
+      if (item.id != mergedMessage.id &&
           !(isServer &&
               isLocalPendingMessageId(item.id) &&
-              _sameOptimistic(item, message)))
+              _sameOptimistic(item, mergedMessage)))
         item,
   ];
 
-  final next = [...without, message]
+  final next = [...without, mergedMessage]
     ..sort((a, b) {
       final aTime = a.sentAt ?? DateTime.fromMillisecondsSinceEpoch(0);
       final bTime = b.sentAt ?? DateTime.fromMillisecondsSinceEpoch(0);
@@ -47,6 +68,8 @@ bool _sameOptimistic(ChatMessage local, ChatMessage server) {
     return local.clientMessageId != null &&
         local.clientMessageId == server.clientMessageId;
   }
+  if (local.messageType != server.messageType) return false;
+  if (local.audioDurationMs != server.audioDurationMs) return false;
   if (local.text != server.text) return false;
   if ((local.senderId ?? '') != (server.senderId ?? '')) return false;
   if (local.outingId != null &&

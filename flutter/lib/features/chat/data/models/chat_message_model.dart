@@ -89,6 +89,9 @@ class ChatMessageModel extends ChatMessage {
       audioUrl: apiString(json['audio_url']) ?? apiString(json['audioUrl']),
       audioDurationMs: durationMs,
       audioWaveform: List.unmodifiable(waveform),
+      localAudioPath:
+          apiString(json['localAudioPath']) ??
+          apiString(json['local_audio_path']),
     );
   }
 }

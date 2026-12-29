@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:yalla_5roga/core/media/media_upload_service.dart';
 import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
@@ -25,6 +26,7 @@ class MessageBubble extends StatelessWidget {
     this.onRetry,
     this.highlighted = false,
     this.voicePlayer,
+    this.voiceUploadProgress,
   });
 
   final ChatMessage message;
@@ -34,6 +36,7 @@ class MessageBubble extends StatelessWidget {
   final List<GroupMember> members;
   final VoidCallback? onEdit, onDelete, onRetry;
   final ChatVoicePlayer? voicePlayer;
+  final MediaUploadProgress? voiceUploadProgress;
 
   Future<void> _actions(BuildContext context) async {
     final editable =
@@ -145,6 +148,7 @@ class MessageBubble extends StatelessWidget {
                   mine: mine,
                   foreground: foreground,
                   player: voicePlayer,
+                  uploadProgress: voiceUploadProgress,
                 )
               else
                 OutingChatMentionText(

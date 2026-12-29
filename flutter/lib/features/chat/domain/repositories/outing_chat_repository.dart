@@ -47,5 +47,13 @@ abstract class OutingChatRepository {
   });
   Future<Either<Failure, ChatMessage>> retryMessage(ChatMessage message);
 
+  Future<Either<Failure, ChatMessage>> enqueueVoiceMessage(
+    ChatMessage message,
+  ) async => Right(message);
+
+  Future<void> updateQueuedVoiceMessage(ChatMessage message) async {}
+
+  Future<void> removeQueuedVoiceMessage(String clientMessageId) async {}
+
   Future<void> clearCache();
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/media/media_upload_service.dart';
 import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
@@ -13,12 +14,14 @@ class OutingChatVoiceBubble extends StatelessWidget {
     required this.mine,
     required this.foreground,
     this.player,
+    this.uploadProgress,
   });
 
   final ChatMessage message;
   final bool mine;
   final Color foreground;
   final ChatVoicePlayer? player;
+  final MediaUploadProgress? uploadProgress;
 
   static const _fallbackBars = <int>[
     24,
@@ -66,8 +69,10 @@ class OutingChatVoiceBubble extends StatelessWidget {
     VoicePlaybackState playback,
   ) {
     final active = playback.isActiveFor(message.id);
+    final hasError = playback.hasErrorFor(message.id);
     final isPlaying = active && playback.isPlaying;
     final isLoading = active && playback.isLoading;
+    final upload = uploadProgress;
     final totalMs = active && playback.duration.inMilliseconds > 0
         ? playback.duration.inMilliseconds
         : (message.audioDurationMs ?? 0);
@@ -87,6 +92,17 @@ class OutingChatVoiceBubble extends StatelessWidget {
     final playBg = mine
         ? Colors.white.withValues(alpha: 0.22)
         : palette.brandSoft;
+    final statusLabel = upload != null
+        ? (upload.stage == MediaUploadStage.verifying
+              ? l10n.voiceVerifyingStatus as String
+              : upload.fraction != null
+              ? '${l10n.voiceUploadingStatus as String} ${(upload.fraction! * 100).round()}%'
+              : l10n.voiceUploadingStatus as String)
+        : hasError
+        ? (playback.error == VoicePlaybackError.unavailable
+              ? l10n.voiceAudioUnavailable as String
+              : l10n.voicePlaybackFailed as String)
+        : null;
 
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 210, maxWidth: 270),
@@ -122,17 +138,22 @@ class OutingChatVoiceBubble extends StatelessWidget {
                         : palette.brandSoftBorder,
                   ),
                 ),
-                child: isLoading
+                child: isLoading || upload != null
                     ? SizedBox(
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
+                          value: upload?.stage == MediaUploadStage.uploading
+                              ? upload?.fraction
+                              : null,
                           color: foreground,
                         ),
                       )
                     : Icon(
-                        isPlaying
+                        hasError
+                            ? Icons.refresh_rounded
+                            : isPlaying
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
                         size: 28,
@@ -185,7 +206,9 @@ class OutingChatVoiceBubble extends StatelessWidget {
                                   ),
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      color: (i / bars.length) <= progress
+                                      color:
+                                          progress > 0 &&
+                                              (i / bars.length) <= progress
                                           ? activeBarColor
                                           : inactiveBarColor,
                                       borderRadius: BorderRadius.circular(4),
@@ -219,6 +242,25 @@ class OutingChatVoiceBubble extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    if (statusLabel != null) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          statusLabel,
+                          key: ValueKey('voice_status_${message.id}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.texts.labelSmall?.copyWith(
+                            color: hasError
+                                ? (mine ? Colors.white : palette.danger)
+                                : (mine
+                                      ? Colors.white.withValues(alpha: 0.90)
+                                      : palette.brandStrong),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],

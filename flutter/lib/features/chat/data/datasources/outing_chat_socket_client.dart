@@ -518,6 +518,12 @@ class OutingChatSocketClient {
   /// Re-assert connection + rooms after foreground resume / network regain.
   Future<void> recover() async {
     if (_disposed) return;
+    if (_unavailable) {
+      _unavailable = false;
+      if (_socket != null && !_socket!.connected) {
+        await _disposeSocket();
+      }
+    }
     await ensureConnected();
     await _rejoinAll();
   }
@@ -807,7 +813,17 @@ class OutingChatSocketClient {
     String event,
     Map<String, dynamic> payload,
   ) {
+    if (!socket.connected) {
+      return Future.value({'ok': false, 'error': 'DISCONNECTED'});
+    }
     final completer = Completer<Map<String, dynamic>>();
+    void onDisconnect(dynamic _) {
+      if (!completer.isCompleted) {
+        completer.complete({'ok': false, 'error': 'DISCONNECTED'});
+      }
+    }
+
+    socket.once('disconnect', onDisconnect);
     socket.emitWithAck(
       event,
       payload,
@@ -816,10 +832,14 @@ class OutingChatSocketClient {
         if (!completer.isCompleted) completer.complete(map);
       },
     );
-    return completer.future.timeout(
-      const Duration(seconds: 8),
-      onTimeout: () => {'ok': false, 'error': 'ACK_TIMEOUT'},
-    );
+    return completer.future
+        .timeout(
+          const Duration(seconds: 8),
+          onTimeout: () => {'ok': false, 'error': 'ACK_TIMEOUT'},
+        )
+        .whenComplete(() {
+          socket.off('disconnect', onDisconnect);
+        });
   }
 
   Future<void> _disposeSocket() async {

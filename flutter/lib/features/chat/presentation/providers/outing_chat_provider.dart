@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:yalla_5roga/core/error/app_error_feedback.dart';
+import 'package:yalla_5roga/core/error/failures.dart';
+import 'package:yalla_5roga/core/media/media_reference.dart';
 import 'package:yalla_5roga/core/media/media_upload_service.dart';
 import 'package:yalla_5roga/core/utils/client_uuid.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_socket_client.dart';
@@ -61,7 +63,9 @@ class OutingChatProvider extends ChangeNotifier {
   var _loading = <String, bool>{};
   var _loaded = <String, bool>{};
   final _loadingOlder = <String>{};
+  final _pendingForceRefresh = <String>{};
   final _liveDuringLoad = <String, List<ChatMessage>>{};
+  final _voiceUploadProgress = <String, MediaUploadProgress>{};
   var _generation = 0;
   var _disposed = false;
   var _sending = <String, bool>{};
@@ -85,6 +89,9 @@ class OutingChatProvider extends ChangeNotifier {
 
   int unreadFor(String outingId) => _unread[outingId] ?? 0;
 
+  MediaUploadProgress? voiceUploadProgressFor(String? clientMessageId) =>
+      clientMessageId == null ? null : _voiceUploadProgress[clientMessageId];
+
   Future<bool> focusMessage(String outingId, String messageId) async {
     final generation = _generation;
     final result = await repository.getMessage(outingId, messageId);
@@ -95,7 +102,7 @@ class OutingChatProvider extends ChangeNotifier {
         return false;
       },
       (message) {
-        if (message.text.isEmpty) return false;
+        if (message.isDeleted) return false;
         _mergeMessages(outingId, [message]);
         notifyListeners();
         return true;
@@ -253,7 +260,10 @@ class OutingChatProvider extends ChangeNotifier {
       _currentUserId = userId;
     }
 
-    if (isLoading(outingId)) return;
+    if (isLoading(outingId)) {
+      if (forceRefresh) _pendingForceRefresh.add(outingId);
+      return;
+    }
     final generation = _generation;
     final cached = repository.cachedMessages(outingId);
     if (cached.isNotEmpty) {
@@ -301,6 +311,11 @@ class OutingChatProvider extends ChangeNotifier {
     _liveDuringLoad.remove(outingId);
     _loaded[outingId] = true;
     notifyListeners();
+    if (_pendingForceRefresh.remove(outingId) &&
+        !_disposed &&
+        generation == _generation) {
+      await load(outingId, forceRefresh: true, userId: _currentUserId);
+    }
   }
 
   Future<bool> sendMessage({
@@ -363,28 +378,35 @@ class OutingChatProvider extends ChangeNotifier {
     required String senderId,
     required String senderName,
     String? avatar,
+    String? existingClientMessageId,
+    String? existingMediaReference,
     Future<UploadedMedia> Function({
       required String path,
       required String outingId,
+      void Function(MediaUploadProgress progress)? onProgress,
     })?
     uploadOverride,
   }) async {
-    if (isSending(outingId)) return false;
     notifyRecording(outingId, false);
     final uploader =
         uploadOverride ??
         (_mediaUploads == null
             ? null
-            : ({required String path, required String outingId}) =>
-                  _mediaUploads.uploadLocalAudio(
-                    path: path,
-                    outingId: outingId,
-                  ));
-    if (uploader == null) return false;
+            : ({
+                required String path,
+                required String outingId,
+                void Function(MediaUploadProgress progress)? onProgress,
+              }) => _mediaUploads.uploadLocalAudio(
+                path: path,
+                outingId: outingId,
+                onProgress: onProgress,
+              ));
+    final existingMediaId = parseMediaId(existingMediaReference);
+    if (existingMediaId == null && uploader == null) return false;
 
     final generation = _generation;
     _currentUserId = senderId;
-    final clientMessageId = newClientUuid();
+    final clientMessageId = existingClientMessageId ?? newClientUuid();
     final now = DateTime.now();
     final localId = 'local_$clientMessageId';
     final pending = ChatMessage(
@@ -400,6 +422,7 @@ class OutingChatProvider extends ChangeNotifier {
       sentAt: now,
       deliveryStatus: MessageDeliveryStatus.pending,
       messageType: ChatMessageType.voice,
+      audioUrl: existingMediaReference,
       audioDurationMs: durationMs,
       audioWaveform: List.unmodifiable(waveform),
       localAudioPath: filePath,
@@ -408,19 +431,45 @@ class OutingChatProvider extends ChangeNotifier {
       messagesFor(outingId),
       pending,
     );
-    _sending[outingId] = true;
+    unawaited(repository.enqueueVoiceMessage(pending));
     notifyListeners();
 
+    String? uploadedMediaId = existingMediaId;
+    String? uploadedReference = existingMediaReference;
     try {
-      final uploaded = await uploader(path: filePath, outingId: outingId);
-      if (generation != _generation) return false;
+      if (uploadedMediaId == null) {
+        _voiceUploadProgress[clientMessageId] = (
+          stage: MediaUploadStage.uploading,
+          fraction: 0,
+        );
+        notifyListeners();
+        final uploaded = await uploader!(
+          path: filePath,
+          outingId: outingId,
+          onProgress: (progress) {
+            if (_disposed || generation != _generation) return;
+            _voiceUploadProgress[clientMessageId] = progress;
+            notifyListeners();
+          },
+        );
+        if (generation != _generation) return false;
+        uploadedMediaId = uploaded.mediaId;
+        uploadedReference = uploaded.reference;
+        final withMedia = pending.copyWith(audioUrl: uploadedReference);
+        _messages[outingId] = upsertOutingChatMessage(
+          messagesFor(outingId),
+          withMedia,
+        );
+        await repository.updateQueuedVoiceMessage(withMedia);
+        notifyListeners();
+      }
 
       ChatMessage? saved;
       final socket = _socket;
       if (socket != null && socket.isRoomConnected(outingId)) {
         saved = await socket.sendVoiceMessage(
           outingId: outingId,
-          audioMediaId: uploaded.mediaId,
+          audioMediaId: uploadedMediaId,
           audioDurationMs: durationMs,
           audioWaveform: waveform,
           clientMessageId: clientMessageId,
@@ -430,7 +479,7 @@ class OutingChatProvider extends ChangeNotifier {
       if (saved == null) {
         final result = await repository.sendVoiceMessage(
           outingId: outingId,
-          audioMediaId: uploaded.mediaId,
+          audioMediaId: uploadedMediaId,
           audioDurationMs: durationMs,
           audioWaveform: waveform,
           senderId: senderId,
@@ -452,40 +501,64 @@ class OutingChatProvider extends ChangeNotifier {
       if (generation != _generation) return false;
       final canonical = saved;
       if (canonical != null) {
-        final remaining = messagesFor(outingId)
-            .where((m) => m.id != localId)
-            .toList();
+        unawaited(repository.removeQueuedVoiceMessage(clientMessageId));
         final enriched = canonical.copyWith(
           isMine: true,
           localAudioPath: filePath,
           deliveryStatus: MessageDeliveryStatus.sent,
         );
-        _messages[outingId] = upsertOutingChatMessage(remaining, enriched);
+        _messages[outingId] = upsertOutingChatMessage(
+          messagesFor(outingId),
+          enriched,
+        );
         unawaited(persistLiveMessage?.call(enriched));
         _errorMessage = null;
         return true;
       }
+      final failed = pending.copyWith(
+        audioUrl: uploadedReference,
+        deliveryStatus: MessageDeliveryStatus.failed,
+      );
+      unawaited(repository.updateQueuedVoiceMessage(failed));
       _messages[outingId] = [
         for (final m in messagesFor(outingId))
-          if (m.id == localId)
-            m.copyWith(deliveryStatus: MessageDeliveryStatus.failed)
-          else
-            m,
+          if (m.id == localId) failed else m,
+      ];
+      return false;
+    } on MediaUploadException catch (error) {
+      if (generation != _generation) return false;
+      final failure = NetworkFailure(error.message);
+      _errorMessage = error.message;
+      AppErrorFeedback.report(
+        failure,
+        kind: AppErrorKind.send,
+        context: 'uploadOutingChatVoice',
+      );
+      final failed = pending.copyWith(
+        audioUrl: uploadedReference,
+        deliveryStatus: MessageDeliveryStatus.failed,
+      );
+      unawaited(repository.updateQueuedVoiceMessage(failed));
+      _messages[outingId] = [
+        for (final m in messagesFor(outingId))
+          if (m.id == localId) failed else m,
       ];
       return false;
     } catch (_) {
       if (generation != _generation) return false;
+      final failed = pending.copyWith(
+        audioUrl: uploadedReference,
+        deliveryStatus: MessageDeliveryStatus.failed,
+      );
+      unawaited(repository.updateQueuedVoiceMessage(failed));
       _messages[outingId] = [
         for (final m in messagesFor(outingId))
-          if (m.id == localId)
-            m.copyWith(deliveryStatus: MessageDeliveryStatus.failed)
-          else
-            m,
+          if (m.id == localId) failed else m,
       ];
       return false;
     } finally {
+      _voiceUploadProgress.remove(clientMessageId);
       if (generation == _generation) {
-        _sending[outingId] = false;
         notifyListeners();
       }
     }
@@ -526,6 +599,24 @@ class OutingChatProvider extends ChangeNotifier {
 
   Future<void> retryMessage(ChatMessage message) async {
     final generation = _generation;
+    if (message.isVoice &&
+        onQueued == null &&
+        message.outingId != null &&
+        message.senderId != null &&
+        message.clientMessageId != null) {
+      await sendVoiceMessage(
+        outingId: message.outingId!,
+        filePath: message.localAudioPath ?? '',
+        durationMs: message.audioDurationMs ?? 500,
+        waveform: message.audioWaveform,
+        senderId: message.senderId!,
+        senderName: message.sender,
+        avatar: message.avatar,
+        existingClientMessageId: message.clientMessageId,
+        existingMediaReference: message.audioUrl,
+      );
+      return;
+    }
     final result = await repository.retryMessage(message);
     if (generation != _generation) return;
     result.fold(
@@ -561,7 +652,9 @@ class OutingChatProvider extends ChangeNotifier {
     _typing.clearAll(emitStop: false);
     _clearAllRecording();
     _loadingOlder.clear();
+    _pendingForceRefresh.clear();
     _liveDuringLoad.clear();
+    _voiceUploadProgress.clear();
     _activeOutings.clear();
     _messages = {};
     _loading = {};
@@ -683,7 +776,11 @@ class OutingChatProvider extends ChangeNotifier {
           item.id == enriched.id &&
           item.deliveryStatus == enriched.deliveryStatus &&
           item.text == enriched.text &&
-          item.sender == enriched.sender,
+          item.sender == enriched.sender &&
+          item.audioUrl == enriched.audioUrl &&
+          item.audioDurationMs == enriched.audioDurationMs &&
+          item.isDeleted == enriched.isDeleted &&
+          item.localAudioPath == enriched.localAudioPath,
     )) {
       return;
     }
@@ -693,7 +790,7 @@ class OutingChatProvider extends ChangeNotifier {
 
   Future<void> recoverActiveChats() async {
     if (_activeOutings.isEmpty) return;
-    if (_socket?.isConnected == true) await _socket?.recover();
+    if (_socket != null) await _socket.recover();
     for (final outingId in _activeOutings.keys.toList()) {
       await load(outingId, forceRefresh: true, userId: _currentUserId);
     }

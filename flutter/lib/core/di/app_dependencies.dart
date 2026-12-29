@@ -47,6 +47,8 @@ import 'package:yalla_5roga/core/utils/member_display_name.dart';
 import 'package:yalla_5roga/features/auth/data/datasources/firebase_auth_service.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/outing_chat_socket_client.dart';
+import 'package:yalla_5roga/features/chat/data/services/chat_voice_audio_cache.dart';
+import 'package:yalla_5roga/features/chat/data/services/chat_voice_recorder.dart';
 import 'package:yalla_5roga/features/chat/presentation/providers/outing_chat_provider.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/discover_provider.dart';
@@ -391,7 +393,18 @@ class AppDependencies {
           firebaseAuth.idToken(forceRefresh: forceRefresh),
     );
 
-    final chatRepository = repos.outingChat(queue);
+    final voiceAudioCache = ChatVoiceAudioCache();
+    ChatVoiceAudioCache.active = voiceAudioCache;
+    final chatRepository = repos.outingChat(queue, mediaUploads: mediaUploads);
+    unawaited(
+      RecordChatVoiceRecorder.cleanupStaleTempFiles(
+        keepPaths: {
+          for (final item in queue.messages)
+            if (item.localAudioPath != null && item.localAudioPath!.isNotEmpty)
+              item.localAudioPath!,
+        },
+      ),
+    );
     final notificationsRepository = repos.notifications(
       notificationsLocal,
       activeUserId: () => auth.user?.id,
@@ -466,7 +479,12 @@ class AppDependencies {
       notifications: notifications,
       notificationSync: notificationSync,
       invitations: invitations,
-      clearMediaCache: mediaUrls.clearForAccount,
+      clearMediaCache: (uid) async {
+        await Future.wait([
+          mediaUrls.clearForAccount(uid),
+          voiceAudioCache.clearForAccount(uid),
+        ]);
+      },
       onNotificationRecovery: notificationActions.retryPending,
       onSavedLocationRecovery: () => savedLocations.recover(revalidate: true),
       hasPendingLocationPrivacy: () => locationPrivacy.hasPendingPrivacy,
@@ -490,6 +508,7 @@ class AppDependencies {
         localNotifications.clearAccount(userId),
         inviteDeepLinks.clearPendingInvitation(),
         mediaUrls.clearForAccount(userId),
+        voiceAudioCache.clearForAccount(userId),
         outingChatSocket.disconnect(),
       ]);
     };

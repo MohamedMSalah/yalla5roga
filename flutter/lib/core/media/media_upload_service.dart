@@ -186,6 +186,8 @@ class MediaUploadService {
     required String path,
     required String outingId,
     String mimeType = 'audio/mp4',
+    void Function(MediaUploadProgress progress)? onProgress,
+    CancelToken? cancelToken,
   }) async {
     if (!supportedAudioMimeTypes.contains(mimeType)) {
       throw const MediaUploadException('Unsupported audio format');
@@ -193,14 +195,34 @@ class MediaUploadService {
     final operation = Object();
     String? assetId;
     var confirmed = false;
+    void report(MediaUploadStage stage, [double? fraction]) {
+      _setProgress(operation, stage, fraction);
+      onProgress?.call((stage: stage, fraction: fraction));
+    }
+
     try {
+      final file = File(path);
+      if (!await file.exists()) {
+        throw const MediaUploadException('Voice recording file is missing');
+      }
+      final fileSize = await file.length();
+      if (fileSize <= 16 || fileSize > maxAudioUploadBytes) {
+        throw const MediaUploadException(
+          'Voice message is empty or exceeds the 5 MB limit',
+        );
+      }
       final bytes = await _readAudioBytes(path);
       if (bytes.length <= 16 || bytes.length > maxAudioUploadBytes) {
         throw const MediaUploadException(
           'Voice message is empty or exceeds the 5 MB limit',
         );
       }
-      _setProgress(operation, MediaUploadStage.uploading, 0);
+      if (!_hasValidAudioHeader(bytes, mimeType)) {
+        throw const MediaUploadException(
+          'Voice recording appears corrupted or does not match its format',
+        );
+      }
+      report(MediaUploadStage.uploading, 0);
       final intent = await _requestUpload(
         purpose: MediaPurpose.chat,
         mimeType: mimeType,
@@ -212,12 +234,9 @@ class MediaUploadService {
       final uploadResponse = await _storageDio.put<void>(
         uploadUrl,
         data: bytes,
+        cancelToken: cancelToken,
         onSendProgress: (sent, total) {
-          _setProgress(
-            operation,
-            MediaUploadStage.uploading,
-            total > 0 ? sent / total : null,
-          );
+          report(MediaUploadStage.uploading, total > 0 ? sent / total : null);
         },
         options: Options(
           headers: {
@@ -233,7 +252,7 @@ class MediaUploadService {
           uploadResponse.statusCode! >= 300) {
         throw const MediaUploadException('Storage rejected the voice upload');
       }
-      _setProgress(operation, MediaUploadStage.verifying);
+      report(MediaUploadStage.verifying);
       final confirmedAsset = await _confirmUpload(assetId);
       confirmed = true;
       final visibility =
@@ -247,7 +266,7 @@ class MediaUploadService {
     } on MediaUploadException {
       rethrow;
     } on DioException catch (error) {
-      throw MediaUploadException(_dioMessage(error));
+      throw MediaUploadException(_dioMessage(error, isAudio: true));
     } catch (_) {
       throw const MediaUploadException('Voice upload could not be completed');
     } finally {
@@ -256,6 +275,46 @@ class MediaUploadService {
       if (!confirmed && assetId != null) {
         await _bestEffortDelete(assetId);
       }
+    }
+  }
+
+  static bool _hasValidAudioHeader(Uint8List bytes, String mimeType) {
+    switch (mimeType) {
+      case 'audio/mp4':
+      case 'audio/m4a':
+        return bytes.length >= 12 &&
+            bytes[4] == 0x66 &&
+            bytes[5] == 0x74 &&
+            bytes[6] == 0x79 &&
+            bytes[7] == 0x70;
+      case 'audio/aac':
+        final hasAdts =
+            bytes.length >= 4 && bytes[0] == 0xff && (bytes[1] & 0xf0) == 0xf0;
+        final hasFtyp =
+            bytes.length >= 12 &&
+            bytes[4] == 0x66 &&
+            bytes[5] == 0x74 &&
+            bytes[6] == 0x79 &&
+            bytes[7] == 0x70;
+        return hasAdts || hasFtyp;
+      case 'audio/ogg':
+        return bytes.length >= 4 &&
+            bytes[0] == 0x4f &&
+            bytes[1] == 0x67 &&
+            bytes[2] == 0x67 &&
+            bytes[3] == 0x53;
+      case 'audio/webm':
+        return bytes.length >= 4 &&
+            bytes[0] == 0x1a &&
+            bytes[1] == 0x45 &&
+            bytes[2] == 0xdf &&
+            bytes[3] == 0xa3;
+      case 'audio/mpeg':
+        if (bytes.length < 4) return false;
+        final isId3 = bytes[0] == 0x49 && bytes[1] == 0x44 && bytes[2] == 0x33;
+        return isId3 || (bytes[0] == 0xff && (bytes[1] & 0xe0) == 0xe0);
+      default:
+        return false;
     }
   }
 
@@ -350,14 +409,32 @@ class MediaUploadService {
     }
   }
 
-  static String _dioMessage(DioException error) {
+  static String _dioMessage(DioException error, {bool isAudio = false}) {
+    final kind = isAudio ? 'voice note' : 'image';
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.type == DioExceptionType.receiveTimeout) {
+      return isAudio
+          ? 'Voice upload timed out. Check your connection and try again.'
+          : 'Upload timed out. Check your connection and try again.';
+    }
     final status = error.response?.statusCode;
     if (status == 401 || status == 403) {
-      return 'You do not have permission to upload this image';
+      return 'You do not have permission to upload this $kind';
     }
-    if (status == 413) return 'Selected image is too large';
-    if (status != null) return 'Upload failed ($status)';
-    return 'Upload failed. Check your connection and try again.';
+    if (status == 413) {
+      return isAudio
+          ? 'Voice note exceeds the 5 MB upload limit'
+          : 'Selected image is too large';
+    }
+    if (status != null) {
+      return isAudio
+          ? 'Voice upload failed ($status)'
+          : 'Upload failed ($status)';
+    }
+    return isAudio
+        ? 'Voice upload failed. Check your connection and try again.'
+        : 'Upload failed. Check your connection and try again.';
   }
 }
 
