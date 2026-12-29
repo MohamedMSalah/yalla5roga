@@ -70,6 +70,7 @@ class OutingChatTimeline extends StatelessWidget {
               currentUserName: currentUserName,
               loadingOlder: chat.isLoadingOlder(outingId),
               voicePlayer: voicePlayer,
+              voiceUploadProgressFor: chat.voiceUploadProgressFor,
               onLoadOlder: chat.hasOlder(outingId)
                   ? () => chat.loadOlder(outingId)
                   : null,

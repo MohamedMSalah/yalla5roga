@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/media/media_upload_service.dart';
 import 'package:yalla_5roga/core/utils/viewport_visibility.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
@@ -24,6 +25,7 @@ class OutingChatMessageList extends StatefulWidget {
     this.highlightedMessageId,
     this.onVisibleMessage,
     this.voicePlayer,
+    this.voiceUploadProgressFor,
   });
   final List<ChatMessage> messages;
   final List<GroupMember> members;
@@ -35,6 +37,8 @@ class OutingChatMessageList extends StatefulWidget {
   final String? highlightedMessageId;
   final bool Function(ChatMessage)? onVisibleMessage;
   final ChatVoicePlayer? voicePlayer;
+  final MediaUploadProgress? Function(String? clientMessageId)?
+  voiceUploadProgressFor;
   @override
   State<OutingChatMessageList> createState() => _OutingChatMessageListState();
 }
@@ -213,6 +217,9 @@ class _OutingChatMessageListState extends State<OutingChatMessageList> {
           grouped: grouped,
           members: widget.members,
           voicePlayer: widget.voicePlayer,
+          voiceUploadProgress: message.isVoice
+              ? widget.voiceUploadProgressFor?.call(message.clientMessageId)
+              : null,
           onEdit: mutable && !message.isVoice && widget.onEdit != null
               ? () => widget.onEdit!(message)
               : null,

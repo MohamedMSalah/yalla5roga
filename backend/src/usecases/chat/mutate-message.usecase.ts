@@ -20,6 +20,9 @@ export class MutateMessageUseCase {
     const message = await this.chat.findMessageById(messageId);
     if (!message || message.outing_id !== outingId) throw new NotFoundError("Message");
     if (message.sender_id !== uid) throw new ForbiddenError("NOT_MESSAGE_OWNER");
+    if (text !== null && message.message_type === "voice") {
+      throw new ConflictError("VOICE_MESSAGE_NOT_EDITABLE");
+    }
     if (text !== null && !message.text) throw new ConflictError("MESSAGE_DELETED");
     if (text !== null && message.sent_at.getTime() + 60_000 <= Date.now()) {
       throw new ConflictError("MESSAGE_EDIT_WINDOW_EXPIRED");
@@ -34,7 +37,9 @@ export class MutateMessageUseCase {
     const audience = await outingRealtimeUsers(outingId, false);
     await emitOutingMessage(outingId, saved, audience);
     emitDataChange({ kind: "inbox" }, audience);
-    if (text === null && message.text) emitGroupActivity(outing.group_id, audience.filter((id) => id !== uid));
+    if (text === null && (message.text || message.audio_url)) {
+      emitGroupActivity(outing.group_id, audience.filter((id) => id !== uid));
+    }
     return saved;
   }
 }

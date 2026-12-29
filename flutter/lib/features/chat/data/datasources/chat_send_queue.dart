@@ -134,6 +134,12 @@ class ChatSendQueue {
     return false;
   }
 
+  Future<void> remove(String clientMessageId) async {
+    final uid = userId();
+    if (uid == null) return;
+    await _prefs.remove('${_prefix(uid)}$clientMessageId');
+  }
+
   Future<void> clear(String uid) async {
     _generation++;
     await Future.wait(

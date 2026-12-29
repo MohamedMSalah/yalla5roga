@@ -112,5 +112,6 @@ class ChatMessage {
     if (audioUrl != null) 'audioUrl': audioUrl,
     if (audioDurationMs != null) 'audioDurationMs': audioDurationMs,
     if (audioWaveform.isNotEmpty) 'audioWaveform': audioWaveform,
+    if (localAudioPath != null) 'localAudioPath': localAudioPath,
   };
 }

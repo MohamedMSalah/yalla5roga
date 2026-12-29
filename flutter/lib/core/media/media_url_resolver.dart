@@ -68,6 +68,32 @@ class MediaUrlResolver extends ChangeNotifier {
     return entry?.url;
   }
 
+  /// Resolves a non-expired delivery URL for streaming/downloading private
+  /// media (such as voice notes). Unlike [resolveReference], this never
+  /// returns a stale cached signed URL.
+  Future<String?> resolveFreshReference(
+    String? reference, {
+    bool forceRefresh = false,
+  }) async {
+    final text = reference?.trim() ?? '';
+    if (text.isEmpty) return null;
+    final assetId = parseMediaId(text);
+    if (assetId == null) return text;
+    final uid = uidProvider() ?? _guestScope;
+    final generation = _accountGeneration;
+    await store.entriesFor(uid);
+    if (!_isCurrent(uid, generation)) return null;
+    if (!forceRefresh) {
+      final cached = store.peek(uid, assetId);
+      if (cached != null && !cached.isExpired(clock())) {
+        return cached.url;
+      }
+    }
+    final refreshed = await revalidate(assetId);
+    if (refreshed == null || refreshed.isExpired(clock())) return null;
+    return refreshed.url;
+  }
+
   /// Resolves one media asset id to a delivery URL.
   Future<MediaUrlEntry?> resolve(String assetId) async {
     final uid = uidProvider() ?? _guestScope;
