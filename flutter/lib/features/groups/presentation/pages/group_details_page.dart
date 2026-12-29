@@ -187,6 +187,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage>
                               group: group,
                               memberCount: group.acceptedMemberCount,
                               outingCount: count,
+                              members: group.acceptedRoster,
                               role: canParticipate
                                   ? _groups.roleLabel(group.cuserRole, l10n)
                                   : null,

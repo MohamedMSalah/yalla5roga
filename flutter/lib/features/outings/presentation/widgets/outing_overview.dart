@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/widgets/app_avatar_stack.dart';
 import 'package:yalla_5roga/features/groups/presentation/pages/group_details_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
@@ -58,29 +60,42 @@ class OutingOverview extends StatelessWidget {
                 outing.statusKnown ? outing.status : null,
                 tied: tied,
               ),
-              if (outing.occasion != OutingOccasion.none)
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: style.surfaceMuted,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: style.border),
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: AppPalette.actionGradient,
+                  borderRadius: BorderRadius.all(Radius.circular(999)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    child: Text(
-                      outing.occasion.label(l10n),
-                      style: style.type(
-                        12,
-                        color: style.secondary,
-                        weight: FontWeight.w600,
-                        height: 1.2,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.auto_awesome_rounded,
+                        size: 13,
+                        color: Colors.white,
                       ),
-                    ),
+                      const SizedBox(width: 4),
+                      Text(
+                        outing.occasion != OutingOccasion.none
+                            ? outing.occasion.label(l10n)
+                            : outing.type == OutingType.specialEvent
+                            ? l10n.specialEvent
+                            : l10n.creationGroup,
+                        style: style.type(
+                          12,
+                          color: Colors.white,
+                          weight: FontWeight.w700,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -102,6 +117,7 @@ class OutingOverview extends StatelessWidget {
           _OverviewInfoRow(
             icon: Icons.calendar_today_rounded,
             iconSize: 20,
+            gradient: AppPalette.coralGradient,
             primary: hasSchedule
                 ? scheduleParts.join(' · ')
                 : l10n.outingDateUnscheduled,
@@ -112,10 +128,15 @@ class OutingOverview extends StatelessWidget {
             _OverviewInfoRow(
               icon: Icons.groups_rounded,
               iconSize: 22,
+              gradient: AppPalette.indigoGradient,
               primary: group?.name ?? l10n.outingParticipants,
               secondary: participantCount == null
                   ? null
                   : l10n.outingParticipantsCount(participantCount!),
+              avatars: group?.acceptedRoster
+                  .take(4)
+                  .map((m) => m.avatar)
+                  .toList(growable: false),
               onTap: openGroup,
             ),
           ],
@@ -132,6 +153,8 @@ class _OverviewInfoRow extends StatelessWidget {
     required this.primary,
     this.secondary,
     this.primaryColor,
+    this.gradient,
+    this.avatars,
     this.onTap,
   });
 
@@ -140,6 +163,8 @@ class _OverviewInfoRow extends StatelessWidget {
   final String primary;
   final String? secondary;
   final Color? primaryColor;
+  final Gradient? gradient;
+  final List<String>? avatars;
   final VoidCallback? onTap;
 
   @override
@@ -152,7 +177,7 @@ class _OverviewInfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          OutingIconBox(icon: icon, size: iconSize),
+          OutingIconBox(icon: icon, size: iconSize, gradient: gradient),
           const SizedBox(width: OutingInfoStyle.itemSpacing),
           Expanded(
             child: Column(
@@ -177,9 +202,13 @@ class _OverviewInfoRow extends StatelessWidget {
               ],
             ),
           ),
+          if (avatars != null && avatars!.isNotEmpty) ...[
+            const SizedBox(width: OutingInfoStyle.compactSpacing),
+            AppAvatarStack(urls: avatars!, size: 26, maxVisible: 4),
+          ],
           if (onTap != null) ...[
             const SizedBox(width: OutingInfoStyle.compactSpacing),
-            Icon(Icons.chevron_right_rounded, size: 20, color: style.muted),
+            Icon(context.chevronForward, size: 20, color: style.muted),
           ],
         ],
       ),

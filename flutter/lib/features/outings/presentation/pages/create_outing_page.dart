@@ -15,6 +15,7 @@ import 'package:yalla_5roga/features/discover/presentation/providers/discover_pr
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
+import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/event_page.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/invite_guests_page.dart';
@@ -40,8 +41,20 @@ class CreateOutingPage extends StatefulWidget {
     this.meetupSelection,
     this.saved,
     this.draft,
+    this.editingOuting,
     this.specialEvent = false,
   });
+
+  const CreateOutingPage.edit({super.key, required Outing outing})
+    : group = null,
+      suggestedPlace = null,
+      initialPlaces = const [],
+      suggestionOwner = null,
+      meetupSelection = null,
+      saved = null,
+      draft = null,
+      editingOuting = outing,
+      specialEvent = false;
 
   final Group? group;
   final SuggestedPlace? suggestedPlace;
@@ -50,6 +63,7 @@ class CreateOutingPage extends StatefulWidget {
   final MeetupResultHandoffModel? meetupSelection;
   final SavedOuting? saved;
   final OutingDraft? draft;
+  final Outing? editingOuting;
   final bool specialEvent;
 
   @override
@@ -98,6 +112,7 @@ class _CreateOutingPageState extends State<CreateOutingPage> {
           meetupSelection: acceptsSuggestion ? widget.meetupSelection : null,
           saved: widget.saved,
           draft: widget.draft,
+          editingOuting: widget.editingOuting,
           specialEvent: widget.specialEvent,
         );
         form.applySuggestionTitle(l10n);
@@ -297,6 +312,26 @@ class _CreateOutingViewState extends State<_CreateOutingView> {
       if (latestError != null) {
         form.refreshDeadlineClock();
         AppSnackBar.show(latestError);
+        return;
+      }
+
+      if (form.isEditing) {
+        final changes = form.buildUpdateChanges();
+        if (changes.isEmpty) {
+          routed = true;
+          AppSnackBar.show(l10n.changesSaved);
+          Navigator.of(context).pop(true);
+          return;
+        }
+        final ok = await outings.update(form.editingOuting!.id, changes);
+        if (!mounted || !_isCurrent) return;
+        if (ok) {
+          routed = true;
+          AppSnackBar.show(l10n.changesSaved);
+          Navigator.of(context).pop(true);
+        } else {
+          AppSnackBar.show(outings.errorMessage ?? l10n.tryAgain);
+        }
         return;
       }
 

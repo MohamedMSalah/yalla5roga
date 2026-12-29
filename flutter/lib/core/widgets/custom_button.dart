@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
@@ -58,9 +59,9 @@ class CustomButton extends StatelessWidget {
   };
 
   double get _radius => switch (size) {
-    AppButtonSize.large => AppRadii.control.r,
-    AppButtonSize.medium => AppRadii.control.r,
-    AppButtonSize.small => AppRadii.small.r,
+    AppButtonSize.large => 24.r,
+    AppButtonSize.medium => 18.r,
+    AppButtonSize.small => 14.r,
   };
 
   EdgeInsets get _padding => EdgeInsets.symmetric(
@@ -190,8 +191,8 @@ class CustomButton extends StatelessWidget {
               borderRadius: BorderRadius.circular(_radius),
               border: Border.all(color: Colors.white.withValues(alpha: .22)),
               boxShadow: AppShadows.glow(
-                gradientShadowColor ?? const Color(0xFFEC4899),
-                alpha: 0.28,
+                gradientShadowColor ?? AppColors.vividMagenta,
+                alpha: 0.32,
               ),
             ),
             child: button,

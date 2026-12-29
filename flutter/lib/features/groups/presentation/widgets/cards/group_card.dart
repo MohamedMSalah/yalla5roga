@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
-
-import 'group_activity_indicators.dart';
-
+import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/widgets/app_avatar_stack.dart';
 import 'package:yalla_5roga/core/widgets/app_hero.dart';
 import 'package:yalla_5roga/core/widgets/planning_cover.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_activity.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/groups_style.dart';
+
+import 'group_activity_indicators.dart';
 
 class GroupCard extends StatelessWidget {
   const GroupCard({
@@ -19,6 +20,8 @@ class GroupCard extends StatelessWidget {
     required this.members,
     required this.outings,
     required this.onTap,
+    this.isOwner = false,
+    this.memberAvatars = const [],
     this.activity = (chat: 0, outings: 0, voting: 0),
     this.onActivity,
   });
@@ -30,16 +33,35 @@ class GroupCard extends StatelessWidget {
   final int? members;
   final int? outings;
   final VoidCallback onTap;
+  final bool isOwner;
+  final List<String> memberAvatars;
   final GroupActivityCounts activity;
   final ValueChanged<GroupActivityKind>? onActivity;
+
+  Color _accentForGroup() {
+    const accents = [
+      AppColors.vividViolet,
+      Color(0xFFF59E0B),
+      AppColors.emeraldMint,
+      AppColors.vividMagenta,
+      AppColors.skyTeal,
+    ];
+    final hash = groupId.codeUnits.fold<int>(0, (acc, c) => acc + c);
+    return accents[hash % accents.length];
+  }
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final l10n = context.l10n;
     final description = bio.trim();
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     final largerText = MediaQuery.textScalerOf(context).scale(17) > 23;
+    final accent = _accentForGroup();
+    final unread = activity.chat + activity.outings + activity.voting;
+    final statParts = [
+      if (members case final count?) l10n.groupMembersCount(count),
+      if (outings case final count?) l10n.groupOutingsCount(count),
+    ];
     return DecoratedBox(
       decoration: GroupsStyle.panel(palette, GroupsStyle.cardRadius),
       child: Material(
@@ -52,9 +74,9 @@ class GroupCard extends StatelessWidget {
               minHeight: GroupsStyle.cardHeight,
             ),
             padding: const EdgeInsetsDirectional.fromSTEB(
-              10,
+              12,
               GroupsStyle.cardVerticalPadding,
-              17,
+              14,
               GroupsStyle.cardVerticalPadding,
             ),
             child: Row(
@@ -63,59 +85,161 @@ class GroupCard extends StatelessWidget {
                   tag: HeroTags.groupCover(groupId),
                   url: image,
                   radius: 16,
-                  child: PlanningCover(
-                    url: image,
-                    art: PlanningCoverArt.group,
+                  child: Container(
                     width: GroupsStyle.imageSize,
                     height: GroupsStyle.imageSize,
-                    radius: 16,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: palette.isDark
+                          ? accent.withValues(alpha: 0.16)
+                          : accent.withValues(alpha: 0.12),
+                      border: Border.all(
+                        color: accent.withValues(
+                          alpha: palette.isDark ? 0.55 : 0.42,
+                        ),
+                        width: 1.4,
+                      ),
+                      boxShadow: palette.isDark
+                          ? [
+                              BoxShadow(
+                                color: accent.withValues(alpha: 0.25),
+                                blurRadius: 12,
+                                spreadRadius: -2,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: image.trim().isNotEmpty
+                        ? PlanningCover(
+                            url: image,
+                            art: PlanningCoverArt.group,
+                            width: GroupsStyle.imageSize,
+                            height: GroupsStyle.imageSize,
+                            radius: 14,
+                          )
+                        : Icon(
+                            Icons.groups_rounded,
+                            size: 28,
+                            color: palette.isDark ? accent : accent,
+                          ),
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        l10n.digits(name),
-                        maxLines: largerText ? 2 : 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GroupsStyle.text(
-                          context,
-                          18,
-                          palette.textPrimary,
-                          weight: FontWeight.w700,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              l10n.digits(name),
+                              maxLines: largerText ? 2 : 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GroupsStyle.text(
+                                context,
+                                17,
+                                palette.textPrimary,
+                                weight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          if (isOwner) ...[
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.workspace_premium_rounded,
+                              size: 18,
+                              color: AppColors.warmGold,
+                            ),
+                          ],
+                          if (unread > 0) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 22,
+                                minHeight: 22,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              alignment: Alignment.center,
+                              decoration: const BoxDecoration(
+                                color: AppColors.sunsetCoral,
+                                shape: BoxShape.rectangle,
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(999),
+                                ),
+                              ),
+                              child: Text(
+                                unread > 99 ? '${l10n.n(99)}+' : l10n.n(unread),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       if (description.isNotEmpty) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text(
                           l10n.digits(description),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GroupsStyle.text(
                             context,
-                            13.5,
+                            13,
                             palette.textSecondary,
                           ),
                         ),
                       ],
-                      if (members != null || outings != null) ...[
-                        const SizedBox(height: 7),
+                      if (memberAvatars.isNotEmpty || statParts.isNotEmpty) ...[
+                        const SizedBox(height: 8),
                         Wrap(
-                          spacing: 19,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
                           runSpacing: 5,
                           children: [
-                            if (members case final count?)
-                              _GroupStatistic(
-                                icon: Icons.people_outline_rounded,
-                                label: l10n.groupMembersCount(count),
+                            if (memberAvatars.isNotEmpty)
+                              AppAvatarStack(
+                                urls: memberAvatars,
+                                size: 22,
+                                maxVisible: 4,
                               ),
-                            if (outings case final count?)
-                              _GroupStatistic(
-                                icon: Icons.calendar_month_outlined,
-                                label: l10n.groupOutingsCount(count),
+                            if (statParts.isNotEmpty)
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: palette.isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : palette.surfaceMuted,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: palette.isDark
+                                        ? Colors.white.withValues(alpha: 0.12)
+                                        : palette.border,
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 3,
+                                  ),
+                                  child: Text(
+                                    statParts.join(' · '),
+                                    style: GroupsStyle.text(
+                                      context,
+                                      11.5,
+                                      palette.textSecondary,
+                                      weight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
                               ),
                           ],
                         ),
@@ -127,10 +251,8 @@ class GroupCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Icon(
-                  rtl
-                      ? Icons.chevron_left_rounded
-                      : Icons.chevron_right_rounded,
-                  size: 22,
+                  context.chevronForward,
+                  size: 20,
                   color: palette.textSecondary,
                 ),
               ],
@@ -138,28 +260,6 @@ class GroupCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _GroupStatistic extends StatelessWidget {
-  const _GroupStatistic({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final tint = context.palette.textSecondary;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 16, color: tint),
-        const SizedBox(width: 5),
-        Flexible(
-          child: Text(label, style: GroupsStyle.text(context, 12, tint)),
-        ),
-      ],
     );
   }
 }

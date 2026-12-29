@@ -4,9 +4,11 @@ import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
+import 'package:yalla_5roga/core/widgets/app_avatar_stack.dart';
 import 'package:yalla_5roga/core/widgets/app_hero.dart';
 import 'package:yalla_5roga/core/widgets/app_network_image.dart';
 import 'package:yalla_5roga/features/groups/domain/entities/group.dart';
+import 'package:yalla_5roga/features/groups/domain/entities/group_member.dart';
 
 class GroupHeroCard extends StatelessWidget {
   const GroupHeroCard({
@@ -17,6 +19,7 @@ class GroupHeroCard extends StatelessWidget {
     this.role,
     this.roleIcon = Icons.person_outline_rounded,
     this.compact = false,
+    this.members = const [],
   });
 
   final Group group;
@@ -24,10 +27,17 @@ class GroupHeroCard extends StatelessWidget {
   final String? role;
   final IconData roleIcon;
   final bool compact;
+  final List<GroupMember> members;
 
   @override
   Widget build(BuildContext context) {
     final avatar = GroupAvatar(group: group, compact: compact);
+    final memberUrls = members.isNotEmpty
+        ? members.take(4).map((m) => m.avatar).toList(growable: false)
+        : group.acceptedRoster
+              .take(4)
+              .map((m) => m.avatar)
+              .toList(growable: false);
     return GroupCoverBackground(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -67,10 +77,29 @@ class GroupHeroCard extends StatelessWidget {
                 ],
               )
             else
-              avatar,
-            SizedBox(height: compact ? AppSpacing.sm : AppSpacing.xl.w),
+              Stack(
+                alignment: Alignment.bottomCenter,
+                clipBehavior: Clip.none,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: memberUrls.isEmpty ? 0 : 12,
+                    ),
+                    child: avatar,
+                  ),
+                  if (memberUrls.isNotEmpty)
+                    AppAvatarStack(
+                      urls: memberUrls,
+                      size: 28,
+                      maxVisible: 4,
+                      borderColor: Colors.white,
+                      borderWidth: 1.8,
+                    ),
+                ],
+              ),
+            SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md.w),
             GroupNameAndRole(name: group.name, role: role, roleIcon: roleIcon),
-            SizedBox(height: AppSpacing.sm.w),
+            SizedBox(height: AppSpacing.xs.w),
             GroupStatistics(memberCount: memberCount, outingCount: outingCount),
           ],
         ),
@@ -170,25 +199,29 @@ class GroupNameAndRole extends StatelessWidget {
       ),
       if (role case final label?)
         DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: AppPalette.selectedGradient,
-            borderRadius: BorderRadius.all(Radius.circular(AppRadii.pill)),
+          decoration: BoxDecoration(
+            color: const Color(0xCC251A44),
+            borderRadius: const BorderRadius.all(
+              Radius.circular(AppRadii.pill),
+            ),
+            border: Border.all(color: AppColors.warmGold, width: 1.2),
           ),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: AppSpacing.sm.w,
-              vertical: AppSpacing.xs,
+              vertical: 4,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               spacing: AppSpacing.xs,
               children: [
-                Icon(roleIcon, size: 15, color: AppColors.brand200),
+                Icon(roleIcon, size: 14, color: AppColors.warmGold),
                 Flexible(
                   child: Text(
                     label,
                     style: context.texts.labelSmall?.copyWith(
-                      color: AppPalette.gradientText,
+                      color: AppColors.warmGold,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -247,12 +280,12 @@ class _GroupArtwork extends CustomPainter {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF6924B7),
-            Color(0xFF39186F),
-            Color(0xFF211333),
-            Color(0xFF191225),
+            Color(0xFF7C3AED),
+            Color(0xFFD946EF),
+            Color(0xFFEC4899),
+            Color(0xFFEA580C),
           ],
-          stops: [0, .40, .77, 1],
+          stops: [0, .42, .74, 1],
         ).createShader(bounds),
     );
 

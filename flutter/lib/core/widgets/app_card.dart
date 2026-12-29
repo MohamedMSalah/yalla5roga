@@ -40,17 +40,27 @@ class AppCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: color ?? palette.surface,
         gradient: color == null && palette.isDark
-            ? palette.panelGradient
+            ? const LinearGradient(
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+                colors: [Color(0xFF1E1838), Color(0xFF16112B)],
+              )
             : null,
-        borderRadius: BorderRadius.circular((radius ?? AppRadii.card).r),
+        borderRadius: BorderRadius.circular((radius ?? 22).r),
         border: outlined
-            ? Border.all(color: borderColor ?? context.palette.border)
+            ? Border.all(
+                color:
+                    borderColor ??
+                    (palette.isDark
+                        ? Colors.white.withValues(alpha: 0.11)
+                        : context.palette.border),
+              )
             : null,
         boxShadow: outlined ? null : AppShadows.card(context.palette.shadow),
       ),
       child: Material(
         type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular((radius ?? AppRadii.card).r),
+        borderRadius: BorderRadius.circular((radius ?? 22).r),
         child: child,
       ),
     );

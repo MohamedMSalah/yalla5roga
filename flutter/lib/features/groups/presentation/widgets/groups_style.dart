@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
-import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
 class GroupsPageBackground extends StatelessWidget {
@@ -42,22 +41,26 @@ class GroupsPageBackground extends StatelessWidget {
 }
 
 abstract final class GroupsStyle {
-  static const cardHeight = 88.0;
-  static const cardVerticalPadding = 9.0;
-  static const imageSize = 70.0;
-  static const cardRadius = AppRadii.card;
-  static const actionRadius = AppRadii.control;
-  static const gap = 10.0;
+  static const cardHeight = 92.0;
+  static const cardVerticalPadding = 12.0;
+  static const imageSize = 58.0;
+  static const cardRadius = 22.0;
+  static const actionRadius = 26.0;
+  static const gap = 12.0;
 
   static BoxDecoration panel(AppPalette palette, double radius) =>
       BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: palette.border),
+        border: Border.all(
+          color: palette.isDark
+              ? Colors.white.withValues(alpha: 0.12)
+              : palette.border,
+        ),
         gradient: palette.isDark
             ? const LinearGradient(
                 begin: AlignmentDirectional.topStart,
                 end: AlignmentDirectional.bottomEnd,
-                colors: [AppColors.velvetMuted, AppColors.velvetSurface],
+                colors: [Color(0xFF1F193B), Color(0xFF16112B)],
               )
             : LinearGradient(
                 begin: AlignmentDirectional.topStart,

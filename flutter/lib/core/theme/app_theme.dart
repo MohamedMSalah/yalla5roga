@@ -91,11 +91,11 @@ class AppTheme {
           displayColor: palette.textPrimary,
         );
     final control = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadii.control),
+      borderRadius: BorderRadius.circular(20),
     );
     OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadii.control),
+          borderRadius: BorderRadius.circular(20),
           borderSide: BorderSide(color: color, width: width),
         );
     final button = ButtonStyle(
@@ -203,8 +203,10 @@ class AppTheme {
         hintStyle: text.bodyMedium?.copyWith(color: palette.hint),
         contentPadding: const EdgeInsets.all(AppSpacing.md),
         border: inputBorder(palette.border),
-        enabledBorder: inputBorder(palette.border),
-        focusedBorder: inputBorder(palette.brand, 2),
+        enabledBorder: inputBorder(
+          dark ? Colors.white.withValues(alpha: 0.12) : palette.border,
+        ),
+        focusedBorder: inputBorder(AppPalette.selectionHighlight, 1.8),
         errorBorder: inputBorder(palette.danger),
         focusedErrorBorder: inputBorder(palette.danger, 2),
       ),

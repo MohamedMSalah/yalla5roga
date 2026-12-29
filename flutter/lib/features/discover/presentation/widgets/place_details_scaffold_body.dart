@@ -86,11 +86,13 @@ class PlaceDetailsScaffoldBody extends StatelessWidget {
       controller: tabs,
       isScrollable: true,
       tabAlignment: TabAlignment.center,
-      labelColor: palette.brandStrong,
+      labelColor: palette.textPrimary,
       unselectedLabelColor: palette.textSecondary,
-      indicatorColor: palette.brand,
+      indicator: const UnderlineTabIndicator(
+        borderSide: BorderSide(color: Color(0xFFEC4899), width: 3),
+        borderRadius: BorderRadius.all(Radius.circular(2)),
+      ),
       indicatorSize: TabBarIndicatorSize.tab,
-      indicatorWeight: 3,
       tabs: [
         Tab(icon: const Icon(Icons.home_outlined), text: l10n.placeOverview),
         Tab(

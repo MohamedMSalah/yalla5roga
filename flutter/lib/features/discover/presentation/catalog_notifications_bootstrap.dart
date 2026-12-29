@@ -2,14 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/localization/l10n.dart';
 import 'package:yalla_5roga/core/localization/locale_provider.dart';
 import 'package:yalla_5roga/features/discover/data/services/catalog_download_notifications.dart';
 import 'package:yalla_5roga/features/discover/domain/repositories/discover_repository.dart';
 import 'package:yalla_5roga/features/discover/presentation/catalog_installation_copy.dart';
-import 'package:yalla_5roga/features/discover/presentation/pages/catalog_status_page.dart';
 
 /// Mirrors the repository's catalog state to native notifications.
 class CatalogNotificationsBootstrap extends StatefulWidget {
@@ -30,7 +28,6 @@ class _CatalogNotificationsBootstrapState
   StreamSubscription<CatalogInstallationProgress?>? _progress;
   bool _notificationStarted = false;
   bool _failureAnnounced = false;
-  bool _statusOpen = false;
 
   @override
   void initState() {
@@ -135,14 +132,8 @@ class _CatalogNotificationsBootstrapState
       case CatalogNotificationAction.backgroundExpired:
         _catalog.suspendCatalogTransfer();
       case CatalogNotificationAction.open:
-        if (_statusOpen) return;
-        _statusOpen = true;
-        final route = Get.to<void>(() => CatalogStatusPage(catalog: _catalog));
-        if (route == null) {
-          _statusOpen = false;
-        } else {
-          unawaited(route.whenComplete(() => _statusOpen = false));
-        }
+        // Catalog status page has been removed; tapping opens the app cleanly.
+        break;
     }
   }
 

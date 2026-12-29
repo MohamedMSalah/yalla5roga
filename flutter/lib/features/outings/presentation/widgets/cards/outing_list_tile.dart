@@ -52,14 +52,17 @@ class OutingListTile extends StatelessWidget {
     final l = context.l10n;
     final id = outing.id;
     final groupId = outing.groupId;
-    final name =
-        groupName ??
-        (groupId == null
-            ? null
-            : context.select(
-                (GroupsProvider? p) => p?.findById(groupId)?.name,
-              ));
+    final groupObj = groupId == null
+        ? null
+        : context.select((GroupsProvider? p) => p?.findById(groupId));
+    final name = groupName ?? groupObj?.name;
     final group = name?.trim() ?? '';
+    final avatars =
+        groupObj?.acceptedRoster
+            .take(3)
+            .map((m) => m.avatar)
+            .toList(growable: false) ??
+        const <String>[];
     final uid = context.select((AuthProvider? p) => p?.user?.id);
     final (invite, rsvp) = context.select(
       (OutingsProvider? p) => (
@@ -117,6 +120,7 @@ class OutingListTile extends StatelessWidget {
         outing.statusKnown ? outing.status : null,
         tied: tied,
       ),
+      memberAvatars: avatars,
       onTap: onTap,
       action: action,
       footer: notes.isEmpty && !voting

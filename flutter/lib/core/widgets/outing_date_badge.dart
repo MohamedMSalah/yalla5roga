@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
+import 'package:yalla_5roga/core/theme/app_palette.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 
 class OutingDateBadge extends StatelessWidget {
@@ -9,14 +12,14 @@ class OutingDateBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final p = context.palette;
     final d = date;
     final lang = l.locale.languageCode;
     final label = context.texts.labelMedium?.copyWith(
-      fontSize: 13,
-      color: p.brandStrong,
-      height: 1.25,
-      letterSpacing: 0,
+      fontSize: 12.5,
+      color: Colors.white.withValues(alpha: 0.90),
+      fontWeight: FontWeight.w700,
+      height: 1.2,
+      letterSpacing: 0.4,
     );
     final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
     return Semantics(
@@ -26,18 +29,14 @@ class OutingDateBadge extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         width: 68 * scale.clamp(1.0, 2.6),
-        constraints: const BoxConstraints(minHeight: 90),
+        constraints: const BoxConstraints(minHeight: 88),
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Color.alphaBlend(
-            p.brand.withValues(alpha: .08),
-            p.isDark
-                ? Color.lerp(p.surface, p.brandSoftBorder, .34)!
-                : p.surface,
-          ),
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: p.brand.withValues(alpha: .09)),
+          gradient: AppPalette.dateBadgeGradient,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+          boxShadow: AppShadows.glow(AppColors.vividMagenta, alpha: 0.26),
         ),
         child: d == null
             ? Text(
@@ -57,9 +56,9 @@ class OutingDateBadge extends StatelessWidget {
                     l.n(d.day),
                     style: context.texts.headlineSmall?.copyWith(
                       fontSize: 28,
-                      height: 1.22,
-                      fontWeight: FontWeight.w700,
-                      color: p.isDark ? p.textPrimary : p.brandStrong,
+                      height: 1.18,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
                     ),
                   ),
                   Text(

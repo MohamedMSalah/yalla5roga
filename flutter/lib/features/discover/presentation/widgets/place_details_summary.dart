@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:yalla_5roga/core/theme/app_colors.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_badge.dart';
@@ -86,17 +87,43 @@ class PlaceDetailsSummary extends StatelessWidget {
                 ),
               ),
             if (place.ratingStatistics?.averageRating case final rating?)
-              Text(
-                '★ ${rating.toStringAsFixed(1)}  ·  ${l10n.placeRatingCount(place.ratingStatistics!.ratingCount)}',
-                style: context.texts.bodyMedium,
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    const Icon(
+                      Icons.star_rounded,
+                      size: 18,
+                      color: AppColors.warmGold,
+                    ),
+                    Text(
+                      rating.toStringAsFixed(1),
+                      style: context.texts.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      '(${l10n.placeRatingCount(place.ratingStatistics!.ratingCount)})',
+                      style: context.texts.bodyMedium?.copyWith(
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                    if (place.branchCount > 1)
+                      Text(
+                        '· ${l10n.placeBranchCount(place.branchCount)}',
+                        style: context.texts.bodyMedium?.copyWith(
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             if (place.ratingStatistics?.ratingCount == 0)
               Text(l10n.placeNotRatedYet, style: context.texts.bodyMedium),
-            if (place.branchCount > 1)
-              Text(
-                l10n.placeBranchCount(place.branchCount),
-                style: context.texts.bodyMedium,
-              ),
             if (place.localizedSummary(l10n).isNotEmpty) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(
@@ -114,8 +141,33 @@ class PlaceDetailsSummary extends StatelessWidget {
                 if (place.priceLevel case final level?)
                   AppBadge(
                     label: l10n.priceLevelLabel(level.name),
-                    color: palette.brandSoft,
-                    textColor: palette.brandStrong,
+                    color: palette.isDark
+                        ? AppColors.electricViolet.withValues(alpha: 0.22)
+                        : palette.brandSoft,
+                    textColor: palette.isDark
+                        ? AppColors.softLavender
+                        : palette.brandStrong,
+                  ),
+                if (place.localizedArea(l10n).isNotEmpty)
+                  AppBadge(
+                    label: place.localizedArea(l10n),
+                    color: palette.isDark
+                        ? AppColors.skyTeal.withValues(alpha: 0.16)
+                        : const Color(0xFFE0F2FE),
+                    textColor: palette.isDark
+                        ? AppColors.skyTeal
+                        : const Color(0xFF0284C7),
+                  ),
+                if (place.status == 'active' &&
+                    place.openingHours.trim().isNotEmpty)
+                  AppBadge(
+                    label: place.openingHours.trim(),
+                    color: palette.isDark
+                        ? AppColors.emeraldMint.withValues(alpha: 0.16)
+                        : const Color(0xFFECFDF5),
+                    textColor: palette.isDark
+                        ? AppColors.emeraldMint
+                        : AppColors.emeraldDeep,
                   ),
                 if (place.status != 'active')
                   AppBadge(

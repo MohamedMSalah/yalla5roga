@@ -8,7 +8,6 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import '../pages/permissions_page.dart';
 
 import 'package:yalla_5roga/core/widgets/animated_icon_switch.dart';
-import 'package:yalla_5roga/features/discover/presentation/pages/offline_places_page.dart';
 import 'package:yalla_5roga/features/invitations/presentation/pages/invitations_page.dart';
 import 'package:yalla_5roga/features/invitations/presentation/providers/invitations_provider.dart';
 import 'package:yalla_5roga/features/notifications/presentation/pages/notification_settings_page.dart';
@@ -78,14 +77,6 @@ class SettingsPreferencesSection extends StatelessWidget {
           foreground: context.palette.brandStrong,
           trailing: const SettingsChevron(),
           onTap: () => Get.to(() => const MyLocationsPage()),
-        ),
-        SettingsTile(
-          icon: Icons.download_for_offline_outlined,
-          title: l10n.offlinePlaces,
-          background: context.palette.brandSoft,
-          foreground: context.palette.brandStrong,
-          trailing: const SettingsChevron(),
-          onTap: () => Get.to(() => const OfflinePlacesPage()),
         ),
         SettingsTile(
           icon: Icons.notifications_outlined,

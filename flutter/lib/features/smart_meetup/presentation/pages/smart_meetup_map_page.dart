@@ -32,14 +32,10 @@ import '../providers/smart_meetup_provider.dart';
 import '../widgets/group_meetup_map_overlays.dart';
 import '../widgets/group_meetup_map_participants_sheet.dart';
 import '../widgets/group_meetup_preferences.dart';
-import '../widgets/meetup_preferences_bottom_sheet.dart';
 import '../widgets/meetup_venue_selection_sheet.dart';
 import '../widgets/smart_meetup_map_canvas.dart';
 import '../widgets/smart_meetup_realtime_route.dart';
 import '../widgets/stale_meetup_result_dialog.dart';
-
-import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/applied_meetup_preferences_sheet.dart';
-import 'package:yalla_5roga/features/smart_meetup/presentation/widgets/standalone_meetup_results_layout.dart';
 
 class SmartMeetupMapPage extends StatefulWidget {
   const SmartMeetupMapPage({
@@ -92,8 +88,6 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
   List<MeetupRecommendation> _visibleRows = const [];
   ReachableGeometry? _visibleGeometry;
   bool _opening = false;
-  bool _listView = false;
-  double _minimumSheetSize = .24;
   final _sheet = DraggableScrollableController();
 
   @override
@@ -314,46 +308,6 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
       _account == _auth.user?.id &&
       (ModalRoute.of(context)?.isCurrent ?? true);
 
-  Future<void> _filters() async {
-    final session = _search.session;
-    if (session == null) return;
-    final current = _search.staleSearch ? null : _search.search;
-    final preferences = current?.preferences ?? session.preferences;
-    final areaIds = current?.areaIds ?? const <String>{};
-    if (!_search.inputsVerified ||
-        _search.offline ||
-        _search.running ||
-        _search.busy) {
-      await AppBottomSheet.show<void>(
-        context: context,
-        builder: (context) => AppliedMeetupPreferencesSheet(
-          preferences: preferences,
-          options: _options.options,
-          areaIds: areaIds,
-        ),
-      );
-      return;
-    }
-    unawaited(_options.loadOptions());
-    final draft = await AppBottomSheet.show<MeetupFilterDraft>(
-      context: context,
-      builder: (_) => MeetupPreferencesBottomSheet(
-        initial: preferences,
-        initialAreaIds: areaIds,
-        canEditPreferences: session.canManage,
-        options: _options,
-      ),
-    );
-    if (draft != null &&
-        _isCurrent &&
-        session.inputVersion == _search.session?.inputVersion) {
-      _search.changeFilters(
-        session.canManage ? draft.preferences : null,
-        draft.areaIds,
-      );
-    }
-  }
-
   Future<void> _editGroupFilter(GroupMeetupFilter filter) async {
     if (!_isCurrent ||
         _showingGroupSheet ||
@@ -419,24 +373,6 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
   }
 
   void _openLocations() => Get.to(() => const MyLocationsPage());
-
-  void _view(bool list) {
-    setState(() => _listView = list);
-    if (_sheet.isAttached) {
-      final target = list ? 1.0 : .44.clamp(_minimumSheetSize, 1.0);
-      if (AppMotion.reduce(context)) {
-        _sheet.jumpTo(target);
-      } else {
-        unawaited(
-          _sheet.animateTo(
-            target,
-            duration: AppMotion.of(context, AppMotion.standard),
-            curve: Curves.easeOutCubic,
-          ),
-        );
-      }
-    }
-  }
 
   Future<void> _use(
     String calculationId,
@@ -523,10 +459,8 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     _showingPlaceDetails = true;
     try {
       await Get.to(
-        () => DiscoverPlaceDetailsPage(
-          placeId: placeId,
-          initialPlace: row.place,
-        ),
+        () =>
+            DiscoverPlaceDetailsPage(placeId: placeId, initialPlace: row.place),
       );
     } finally {
       _showingPlaceDetails = false;
@@ -605,47 +539,32 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
       ChangeNotifierProvider.value(value: _pins),
       ListenableProvider.value(value: _exploration),
     ],
-    child: _compact
-        ? Scaffold(
-            appBar: SmartMeetAppBar(onParticipants: _participants),
-            body: Stack(
-              fit: StackFit.expand,
-              children: [
-                const SmartMeetupMapCanvas(compact: true, groupMap: true),
-                GroupMeetupMapOverlays(
-                  preferences: _draft,
-                  editing: _editing,
-                  preparationFailed: _sessionFailure,
-                  offline: _sync.status == SyncStatus.offline,
-                  onPrepare: _prepareAgain,
-                  onEditFilters: _showGroupFilters,
-                  onFilter: _editGroupFilter,
-                  onStart: _startGroupSearch,
-                  onParticipants: _participants,
-                  onLocations: _openLocations,
-                  onVoting: _selectForVoting,
-                  selectionLimit: widget.selectionLimit ?? 5,
-                  selecting: widget.selectionLimit != null,
-                  onOuting: (pick) => _use(pick.calculationId, {pick.placeId}),
-                  onDetails: (pick) =>
-                      _use(pick.calculationId, {pick.placeId}, details: true),
-                ),
-              ],
-            ),
-          )
-        : StandaloneMeetupResultsLayout(
-            groupId: widget.groupId,
-            onFilters: _filters,
-            onList: () => _view(true),
-            onMap: () => _view(false),
-            listView: _listView,
-            sheet: _sheet,
-            onSheetMinimum: (size) => _minimumSheetSize = size,
-            onUse: (calculation, ids) => _use(calculation, ids),
-            onDetails: (pick) =>
-                _use(pick.calculationId, {pick.placeId}, details: true),
+    child: Scaffold(
+      appBar: SmartMeetAppBar(onParticipants: _participants),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const SmartMeetupMapCanvas(compact: true, groupMap: true),
+          GroupMeetupMapOverlays(
+            preferences: _draft,
+            editing: _editing,
+            preparationFailed: _sessionFailure,
+            offline: _sync.status == SyncStatus.offline,
+            onPrepare: _prepareAgain,
+            onEditFilters: _showGroupFilters,
+            onFilter: _editGroupFilter,
+            onStart: _startGroupSearch,
+            onParticipants: _participants,
+            onLocations: _openLocations,
             onVoting: _selectForVoting,
             selectionLimit: widget.selectionLimit ?? 5,
+            selecting: widget.selectionLimit != null,
+            onOuting: (pick) => _use(pick.calculationId, {pick.placeId}),
+            onDetails: (pick) =>
+                _use(pick.calculationId, {pick.placeId}, details: true),
           ),
+        ],
+      ),
+    ),
   );
 }
