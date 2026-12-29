@@ -8,8 +8,6 @@ import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_markers.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/features/outings/domain/entities/place.dart';
-import 'package:yalla_5roga/features/starting_location/domain/entities/effective_starting_location.dart';
-import 'package:yalla_5roga/features/starting_location/domain/repositories/starting_location_repository.dart';
 
 import '../../domain/entities/meetup_reachability.dart';
 import '../../domain/entities/meetup_results.dart';
@@ -28,8 +26,6 @@ class MeetupMapInteraction extends ChangeNotifier {
   bool _framedOrigins = false;
   bool _framedResults = false;
   bool _touching = false;
-  bool _disposed = false;
-  int _originRequest = 0;
 
   void gestureStarted() => _cameraSet = true;
 
@@ -72,7 +68,6 @@ class MeetupMapInteraction extends ChangeNotifier {
   void frameOrigins() => frame([for (final origin in origins) origin.point]);
 
   void resetSession() {
-    _originRequest++;
     _cameraSet = false;
     _framedOrigins = false;
     _framedResults = false;
@@ -115,13 +110,12 @@ class MeetupMapInteraction extends ChangeNotifier {
     );
   }
 
-  Future<void> updateOrigins(
+  void updateOrigins(
     MeetupSession? session,
-    String? account,
-    StartingLocationRepository locations, {
+    String? account, {
+    LatLng? ownDefault,
     bool compact = false,
-  }) async {
-    final request = ++_originRequest;
+  }) {
     final participants =
         session?.standaloneParticipants
             .where((person) => !person.isOwner)
@@ -176,45 +170,33 @@ class MeetupMapInteraction extends ChangeNotifier {
               catalogPlaceId: null,
             ),
     ];
-    _setOrigins(guests, colors);
     if (groupMap && session == null) controller.clearPendingCamera();
     if (session?.status != MeetupSessionStatus.active || account == null) {
+      _setOrigins(guests, colors);
       return;
     }
-    if (groupMap &&
+    final selfReady =
         session!.readiness?.participants.any(
-              (member) => member.isSelf && member.ready,
-            ) !=
-            true) {
-      _frameInitialOrigins();
-      return;
-    }
-    final response = await locations.get(account, (
-      context: StartingLocationContext.meetup,
-      id: session!.id,
-    ));
-    if (_disposed || request != _originRequest) return;
-    response.fold((_) {}, (own) {
-      final point = own.point;
-      if (own.status != EffectiveLocationStatus.ready ||
-          point == null ||
-          own.inputVersion != session.inputVersion ||
-          !validPoint(point.latitude, point.longitude)) {
-        return;
-      }
-      _setOrigins([
+          (member) => member.isSelf && member.ready,
+        ) ==
+        true;
+    final hasValidOwn =
+        ownDefault != null &&
+        validPoint(ownDefault.latitude, ownDefault.longitude) &&
+        (!groupMap || selfReady);
+    _setOrigins([
+      if (hasValidOwn)
         (
           key: account,
           point: compact
-              ? _coarse(point.latitude, point.longitude)
-              : LatLng(point.latitude, point.longitude),
+              ? _coarse(ownDefault.latitude, ownDefault.longitude)
+              : ownDefault,
           icon: groupMap ? Icons.person : Icons.my_location,
           isDefault: true,
           catalogPlaceId: null,
         ),
-        ...guests,
-      ], colors);
-    });
+      ...guests,
+    ], colors);
     _frameInitialOrigins();
   }
 
@@ -257,7 +239,6 @@ class MeetupMapInteraction extends ChangeNotifier {
 
   @override
   void dispose() {
-    _disposed = true;
     controller.dispose();
     super.dispose();
   }

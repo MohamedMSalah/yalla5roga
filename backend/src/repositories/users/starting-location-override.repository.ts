@@ -40,6 +40,18 @@ async function publicCatalog(tx: Prisma.TransactionClient, rows: ReadonlyArray<{
   }));
 }
 
+function hasValidCoords(row: { latitude: number | null; longitude: number | null } | null | undefined) {
+  return Boolean(
+    row &&
+    typeof row.latitude === "number" &&
+    typeof row.longitude === "number" &&
+    Number.isFinite(row.latitude) &&
+    Math.abs(row.latitude) <= 90 &&
+    Number.isFinite(row.longitude) &&
+    Math.abs(row.longitude) <= 180,
+  );
+}
+
 const wireSource = {
   default_location: "DEFAULT", personal_location: "PERSONAL_LOCATION",
   saved_place: "SAVED_PLACE", manual_point: "MANUAL_POINT",
@@ -89,8 +101,45 @@ export class StartingLocationOverrideRepository {
       where: { user_id: { in: userIds }, saved_location_id: { not: null } },
       include: { saved_locations_ref: { select: personal }, saved_places_ref: { select: bookmark } },
     });
-    const ids = await publicCatalog(tx, rows);
-    return rows.map(({ saved_locations_ref, saved_places_ref, ...row }) => ({
+    const validDefaults = rows.filter(row => hasValidCoords(row.saved_locations_ref));
+    const resolvedIds = new Set(validDefaults.map(row => row.user_id));
+    const missingUserIds = userIds.filter(id => !resolvedIds.has(id));
+    const recovered: Array<{
+      user_id: string;
+      saved_location_id: string | null;
+      saved_place_id: string | null;
+      saved_locations_ref: Personal | null;
+      saved_places_ref: Bookmark | null;
+    }> = [];
+    if (missingUserIds.length) {
+      const candidates = await tx.saved_locations.findMany({
+        where: { user_id: { in: missingUserIds } },
+        orderBy: [{ created_at: "asc" }, { id: "asc" }],
+        select: { ...personal, user_id: true },
+      });
+      const byUser = new Map<string, Array<Personal & { user_id: string }>>();
+      for (const candidate of candidates) {
+        if (!hasValidCoords(candidate)) continue;
+        const list = byUser.get(candidate.user_id) ?? [];
+        list.push(candidate);
+        byUser.set(candidate.user_id, list);
+      }
+      for (const [userId, list] of byUser.entries()) {
+        // Match SQL v2_routing_allowed recovery order: prefer non-private valid saved locations.
+        const picked = list.find(item => item.privacy_mode !== "private") ?? list[0]!;
+        const { user_id: _owner, ...savedLocationRef } = picked;
+        recovered.push({
+          user_id: userId,
+          saved_location_id: picked.id,
+          saved_place_id: null,
+          saved_locations_ref: savedLocationRef,
+          saved_places_ref: null,
+        });
+      }
+    }
+    const combined = [...validDefaults, ...recovered];
+    const ids = await publicCatalog(tx, combined);
+    return combined.map(({ saved_locations_ref, saved_places_ref, ...row }) => ({
       ...row, saved_location: personalPoint(saved_locations_ref, ids), saved_place: bookmarkPoint(saved_places_ref, ids),
     }));
   }

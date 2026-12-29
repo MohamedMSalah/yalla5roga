@@ -179,18 +179,49 @@ export class LocationPrivacyRepository {
     }
   }
 
-  async getStartingPoint(tx: Prisma.TransactionClient, userId: string) {
+  async getStartingPoint(tx: Prisma.TransactionClient, userId: string, groupId?: string) {
     const row = await tx.default_starting_locations.findUnique({
       where: { user_id: userId },
       select: {
-        saved_locations_ref: { select: coordinates },
+        saved_location_id: true,
+        saved_locations_ref: { select: { id: true, ...coordinates, privacy_mode: true } },
         saved_places_ref: { select: { places_ref: { select: { id: true, ...coordinates } } } },
       },
     });
-    if (!row) return null;
-    const place = row.saved_places_ref?.places_ref;
-    return { saved_location: row.saved_locations_ref,
-      saved_place: place && (await discoverableCatalogIds(tx, [place.id])).has(place.id) ? { places: place } : null };
+    const isPrivateForGroup = async (locationId: string, baseMode: string) => {
+      if (baseMode === "private") return true;
+      if (!groupId) return false;
+      const perm = await tx.saved_location_group_permissions.findUnique({
+        where: { saved_location_id_group_id: { saved_location_id: locationId, group_id: groupId } },
+        select: { user_id: true, privacy_mode: true },
+      });
+      return perm?.user_id === userId && perm.privacy_mode === "private";
+    };
+    const explicit = row?.saved_locations_ref;
+    if (explicit && typeof explicit.latitude === "number" && typeof explicit.longitude === "number" &&
+        Number.isFinite(explicit.latitude) && Math.abs(explicit.latitude) <= 90 &&
+        Number.isFinite(explicit.longitude) && Math.abs(explicit.longitude) <= 180) {
+      if (await isPrivateForGroup(explicit.id, explicit.privacy_mode)) return null;
+      return { saved_location: { latitude: explicit.latitude, longitude: explicit.longitude }, saved_place: null };
+    }
+    const candidates = await tx.saved_locations.findMany({
+      where: { user_id: userId },
+      orderBy: [{ created_at: "asc" }, { id: "asc" }],
+      select: { id: true, latitude: true, longitude: true, privacy_mode: true },
+    });
+    const valid = candidates.filter(cand =>
+      typeof cand.latitude === "number" && typeof cand.longitude === "number" &&
+      Number.isFinite(cand.latitude) && Math.abs(cand.latitude) <= 90 &&
+      Number.isFinite(cand.longitude) && Math.abs(cand.longitude) <= 180);
+    const recovered = valid.find(cand => cand.privacy_mode !== "private");
+    if (recovered) {
+      if (await isPrivateForGroup(recovered.id, recovered.privacy_mode)) return null;
+      return { saved_location: { latitude: recovered.latitude, longitude: recovered.longitude }, saved_place: null };
+    }
+    const place = row?.saved_places_ref?.places_ref;
+    return place && (await discoverableCatalogIds(tx, [place.id])).has(place.id)
+      ? { saved_location: null, saved_place: { places: place } }
+      : null;
   }
 
   // Select only the public catalog district. Personal labels and addresses are never read here.

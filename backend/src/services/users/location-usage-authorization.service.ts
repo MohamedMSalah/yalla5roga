@@ -51,9 +51,8 @@ export class LocationUsageAuthorizationService {
 
   private async authorization(tx: Prisma.TransactionClient, userId: string, groupId: string) {
     const privacy = await this.repository.get(tx, userId);
-    if (!this.policy.hasValidConsent(privacy)) return { status: "CONSENT_REQUIRED" } as const;
     if (await this.repository.getExclusion(tx, userId, groupId)) return { status: "GROUP_EXCLUDED" } as const;
-    return { status: "READY", revision: privacy.authorization_revision } as const;
+    return { status: "READY", revision: privacy?.authorization_revision ?? "" } as const;
   }
 
   /** Call at calculation start. Use points in memory and retain only the coordinate-free authorization. */
@@ -73,7 +72,7 @@ export class LocationUsageAuthorizationService {
       }
       const points = new Map<string, StartingPoint>();
       for (const { userId } of members) {
-        const point = this.policy.startingPoint(await this.repository.getStartingPoint(tx, userId));
+        const point = this.policy.startingPoint(await this.repository.getStartingPoint(tx, userId, groupId));
         if (!point) return { status: "STARTING_LOCATION_REQUIRED", userId };
         points.set(userId, point);
       }

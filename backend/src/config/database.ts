@@ -107,6 +107,7 @@ const requiredV2Migrations = [
   "20261225000000_require_saved_location_onboarding",
   "20261226000000_group_creation_idempotency_and_invitation_timestamps",
   "20261227000000_whatsapp_bsuid_contact_verification",
+  "20261231000000_smart_meetup_default_location_routing",
 ];
 
 export async function assertDatabaseV2(): Promise<void> {
