@@ -401,58 +401,58 @@ class _CreateOutingLocationStepState extends State<CreateOutingLocationStep> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(19),
-              ),
-              child: ColoredBox(
-                color: style.dark ? const Color(0xFF111A2A) : style.field,
-                child: ValueListenableBuilder(
-                  valueListenable: _panelInset,
-                  builder: (context, inset, _) => AppMap(
-                    controller: _map,
-                    features: YallaMapFeatures.outingPicker(
-                      selectionChecks: true,
-                      customControls: true,
-                      accountPersonalLocations: true,
-                      personalLocationsToggle: !searches && !keyboard,
+            ColoredBox(
+              color: style.dark ? const Color(0xFF111A2A) : style.field,
+              child: ValueListenableBuilder(
+                valueListenable: _panelInset,
+                builder: (context, inset, _) => AppMap(
+                  controller: _map,
+                  config: MapConfig.outingPicker(
+                    layout: const MapLayout.fullScreen(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(19),
+                      ),
                     ),
-                    onPersonalCatalogPlaceSelected: _openPlace,
-                    center: center,
-                    zoom: center == cairoMapCenter ? 12 : 15,
-                    selectionBottom: inset,
-                    controlsTop: 4,
-                    categories: _catalog.categories,
-                    places: _places,
-                    privatePlaces: _privatePlaces,
-                    selection: YallaMapPlaceSelection(
-                      mode: selected.length > 1
-                          ? YallaMapSelectionMode.multiple
-                          : YallaMapSelectionMode.single,
-                      selected: selected,
-                      showChecks: true,
-                    ),
-                    onPlaceTap: _openPlace,
-                    onLandmark: (atlas, site) => openLandmarkDetails(
-                      context,
-                      atlas,
-                      site,
-                      onDestination: _openPlace,
-                      onPoint: _pin,
-                      initialPlace: _catalog.places
-                          .where((p) => p.id == site.placeId)
-                          .firstOrNull,
-                    ),
-                    onTap: _pin,
-                    onUserMove: () {
-                      if (_catalog.filters.search.trim().isEmpty) {
-                        _catalog.cameraMoving();
-                      }
-                      _searchFocus.unfocus();
-                    },
-                    onViewportChanged: (bounds, camera) =>
-                        _catalog.setBounds(bounds, zoom: camera.zoom),
+                    selectionChecks: true,
+                    customControls: true,
+                    accountPersonalLocations: true,
+                    personalLocationsToggle: !searches && !keyboard,
+                    initialCenter: center,
+                    initialZoom: center == cairoMapCenter ? 12 : 15,
                   ),
+                  onPersonalCatalogPlaceSelected: _openPlace,
+                  selectionBottom: inset,
+                  controlsTop: 4,
+                  categories: _catalog.categories,
+                  places: _places,
+                  privatePlaces: _privatePlaces,
+                  selection: YallaMapPlaceSelection(
+                    mode: selected.length > 1
+                        ? YallaMapSelectionMode.multiple
+                        : YallaMapSelectionMode.single,
+                    selected: selected,
+                    showChecks: true,
+                  ),
+                  onPlaceTap: _openPlace,
+                  onLandmark: (atlas, site) => openLandmarkDetails(
+                    context,
+                    atlas,
+                    site,
+                    onDestination: _openPlace,
+                    onPoint: _pin,
+                    initialPlace: _catalog.places
+                        .where((p) => p.id == site.placeId)
+                        .firstOrNull,
+                  ),
+                  onTap: _pin,
+                  onUserMove: () {
+                    if (_catalog.filters.search.trim().isEmpty) {
+                      _catalog.cameraMoving();
+                    }
+                    _searchFocus.unfocus();
+                  },
+                  onViewportChanged: (bounds, camera) =>
+                      _catalog.setBounds(bounds, zoom: camera.zoom),
                 ),
               ),
             ),

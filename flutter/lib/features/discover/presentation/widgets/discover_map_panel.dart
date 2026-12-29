@@ -27,14 +27,14 @@ class DiscoverMapPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppMap(
     controller: controller,
-    features: const YallaMapFeatures.discover(
+    config: MapConfig.discover(
       accountPersonalLocations: false,
       personalLocationsToggle: false,
       customControls: false,
       locationButton: true,
       offlineStatusBanner: true,
+      initialCenter: center,
     ),
-    center: center,
     userLocation: userLocation,
     selectionBottom: controller.selectionBottom,
     controlsTop: 200,

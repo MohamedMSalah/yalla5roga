@@ -42,12 +42,12 @@ class SmartMeetupMapCanvas extends StatelessWidget {
         .firstOrNull;
     final map = AppMap(
       controller: interaction.controller,
-      features: YallaMapFeatures.smartMeetup(
+      config: MapConfig.smartMeetup(
         compact: compact,
         groupMap: groupMap,
+        initialZoom: 8,
       ),
       onLandmark: (atlas, site) => openLandmarkDetails(context, atlas, site),
-      zoom: 8,
       controlsTop: compact ? 80 : 0,
       attributionTop: groupMap ? 130 : null,
       places: pins.visible,

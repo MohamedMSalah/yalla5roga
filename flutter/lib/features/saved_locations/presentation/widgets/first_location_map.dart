@@ -48,15 +48,18 @@ class FirstLocationMap extends StatelessWidget {
             children: [
               AppMap(
                 controller: controller,
-                features: YallaMapFeatures.locationPicker(
+                config: MapConfig.locationPicker(
+                  layout: MapLayout.fullScreen(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
                   interactive: enabled,
                   customControls: true,
                   locationButton: false,
+                  initialCenter: selection.point ?? cairoMapCenter,
+                  initialZoom: selected ? 16 : 12,
+                  idleDebounce: const Duration(milliseconds: 140),
                 ),
-                center: selection.point ?? cairoMapCenter,
-                zoom: selected ? 16 : 12,
                 attributionTop: 8,
-                idleDebounce: const Duration(milliseconds: 140),
                 onMapTouchChanged: (down) {
                   if (enabled && down) selection.touchStarted(_cameraCenter);
                 },

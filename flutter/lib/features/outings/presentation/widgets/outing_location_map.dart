@@ -35,17 +35,17 @@ class OutingLocationMap extends StatelessWidget {
   Widget build(BuildContext context) => Consumer<PickLocationProvider>(
     builder: (_, state, _) => AppMap(
       controller: mapController,
-      features: YallaMapFeatures.outingPicker(
+      config: MapConfig.outingPicker(
         accountPersonalLocations: showPersonalLocations,
         personalLocationsToggle: showPersonalLocations && !searching,
+        initialCenter: center,
+        initialZoom: center == cairoMapCenter ? 12 : 15,
       ),
       onPersonalCatalogPlaceSelected: onChoose,
       personalTogglePadding: const EdgeInsetsDirectional.only(
         top: 8,
         start: 12,
       ),
-      center: center,
-      zoom: center == cairoMapCenter ? 12 : 15,
       selectionBottom: selectionBottom,
       onTap: onPin,
       onLandmark: (atlas, site) => openLandmarkDetails(
