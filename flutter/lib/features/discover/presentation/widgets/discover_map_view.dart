@@ -90,16 +90,18 @@ class _DiscoverMapViewState extends State<DiscoverMapView> {
     final focusedPlace = catalog.focusedMapPlace;
     return AppMap(
       controller: catalog.mapController,
-      features: const YallaMapFeatures.discover(),
+      config: MapConfig.discover(
+        initialCenter: catalog.userLocation ?? cairoMapCenter,
+        darkBasemap: widget.darkBasemap,
+        idleDebounce: catalog.paging.cameraDebounce,
+      ),
       layoutBuilder: widget.layoutBuilder,
       onRegion: catalog.explore,
       onLandmark: widget.onLandmark,
-      center: catalog.userLocation ?? cairoMapCenter,
       userLocation: catalog.userLocation,
       selectionBottom: widget.bottomInset,
       userAccuracy: catalog.locationAccuracy,
       userLocationApproximate: catalog.locationApproximate,
-      darkBasemap: widget.darkBasemap,
       attributionTop: widget.topInset + 8,
       controlsEndInset: DiscoverMapControls.extent + AppSpacing.sm,
       places: _places,

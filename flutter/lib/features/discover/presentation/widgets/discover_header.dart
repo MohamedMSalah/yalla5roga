@@ -40,7 +40,6 @@ class DiscoverHeader extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           search,
-          AtlasSuggestions(catalog: catalog, onLandmark: onLandmark),
           Offstage(offstage: keyboardOpen, child: filters),
         ],
       );

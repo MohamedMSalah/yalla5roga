@@ -100,13 +100,16 @@ class _SavedLocationEditorMapState extends State<SavedLocationEditorMap> {
           children: [
             AppMap(
               controller: widget.controller,
-              features: YallaMapFeatures.locationPicker(
+              config: MapConfig.locationPicker(
+                layout: MapLayout.fullScreen(
+                  borderRadius: BorderRadius.circular(18),
+                ),
                 interactive: widget.enabled,
                 personalLocations: true,
                 locationButton: false,
+                initialCenter: widget.initialCenter,
+                initialZoom: point == null ? 12 : 16,
               ),
-              center: widget.initialCenter,
-              zoom: point == null ? 12 : 16,
               attributionTop: 8,
               personalLocations: [
                 if (point != null)

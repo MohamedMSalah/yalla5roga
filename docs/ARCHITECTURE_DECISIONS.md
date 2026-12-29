@@ -259,3 +259,11 @@ Pino, Pino HTTP and Pretty own application logs. Docker bounds local retention. 
 ## ADR-032 — Independent Oracle ARM64 services (2026-12-20)
 
 Compose runs an API and a private Valhalla process in separate containers with independent init, health checks and restart policies. Each service receives only its own read-only host files. Host Nginx owns TLS and directs traffic to one API slot. A second slot can start temporarily during a deployment. A Linux advisory lock serializes background work through shutdown. A constrained host uses replacement with downtime. Router updates interrupt routing while other endpoints remain available. Database changes require a separate release operation. The supervised combined target remains for local device use. See [deployment and rollback](../VPS_DEPLOYMENT.md).
+
+## ADR-033 — Unified Configurable `AppMap` Platform (2026-12-29)
+
+- **Status:** Accepted (current).
+- **Context:** Multiple screens consumed `AppMap` with ad-hoc layout wrappers (`ClipRRect`, `SizedBox`) and eagerly initialized optional native layers/listeners even when unused.
+- **Decision:** Centralize all map configuration into `AppMap` + `MapConfig` + `MapLayout` (`fullScreen`, `fullWidth`, `fixedSize`, `expandable`, `custom`) + `MapFeatures`/`YallaMapFeatures` (`zoomControls`, `compass`, `scaleIndicator`, `gestures`, `polygons`, `locationTracking`, `loadingIndicator`, plus screen presets). Keep `ml.MapLibreMap` strictly inside `flutter/lib/core/widgets/yalla_map_view.dart`, guard `YallaMapController.attach/detach` by mount owner for safe multi-instance use, and lazily initialize optional overlays (`PersonalRouteMapLayer`, `MapShapesLayer`, connectivity/reachability/entrance/location-tracking listeners) only when enabled.
+- **Mandatory rule:** Any new feature requiring a map **MUST** use the centralized `AppMap` widget. Creating independent map implementations outside the shared map module is prohibited unless explicitly approved by the project architecture.
+- **Consequences:** Eliminates duplicated map layout/wrapper code, reduces unnecessary native MapLibre layer setup and background subscriptions on preview/picker screens, and ensures one source of truth across all map screens. See [AGENTS.md](../AGENTS.md).

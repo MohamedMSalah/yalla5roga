@@ -204,21 +204,18 @@ class _PlaceOverviewState extends State<PlaceOverview> {
         ],
         if (hasPin) ...[
           const SizedBox(height: AppSpacing.xl),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            child: SizedBox(
+          AppMap(
+            controller: _map,
+            config: MapConfig.placeDetails(
+              center: LatLng(place.latitude!, place.longitude!),
               height: 190,
-              child: AppMap(
-                controller: _map,
-                features: const YallaMapFeatures.placePreview(),
-                center: LatLng(place.latitude!, place.longitude!),
-                zoom: 15,
-                places: [place.toOutingPlace()],
-                selection: YallaMapPlaceSelection(
-                  focusedId: place.id,
-                  selected: [place.toOutingPlace()],
-                ),
-              ),
+              initialZoom: 15,
+              borderRadius: BorderRadius.circular(AppRadii.card),
+            ),
+            places: [place.toOutingPlace()],
+            selection: YallaMapPlaceSelection(
+              focusedId: place.id,
+              selected: [place.toOutingPlace()],
             ),
           ),
         ],

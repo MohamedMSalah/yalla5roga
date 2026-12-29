@@ -62,11 +62,11 @@ class _SavedLocationMapPageState extends State<SavedLocationMapPage> {
                       children: [
                         AppMap(
                           controller: _controller,
-                          features: const YallaMapFeatures.locationPicker(
+                          config: MapConfig.locationPicker(
                             locationButton: true,
+                            initialCenter: widget.initial ?? cairoMapCenter,
+                            initialZoom: widget.initial == null ? 12 : 16,
                           ),
-                          center: widget.initial ?? cairoMapCenter,
-                          zoom: widget.initial == null ? 12 : 16,
                           onUserMove: () => setState(() => _moving = true),
                           onSelectionSettled: (point) {
                             if (_settledPoint == point && !_moving) return;

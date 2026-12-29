@@ -5,17 +5,21 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
     show
+        Factory,
         ValueListenable,
         kDebugMode,
         listEquals,
         mapEquals,
         kIsWeb,
         defaultTargetPlatform;
+import 'package:flutter/gestures.dart'
+    show EagerGestureRecognizer, OneSequenceGestureRecognizer;
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 import 'package:yalla_5roga/core/maps/discovery_atlas.dart';
 import 'package:yalla_5roga/core/maps/landmark_layer.dart';
+import 'package:yalla_5roga/core/maps/map_shapes_layer.dart';
 import 'package:yalla_5roga/core/widgets/landmark_sheet.dart';
 import 'package:yalla_5roga/core/maps/personal_location_map_layer.dart';
 import 'package:yalla_5roga/core/maps/personal_route_map_layer.dart';
@@ -45,6 +49,9 @@ class YallaMapView extends StatefulWidget {
     this.features,
     this.center = cairoMapCenter,
     this.zoom = 12,
+    this.minZoom = 3,
+    this.maxZoom = 20,
+    this.embeddedInScrollable = false,
     this.places = const [],
     this.placeLabelPrefixes = const {},
     this.privatePlaces = const [],
@@ -54,7 +61,13 @@ class YallaMapView extends StatefulWidget {
     this.participantPins = false,
     this.personalRoute,
     this.reachability,
+    this.polygons = const [],
+    this.circles = const [],
     this.pinEntrance,
+    this.loadingBuilder,
+    this.errorBuilder,
+    this.emptyBuilder,
+    this.isEmpty = false,
     this.onPersonalLocationTap,
     this.categories = const [],
     this.selection = const YallaMapPlaceSelection(),
@@ -90,7 +103,8 @@ class YallaMapView extends StatefulWidget {
   final YallaMapController controller;
   final YallaMapFeatures? features;
   final LatLng center;
-  final double zoom, selectionBottom;
+  final double zoom, minZoom, maxZoom, selectionBottom;
+  final bool embeddedInScrollable;
   final List<Place> places, privatePlaces, recentPlaces;
   final Map<String, String> placeLabelPrefixes;
   final List<PersonalMapMarker> personalLocations;
@@ -98,7 +112,13 @@ class YallaMapView extends StatefulWidget {
   final bool participantPins;
   final PersonalRouteOverlay? personalRoute;
   final ValueListenable<ReachabilityMapFrame?>? reachability;
+  final List<MapPolygonOverlay> polygons;
+  final List<MapCircleOverlay> circles;
   final ValueListenable<Map<String, double>>? pinEntrance;
+  final WidgetBuilder? loadingBuilder;
+  final WidgetBuilder? errorBuilder;
+  final WidgetBuilder? emptyBuilder;
+  final bool isEmpty;
   final void Function(String key, Place? catalogPlace)? onPersonalLocationTap;
   final List<CatalogDefinition> categories;
   final YallaMapPlaceSelection selection;
@@ -136,6 +156,11 @@ class _YallaMapViewState extends State<YallaMapView>
   final _personal = PersonalLocationMapLayer();
   final _route = PersonalRouteMapLayer();
   final _exploration = ReachabilityMapLayer();
+  final _shapes = MapShapesLayer();
+  StreamSubscription<Position>? _locationSubscription;
+  bool _connectionListening = false;
+  bool _reachabilityListening = false;
+  bool _pinEntranceListening = false;
   bool _explorationQueued = false, _explorationDirty = false;
   bool _entranceQueued = false, _entranceDirty = false;
   (int, int)? _entranceFailedAt;
@@ -275,15 +300,96 @@ class _YallaMapViewState extends State<YallaMapView>
   MapLocationFix? _locationFix;
   final _resources = YallaMapResources.instance;
   Widget? _nativeSurface;
-  (String, int, double, double, math.Point<double>, TextDirection, bool, bool)?
+  (
+    String,
+    int,
+    double,
+    double,
+    math.Point<double>,
+    TextDirection,
+    bool,
+    bool,
+    bool,
+    bool,
+    bool,
+    double,
+    double,
+  )?
   _surfaceKey;
+
+  void _syncListeners() {
+    final features = _features;
+    final wantConnection = features.offlineStatusBanner;
+    if (wantConnection && !_connectionListening) {
+      _resources.connection.addListener(_networkChanged);
+      _connectionListening = true;
+    } else if (!wantConnection && _connectionListening) {
+      _resources.connection.removeListener(_networkChanged);
+      _connectionListening = false;
+    }
+    final wantReachability =
+        features.reachabilityOverlay && widget.reachability != null;
+    if (wantReachability && !_reachabilityListening) {
+      widget.reachability!.addListener(_queueExploration);
+      _reachabilityListening = true;
+    } else if (!wantReachability && _reachabilityListening) {
+      widget.reachability?.removeListener(_queueExploration);
+      _reachabilityListening = false;
+    }
+    final wantEntrance = features.places && widget.pinEntrance != null;
+    if (wantEntrance && !_pinEntranceListening) {
+      widget.pinEntrance!.addListener(_queueEntrance);
+      _pinEntranceListening = true;
+    } else if (!wantEntrance && _pinEntranceListening) {
+      widget.pinEntrance?.removeListener(_queueEntrance);
+      _pinEntranceListening = false;
+    }
+    final wantTracking = features.locationTracking && _active;
+    if (wantTracking && _locationSubscription == null) {
+      unawaited(_startLocationTracking());
+    } else if (!wantTracking && _locationSubscription != null) {
+      unawaited(_locationSubscription?.cancel());
+      _locationSubscription = null;
+    }
+  }
+
+  Future<void> _startLocationTracking() async {
+    try {
+      final permitted = await const MapLocation().permitted;
+      if (!mounted || !_active || !_features.locationTracking || !permitted) {
+        return;
+      }
+      await _locationSubscription?.cancel();
+      _locationSubscription =
+          Geolocator.getPositionStream(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.medium,
+              distanceFilter: 15,
+            ),
+          ).listen(
+            (position) {
+              if (!mounted || !_features.locationTracking) return;
+              _locationFix = (
+                point: LatLng(position.latitude, position.longitude),
+                accuracy: position.accuracy,
+                timestamp: position.timestamp,
+                issue: null,
+              );
+              _queueLayers();
+            },
+            onError: (Object _) {
+              // Keep existing fix; screen controls handle explicit retry.
+            },
+          );
+    } on Object {
+      // Missing plugin or permission keeps tracking inert without failing map.
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    widget.reachability?.addListener(_queueExploration);
-    widget.pinEntrance?.addListener(_queueEntrance);
-    _resources.connection.addListener(_networkChanged);
+    _syncListeners();
   }
 
   @override
@@ -294,7 +400,9 @@ class _YallaMapViewState extends State<YallaMapView>
         : 1;
     final active = TickerMode.valuesOf(context).enabled;
     if (active && !_active) _settled();
+    final activeChanged = active != _active;
     _active = active;
+    if (activeChanged) _syncListeners();
     _language = context.l10n.locale.languageCode;
     final reduced = AppMotion.reduce(context);
     final motionChanged = widget.controller.camera.reduceMotion != reduced;
@@ -332,7 +440,7 @@ class _YallaMapViewState extends State<YallaMapView>
     _watchdog?.cancel();
     _idle?.cancel();
     if (identical(widget.controller.camera.native, _native)) {
-      widget.controller.detach();
+      widget.controller.detach(this);
     }
     _native = null;
 
@@ -385,17 +493,26 @@ class _YallaMapViewState extends State<YallaMapView>
       _queueLayers();
     }
     if (oldWidget.reachability != widget.reachability) {
-      oldWidget.reachability?.removeListener(_queueExploration);
-      widget.reachability?.addListener(_queueExploration);
+      if (_reachabilityListening) {
+        oldWidget.reachability?.removeListener(_queueExploration);
+        _reachabilityListening = false;
+      }
+      _syncListeners();
       _queueExploration();
     }
     if (oldWidget.pinEntrance != widget.pinEntrance) {
-      oldWidget.pinEntrance?.removeListener(_queueEntrance);
-      widget.pinEntrance?.addListener(_queueEntrance);
+      if (_pinEntranceListening) {
+        oldWidget.pinEntrance?.removeListener(_queueEntrance);
+        _pinEntranceListening = false;
+      }
+      _syncListeners();
       _queueEntrance();
     }
+    if (oldFeatures != nextFeatures) {
+      _syncListeners();
+    }
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.detach();
+      oldWidget.controller.detach(this);
     }
     widget.controller.selectionBottom = widget.selectionBottom;
     if (!identical(oldWidget.places, widget.places) ||
@@ -407,6 +524,8 @@ class _YallaMapViewState extends State<YallaMapView>
           oldWidget.personalLocationColors,
           widget.personalLocationColors,
         ) ||
+        !listEquals(oldWidget.polygons, widget.polygons) ||
+        !listEquals(oldWidget.circles, widget.circles) ||
         oldWidget.personalRoute != widget.personalRoute ||
         !identical(oldWidget.categories, widget.categories) ||
         oldWidget.selection.focusedId != widget.selection.focusedId ||
@@ -457,6 +576,7 @@ class _YallaMapViewState extends State<YallaMapView>
     _personal.reset();
     _route.reset();
     _exploration.reset();
+    _shapes.reset();
     widget.controller.ready = false;
     if (!_usingFallback) widget.controller.reportFailure(false);
     _queueLayers();
@@ -579,7 +699,7 @@ class _YallaMapViewState extends State<YallaMapView>
               if (features.places && widget.pinEntrance != null) {
                 _queueEntrance();
               }
-              widget.controller.attach();
+              widget.controller.attach(this);
               _settled();
             }
             if (!current()) return;
@@ -667,6 +787,16 @@ class _YallaMapViewState extends State<YallaMapView>
                 map,
                 widget.personalRoute,
                 dark: _dark,
+                current: current,
+              );
+              if (!current()) return;
+            }
+            if (features.polygons) {
+              await _shapes.render(
+                map,
+                polygons: widget.polygons,
+                circles: widget.circles,
+                belowLayerId: features.places ? YallaMapMarkers.pins : null,
                 current: current,
               );
               if (!current()) return;
@@ -977,7 +1107,7 @@ class _YallaMapViewState extends State<YallaMapView>
 
   void _moving(ml.CameraPosition position) {
     _cameraRevision++;
-    widget.controller.camera.position = position;
+    widget.controller.updateCameraPosition(position);
     _idle?.cancel();
     if (_pointers.isNotEmpty &&
         widget.onMovingBounds != null &&
@@ -1307,9 +1437,17 @@ class _YallaMapViewState extends State<YallaMapView>
   @override
   void dispose() {
     _movingTimer?.cancel();
-    widget.reachability?.removeListener(_queueExploration);
-    widget.pinEntrance?.removeListener(_queueEntrance);
-    _resources.connection.removeListener(_networkChanged);
+    unawaited(_locationSubscription?.cancel());
+    _locationSubscription = null;
+    if (_reachabilityListening) {
+      widget.reachability?.removeListener(_queueExploration);
+    }
+    if (_pinEntranceListening) {
+      widget.pinEntrance?.removeListener(_queueEntrance);
+    }
+    if (_connectionListening) {
+      _resources.connection.removeListener(_networkChanged);
+    }
     _epoch++;
     _ready = false;
     _idle?.cancel();
@@ -1317,7 +1455,7 @@ class _YallaMapViewState extends State<YallaMapView>
     _selectionAnimation.dispose();
     // MapLibreMap owns/disposes its native controller; never double-dispose it.
     if (identical(widget.controller.camera.native, _native)) {
-      widget.controller.detach();
+      widget.controller.detach(this);
     }
     _native = null;
     super.dispose();
@@ -1339,6 +1477,9 @@ class _YallaMapViewState extends State<YallaMapView>
       attributionTop,
     );
     final features = _features;
+    final gesturesEnabled = features.interactive && features.gestures;
+    final compassEnabled =
+        gesturesEnabled && features.compass && !features.customControls;
     final key = (
       _style,
       _mapKey,
@@ -1347,7 +1488,12 @@ class _YallaMapViewState extends State<YallaMapView>
       attributionMargins,
       Directionality.of(context),
       features.customControls,
-      features.interactive,
+      gesturesEnabled,
+      compassEnabled,
+      widget.embeddedInScrollable,
+      features.loadingIndicator,
+      widget.minZoom,
+      widget.maxZoom,
     );
     if (_surfaceKey != key) {
       _surfaceKey = key;
@@ -1388,16 +1534,24 @@ class _YallaMapViewState extends State<YallaMapView>
             if (epoch == _epoch) unawaited(_tap(screen, point));
           },
           trackCameraPosition: true,
-          featureTapsTriggersMapClick: features.interactive,
-          scrollGesturesEnabled: features.interactive,
-          zoomGesturesEnabled: features.interactive,
-          rotateGesturesEnabled: features.interactive,
-          tiltGesturesEnabled: features.interactive,
-          doubleClickZoomEnabled: features.interactive,
-          dragEnabled: features.interactive,
+          gestureRecognizers: widget.embeddedInScrollable && gesturesEnabled
+              ? <Factory<OneSequenceGestureRecognizer>>{
+                  Factory<EagerGestureRecognizer>(EagerGestureRecognizer.new),
+                }
+              : const <Factory<OneSequenceGestureRecognizer>>{},
+          featureTapsTriggersMapClick: gesturesEnabled,
+          scrollGesturesEnabled: gesturesEnabled,
+          zoomGesturesEnabled: gesturesEnabled,
+          rotateGesturesEnabled: gesturesEnabled,
+          tiltGesturesEnabled: gesturesEnabled,
+          doubleClickZoomEnabled: gesturesEnabled,
+          dragEnabled: gesturesEnabled,
           myLocationEnabled: false,
-          minMaxZoomPreference: const ml.MinMaxZoomPreference(3, 20),
-          compassEnabled: features.interactive && !features.customControls,
+          minMaxZoomPreference: ml.MinMaxZoomPreference(
+            widget.minZoom,
+            widget.maxZoom,
+          ),
+          compassEnabled: compassEnabled,
           attributionButtonPosition: rtl
               ? ml.AttributionButtonPosition.topLeft
               : ml.AttributionButtonPosition.topRight,
@@ -1414,17 +1568,60 @@ class _YallaMapViewState extends State<YallaMapView>
     return Stack(
       fit: StackFit.expand,
       children: [
-        IgnorePointer(ignoring: !features.interactive, child: _nativeSurface),
-        MapBasemapStatus(
-          controller: widget.controller,
-          offline: () =>
-              features.offlineStatusBanner &&
-              _resources.connection.value == false,
-          top: widget.attributionTop == null
-              ? attributionTop
-              : attributionTop + 36,
-          endInset: widget.controlsEndInset,
-        ),
+        IgnorePointer(ignoring: !gesturesEnabled, child: _nativeSurface),
+        if (features.loadingIndicator || widget.loadingBuilder != null)
+          AnimatedBuilder(
+            animation: widget.controller,
+            builder: (context, _) {
+              if (!widget.controller.loading) return const SizedBox.shrink();
+              if (widget.loadingBuilder case final builder?) {
+                return builder(context);
+              }
+              return const Center(
+                child: SizedBox.square(
+                  dimension: 28,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+              );
+            },
+          ),
+        if (widget.errorBuilder != null)
+          AnimatedBuilder(
+            animation: widget.controller,
+            builder: (context, _) => widget.controller.failed
+                ? widget.errorBuilder!(context)
+                : const SizedBox.shrink(),
+          ),
+        if (widget.isEmpty && widget.emptyBuilder != null)
+          widget.emptyBuilder!(context),
+        if (features.offlineStatusBanner || widget.errorBuilder == null)
+          MapBasemapStatus(
+            controller: widget.controller,
+            offline: () =>
+                features.offlineStatusBanner &&
+                _resources.connection.value == false,
+            top: widget.attributionTop == null
+                ? attributionTop
+                : attributionTop + 36,
+            endInset: widget.controlsEndInset,
+          ),
+        if (features.zoomControls)
+          PositionedDirectional(
+            end: 12 + widget.controlsEndInset,
+            bottom: math.max(12, widget.selectionBottom + 12),
+            child: _MapZoomControls(
+              onZoomIn: () => widget.controller.zoomBy(1),
+              onZoomOut: () => widget.controller.zoomBy(-1),
+            ),
+          ),
+        if (features.scaleIndicator)
+          PositionedDirectional(
+            start: 12,
+            bottom: math.max(12, widget.selectionBottom + 12),
+            child: _MapScaleIndicator(
+              position: widget.controller.cameraPosition,
+            ),
+          ),
         if (features.locationButton)
           PositionedDirectional(
             end: 12 + widget.controlsEndInset,
@@ -1437,6 +1634,108 @@ class _YallaMapViewState extends State<YallaMapView>
             ),
           ),
       ],
+    );
+  }
+}
+
+class _MapZoomControls extends StatelessWidget {
+  const _MapZoomControls({required this.onZoomIn, required this.onZoomOut});
+
+  final VoidCallback onZoomIn;
+  final VoidCallback onZoomOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Material(
+      color: palette.surface,
+      elevation: 2,
+      shadowColor: palette.shadow,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: context.l10n.setupZoomIn,
+            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            color: palette.brandStrong,
+            onPressed: onZoomIn,
+            icon: const Icon(Icons.add),
+          ),
+          IconButton(
+            tooltip: context.l10n.setupZoomOut,
+            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            color: palette.brandStrong,
+            onPressed: onZoomOut,
+            icon: const Icon(Icons.remove),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MapScaleIndicator extends StatelessWidget {
+  const _MapScaleIndicator({required this.position});
+
+  final ValueListenable<ml.CameraPosition?> position;
+
+  static String _formatDistance(double meters) {
+    if (meters >= 1000) {
+      final km = meters / 1000;
+      return km >= 10 ? '${km.round()} km' : '${km.toStringAsFixed(1)} km';
+    }
+    return '${meters.round()} m';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return IgnorePointer(
+      child: ValueListenableBuilder<ml.CameraPosition?>(
+        valueListenable: position,
+        builder: (context, camera, _) {
+          if (camera == null) return const SizedBox.shrink();
+          final latRad = camera.target.latitude * math.pi / 180;
+          final metersPerPixel =
+              156543.03392 * math.cos(latRad) / math.pow(2, camera.zoom);
+          const barWidth = 64.0;
+          final rawMeters = (metersPerPixel * barWidth).clamp(1.0, 5000000.0);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              color: palette.surface.withValues(alpha: 0.88),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: palette.border),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _formatDistance(rawMeters),
+                    style: context.texts.labelSmall?.copyWith(
+                      color: palette.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Container(
+                    width: barWidth,
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: palette.textPrimary,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
