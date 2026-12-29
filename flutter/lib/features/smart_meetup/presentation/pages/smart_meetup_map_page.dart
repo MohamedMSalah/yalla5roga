@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/error/failure_message_mapper.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_markers.dart';
@@ -14,7 +15,7 @@ import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/pages/create_outing_page.dart';
 import 'package:yalla_5roga/features/saved_locations/presentation/pages/my_locations_page.dart';
-import 'package:yalla_5roga/features/starting_location/domain/repositories/starting_location_repository.dart';
+import 'package:yalla_5roga/features/saved_locations/presentation/providers/saved_locations_provider.dart';
 
 import '../../domain/entities/meetup_preferences.dart';
 import '../../domain/entities/meetup_reachability.dart';
@@ -61,7 +62,8 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     with WidgetsBindingObserver, SmartMeetupRealtimeRoute<SmartMeetupMapPage> {
   late final AuthProvider _auth;
   late final AppSyncProvider _sync;
-  late final StartingLocationRepository _locations;
+  late final SavedLocationsProvider _savedLocations;
+  LatLng? _lastDefaultOrigin;
   late final String? _account;
   late final MeetupPreferencesProvider _options;
   GroupsProvider? _groups;
@@ -96,7 +98,9 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     _auth = context.read<AuthProvider>()..addListener(_accountChanged);
     _account = _auth.user?.id;
     _sync = context.read<AppSyncProvider>()..addListener(_syncChanged);
-    _locations = context.read<StartingLocationRepository>();
+    _savedLocations = context.read<SavedLocationsProvider>()
+      ..addListener(_savedLocationsChanged);
+    _lastDefaultOrigin = _resolveMyLocationOrigin();
     final sessions = context.read<SmartMeetupRepository>();
     _options = MeetupPreferencesProvider(sessions, _account)
       ..options = widget.options;
@@ -107,6 +111,9 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     if (widget.session case final initial?) _attachSearch(initial);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (!_savedLocations.hasLoaded && _savedLocations.hasAccount) {
+        unawaited(_savedLocations.refresh());
+      }
       if (widget.groupId case final groupId?) {
         unawaited(_groups!.ensureGroupLoaded(groupId));
       }
@@ -239,14 +246,53 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     }
   }
 
+  LatLng? _resolveMyLocationOrigin() {
+    if (_account == null || _auth.user?.id != _account) return null;
+    final defaultLoc = _savedLocations.defaultLocation;
+    if (SavedLocationsProvider.isValidDefaultLocation(defaultLoc)) {
+      return LatLng(defaultLoc!.latitude, defaultLoc.longitude);
+    }
+    final valid = _savedLocations.locations
+        .where(SavedLocationsProvider.isValidLocation)
+        .toList();
+    if (valid.isEmpty) return null;
+    valid.sort((a, b) {
+      final byDate = a.createdAt.compareTo(b.createdAt);
+      return byDate != 0 ? byDate : a.id.compareTo(b.id);
+    });
+    final recovered = valid.first;
+    return LatLng(recovered.latitude, recovered.longitude);
+  }
+
+  void _savedLocationsChanged() {
+    final next = _resolveMyLocationOrigin();
+    if (next == _lastDefaultOrigin) return;
+    _lastDefaultOrigin = next;
+    final session = _sessionSearch?.inputsVerified == true
+        ? _sessionSearch?.session
+        : null;
+    if (session != null) {
+      _map.updateOrigins(
+        session,
+        _account,
+        ownDefault: next,
+        compact: _compact,
+      );
+      unawaited(_sessionSearch?.recheckInputs());
+    }
+  }
+
   void _sessionChanged() {
     // Clear sensitive origin markers until the server confirms current inputs.
     final session = _search.inputsVerified ? _search.session : null;
     if (session?.id != _originSession?.id ||
         session?.inputVersion != _originSession?.inputVersion) {
       _originSession = session;
-      unawaited(
-        _map.updateOrigins(session, _account, _locations, compact: _compact),
+      _map.updateOrigins(
+        session,
+        _account,
+        ownDefault: _resolveMyLocationOrigin(),
+        compact: _compact,
       );
     }
     if (_compact) {
@@ -372,7 +418,29 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     if (locations == true && _isCurrent) _openLocations();
   }
 
-  void _openLocations() => Get.to(() => const MyLocationsPage());
+  Future<void> _openLocations() async {
+    await Get.to<void>(() => const MyLocationsPage());
+    if (!mounted || !_isCurrent) return;
+    await _savedLocations.refresh();
+    if (!mounted || !_isCurrent) return;
+    _lastDefaultOrigin = _resolveMyLocationOrigin();
+    if (_sessionSearch == null) {
+      _prepareAgain();
+    } else {
+      await _sessionSearch!.recheckInputs();
+      final session = _sessionSearch!.inputsVerified
+          ? _sessionSearch!.session
+          : null;
+      if (session != null) {
+        _map.updateOrigins(
+          session,
+          _account,
+          ownDefault: _lastDefaultOrigin,
+          compact: _compact,
+        );
+      }
+    }
+  }
 
   Future<void> _use(
     String calculationId,
@@ -514,6 +582,7 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
       _sync.releaseRealtime(this);
     }
     _sync.removeListener(_syncChanged);
+    _savedLocations.removeListener(_savedLocationsChanged);
     _auth.removeListener(_accountChanged);
     _sessionLoader?.dispose();
     _sessionLoader = null;

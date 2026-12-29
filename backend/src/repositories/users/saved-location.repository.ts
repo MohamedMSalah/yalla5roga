@@ -90,9 +90,20 @@ export class SavedLocationRepository implements ISavedLocationRepository {
   async listWithDefault(userId: string, tx: Prisma.TransactionClient) {
     const locations = await this.list(userId, tx);
     const selected = locations.find(location => location.is_default);
-    const defaultLocation = selected
+    const explicitDefault = selected
       ? effectivePoint(selected.id, selected, selected.approximate_area, selected.location_type,
         selected.place_id, selected.privacy_mode)
+      : null;
+    if (explicitDefault) return { locations, defaultLocation: explicitDefault };
+    const ordered = [...locations].sort((a, b) =>
+      a.created_at.getTime() - b.created_at.getTime() || a.id.localeCompare(b.id));
+    const valid = ordered.filter(location =>
+      effectivePoint(location.id, location, location.approximate_area, location.location_type,
+        location.place_id, location.privacy_mode) !== null);
+    const recovered = valid.find(location => location.privacy_mode !== "private") ?? valid[0];
+    const defaultLocation = recovered
+      ? effectivePoint(recovered.id, recovered, recovered.approximate_area, recovered.location_type,
+        recovered.place_id, recovered.privacy_mode)
       : null;
     return { locations, defaultLocation };
   }
@@ -115,7 +126,19 @@ export class SavedLocationRepository implements ISavedLocationRepository {
 
   async getDefault(userId: string, tx?: Prisma.TransactionClient) {
     const row = await this.source.getDefault(userId, tx);
-    return projectDefault(row?.saved_locations_ref ?? null);
+    const explicit = projectDefault(row?.saved_locations_ref ?? null);
+    if (explicit) return explicit;
+    const locations = await this.list(userId, tx);
+    const ordered = [...locations].sort((a, b) =>
+      a.created_at.getTime() - b.created_at.getTime() || a.id.localeCompare(b.id));
+    const valid = ordered.filter(location =>
+      effectivePoint(location.id, location, location.approximate_area, location.location_type,
+        location.place_id, location.privacy_mode) !== null);
+    const recovered = valid.find(location => location.privacy_mode !== "private") ?? valid[0];
+    return recovered
+      ? effectivePoint(recovered.id, recovered, recovered.approximate_area, recovered.location_type,
+        recovered.place_id, recovered.privacy_mode)
+      : null;
   }
 
   setDefault(userId: string, { source, referenceId }: StartingLocationSelection) {

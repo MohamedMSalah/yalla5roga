@@ -55,20 +55,24 @@ export class ContextStartingLocationResolver {
     now: Date, outingId?: string | null, locationOnly = false) {
     const eligible = owners.filter(owner => !owner.excluded);
     const ids = eligible.map(owner => owner.userId);
-    const [sessionOverrides, outingOverrides] = await Promise.all([
-      this.repository.list(tx, context, ids, now),
-      context.kind === "meetup" && outingId ? this.repository.list(tx, { kind: "outing", id: outingId }, ids, now) : [],
-    ]);
+    const isMeetup = context.kind === "meetup";
+    const [sessionOverrides, outingOverrides] = isMeetup
+      ? [[], []]
+      : await Promise.all([
+          this.repository.list(tx, context, ids, now),
+          outingId ? this.repository.list(tx, { kind: "outing", id: outingId }, ids, now) : [],
+        ]);
     const bySessionOwner = new Map(sessionOverrides.map(row => [row.user_id, row]));
     const byOutingOwner = new Map(outingOverrides.map(row => [row.user_id, row]));
     const originOverride = (owner: Owner) => {
+      if (isMeetup) return undefined;
       const session = bySessionOwner.get(owner.userId);
       return session?.consent_policy_version ? session : byOutingOwner.get(owner.userId);
     };
     const defaultAuthorized = new Set(eligible.filter(owner => {
+      if (isMeetup) return true;
       const override = originOverride(owner);
-      return (context.kind === "meetup" && this.privacy.hasValidConsent(owner.privacy)) ||
-        (override?.location_source === "DEFAULT" && override.consent_policy_version !== null);
+      return override?.location_source === "DEFAULT" && override.consent_policy_version !== null;
     }).map(owner => owner.userId));
     const defaults = await this.repository.defaults(tx, [...defaultAuthorized]);
     const byDefaultOwner = new Map(defaults.map(row => [row.user_id, row]));
@@ -88,26 +92,31 @@ export class ContextStartingLocationResolver {
       permissionRows.map(row => [`${row.user_id}:${row.saved_location_id}`, row.privacy_mode]),
     );
     return new Map(owners.map(owner => {
-      const primary = bySessionOwner.get(owner.userId);
+      const primary = isMeetup ? undefined : bySessionOwner.get(owner.userId);
       const override = originOverride(owner);
       const selection = byDefaultOwner.get(owner.userId);
       const temporary = override && this.temporary(override);
       const location = temporary || (selection && this.referenced(selection.saved_location, selection.saved_place)) || null;
-      const status = location ? "READY" : owner.excluded ? "GROUP_EXCLUDED" :
-        defaultAuthorized.has(owner.userId) ? "STARTING_LOCATION_REQUIRED" : "CONSENT_REQUIRED";
       const locationPrivacy = this.effectivePrivacy(
         location?.privacyMode ?? "approximate",
         location?.locationId ? byGroupPermission.get(`${owner.userId}:${location.locationId}`) : undefined,
       );
-      const visibility = this.privacy.effectiveVisibility(owner.privacy?.location_visibility,
-        owner.groupVisibility, locationPrivacy);
-      const automatic = context.kind === "meetup" && this.privacy.hasValidConsent(owner.privacy) &&
-        locationPrivacy !== "private";
-      const routingAuthorized = Boolean(!owner.excluded && location && (override?.consent_policy_version
-        ? override.consent_policy_version === privateRoutingConsentVersion &&
-          (override.location_source === "DEFAULT" || temporary)
-        : automatic));
-      const locationAuthorized = routingAuthorized || Boolean(!owner.excluded && location &&
+      const blockedByPrivate = isMeetup && location !== null && locationPrivacy === "private";
+      const status = owner.excluded || blockedByPrivate ? "GROUP_EXCLUDED" :
+        location ? "READY" :
+        defaultAuthorized.has(owner.userId) ? "STARTING_LOCATION_REQUIRED" : "CONSENT_REQUIRED";
+      const visibility = blockedByPrivate
+        ? "HIDDEN"
+        : this.privacy.effectiveVisibility(owner.privacy?.location_visibility,
+            owner.groupVisibility, locationPrivacy);
+      const automatic = isMeetup && !owner.excluded && location !== null && locationPrivacy !== "private";
+      const routingAuthorized = Boolean(!owner.excluded && location && (isMeetup
+        ? automatic
+        : override?.consent_policy_version
+          ? override.consent_policy_version === privateRoutingConsentVersion &&
+            (override.location_source === "DEFAULT" || temporary)
+          : automatic));
+      const locationAuthorized = routingAuthorized || Boolean(!isMeetup && !owner.excluded && location &&
         override?.consent_policy_version === startingLocationContextConsentVersion &&
         (override.location_source === "DEFAULT" || temporary));
       const sharedArea = !locationAuthorized || visibility === "HIDDEN"
@@ -115,15 +124,18 @@ export class ContextStartingLocationResolver {
         : this.privacy.sharedArea(null, location?.district ?? null);
       const district = temporary ? null : sharedArea.district;
       return [owner.userId, {
-        status, location, routingAuthorized, locationAuthorized, override: primary ?? override ?? null, temporary: Boolean(temporary),
+        status, location: blockedByPrivate ? null : location, routingAuthorized, locationAuthorized,
+        override: primary ?? override ?? null, temporary: Boolean(temporary),
         district, visibility,
         visiblePoint: locationAuthorized ? this.privacy.visiblePoint(visibility, location?.point ?? null) : null,
-        dependency: [!temporary && this.privacy.hasValidConsent(owner.privacy) ? owner.privacy.location_usage_consent_at : null, owner.excluded,
-          override?.id, override?.expires_at, override?.consent_policy_version,
-          ...(!locationOnly ? [override?.updated_at, primary?.id, primary?.updated_at] : []),
-          temporary ? null : selection?.saved_location_id, temporary ? null : selection?.saved_place_id,
-          location?.point, locationOnly ? locationAuthorized : routingAuthorized, district, visibility, locationPrivacy,
-          ],
+        dependency: isMeetup
+          ? [owner.excluded, selection?.saved_location_id, location?.locationId, location?.point,
+              locationOnly ? locationAuthorized : routingAuthorized, district, visibility, locationPrivacy]
+          : [!temporary && this.privacy.hasValidConsent(owner.privacy) ? owner.privacy.location_usage_consent_at : null, owner.excluded,
+              override?.id, override?.expires_at, override?.consent_policy_version,
+              ...(!locationOnly ? [override?.updated_at, primary?.id, primary?.updated_at] : []),
+              temporary ? null : selection?.saved_location_id, temporary ? null : selection?.saved_place_id,
+              location?.point, locationOnly ? locationAuthorized : routingAuthorized, district, visibility, locationPrivacy],
       }] as const;
     }));
   }

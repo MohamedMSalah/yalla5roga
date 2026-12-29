@@ -114,6 +114,185 @@ class _DiscoverFilterChipsState extends State<DiscoverFilterChips> {
     const budgets = {'low': r'$', 'medium': r'$$', 'high': r'$$$'};
     final budget = filters.budgets.firstOrNull;
 
+    final chips = <({bool active, Widget widget})>[
+      (
+        active: categoryCount > 0,
+        widget: _action(
+          key: const ValueKey('discover-category-filter'),
+          label: _label(l10n.discoverCategory, categoryCount, category),
+          icon: Icons.category_outlined,
+          selected: categoryCount > 0,
+          expandable: true,
+          onTap: () => _taxonomy(vibes: false),
+        ),
+      ),
+      (
+        active: filters.hasRatingCriteria,
+        widget: _menu<({double? minimum, bool top})>(
+          key: const ValueKey('discover-rating-filter'),
+          title: l10n.discoverRating,
+          label: _label(
+            l10n.discoverRating,
+            filters.hasRatingCriteria ? 1 : 0,
+            ratingValue,
+          ),
+          icon: Icons.star_outline_rounded,
+          selected: filters.hasRatingCriteria,
+          options: [
+            CheckedPopupMenuItem(
+              checked: !filters.hasRatingCriteria,
+              value: (minimum: null, top: false),
+              child: Text(l10n.discoverAnyRating),
+            ),
+            for (final option in const <double>[3, 3.5, 4, 4.5, 5])
+              CheckedPopupMenuItem(
+                checked: option == minimum,
+                value: (minimum: option, top: filters.topRated),
+                child: Text(
+                  option == 5
+                      ? l10n.discoverExactRating(l10n.digits('5.0'))
+                      : l10n.minimumPlaceRating(
+                          l10n.digits(option.toStringAsFixed(1)),
+                        ),
+                ),
+              ),
+            const PopupMenuDivider(),
+            CheckedPopupMenuItem(
+              checked: filters.topRated,
+              value: (minimum: minimum, top: !filters.topRated),
+              child: Text(l10n.discoverTopRated),
+            ),
+          ],
+          onSelected: (next) => catalog.update(
+            catalog.filters.copyWith(
+              minRating: next.minimum,
+              clearMinRating: next.minimum == null,
+              topRated: next.top,
+            ),
+          ),
+        ),
+      ),
+      (
+        active: budget != null,
+        widget: _menu<String>(
+          key: const ValueKey('discover-budget-filter'),
+          title: l10n.discoverBudget,
+          label: _label(
+            l10n.discoverBudget,
+            filters.budgets.length,
+            budgets[budget],
+          ),
+          icon: Icons.payments_outlined,
+          selected: budget != null,
+          options: [
+            CheckedPopupMenuItem(
+              value: '',
+              checked: budget == null,
+              child: Text(l10n.discoverAnyBudget),
+            ),
+            for (final MapEntry(key: id, value: label) in budgets.entries)
+              CheckedPopupMenuItem(
+                value: id,
+                checked: filters.budgets.contains(id),
+                child: Text(label, semanticsLabel: l10n.discoverBudgetTier(id)),
+              ),
+          ],
+          onSelected: (id) => catalog.update(
+            catalog.filters.copyWith(budgets: id.isEmpty ? {} : {id}),
+          ),
+        ),
+      ),
+      (
+        active: filters.vibes.isNotEmpty,
+        widget: _action(
+          key: const ValueKey('discover-vibes-filter'),
+          label: _label(l10n.placeVibes, filters.vibes.length, vibe),
+          icon: Icons.auto_awesome_outlined,
+          selected: filters.vibes.isNotEmpty,
+          expandable: true,
+          onTap: () => _taxonomy(vibes: true),
+        ),
+      ),
+      (
+        active: filters.hasGeography,
+        widget: _action(
+          key: const ValueKey('discover-location-filter'),
+          label: _label(
+            l10n.discoverLocation,
+            filters.hasGeography ? 1 : 0,
+            selectedRegion != null &&
+                    selectedRegion.id ==
+                        (filters.geography.areaId ??
+                            filters.geography.governorateId)
+                ? selectedRegion.label(language)
+                : geography?.scope == filters.geography
+                ? geography?.option?.label(language)
+                : null,
+          ),
+          icon: Icons.map_outlined,
+          selected: filters.hasGeography,
+          expandable: true,
+          onTap: _location,
+        ),
+      ),
+      (
+        active: filters.brandId != null,
+        widget: _action(
+          key: const ValueKey('discover-brand-filter'),
+          label: _label(
+            l10n.discoverBrand,
+            filters.brandId == null ? 0 : 1,
+            brand,
+          ),
+          icon: Icons.storefront_outlined,
+          selected: filters.brandId != null,
+          expandable: true,
+          onTap: _brand,
+        ),
+      ),
+      (
+        active: distance != null,
+        widget: _menu<double>(
+          key: const ValueKey('discover-distance-filter'),
+          title: l10n.catalogDistance,
+          label: _label(
+            l10n.catalogDistance,
+            distance == null ? 0 : 1,
+            distance == null ? null : l10n.catalogKm(distance),
+          ),
+          icon: Icons.near_me_outlined,
+          selected: distance != null,
+          options: [
+            CheckedPopupMenuItem(
+              value: 0.0,
+              checked: distance == null,
+              child: Text(l10n.discoverAnyDistance),
+            ),
+            for (final option in const <double>[1, 5, 10, 25, 50])
+              CheckedPopupMenuItem(
+                value: option,
+                checked: distance == option,
+                child: Text(l10n.catalogKm(option)),
+              ),
+          ],
+          onSelected: (km) => catalog.setDistance(km == 0 ? null : km),
+        ),
+      ),
+      if (catalog.privateOwner != null)
+        (
+          active: catalog.privateOnly,
+          widget: _action(
+            label: l10n.myPrivatePlaces,
+            icon: Icons.lock_outline,
+            selected: catalog.privateOnly,
+            onTap: () {
+              catalog.privateOnly = !catalog.privateOnly;
+              catalog.update(catalog.filters);
+            },
+          ),
+        ),
+    ];
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       hitTestBehavior: HitTestBehavior.deferToChild,
@@ -144,161 +323,12 @@ class _DiscoverFilterChipsState extends State<DiscoverFilterChips> {
               );
             },
           ),
-          _action(
-            key: const ValueKey('discover-category-filter'),
-            label: _label(l10n.discoverCategory, categoryCount, category),
-            icon: Icons.category_outlined,
-            selected: categoryCount > 0,
-            expandable: true,
-            onTap: () => _taxonomy(vibes: false),
-          ),
-          _menu<({double? minimum, bool top})>(
-            key: const ValueKey('discover-rating-filter'),
-            title: l10n.discoverRating,
-            label: _label(
-              l10n.discoverRating,
-              filters.hasRatingCriteria ? 1 : 0,
-              ratingValue,
-            ),
-            icon: Icons.star_outline_rounded,
-            selected: filters.hasRatingCriteria,
-            options: [
-              CheckedPopupMenuItem(
-                checked: !filters.hasRatingCriteria,
-                value: (minimum: null, top: false),
-                child: Text(l10n.discoverAnyRating),
-              ),
-              for (final option in const <double>[3, 3.5, 4, 4.5, 5])
-                CheckedPopupMenuItem(
-                  checked: option == minimum,
-                  value: (minimum: option, top: filters.topRated),
-                  child: Text(
-                    option == 5
-                        ? l10n.discoverExactRating(l10n.digits('5.0'))
-                        : l10n.minimumPlaceRating(
-                            l10n.digits(option.toStringAsFixed(1)),
-                          ),
-                  ),
-                ),
-              const PopupMenuDivider(),
-              CheckedPopupMenuItem(
-                checked: filters.topRated,
-                value: (minimum: minimum, top: !filters.topRated),
-                child: Text(l10n.discoverTopRated),
-              ),
-            ],
-            onSelected: (next) => catalog.update(
-              catalog.filters.copyWith(
-                minRating: next.minimum,
-                clearMinRating: next.minimum == null,
-                topRated: next.top,
-              ),
-            ),
-          ),
-          _menu<String>(
-            key: const ValueKey('discover-budget-filter'),
-            title: l10n.discoverBudget,
-            label: _label(
-              l10n.discoverBudget,
-              filters.budgets.length,
-              budgets[budget],
-            ),
-            icon: Icons.payments_outlined,
-            selected: budget != null,
-            options: [
-              CheckedPopupMenuItem(
-                value: '',
-                checked: budget == null,
-                child: Text(l10n.discoverAnyBudget),
-              ),
-              for (final MapEntry(key: id, value: label) in budgets.entries)
-                CheckedPopupMenuItem(
-                  value: id,
-                  checked: filters.budgets.contains(id),
-                  child: Text(
-                    label,
-                    semanticsLabel: l10n.discoverBudgetTier(id),
-                  ),
-                ),
-            ],
-            onSelected: (id) => catalog.update(
-              catalog.filters.copyWith(budgets: id.isEmpty ? {} : {id}),
-            ),
-          ),
-          _action(
-            key: const ValueKey('discover-vibes-filter'),
-            label: _label(l10n.placeVibes, filters.vibes.length, vibe),
-            icon: Icons.auto_awesome_outlined,
-            selected: filters.vibes.isNotEmpty,
-            expandable: true,
-            onTap: () => _taxonomy(vibes: true),
-          ),
-          _action(
-            key: const ValueKey('discover-location-filter'),
-            label: _label(
-              l10n.discoverLocation,
-              filters.hasGeography ? 1 : 0,
-              selectedRegion != null &&
-                      selectedRegion.id ==
-                          (filters.geography.areaId ??
-                              filters.geography.governorateId)
-                  ? selectedRegion.label(language)
-                  : geography?.scope == filters.geography
-                  ? geography?.option?.label(language)
-                  : null,
-            ),
-            icon: Icons.map_outlined,
-            selected: filters.hasGeography,
-            expandable: true,
-            onTap: _location,
-          ),
-          _action(
-            key: const ValueKey('discover-brand-filter'),
-            label: _label(
-              l10n.discoverBrand,
-              filters.brandId == null ? 0 : 1,
-              brand,
-            ),
-            icon: Icons.storefront_outlined,
-            selected: filters.brandId != null,
-            expandable: true,
-            onTap: _brand,
-          ),
-          _menu<double>(
-            key: const ValueKey('discover-distance-filter'),
-            title: l10n.catalogDistance,
-            label: _label(
-              l10n.catalogDistance,
-              distance == null ? 0 : 1,
-              distance == null ? null : l10n.catalogKm(distance),
-            ),
-            icon: Icons.near_me_outlined,
-            selected: distance != null,
-            options: [
-              CheckedPopupMenuItem(
-                value: 0.0,
-                checked: distance == null,
-                child: Text(l10n.discoverAnyDistance),
-              ),
-              for (final option in const <double>[1, 5, 10, 25, 50])
-                CheckedPopupMenuItem(
-                  value: option,
-                  checked: distance == option,
-                  child: Text(l10n.catalogKm(option)),
-                ),
-            ],
-            onSelected: (km) => catalog.setDistance(km == 0 ? null : km),
-          ),
-          if (catalog.privateOwner != null)
-            _action(
-              label: l10n.myPrivatePlaces,
-              icon: Icons.lock_outline,
-              selected: catalog.privateOnly,
-              onTap: () {
-                catalog.privateOnly = !catalog.privateOnly;
-                catalog.update(catalog.filters);
-              },
-            ),
+          // Pin active chips immediately after All so off-screen filters
+          // (like Location, Vibes, Brand, or Distance) remain visible.
+          for (final chip in chips)
+            if (chip.active) chip.widget,
+          for (final chip in chips)
+            if (!chip.active) chip.widget,
           if (catalog.taxonomyFailed)
             _action(
               label: l10n.catalogRetryCategories,

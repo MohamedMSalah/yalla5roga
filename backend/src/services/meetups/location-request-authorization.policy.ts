@@ -6,7 +6,7 @@ import { ContextStartingLocationResolver } from "../users/context-starting-locat
 import { ConflictError, ForbiddenError } from "../../utils/errors.js";
 
 export function canRequestLocation(status: string) {
-  return status === "STARTING_LOCATION_REQUIRED" || status === "CONSENT_REQUIRED";
+  return status === "STARTING_LOCATION_REQUIRED";
 }
 
 export class LocationRequestAuthorizationPolicy {

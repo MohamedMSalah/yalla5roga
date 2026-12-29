@@ -67,7 +67,11 @@ export function publishMeetupLocationChange(uid: string, groupId?: string): void
     where: {
       status: "active", expires_at: { gt: new Date() },
       group_id: groupId ?? { not: null },
-      OR: [{ created_by_user_id: uid }, { meetup_participants_via_meetup_session_id: { some: { user_id: uid } } }],
+      OR: [
+        { created_by_user_id: uid },
+        { meetup_participants_via_meetup_session_id: { some: { user_id: uid } } },
+        { groups_ref: { group_members_via_group_id: { some: { user_id: uid } } } },
+      ],
     },
     select: { id: true, input_version: true },
   }).then(rows => Promise.all(rows.map(row => meetupRealtime.deliver(io, {
