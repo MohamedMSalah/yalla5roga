@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:yalla_5roga/core/maps/discovery_atlas.dart';
 
@@ -583,9 +584,8 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   }
 
   void select(SuggestedPlace place) {
-    final outside = isOutsideViewport(place);
-    _homePlace = outside ? place : null;
-    _focusPlace(place, moveCamera: outside);
+    _homePlace = place;
+    _focusPlace(place, moveCamera: true, preserveSearch: true);
   }
 
   void selectFromScroll(int index) {
@@ -602,7 +602,11 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     notifyListeners();
   }
 
-  void _focusPlace(SuggestedPlace place, {bool moveCamera = false}) {
+  void _focusPlace(
+    SuggestedPlace place, {
+    bool moveCamera = false,
+    bool preserveSearch = false,
+  }) {
     selectionRequest++;
     if (_usingPager) {
       _externalCard = null;
@@ -620,13 +624,18 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     notifyListeners();
     if (moveCamera && place.latitude != null && place.longitude != null) {
       _manualMoves++;
-      if (_nearby != null && filters.search.trim().isNotEmpty) {
+      if (!preserveSearch &&
+          _nearby != null &&
+          filters.search.trim().isNotEmpty) {
         _homePlace = place;
         filters = filters.copyWith(search: '');
         searchController.clear();
         _queriedViewport = null;
       }
-      mapController.focusSelection(LatLng(place.latitude!, place.longitude!));
+      mapController.focusSelection(
+        LatLng(place.latitude!, place.longitude!),
+        zoom: math.max(_zoom, 15.5).clamp(15.5, 17.5).toDouble(),
+      );
     }
   }
 
