@@ -542,10 +542,12 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     _focusPlace(place, moveCamera: true);
   }
 
-  void revealBranch(SuggestedPlace place) {
+  void revealPlace(SuggestedPlace place) {
     _homePlace = place;
     _focusPlace(place, moveCamera: isOutsideViewport(place));
   }
+
+  void revealBranch(SuggestedPlace place) => revealPlace(place);
 
   Future<void> toggleMarker(SuggestedPlace place) async {
     if (selectedPlaceId == place.id) {

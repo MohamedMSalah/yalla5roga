@@ -5,7 +5,7 @@ import 'package:yalla_5roga/core/utils/app_launcher.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 
-enum LandmarkAction { directions, destination, point }
+enum LandmarkAction { directions, destination, point, createOuting }
 
 /// Selection disambiguation happens after hit testing. Every illustration
 /// remains at its geographic point, including in very dense views.
@@ -43,6 +43,7 @@ Future<void> showLandmark(
   LatLng? origin,
   ValueChanged<Landmark>? destination,
   ValueChanged<LatLng>? point,
+  VoidCallback? onCreateOuting,
   bool directions = false,
 }) async {
   final l = context.l10n;
@@ -118,6 +119,12 @@ Future<void> showLandmark(
                     ),
                   if (point != null)
                     (LandmarkAction.point, l.atlasPoint, Icons.my_location),
+                  if (onCreateOuting != null)
+                    (
+                      LandmarkAction.createOuting,
+                      l.discoverCreateOutingHere,
+                      Icons.event_available_outlined,
+                    ),
                 ])
                   FilledButton.tonalIcon(
                     onPressed: () => Navigator.pop(sheet, key),
@@ -137,6 +144,8 @@ Future<void> showLandmark(
       destination!(site);
     case LandmarkAction.point:
       point!(site.point);
+    case LandmarkAction.createOuting:
+      onCreateOuting?.call();
     case LandmarkAction.directions:
       final ok = await AppLauncher.openDirections(
         latitude: site.point.latitude,

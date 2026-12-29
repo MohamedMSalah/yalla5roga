@@ -13,6 +13,8 @@ import 'package:yalla_5roga/features/groups/presentation/providers/groups_provid
 import 'package:yalla_5roga/features/groups/presentation/widgets/cards/group_card.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/groups_skeleton.dart';
 import 'package:yalla_5roga/features/groups/presentation/widgets/groups_style.dart';
+import 'package:yalla_5roga/features/notifications/domain/entities/notification_item.dart';
+import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 
 typedef _ListState = ({
@@ -67,21 +69,65 @@ class GroupsList extends StatelessWidget {
           final indexById = {
             for (final (index, id) in state.ids.indexed) id: index,
           };
-          return SliverList.builder(
-            itemCount: state.ids.length,
-            findChildIndexCallback: (key) =>
-                key is ValueKey<String> ? indexById[key.value] : null,
-            itemBuilder: (context, index) {
-              final id = state.ids[index];
-              return Padding(
-                key: ValueKey(id),
-                padding: EdgeInsets.only(top: index == 0 ? 0 : GroupsStyle.gap),
-                child: _GroupListItem(id: id, onOpenGroup: onOpenGroup),
-              );
-            },
+          return Selector<NotificationsProvider?, Map<String, GroupCardMessage>>(
+            selector: (_, inbox) =>
+                _latestGroupMessages(inbox?.items ?? const []),
+            builder: (context, messages, _) => SliverList.builder(
+              itemCount: state.ids.length,
+              findChildIndexCallback: (key) =>
+                  key is ValueKey<String> ? indexById[key.value] : null,
+              itemBuilder: (context, index) {
+                final id = state.ids[index];
+                return Padding(
+                  key: ValueKey(id),
+                  padding: EdgeInsets.only(
+                    top: index == 0 ? 0 : GroupsStyle.gap,
+                  ),
+                  child: _GroupListItem(
+                    id: id,
+                    message: messages[id],
+                    onOpenGroup: onOpenGroup,
+                  ),
+                );
+              },
+            ),
           );
         },
       );
+}
+
+Map<String, GroupCardMessage> _latestGroupMessages(
+  List<NotificationItem> items,
+) {
+  final latest = <String, GroupCardMessage>{};
+  for (final item in items) {
+    final groupId = item.groupId;
+    if (groupId == null ||
+        (item.eventType != 'chat_message' &&
+            item.type != 'chat_message' &&
+            item.type != 'chat')) {
+      continue;
+    }
+    final deleted = item.payload['deleted'];
+    final body = item.body.trim();
+    if (body.isEmpty || deleted == true || deleted == 'true') continue;
+
+    final sentAt = item.payload['messageSentAt'];
+    final time =
+        (sentAt is String ? DateTime.tryParse(sentAt) : null) ?? item.createdAt;
+    final previous = latest[groupId];
+    if (previous != null &&
+        (time == null || previous.time?.isBefore(time) == false)) {
+      continue;
+    }
+    final sender = item.payload['senderName'];
+    latest[groupId] = (
+      sender: sender is String ? sender.trim() : '',
+      body: body,
+      time: time,
+    );
+  }
+  return latest;
 }
 
 typedef _CardData = ({
@@ -96,9 +142,14 @@ typedef _CardData = ({
 });
 
 class _GroupListItem extends StatelessWidget {
-  const _GroupListItem({required this.id, required this.onOpenGroup});
+  const _GroupListItem({
+    required this.id,
+    required this.message,
+    required this.onOpenGroup,
+  });
 
   final String id;
+  final GroupCardMessage? message;
   final ValueChanged<String> onOpenGroup;
 
   @override
@@ -115,10 +166,7 @@ class _GroupListItem extends StatelessWidget {
             members: group.acceptedMemberCount,
             outings: counts == null ? null : counts[id] ?? 0,
             isOwner: group.cuserRole == GroupRole.owner,
-            memberAvatars: group.acceptedRoster
-                .take(4)
-                .map((m) => m.avatar)
-                .toList(growable: false),
+            memberAvatars: group.avatars.take(4).toList(growable: false),
             activity: groups.activityFor(id),
           );
         },
@@ -133,6 +181,7 @@ class _GroupListItem extends StatelessWidget {
                 outings: data.outings,
                 isOwner: data.isOwner,
                 memberAvatars: data.memberAvatars,
+                message: message,
                 onTap: () => onOpenGroup(id),
                 activity: data.activity,
                 onActivity: (kind) {

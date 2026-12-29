@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'package:yalla_5roga/core/utils/extensions.dart';
@@ -6,28 +7,55 @@ import 'package:yalla_5roga/features/notifications/presentation/providers/notifi
 
 class NotificationsAppBar extends StatelessWidget
     implements PreferredSizeWidget {
-  const NotificationsAppBar({super.key, required this.onMarkAll});
+  const NotificationsAppBar({
+    super.key,
+    required this.toolbarHeight,
+    required this.unreadCount,
+    required this.onMarkAll,
+  });
 
+  final double toolbarHeight;
+  final int unreadCount;
   final VoidCallback onMarkAll;
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => Size.fromHeight(toolbarHeight);
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final palette = context.palette;
     return AppBar(
+      toolbarHeight: toolbarHeight,
       centerTitle: true,
+      backgroundColor: Colors.transparent,
+      foregroundColor: palette.brandStrong,
+      systemOverlayStyle: palette.isDark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      titleSpacing: 0,
       title: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(l10n.notifications, style: context.texts.titleMedium),
-          Selector<NotificationsProvider, int>(
-            selector: (_, provider) => provider.unreadCount,
-            builder: (context, count, _) => Text(
-              l10n.unreadUpdates(count),
-              style: context.texts.labelSmall,
+          Semantics(
+            header: true,
+            child: Text(
+              l10n.notifications,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.texts.titleLarge?.copyWith(
+                fontSize: 22,
+                color: palette.textPrimary,
+              ),
             ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.unreadNotifications(unreadCount),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: context.texts.bodyMedium?.copyWith(color: palette.textMuted),
           ),
         ],
       ),
@@ -41,6 +69,7 @@ class NotificationsAppBar extends StatelessWidget
             icon: const Icon(Icons.done_all_rounded),
           ),
         ),
+        const SizedBox(width: 8),
       ],
     );
   }

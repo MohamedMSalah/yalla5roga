@@ -4,13 +4,79 @@ import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
 import 'package:yalla_5roga/features/notifications/domain/entities/notification_item.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
+import 'package:yalla_5roga/features/notifications/presentation/widgets/cards/chat_notification_card.dart';
 import 'package:yalla_5roga/features/notifications/presentation/widgets/cards/notification_card.dart';
+import 'package:yalla_5roga/features/notifications/presentation/widgets/notifications_skeleton.dart';
 
 /// Notifications feed: today / earlier titles + cards / empty state.
-class NotificationsList extends StatelessWidget {
+class NotificationsList extends StatefulWidget {
   const NotificationsList({super.key, required this.onOpen});
 
   final ValueChanged<NotificationItem> onOpen;
+
+  @override
+  State<NotificationsList> createState() => _NotificationsListState();
+}
+
+class _NotificationsListState extends State<NotificationsList> {
+  Key? _expandedStack;
+
+  List<_NotificationEntry> _section(
+    List<NotificationItem> items, {
+    required String name,
+    required String label,
+    required bool earlier,
+    bool topGap = false,
+  }) {
+    if (items.isEmpty) return const [];
+    final conversations = <String, List<NotificationItem>>{};
+    final entries = [
+      _NotificationEntry(
+        key: ValueKey('header:$name'),
+        header: label,
+        topGap: topGap,
+      ),
+    ];
+    for (final item in items) {
+      if (!_isChat(item)) {
+        entries.add(
+          _NotificationEntry(
+            key: ValueKey('notification:${item.id}'),
+            item: item,
+            showAction: !earlier,
+          ),
+        );
+        continue;
+      }
+      final outingId = _chatOutingId(item);
+      final conversationKey = outingId == null
+          ? 'message:${item.id}'
+          : 'outing:$outingId';
+      final conversation = conversations.putIfAbsent(conversationKey, () {
+        final messages = <NotificationItem>[];
+        entries.add(
+          _NotificationEntry(
+            key: ValueKey('chat:$name:$conversationKey'),
+            conversation: messages,
+          ),
+        );
+        return messages;
+      });
+      conversation.add(item);
+    }
+    return [
+      for (final entry in entries) ...[
+        entry,
+        if (_expandedStack == entry.key && entry.conversation != null)
+          for (final item in entry.conversation!.skip(1))
+            _NotificationEntry(
+              key: ValueKey('chat-preview:${item.id}'),
+              item: item,
+              chatPreview: true,
+            ),
+      ],
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -18,30 +84,25 @@ class NotificationsList extends StatelessWidget {
     final (loaded, filter) = context.select(
       (NotificationsProvider provider) => (provider.hasLoaded, provider.filter),
     );
-    final rows = context.select(
-      (NotificationsProvider provider) => provider.visibleRows,
+    final items = context.select(
+      (NotificationsProvider provider) => provider.visible,
     );
     final unreadOnly = filter == 1;
 
-    final today = rows.where((row) => !row.earlier);
-    final earlier = rows.where((row) => row.earlier);
+    final today = <NotificationItem>[];
+    final earlier = <NotificationItem>[];
+    for (final item in items) {
+      (item.isEarlier ? earlier : today).add(item);
+    }
     final entries = <_NotificationEntry>[
-      if (today.isNotEmpty) ...[
-        _NotificationEntry.header(
-          const ValueKey('header:today'),
-          l10n.today.toUpperCase(),
-        ),
-        for (final row in today)
-          _NotificationEntry.item(row.id, showAction: true),
-      ],
-      if (earlier.isNotEmpty) ...[
-        _NotificationEntry.header(
-          const ValueKey('header:earlier'),
-          l10n.earlier.toUpperCase(),
-          topGap: today.isNotEmpty,
-        ),
-        for (final row in earlier) _NotificationEntry.item(row.id),
-      ],
+      ..._section(today, name: 'today', label: l10n.today, earlier: false),
+      ..._section(
+        earlier,
+        name: 'earlier',
+        label: l10n.earlier,
+        earlier: true,
+        topGap: today.isNotEmpty,
+      ),
     ];
     final indices = {
       for (var index = 0; index < entries.length; index++)
@@ -51,10 +112,11 @@ class NotificationsList extends StatelessWidget {
     return ListView.builder(
       key: const PageStorageKey('notifications:scroll'),
       padding: Responsive.pagePadding(),
-      itemCount: entries.isEmpty && loaded ? 1 : entries.length,
+      itemCount: entries.isEmpty ? 1 : entries.length,
       findChildIndexCallback: (key) => indices[key],
       itemBuilder: (context, index) {
         if (entries.isEmpty) {
+          if (!loaded) return const NotificationsSkeleton();
           return AppEmptyState(
             icon: unreadOnly
                 ? Icons.mark_email_read_outlined
@@ -69,29 +131,60 @@ class NotificationsList extends StatelessWidget {
           );
         }
         final entry = entries[index];
-        if (entry.isHeader) {
+        if (entry.header case final label?) {
           return Padding(
             key: entry.key,
             padding: EdgeInsets.only(
               top: entry.topGap ? Responsive.spaceLg : 0,
-              bottom: Responsive.spaceSm,
+              bottom: Responsive.spaceMd,
             ),
-            child: Text(
-              entry.header!,
-              style: TextStyle(
-                color: context.palette.textMuted,
-                fontSize: Responsive.fontCaption,
-                fontWeight: FontWeight.w800,
-              ),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      label.toUpperCase(),
+                      style: context.texts.labelMedium?.copyWith(
+                        color: context.palette.textMuted,
+                        letterSpacing: 1.3,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Divider(color: context.palette.border)),
+              ],
             ),
           );
         }
 
+        if (entry.conversation case final messages?) {
+          final expanded = _expandedStack == entry.key;
+          return ChatNotificationCard(
+            key: entry.key,
+            messages: messages,
+            expanded: expanded,
+            onToggle: () =>
+                setState(() => _expandedStack = expanded ? null : entry.key),
+            onOpen: () => widget.onOpen(messages.first),
+          );
+        }
+
+        final item = entry.item!;
+        if (entry.chatPreview) {
+          return ChatNotificationMessageRow(
+            key: entry.key,
+            item: item,
+            onOpen: () => widget.onOpen(item),
+          );
+        }
         return _NotificationRow(
           key: entry.key,
-          id: entry.id!,
+          item: item,
           showAction: entry.showAction,
-          onOpen: onOpen,
+          onOpen: widget.onOpen,
         );
       },
     );
@@ -101,21 +194,17 @@ class NotificationsList extends StatelessWidget {
 class _NotificationRow extends StatelessWidget {
   const _NotificationRow({
     required super.key,
-    required this.id,
+    required this.item,
     required this.showAction,
     required this.onOpen,
   });
 
-  final String id;
+  final NotificationItem item;
   final bool showAction;
   final ValueChanged<NotificationItem> onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final item = context.select(
-      (NotificationsProvider provider) => provider.item(id),
-    );
-    if (item == null) return const SizedBox.shrink();
     final l10n = context.l10n;
     return Padding(
       padding: EdgeInsets.only(bottom: 10.h),
@@ -136,7 +225,6 @@ class _NotificationRow extends StatelessWidget {
 
 String _title(BuildContext context, NotificationItem item) {
   final type = '${item.eventType ?? ''} ${item.type ?? ''}';
-  if (type.contains('chat')) return context.l10n.outingChat;
   if (type.contains('invit')) return context.l10n.invitations;
   if (type.contains('vote') ||
       type.contains('voting') ||
@@ -157,7 +245,6 @@ String _title(BuildContext context, NotificationItem item) {
 
 IconData _icon(NotificationItem item) {
   final type = '${item.eventType ?? ''} ${item.type ?? ''}';
-  if (type.contains('chat')) return Icons.chat_bubble_outline_rounded;
   if (type.contains('invit')) return Icons.mail_outline_rounded;
   if (type.contains('vote') ||
       type.contains('voting') ||
@@ -174,36 +261,50 @@ IconData _icon(NotificationItem item) {
   return Icons.event_outlined;
 }
 
+bool _isChat(NotificationItem item) =>
+    item.eventType?.contains('chat') == true ||
+    item.type?.contains('chat') == true;
+
+String? _chatOutingId(NotificationItem item) {
+  final id = item.outingId;
+  return _isChat(item) && id != null && id.isNotEmpty ? id : null;
+}
+
+/// Count each visible conversation stack once. Preserve any unread count from
+/// the backing feed that isn't represented by a loaded row yet.
+int inboxUnreadRows(NotificationsProvider provider) {
+  final conversations = <(String, bool)>{};
+  var unreadRows = 0;
+  var duplicateMessages = 0;
+  for (final item in provider.items) {
+    if (!item.unread) continue;
+    final outingId = _chatOutingId(item);
+    if (outingId != null && !conversations.add((outingId, item.isEarlier))) {
+      duplicateMessages++;
+    } else {
+      unreadRows++;
+    }
+  }
+  final reportedRows = provider.unreadCount - duplicateMessages;
+  return reportedRows > unreadRows ? reportedRows : unreadRows;
+}
+
 class _NotificationEntry {
-  const _NotificationEntry._({
+  const _NotificationEntry({
     required this.key,
     this.header,
-    this.id,
+    this.item,
+    this.conversation,
+    this.chatPreview = false,
     this.showAction = false,
     this.topGap = false,
   });
 
-  factory _NotificationEntry.header(
-    Key key,
-    String label, {
-    bool topGap = false,
-  }) {
-    return _NotificationEntry._(key: key, header: label, topGap: topGap);
-  }
-
-  factory _NotificationEntry.item(String id, {bool showAction = false}) {
-    return _NotificationEntry._(
-      key: ValueKey('notification:$id'),
-      id: id,
-      showAction: showAction,
-    );
-  }
-
   final Key key;
   final String? header;
-  final String? id;
+  final NotificationItem? item;
+  final List<NotificationItem>? conversation;
+  final bool chatPreview;
   final bool showAction;
   final bool topGap;
-
-  bool get isHeader => header != null;
 }

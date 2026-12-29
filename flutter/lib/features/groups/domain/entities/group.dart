@@ -18,6 +18,7 @@ class Group {
     this.createdAt,
     this.listedMemberCount,
     this.cachedAcceptedMemberIds = const [],
+    this.previewAvatars = const [],
     this.cuserRole = GroupRole.member,
     this.activity,
     this.appDownloadUrl,
@@ -43,6 +44,9 @@ class Group {
   // The Groups summary can use matching offline roster IDs without publishing
   // cached member profiles or roles to group management.
   final List<String> cachedAcceptedMemberIds;
+
+  /// Image references from the list projection without membership details.
+  final List<String> previewAvatars;
 
   final GroupRole cuserRole;
   final GroupActivity? activity;
@@ -78,10 +82,12 @@ class Group {
     return accepted > 0 ? accepted : null;
   }
 
-  List<String> get avatars => [
-    for (final member in members)
-      if (member.avatar.isNotEmpty) member.avatar,
-  ];
+  List<String> get avatars => members.isEmpty
+      ? previewAvatars
+      : [
+          for (final member in members)
+            if (!member.isPending && member.avatar.isNotEmpty) member.avatar,
+        ];
 
   bool get isOwner => cuserRole == GroupRole.owner;
 
@@ -145,6 +151,7 @@ class Group {
       listedMemberCount: listedMemberCount ?? this.listedMemberCount,
       cachedAcceptedMemberIds:
           cachedAcceptedMemberIds ?? this.cachedAcceptedMemberIds,
+      previewAvatars: previewAvatars,
       cuserRole: cuserRole ?? this.cuserRole,
       activity: activity ?? this.activity,
       appDownloadUrl: appDownloadUrl ?? this.appDownloadUrl,
@@ -179,19 +186,18 @@ class Group {
             GroupMember.fromJson(Map<String, dynamic>.from(item)),
     ];
 
-    final avatarUrls = <String>[
+    final avatarUrls = <String>{
       for (final item in json['avatars'] as List? ?? const [])
         if (item is String && item.isNotEmpty) item,
-    ];
+      // Older snapshots serialized preview-only images as synthetic members.
+      for (final member in parsedMembers)
+        if (member.id.startsWith('preview_') && member.avatar.isNotEmpty)
+          member.avatar,
+    }.take(2).toList(growable: false);
 
-    // List payloads may only send avatar URLs — synthesize members so the
-    // entity stays linked to [GroupMember] instead of a parallel avatars list.
-    final members = parsedMembers.isNotEmpty
-        ? parsedMembers
-        : [
-            for (var i = 0; i < avatarUrls.length; i++)
-              GroupMember(id: 'preview_$i', name: '', avatar: avatarUrls[i]),
-          ];
+    final members = parsedMembers
+        .where((member) => !member.id.startsWith('preview_'))
+        .toList(growable: false);
 
     final listedMemberCount =
         _readOptionalInt(json['member_count']) ??
@@ -207,6 +213,7 @@ class Group {
       image: json['image'] as String? ?? json['coverUrl'] as String? ?? '',
       createdAt: DateTime.tryParse(json['created_at']?.toString() ?? ''),
       members: members,
+      previewAvatars: avatarUrls,
       pendingMembers: [
         for (final item in json['pendingMembers'] as List? ?? const [])
           if (item is Map)

@@ -25,22 +25,42 @@ class NotificationsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+    final textScaler = MediaQuery.textScalerOf(context);
+    final unreadCount = context.select(inboxUnreadRows);
     return Scaffold(
-      appBar: NotificationsAppBar(onMarkAll: () => _markAll(context)),
-      body: SafeArea(
-        top: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
-            child: Column(
-              children: [
-                const NotificationsFilterBar(),
-                Expanded(
-                  child: NotificationsList(
-                    onOpen: (item) => _open(context, item),
+      extendBodyBehindAppBar: true,
+      appBar: NotificationsAppBar(
+        toolbarHeight: 48 + textScaler.scale(26),
+        unreadCount: unreadCount,
+        onMarkAll: () => _markAll(context),
+      ),
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          color: palette.background,
+          gradient: RadialGradient(
+            center: const AlignmentDirectional(0.75, -0.65),
+            radius: 0.8,
+            colors: [
+              palette.brandSoft.withValues(alpha: palette.isDark ? 0.62 : 0.85),
+              palette.background,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: Responsive.contentMaxWidth),
+              child: Column(
+                children: [
+                  NotificationsFilterBar(unreadCount: unreadCount),
+                  Expanded(
+                    child: NotificationsList(
+                      onOpen: (item) => _open(context, item),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

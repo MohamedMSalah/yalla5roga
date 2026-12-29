@@ -292,7 +292,7 @@ class _DiscoverPlaceCarouselState extends State<DiscoverPlaceCarousel> {
                           longitude: catalog.userLocation?.longitude,
                         );
                         if (context.mounted && branch != null) {
-                          catalog.revealBranch(branch);
+                          catalog.revealPlace(branch);
                         }
                       },
                       onSelect: () {
