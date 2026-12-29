@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:yalla_5roga/core/maps/personal_location_map_layer.dart';
@@ -8,23 +9,40 @@ import 'package:yalla_5roga/core/maps/reachability_map_layer.dart';
 
 import '../../domain/entities/meetup_discovery.dart';
 import '../../domain/entities/meetup_reachability.dart';
+import '../../domain/entities/meetup_road_network.dart';
 import '../../domain/entities/meetup_session.dart';
+import '../../domain/repositories/meetup_discovery_repository.dart';
+import '../../domain/road_network_branch_engine.dart';
 import 'meetup_search_provider.dart';
 
 class MeetupReachabilityOverlay extends ValueNotifier<ReachabilityMapFrame?> {
-  MeetupReachabilityOverlay({this.animateSearch = false}) : super(null);
+  MeetupReachabilityOverlay({
+    this.animateSearch = false,
+    this.repository,
+    this.account,
+  }) : super(null);
 
   final bool animateSearch;
-  static const _frameInterval = Duration(milliseconds: 33);
+  final MeetupDiscoveryRepository? repository;
+  final String? account;
+  static const _frameInterval = Duration(milliseconds: 24);
   static const _outlineTime = 390;
   static const _revealTime = 630;
   static const _activityFadeTime = 200;
+  static const _roadAnimationTime = 1800;
 
   Timer? _ticker;
   final _clock = Stopwatch()..start();
   int _pulseStart = 0;
   int? _revealStart;
   int? _fadeStart;
+  int? _roadStart;
+  bool _roadSettled = false;
+  int _roadRequestGeneration = 0;
+  CancelToken? _roadCancelToken;
+  String? _roadFetchKey;
+  RoadNetworkBranchEngine? _roadEngine;
+  bool _disposed = false;
   double _radius = 34;
   bool _reduced = false;
   bool _searching = false;
@@ -106,8 +124,94 @@ class MeetupReachabilityOverlay extends ValueNotifier<ReachabilityMapFrame?> {
   void setReducedMotion(bool value) {
     if (_reduced == value) return;
     _reduced = value;
-    if (value) _stopReveal();
+    if (value) {
+      _stopReveal();
+      if (_roadEngine?.hasRoads == true) {
+        _roadStart = null;
+        _roadSettled = true;
+      }
+    }
     _publish();
+  }
+
+  /// Directly applies a fetched [MeetupRoadNetwork] (also usable from unit tests).
+  void applyRoadNetwork(MeetupRoadNetwork network) {
+    if (_disposed) return;
+    final engine = RoadNetworkBranchEngine(network);
+    if (!engine.hasRoads) {
+      _roadEngine = null;
+      _roadStart = null;
+      _roadSettled = false;
+      _publish();
+      return;
+    }
+    _roadEngine = engine;
+    if (_reduced) {
+      _roadStart = null;
+      _roadSettled = true;
+    } else {
+      _roadStart = _clock.elapsedMilliseconds;
+      _roadSettled = false;
+    }
+    _publish();
+  }
+
+  void _cancelRoadRequest({bool clearGeometry = false}) {
+    _roadRequestGeneration++;
+    _roadCancelToken?.cancel('superseded');
+    _roadCancelToken = null;
+    if (clearGeometry) {
+      _roadFetchKey = null;
+      _roadEngine = null;
+      _roadStart = null;
+      _roadSettled = false;
+    }
+  }
+
+  void _ensureRoadNetwork(
+    MeetupSearchProvider search, {
+    required bool searching,
+    required MeetupDiscovery? result,
+  }) {
+    final repo = repository;
+    final uid = account;
+    final session = search.session;
+    if (!animateSearch ||
+        repo == null ||
+        uid == null ||
+        session == null ||
+        _origins.isEmpty ||
+        (!searching && result == null)) {
+      return;
+    }
+    final searchId = result?.id ?? search.search?.id;
+    final batchKey = result?.batchId ?? '';
+    final key =
+        '${session.id}:${session.inputVersion}:${searchId ?? ''}:$batchKey';
+    if (_roadFetchKey == key) return;
+    _cancelRoadRequest();
+    _roadFetchKey = key;
+    final generation = _roadRequestGeneration;
+    final token = CancelToken();
+    _roadCancelToken = token;
+    unawaited(
+      repo
+          .roadNetwork(uid, session.id, searchId: searchId, cancelToken: token)
+          .then((outcome) {
+            if (_disposed || generation != _roadRequestGeneration) return;
+            _roadCancelToken = null;
+            outcome.fold(
+              (_) {
+                // Keep existing Smart Meetup experience cleanly without fabricating roads.
+              },
+              (network) {
+                if (network.available && network.segments.isNotEmpty) {
+                  applyRoadNetwork(network);
+                }
+              },
+            );
+          }),
+    );
   }
 
   void clear() {
@@ -116,6 +220,7 @@ class MeetupReachabilityOverlay extends ValueNotifier<ReachabilityMapFrame?> {
     _origins = const [];
     _originColors = const {};
     _resultKey = null;
+    _cancelRoadRequest(clearGeometry: true);
     _stopReveal();
     _setGeometry(null);
     _publish();
@@ -156,6 +261,7 @@ class MeetupReachabilityOverlay extends ValueNotifier<ReachabilityMapFrame?> {
       _pulseStart = _clock.elapsedMilliseconds;
       _radius = 34;
       _fadeStart = null;
+      _roadSettled = false;
     }
     if (_resultKey != resultKey) {
       _resultKey = resultKey;
@@ -165,7 +271,12 @@ class MeetupReachabilityOverlay extends ValueNotifier<ReachabilityMapFrame?> {
       }
     }
     _searching = searching;
-    if (interrupted) _stopReveal();
+    if (interrupted) {
+      _stopReveal();
+      _cancelRoadRequest(clearGeometry: true);
+    } else {
+      _ensureRoadNetwork(search, searching: searching, result: result);
+    }
     _publish();
   }
 
@@ -209,18 +320,58 @@ class MeetupReachabilityOverlay extends ValueNotifier<ReachabilityMapFrame?> {
     final pulses = activePulses || fade > 0.0
         ? _pulses(now, activePulses ? 1 : fade)
         : const <ReachabilityPulse>[];
-    value = _regions.isEmpty && pulses.isEmpty
+    final roadEngine = _roadEngine;
+    final roadStarted = _roadStart;
+    var animatingRoads = false;
+    var roads = const <ReachableMapRoad>[];
+    if (roadEngine != null && roadEngine.hasRoads) {
+      if (_reduced || _roadSettled || roadStarted == null) {
+        roads = roadEngine.buildFrame(
+          1.0,
+          _originColors,
+          account: account,
+          settled: true,
+        );
+      } else {
+        final rawT = ((now - roadStarted) / _roadAnimationTime).clamp(0.0, 1.0);
+        // Smooth ease-out cubic progression for crisp real-street illumination.
+        final eased = 1 - math.pow(1 - rawT, 3).toDouble();
+        if (rawT >= 1.0 && !_searching) {
+          _roadStart = null;
+          _roadSettled = true;
+          roads = roadEngine.buildFrame(
+            1.0,
+            _originColors,
+            account: account,
+            settled: true,
+          );
+        } else {
+          animatingRoads = rawT < 1.0;
+          roads = roadEngine.buildFrame(
+            eased,
+            _originColors,
+            account: account,
+            settled: rawT >= 1.0 && !_searching,
+          );
+        }
+      }
+    }
+
+    value = _regions.isEmpty && pulses.isEmpty && roads.isEmpty
         ? null
         : (
             regions: _regions,
-            roads: const [],
+            roads: roads,
             sharedOutline: trace >= 1
                 ? _rings
                 : [for (final path in _paths) ?path.trace(trace)],
             sharedFill: _regions.isEmpty ? 0.0 : fill,
             pulses: pulses,
           );
-    if (activePulses || _revealStart != null || _fadeStart != null) {
+    if (activePulses ||
+        animatingRoads ||
+        _revealStart != null ||
+        _fadeStart != null) {
       _ticker ??= Timer.periodic(_frameInterval, (_) => _publish());
     } else {
       _ticker?.cancel();
@@ -253,6 +404,8 @@ class MeetupReachabilityOverlay extends ValueNotifier<ReachabilityMapFrame?> {
 
   @override
   void dispose() {
+    _disposed = true;
+    _cancelRoadRequest(clearGeometry: true);
     _ticker?.cancel();
     _clock.stop();
     super.dispose();

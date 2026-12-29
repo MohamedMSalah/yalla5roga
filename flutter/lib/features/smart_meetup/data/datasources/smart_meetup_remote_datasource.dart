@@ -6,7 +6,9 @@ import 'package:yalla_5roga/core/network/dio_interceptors.dart';
 import '../../domain/entities/meetup_discovery.dart';
 import '../../domain/entities/meetup_preferences.dart';
 import '../models/meetup_discovery_model.dart';
+import '../models/meetup_road_network_model.dart';
 import '../../domain/entities/meetup_results.dart';
+import '../../domain/entities/meetup_road_network.dart';
 import '../../domain/entities/meetup_session.dart';
 import '../../domain/entities/standalone_participant.dart';
 import '../models/meetup_preferences_model.dart';
@@ -32,6 +34,25 @@ class SmartMeetupRemoteDataSource {
     '${ApiConstants.meetupSearches(id)}/$searchId/results',
   );
 
+  Future<MeetupRoadNetwork> roadNetwork(
+    String account,
+    String id, {
+    String? searchId,
+    CancelToken? cancelToken,
+  }) async => MeetupRoadNetworkModel.fromJson(
+    await _payload(
+      _api.get<Map<String, dynamic>>(
+        ApiConstants.meetupRoadNetwork(id),
+        queryParameters: {
+          if (searchId != null && searchId.isNotEmpty) 'search_id': searchId,
+        },
+        options: _bound(account),
+        cancelToken: cancelToken,
+        useSnapshots: false,
+      ),
+    ),
+  );
+
   Future<MeetupDiscovery> _readSearch(String account, String path) async =>
       MeetupDiscoveryModel.fromJson(
         await _payload(
@@ -42,7 +63,6 @@ class SmartMeetupRemoteDataSource {
           ),
         ),
       );
-
 
   Future<MeetupDiscovery> submitSearch(
     String account,

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.11 (Build 13)
+
+- **Smart Meetup real road-network branching animation**: Added `GET /api/smart-meetups/:sessionId/road-network` reusing the existing `ValhallaClient` (`/expansion` + `/route`) with BFS intersection connectivity, orphan pruning, global segment deduplication, shared-road detection, and strict privacy filtering (only visible authorized origins; `HIDDEN` peers never exposed). Integrated `RoadNetworkBranchEngine` into the existing `ReachabilityMapLayer` inside `AppMap` with dedicated glow + crisp core layers for secondary branches, primary convergence trunks, shared overlapping roads, and leading wavefront tips, reduced-motion jump, and clean timer/CancelToken disposal.
+- **Smart Meet participants widget removed**: Removed the participants app bar icon and top readiness status chip from `SmartMeetAppBar` / `GroupMeetupMapOverlays` while keeping map origin markers and location recovery intact.
+- **Group Card unread active-outing filter**: Restricted `readGroupActivity` (backend) and `GroupsList` / `GroupCard` (Flutter) to display unread chat counts and message previews strictly for **unread** messages belonging to **active** outing chats (`draft`, `voting`, `confirmed` with open chat and unexpired end time).
+
 ## 1.0.10 (Build 12)
 
 - **Voice notes reliability (`feature/voice-notes-reliability`)**: Hardened recording interruption handling (`VoiceRecordingError`), monotonic timer, and stale temp cleanup; split image/audio confirmation concurrency (`2` vs `16`) and MIME normalization; added HTTP Range (`206`) dev mock downloads; enforced single-use `audio_media_id`, `VOICE_MESSAGE_NOT_EDITABLE`, and detached `media_assets` archiving on delete; added account-scoped `ChatVoiceAudioCache` (`50 MB` / `100` files LRU), `localAudioPath` retry queue reuse, fresh signed-URL refresh on `401`/`403`, and Socket.IO `recover()` / fast-fail ack handling. See [docs/VOICE_NOTES.md](docs/VOICE_NOTES.md).

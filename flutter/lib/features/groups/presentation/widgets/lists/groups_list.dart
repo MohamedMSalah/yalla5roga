@@ -15,6 +15,8 @@ import 'package:yalla_5roga/features/groups/presentation/widgets/groups_skeleton
 import 'package:yalla_5roga/features/groups/presentation/widgets/groups_style.dart';
 import 'package:yalla_5roga/features/notifications/domain/entities/notification_item.dart';
 import 'package:yalla_5roga/features/notifications/presentation/providers/notifications_provider.dart';
+import 'package:yalla_5roga/features/outings/domain/entities/outing.dart';
+import 'package:yalla_5roga/features/outings/domain/entities/outing_enums.dart';
 import 'package:yalla_5roga/features/outings/presentation/providers/outings_provider.dart';
 
 typedef _ListState = ({
@@ -69,9 +71,15 @@ class GroupsList extends StatelessWidget {
           final indexById = {
             for (final (index, id) in state.ids.indexed) id: index,
           };
-          return Selector<NotificationsProvider?, Map<String, GroupCardMessage>>(
-            selector: (_, inbox) =>
-                _latestGroupMessages(inbox?.items ?? const []),
+          return Selector2<
+            NotificationsProvider?,
+            OutingsProvider,
+            Map<String, GroupCardMessage>
+          >(
+            selector: (_, inbox, outings) => selectUnreadActiveOutingMessages(
+              inbox?.items ?? const [],
+              findOuting: outings.findById,
+            ),
             builder: (context, messages, _) => SliverList.builder(
               itemCount: state.ids.length,
               findChildIndexCallback: (key) =>
@@ -96,16 +104,42 @@ class GroupsList extends StatelessWidget {
       );
 }
 
-Map<String, GroupCardMessage> _latestGroupMessages(
-  List<NotificationItem> items,
-) {
+/// Active outing eligible to surface unread chat messages on a [GroupCard].
+bool isActiveGroupOuting(Outing outing, {DateTime? now}) {
+  final clock = now ?? DateTime.now();
+  if (outing.status != OutingStatus.draft &&
+      outing.status != OutingStatus.voting &&
+      outing.status != OutingStatus.confirmed) {
+    return false;
+  }
+  if (outing.isChatClosed) return false;
+  if (outing.endsAt != null && !outing.endsAt!.isAfter(clock)) return false;
+  return true;
+}
+
+/// Selects the newest **unread** chat message belonging to an **active**
+/// outing chat for each group.
+Map<String, GroupCardMessage> selectUnreadActiveOutingMessages(
+  List<NotificationItem> items, {
+  required Outing? Function(String outingId) findOuting,
+  DateTime? now,
+}) {
   final latest = <String, GroupCardMessage>{};
   for (final item in items) {
+    if (!item.unread) continue;
     final groupId = item.groupId;
+    final outingId = item.outingId;
     if (groupId == null ||
+        outingId == null ||
         (item.eventType != 'chat_message' &&
             item.type != 'chat_message' &&
             item.type != 'chat')) {
+      continue;
+    }
+    final outing = findOuting(outingId);
+    if (outing == null ||
+        outing.groupId != groupId ||
+        !isActiveGroupOuting(outing, now: now)) {
       continue;
     }
     final deleted = item.payload['deleted'];
@@ -159,6 +193,27 @@ class _GroupListItem extends StatelessWidget {
           final group = groups.listedGroup(id);
           if (group == null) return null;
           final counts = outings.groupOutingCounts;
+          final rawActivity = groups.activityFor(id);
+          final items = groups.activityItems(id);
+          var activeChatUnread = 0;
+          if (items.isNotEmpty) {
+            for (final item in items) {
+              if (item.messages <= 0) continue;
+              final outing = outings.findById(item.outingId);
+              if (outing != null &&
+                  outing.groupId == id &&
+                  isActiveGroupOuting(outing)) {
+                activeChatUnread += item.messages;
+              }
+            }
+          } else {
+            activeChatUnread = rawActivity.chat;
+          }
+          final effectiveActivity = (
+            chat: activeChatUnread,
+            outings: rawActivity.outings,
+            voting: rawActivity.voting,
+          );
           return (
             name: group.name,
             bio: group.bio,
@@ -167,7 +222,7 @@ class _GroupListItem extends StatelessWidget {
             outings: counts == null ? null : counts[id] ?? 0,
             isOwner: group.cuserRole == GroupRole.owner,
             memberAvatars: group.avatars.take(4).toList(growable: false),
-            activity: groups.activityFor(id),
+            activity: effectiveActivity,
           );
         },
         builder: (context, data, _) => data == null
@@ -181,21 +236,26 @@ class _GroupListItem extends StatelessWidget {
                 outings: data.outings,
                 isOwner: data.isOwner,
                 memberAvatars: data.memberAvatars,
-                message: message,
+                message: data.activity.chat > 0 ? message : null,
                 onTap: () => onOpenGroup(id),
                 activity: data.activity,
                 onActivity: (kind) {
                   if (kind == GroupActivityKind.chat) {
+                    final outages = context.read<OutingsProvider>();
                     final threads = context
                         .read<GroupsProvider>()
                         .activityItems(id)
-                        .where((item) => item.messages > 0)
+                        .where((item) {
+                          if (item.messages <= 0) return false;
+                          final outing = outages.findById(item.outingId);
+                          return outing != null &&
+                              outing.groupId == id &&
+                              isActiveGroupOuting(outing);
+                        })
                         .take(2)
                         .toList();
                     if (threads.length == 1) {
-                      final outing = context.read<OutingsProvider>().findById(
-                        threads.single.outingId,
-                      );
+                      final outing = outages.findById(threads.single.outingId);
                       if (outing != null && outing.groupId == id) {
                         Get.to(() => OutingChatPage(event: outing));
                         return;

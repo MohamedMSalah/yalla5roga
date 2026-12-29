@@ -89,6 +89,14 @@ Personal locations and privacy have their own SQLite store, scoped by account an
 
 Group Info restores the account privacy setting and group overrides from this store without a privacy GET on open. A group with no override inherits the current global setting. If a cached setting is missing, the member can load it from the privacy card. Edits show as pending until confirmed or safely queued. Only qualifying, more restrictive edits are kept for offline replay. Reconnect, membership changes and write conflicts reconcile through the existing privacy provider and server checks.
 
+## Smart Meetup Real Road-Network Branching Animation
+
+During a Smart Meetup search, `MeetupReachabilityOverlay` fetches real connected street geometry from `GET /api/smart-meetups/:sessionId/road-network` (reusing the shared `ValhallaClient` `/expansion` and `/route` endpoints, never fabricating straight lines or exposing `HIDDEN` peer origins). `RoadNetworkBranchEngine` validates WGS84 coordinates, enforces BFS intersection connectivity (pruning orphans/cycles), deduplicates overlapping segments while marking cross-origin shared segments (`shared: true`), precomputes cumulative polyline distances once per fetch, and emits progressive reveal frames for `ReachabilityMapLayer`. The layer installs dedicated glow + crisp core MapLibre line layers once per style (secondary branches, primary convergence trunks, shared/converging roads, and leading wavefront tips) below pins and origin markers. Reduced motion jumps straight to the settled road network with zero background timer loop, and restarts, cancellations, errors, or disposal immediately cancel the active `CancelToken` and clear stale frames. The Smart Meet screen omits the participants app bar button and top readiness chip.
+
+## Group Card Active-Outing Unread Filter
+
+`readGroupActivity` (backend) and `GroupsList` / `GroupCard` (Flutter) surface unread chat counts and message previews strictly for **unread** messages belonging to **active** outing chats (`draft`, `voting`, or `confirmed` with open chat and unexpired end time). Read messages and unread messages from `past` or `cancelled` outings are excluded.
+
 The public catalog, map cache, image cache and private data have separate storage lifecycles.
 
 | Store | Contents and behavior |

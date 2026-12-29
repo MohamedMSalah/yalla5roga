@@ -214,12 +214,13 @@ export class ValhallaClient {
     return expansionResponse.parse(payload);
   }
 
-  async expandOrigin(origin: Point, profile: RoutingProfile, signal: AbortSignal) {
+  async expandOrigin(origin: Point, profile: RoutingProfile, signal: AbortSignal, contourMinutes = 1) {
     const costing = valhallaCosting[profile.mode];
     if (costing === "multimodal") throw new ValhallaError("unsupported");
+    const minutes = Math.max(1, Math.min(4, Math.round(contourMinutes)));
     const payload = await this.request("expansion", {
       action: "isochrone", costing, locations: [{ ...locate(origin), radius: 100, search_cutoff: 200,
-        minimum_reachability: 0 }], contours: [{ time: 1 }], dedupe: true,
+        minimum_reachability: 0 }], contours: [{ time: minutes }], dedupe: true,
       expansion_properties: ["edge_id", "pred_edge_id", "cost"],
       ...toSettings(costing, { costingOptions: profile.costingOptions }),
     }, signal, this.config.expansionMaxPayloadBytes, 1);

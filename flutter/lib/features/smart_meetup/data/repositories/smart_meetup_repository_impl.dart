@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:yalla_5roga/core/error/exception_mapper.dart';
 import 'package:yalla_5roga/core/error/failures.dart';
 import 'package:yalla_5roga/core/network/network_info.dart';
@@ -7,15 +8,14 @@ import '../../domain/entities/meetup_discovery.dart';
 import '../../domain/entities/meetup_preferences.dart';
 import '../../domain/repositories/meetup_discovery_repository.dart';
 import '../../domain/entities/meetup_results.dart';
+import '../../domain/entities/meetup_road_network.dart';
 import '../../domain/entities/meetup_session.dart';
 import '../../domain/entities/standalone_participant.dart';
 import '../../domain/repositories/smart_meetup_repository.dart';
 import '../datasources/smart_meetup_remote_datasource.dart';
 
 class SmartMeetupRepositoryImpl
-    implements
-        SmartMeetupRepository,
-        MeetupDiscoveryRepository {
+    implements SmartMeetupRepository, MeetupDiscoveryRepository {
   const SmartMeetupRepositoryImpl(this._remote, this._network);
   final SmartMeetupRemoteDataSource _remote;
   final NetworkInfo _network;
@@ -39,6 +39,21 @@ class SmartMeetupRepositoryImpl
     String sessionId,
     MeetupSearchCommand command,
   ) => _request(() => _remote.submitSearch(account, sessionId, command));
+
+  @override
+  Future<Either<Failure, MeetupRoadNetwork>> roadNetwork(
+    String account,
+    String sessionId, {
+    String? searchId,
+    CancelToken? cancelToken,
+  }) => _request(
+    () => _remote.roadNetwork(
+      account,
+      sessionId,
+      searchId: searchId,
+      cancelToken: cancelToken,
+    ),
+  );
 
   @override
   Future<Either<Failure, MeetupResults>> results(

@@ -248,12 +248,9 @@ class GroupCard extends StatelessWidget {
                           ],
                         ),
                       ],
-                      if (message case final preview?) ...[
+                      if (activity.chat > 0 && message != null) ...[
                         const SizedBox(height: 8),
-                        _GroupMessageLine(
-                          message: preview,
-                          unread: activity.chat > 0,
-                        ),
+                        _GroupMessageLine(message: message!, unread: true),
                       ],
                       if (onActivity case final open?)
                         GroupActivityIndicators(counts: activity, onTap: open),

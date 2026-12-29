@@ -590,6 +590,7 @@ After `meetup:join`, the member running a batch receives its progress over Socke
 | POST | `/api/groups/{groupId}/smart-meetup` | Optional `outing_id` belonging to this group. Returns the existing or new active session. |
 | GET | `/api/smart-meetups/{sessionId}` | Current session and readiness. |
 | GET | `/api/smart-meetups/{sessionId}/readiness` | Readiness summary. Closed sessions return 409. |
+| GET | `/api/smart-meetups/{sessionId}/road-network` | Optional `search_id` query UUID. Returns deduplicated real connected Valhalla `/expansion` + `/route` street segments strictly for already-visible authorized origins (`SELF`, `EXACT`, `APPROXIMATE`; never `HIDDEN`). Returns `available: false` gracefully when Valhalla is unavailable or times out. |
 | POST | `/api/smart-meetups/{sessionId}/refresh` | Re-resolves current inputs and returns the session. |
 | GET | `/api/smart-meetups/filter-options` | Active `countries`, `governorates` and `areas` with UUIDs and bilingual names. Governorates provide `country_id`. Areas provide `governorate_id`. Returns active catalog categories, supported options and defaults. The legacy `cities` array contains governorate codes. |
 | GET | `/api/smart-meetups/{sessionId}/preferences` | Current session preferences. Same visibility as the session. |

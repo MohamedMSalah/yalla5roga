@@ -13,6 +13,7 @@ import { MeetupSpatialRepository } from "../../repositories/meetups/meetup-spati
 import { canViewSharedArea, eligibleLocationParticipants, MeetupGeographicSearchService, geographicCalculationStatus,
   type MeetupSearchOutcome } from "../../services/meetups/meetup-geographic-search.service.js";
 import { MeetupResultPrivacySerializer } from "../../services/meetups/meetup-result-privacy.serializer.js";
+import { MeetupRoadNetworkService, selectVisibleRoadOrigins } from "../../services/meetups/meetup-road-network.service.js";
 import { SmartMeetupRealtimeService } from "../../services/meetups/smart-meetup-realtime.service.js";
 import { discoveryStages, type DiscoveryStage } from "../../types/meetups/meetup-discovery.js";
 import { defaultMeetupPreferences, type MeetupPreferences } from "../../types/meetups/meetup-preferences.js";
@@ -64,7 +65,8 @@ export class MeetupDiscoveryUseCases {
     private readonly geographic = new MeetupGeographicSearchService(),
     private readonly spatial = new MeetupSpatialRepository(),
     private readonly serializer = new MeetupResultPrivacySerializer(),
-    private readonly realtime = new SmartMeetupRealtimeService()) {
+    private readonly realtime = new SmartMeetupRealtimeService(),
+    private readonly roadNetworks = new MeetupRoadNetworkService()) {
     this.preferenceUpdates = new UpdateMeetupPreferencesUseCase(results.flow);
   }
 
@@ -184,6 +186,34 @@ export class MeetupDiscoveryUseCases {
 
   status(scope: Scope, id?: string) {
     return this.locked(scope, async (tx, session) => view(scope.uid, await this.load(tx, session, scope.uid, id)));
+  }
+
+  async roadNetwork(scope: Scope, searchId: string | undefined, signal: AbortSignal) {
+    const input = await this.locked(scope, async (tx, session) => {
+      const snapshot = await this.resolve(tx, session, scope.uid);
+      const selfParticipant = snapshot.participants.find(person => person.id === scope.uid && person.locationAuthorized);
+      const origins = selectVisibleRoadOrigins(
+        snapshot.readiness?.participants ?? [],
+        selfParticipant?.origin ?? null,
+      );
+      let preferredTarget: { latitude: number; longitude: number } | null = null;
+      if (searchId) {
+        const current = await this.load(tx, session, scope.uid, searchId, snapshot).catch(() => null);
+        if (current && !["superseded", "expired"].includes(current.search.status)) {
+          const calcId = current.latest.calculation_id;
+          if (calcId) {
+            const topRows = await this.results.recommendations.listBatches(tx, [calcId]);
+            const top = topRows.sort((a, b) => a.recommendation.rank - b.recommendation.rank)[0];
+            const point = (top?.recommendation.ranking_details as { publishedPoint?: { latitude?: number; longitude?: number } } | null)?.publishedPoint;
+            if (typeof point?.latitude === "number" && typeof point?.longitude === "number") {
+              preferredTarget = { latitude: point.latitude, longitude: point.longitude };
+            }
+          }
+        }
+      }
+      return { inputVersion: snapshot.session.input_version, origins, preferredTarget };
+    });
+    return this.roadNetworks.compute({ ...input, signal });
   }
 
   async cancel(scope: Scope, id: string, batchId: string) {
