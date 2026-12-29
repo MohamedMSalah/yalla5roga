@@ -139,6 +139,8 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
 
   int _markerLimit = 192;
   double _zoom = 13;
+  int? _framedSearchEpoch;
+  int _regionMoveSnapshot = 0;
   List<SuggestedPlace>? _localPage;
   final DiscoverPagingConfig paging;
   final DiscoverCardPager _pager;
@@ -220,7 +222,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     await _readCoverage();
     if (!_alive) return;
     if (_local != null && installationControl == null) unawaited(_sync());
-    if (_visibleBounds == null && hasLocalCatalog) _seedBounds();
+    if (_visibleBounds == null) _seedBounds();
     if ((_visibleBounds != null ||
             filters.search.trim().isNotEmpty ||
             filters.hasGeography) &&
@@ -401,24 +403,11 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         zoom: zoom,
         bearing: (data['bearing'] as num).toDouble(),
       );
-      filters = PlaceFilters(
-        compact: true,
-        categories: (data['categories'] as List).cast<String>().toSet(),
-        vibes: (data['vibes'] as List).cast<String>().toSet(),
-        categoryGroups:
-            (data['categoryGroups'] as List?)?.cast<String>().toSet() ?? {},
-        budgets: (data['budgets'] as List?)?.cast<String>().toSet() ?? {},
-        brandId: data['brandId'] as String?,
-        topRated: data['topRated'] == true,
-        minRating: (data['minRating'] as num?)?.toDouble(),
-        geography: (
-          countryId: data['countryId'] as String?,
-          governorateId: data['governorateId'] as String?,
-          areaId: data['areaId'] as String?,
-        ),
-        search: data['search'] as String? ?? '',
-      );
-      searchController.text = filters.search;
+      // Restore only camera/bounds. Never silently restore stale filters or
+      // region locks that can hide places across the visible map on launch.
+      filters = const PlaceFilters(compact: true);
+      searchController.clear();
+      mapRegion = null;
       final bounds = data['bounds'] as String?;
       _persisted = raw;
       if (bounds != null) {
@@ -433,9 +422,38 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
   }
 
   void viewportChanged(String bounds, ml.CameraPosition position) {
+    final region = mapRegion;
+    if (region != null &&
+        filters.hasGeography &&
+        _manualMoves > _regionMoveSnapshot) {
+      final parsed = DiscoverViewport.parse(bounds);
+      if (parsed != null && !_viewportOverlapsRegion(parsed, region)) {
+        mapRegion = null;
+        filters = filters.copyWith(geography: allCatalogGeography);
+        _queriedViewport = null;
+      }
+    }
     // YallaMapView publishes camera idle after its own 400 ms debounce.
     _setBounds(bounds, zoom: position.zoom, debounced: true);
     _savePreferences();
+  }
+
+  bool _viewportOverlapsRegion(DiscoverViewport view, AtlasRegion region) {
+    final corners = region.corners;
+    if (corners.isEmpty) return false;
+    var minLat = corners.first.latitude;
+    var maxLat = corners.first.latitude;
+    var minLng = corners.first.longitude;
+    var maxLng = corners.first.longitude;
+    for (final c in corners.skip(1)) {
+      if (c.latitude < minLat) minLat = c.latitude;
+      if (c.latitude > maxLat) maxLat = c.latitude;
+      if (c.longitude < minLng) minLng = c.longitude;
+      if (c.longitude > maxLng) maxLng = c.longitude;
+    }
+    final lat = view.centerLatitude;
+    final lng = view.centerLongitude;
+    return lat >= minLat && lat <= maxLat && lng >= minLng && lng <= maxLng;
   }
 
   void _savePreferences() {
@@ -448,17 +466,6 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
       'zoom': camera.zoom,
       'bearing': camera.bearing,
       'bounds': _visibleBounds,
-      'categories': filters.categories.toList(),
-      'vibes': filters.vibes.toList(),
-      'categoryGroups': filters.categoryGroups.toList(),
-      'budgets': filters.budgets.toList(),
-      'brandId': filters.brandId,
-      'topRated': filters.topRated,
-      'minRating': filters.minRating,
-      'countryId': filters.geography.countryId,
-      'governorateId': filters.geography.governorateId,
-      'areaId': filters.geography.areaId,
-      'search': filters.search,
     });
     if (raw == _persisted) return;
     _persisted = raw;
@@ -499,6 +506,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     final governorate = area.governorate ? area : atlas.regions[area.parent];
     if (governorate == null) return;
     _manualMoves++;
+    _regionMoveSnapshot = _manualMoves;
     mapRegion = area;
     privateOnly = false;
     mapController.fit(
@@ -692,6 +700,9 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
     _centeredIndex = 0;
     places = const [];
     _localPage = null;
+    ratingRankingAvailable = null;
+    _framedSearchEpoch = null;
+    if (!value.hasGeography) mapRegion = null;
     filters = value.copyWith(compact: true, clearBounds: true);
     _queriedViewport = null;
     hasMore = false;
@@ -872,7 +883,11 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
           if (!current()) return;
           _limited = page.limited;
           _savedOnly = page.offline;
+          ratingRankingAvailable = null;
           _publishPage(page.places, count: paging.pageSize);
+          if (searching && !page.offline) {
+            _maybeFrameSearchResults(epoch, page.places);
+          }
           notifyListeners();
         }
         return;
@@ -917,6 +932,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
                     currentFilters.categoryGroups.isNotEmpty)) {
           ratingRankingAvailable = page.rankingAvailable;
           _publishPage(items, count: paging.pageSize);
+          if (searching) _maybeFrameSearchResults(epoch, items);
           _diagnostics.recordDiscoverOperation(
             searching
                 ? DiscoverOperation.search
@@ -970,6 +986,45 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         }
         notifyListeners();
       }
+    }
+  }
+
+  void _maybeFrameSearchResults(int epoch, List<SuggestedPlace> items) {
+    if (_framedSearchEpoch == epoch || items.isEmpty) return;
+    final points = <LatLng>[];
+    for (final place in items) {
+      final lat = place.latitude;
+      final lng = place.longitude;
+      if (lat != null &&
+          lng != null &&
+          lat.isFinite &&
+          lng.isFinite &&
+          lat.abs() <= 85.051129 &&
+          lng.abs() <= 180) {
+        points.add(LatLng(lat, lng));
+        if (points.length >= 12) break;
+      }
+    }
+    if (points.isEmpty) return;
+    _framedSearchEpoch = epoch;
+    final visible = DiscoverViewport.parse(_visibleBounds ?? '');
+    if (visible != null &&
+        points.any((pt) => visible.containsPoint(pt.latitude, pt.longitude))) {
+      return;
+    }
+    _manualMoves++;
+    if (points.length == 1) {
+      mapController.focusSelection(points.first, zoom: 14);
+    } else {
+      mapController.fit(
+        points,
+        padding: EdgeInsets.fromLTRB(
+          32,
+          mapController.selectionTop + 28,
+          32,
+          mapController.selectionBottom + 28,
+        ),
+      );
     }
   }
 
@@ -1250,6 +1305,11 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
         });
       }
       if (recenter && moves == _manualMoves) {
+        if (filters.hasGeography) {
+          mapRegion = null;
+          filters = filters.copyWith(geography: allCatalogGeography);
+          _queriedViewport = null;
+        }
         mapController.focusSelection(point, zoom: 13);
       }
       // Native idle supplies the new bounds. Distance is computed from the
