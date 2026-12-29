@@ -1,0 +1,141 @@
+{
+  "version": "1.0.7",
+  "build": 9,
+  "applicationId": "com.example.yalla_5roga",
+  "tag": "v1.0.7",
+  "source": "609de82a5080204b9e0dd8958ca0ae335b998529",
+  "mergedCommits": {
+    "previousMain": "4fa95bbe",
+    "fixDiscoverMapBranch": "e1f70b90",
+    "integrationMerge": "609de82a"
+  },
+  "signing": {
+    "subject": "CN=Yalla 5roga, O=Yalla 5roga, L=Cairo, C=EG",
+    "sha256": "3ca542c29819d8cc764f925023992521c64264a3cdb951ef7e9c60f6dd3f6612"
+  },
+  "backend": {
+    "unchanged": true,
+    "deployedSource": "b50b44aa03ab3f793092777e614d5745e62504b5",
+    "host": "193.122.55.127",
+    "origin": "https://193-122-55-127.sslip.io",
+    "rootHttp": 200,
+    "reason": "Flutter-only map fix and docs; zero backend, database, or Valhalla changes"
+  },
+  "database": {
+    "unchanged": true,
+    "applied": 35,
+    "pending": 0,
+    "latest": "20261230120000_fcm_renderer_v3"
+  },
+  "valhalla": {
+    "version": "3.9.3",
+    "unchanged": true
+  },
+  "graphify": {
+    "files": 1181,
+    "nodes": 18326,
+    "edges": 33184,
+    "communities": 437,
+    "command": "graphify update .",
+    "verifiedPresent": [
+      "AppMap",
+      "YallaMapFeatures"
+    ]
+  },
+  "githubRelease": {
+    "tag": "v1.0.7",
+    "url": "https://github.com/MohamedMSalah/yalla5roga/releases/tag/v1.0.7",
+    "updatedInPlace": true,
+    "assets": [
+      {
+        "name": "Yalla5roga-v1.0.7-arm64-v8a.apk",
+        "abi": "arm64-v8a",
+        "versionCode": 2009,
+        "bytes": 50604107,
+        "sha256": "449c55764dcc49a5d6d31f23de58b1f132af6710b25aa34140020693d43001fb",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.7/Yalla5roga-v1.0.7-arm64-v8a.apk",
+        "updatedAt": "2026-12-29T15:50:43Z",
+        "verified": true
+      },
+      {
+        "name": "Yalla5roga-v1.0.7-armeabi-v7a.apk",
+        "abi": "armeabi-v7a",
+        "versionCode": 1009,
+        "bytes": 43927731,
+        "sha256": "75a5da23e9600c280d598fe6bb5fb739fb3a12a3cf7f1f1e9740cced33c43385",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.7/Yalla5roga-v1.0.7-armeabi-v7a.apk",
+        "updatedAt": "2026-12-29T15:50:39Z",
+        "verified": true
+      },
+      {
+        "name": "Yalla5roga-v1.0.7-x86_64.apk",
+        "abi": "x86_64",
+        "versionCode": 4009,
+        "bytes": 53177795,
+        "sha256": "c891c2401a3158cb2db1043e21a771e7e81570ae061f349b900492db12f6f1cc",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.7/Yalla5roga-v1.0.7-x86_64.apk",
+        "updatedAt": "2026-12-29T15:51:03Z",
+        "verified": true
+      }
+    ]
+  },
+  "drive": {
+    "folder": "https://drive.google.com/drive/folders/19yohCMPJr9UcoA8UvzYYcxw2-g-euy-W",
+    "files": [
+      {
+        "id": "1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB",
+        "name": "Yalla5roga-v1.0.7-arm64-v8a.apk",
+        "abi": "arm64-v8a",
+        "versionCode": 2009,
+        "bytes": 50604107,
+        "sha256": "449c55764dcc49a5d6d31f23de58b1f132af6710b25aa34140020693d43001fb",
+        "url": "https://drive.google.com/file/d/1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-29T16:48:10.583Z",
+        "status": "updated"
+      },
+      {
+        "id": "1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm",
+        "name": "Yalla5roga-v1.0.7-armeabi-v7a.apk",
+        "abi": "armeabi-v7a",
+        "versionCode": 1009,
+        "localBytes": 43927731,
+        "localSha256": "75a5da23e9600c280d598fe6bb5fb739fb3a12a3cf7f1f1e9740cced33c43385",
+        "liveBytes": 43911347,
+        "url": "https://drive.google.com/file/d/1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-29T12:58:02.786Z",
+        "status": "pending_rate_limit",
+        "note": "Blocked by Google Drive API 403 RATE_LIMIT_EXCEEDED on shared OAuth project 282635748054; local APK ready for retry."
+      },
+      {
+        "id": "1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl",
+        "name": "Yalla5roga-v1.0.7-x86_64.apk",
+        "abi": "x86_64",
+        "versionCode": 4009,
+        "localBytes": 53177795,
+        "localSha256": "c891c2401a3158cb2db1043e21a771e7e81570ae061f349b900492db12f6f1cc",
+        "liveBytes": 53177795,
+        "url": "https://drive.google.com/file/d/1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-29T13:00:35.129Z",
+        "status": "pending_rate_limit",
+        "note": "Blocked by Google Drive API 403 RATE_LIMIT_EXCEEDED on shared OAuth project 282635748054; local APK ready for retry."
+      }
+    ]
+  },
+  "flutter": {
+    "sourceTreeFingerprint": "3540105c892d47a0025d13865d19eb76536b865b2d523f26d764b98f7fb620cc",
+    "buildMetadataDirty": true,
+    "dirtyReason": "Seven generated desktop plugin registrant files changed line endings during Gradle/Flutter build and were restored cleanly via git checkout.",
+    "symbolsPath": "C:\\Users\\m0ham\\.yalla5roga-symbols\\android\\1798555290774"
+  },
+  "tests": {
+    "flutterFormatChanged": 0,
+    "flutterAnalyzeLibErrors": 0,
+    "flutterAnalyzeLibWarnings": 0,
+    "flutterUnifiedMapTestsPassed": 4,
+    "flutterUnifiedMapTestsFailed": 0,
+    "deviceRuntime": "SKIPPED"
+  }
+}
