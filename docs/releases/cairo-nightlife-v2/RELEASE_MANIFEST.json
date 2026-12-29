@@ -1,0 +1,172 @@
+{
+  "version": "1.0.7",
+  "build": 9,
+  "applicationId": "com.example.yalla_5roga",
+  "tag": "v1.0.7",
+  "source": "b50b44aa03ab3f793092777e614d5745e62504b5",
+  "mergedCommits": {
+    "originMain": "d894322a",
+    "cairoNightlifeV1AndVoiceNotes": "3ff321d5",
+    "cairoNightlifeV2": "d946faf8",
+    "integrationMerge": "52fa38e8"
+  },
+  "signing": {
+    "subject": "CN=Yalla 5roga, O=Yalla 5roga, L=Cairo, C=EG",
+    "sha256": "3ca542c29819d8cc764f925023992521c64264a3cdb951ef7e9c60f6dd3f6612"
+  },
+  "backend": {
+    "host": "193.122.55.127",
+    "origin": "https://193-122-55-127.sslip.io",
+    "arch": "linux/amd64",
+    "image": "sha256:ab926a96320629348ac51e7d881143a9ada51dfe78b812e7253059aff2cd558e",
+    "migrationImage": "sha256:361f48d219a076b263a9262015cfe14e0f2ca483614c61fd744f3538e87a1819",
+    "slot": "green",
+    "port": 3001,
+    "previousImage": "sha256:68af54ffc302aa7e43978e5d31882a5edaac66fc45d87d44291fd5bbde388e7a",
+    "rollbackTag": "yalla5roga-backend:before-b50b44aa",
+    "compiledJsModules": 410,
+    "archiveSHA256": "f961976ea7a3a2902c37c6566badf678b38db27543e898eb10a4323532113d8a",
+    "nsgSshRule": {
+      "id": "A7D4EA",
+      "source": "102.46.205.52/32",
+      "port": 22
+    },
+    "health": {
+      "dependenciesReady": 13,
+      "jobsHealthy": 8,
+      "workerOwner": true,
+      "rootHttp": 200,
+      "socketPollingHttp": 200,
+      "anonymousUsersCuser": 401,
+      "anonymousOutings": 401,
+      "anonymousFeedback": 401,
+      "swaggerHttp": 404
+    }
+  },
+  "database": {
+    "postgresql": "18.7",
+    "postgis": "3.6.4",
+    "applied": 35,
+    "pending": 0,
+    "newlyApplied": [
+      "20261230000000_chat_voice_messages",
+      "20261230120000_fcm_renderer_v3"
+    ],
+    "backup": {
+      "r2Key": "backups/postgres/20261229T123439Z.dump.age",
+      "bytes": 19752430,
+      "etag": "aba7c3476af0cdc811f2614856a7d337"
+    },
+    "containerUnchangedSince": "2026-12-25T02:02:44.028629316Z"
+  },
+  "valhalla": {
+    "version": "3.9.3",
+    "unchanged": true,
+    "containerUnchangedSince": "2026-12-25T02:06:36.425828204Z",
+    "graph": "egypt-phase53-verification",
+    "smoke": {
+      "route": { "http": 200, "timeSec": 248.819 },
+      "matrix": { "http": 200, "timeSec": 248 },
+      "isochrone": { "http": 200, "features": 1 }
+    }
+  },
+  "graphify": {
+    "files": 1180,
+    "nodes": 18246,
+    "edges": 33120,
+    "communities": 422,
+    "command": "graphify update .",
+    "verifiedPresent": [
+      "OutingChatVoiceController",
+      "AppAvatarStack",
+      "GroupManagementCard"
+    ],
+    "verifiedAbsent": [
+      "QuickMeetupPage",
+      "OfflinePlacesPage",
+      "CatalogStatusPage"
+    ]
+  },
+  "drive": {
+    "folder": "https://drive.google.com/drive/folders/19yohCMPJr9UcoA8UvzYYcxw2-g-euy-W",
+    "folderHttp": 200,
+    "files": [
+      {
+        "id": "1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB",
+        "name": "Yalla5roga-v1.0.7-arm64-v8a.apk",
+        "abi": "arm64-v8a",
+        "versionCode": 2009,
+        "bytes": 50538571,
+        "sha256": "453aae51f11d312c36b8f4c658d7faaf0062582dfd41f520812cd167f8962996",
+        "url": "https://drive.google.com/file/d/1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "anonymousViewHttp": 200,
+        "modifiedTime": "2026-12-29T12:51:29Z"
+      },
+      {
+        "id": "1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm",
+        "name": "Yalla5roga-v1.0.7-armeabi-v7a.apk",
+        "abi": "armeabi-v7a",
+        "versionCode": 1009,
+        "bytes": 43911347,
+        "sha256": "451062f1a91b7abecb3abf310fd9fcb95ecb8bf0f549d06ef5d5ba07a7204a0a",
+        "url": "https://drive.google.com/file/d/1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "anonymousViewHttp": 200,
+        "modifiedTime": "2026-12-29T12:58:02Z"
+      },
+      {
+        "id": "1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl",
+        "name": "Yalla5roga-v1.0.7-x86_64.apk",
+        "abi": "x86_64",
+        "versionCode": 4009,
+        "bytes": 53177795,
+        "sha256": "e4e01c89b5147cbbed4c945b6da6ec838b7bd336274d64c1b57563e2ddcbecfc",
+        "url": "https://drive.google.com/file/d/1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "anonymousViewHttp": 200,
+        "modifiedTime": "2026-12-29T13:00:35Z"
+      }
+    ]
+  },
+  "githubRelease": {
+    "tag": "v1.0.7",
+    "url": "https://github.com/MohamedMSalah/yalla5roga/releases/tag/v1.0.7",
+    "assets": [
+      {
+        "name": "Yalla5roga-v1.0.7-arm64-v8a.apk",
+        "bytes": 50538571,
+        "sha256": "453aae51f11d312c36b8f4c658d7faaf0062582dfd41f520812cd167f8962996",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.7/Yalla5roga-v1.0.7-arm64-v8a.apk"
+      },
+      {
+        "name": "Yalla5roga-v1.0.7-armeabi-v7a.apk",
+        "bytes": 43911347,
+        "sha256": "451062f1a91b7abecb3abf310fd9fcb95ecb8bf0f549d06ef5d5ba07a7204a0a",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.7/Yalla5roga-v1.0.7-armeabi-v7a.apk"
+      },
+      {
+        "name": "Yalla5roga-v1.0.7-x86_64.apk",
+        "bytes": 53177795,
+        "sha256": "e4e01c89b5147cbbed4c945b6da6ec838b7bd336274d64c1b57563e2ddcbecfc",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.7/Yalla5roga-v1.0.7-x86_64.apk"
+      }
+    ]
+  },
+  "flutter": {
+    "sourceTreeFingerprint": "ace41a2969ebfd6fe7b8c09fd821113c2ca14cea3eb0577824d6832c6a9768e4",
+    "symbolsPath": "C:\\Users\\m0ham\\.yalla5roga-symbols\\android\\1798546940577"
+  },
+  "tests": {
+    "backendPassed": 30,
+    "backendFailed": 0,
+    "backendSkipped": 1,
+    "flutterAnalyzeLibErrors": 0,
+    "flutterAnalyzeLibWarnings": 0,
+    "flutterTestsPassed": 112,
+    "flutterTestsFailed": 0,
+    "deviceRuntime": "SKIPPED",
+    "liveOtp": "SKIPPED",
+    "liveFcm": "SKIPPED"
+  }
+}
