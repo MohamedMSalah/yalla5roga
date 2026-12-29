@@ -53,7 +53,6 @@ class OutingLocationMap extends StatelessWidget {
         atlas,
         site,
         onDestination: onChoose,
-        onPoint: onPin,
         initialPlace: catalog?.places
             .where((p) => p.id == site.placeId)
             .firstOrNull,

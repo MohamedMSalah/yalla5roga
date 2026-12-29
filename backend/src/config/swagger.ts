@@ -778,6 +778,13 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
               description:
                 "Accepted group_members count. Starts at 1 after create (creator/owner).",
             },
+            avatars: {
+              type: "array",
+              maxItems: 2,
+              items: { type: "string" },
+              description:
+                "Ready profile image references for active members in caller-scoped group responses.",
+            },
             my_role: {
               type: "string",
               enum: roleEnum,

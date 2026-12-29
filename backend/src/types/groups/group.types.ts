@@ -26,6 +26,8 @@ export type Group = Pick<groups, "id" | "name" | "created_at" | "updated_at"> & 
   image_url: string;
   /** Accepted members in `group_members` (creator included from create). */
   member_count?: number;
+  /** Up to two active member avatar references in caller-scoped responses. */
+  avatars?: string[];
   /** Caller's role when listed via `/cuser` or similar scoped queries. */
   my_role?: GroupRole;
 } & Partial<GroupActivity>;

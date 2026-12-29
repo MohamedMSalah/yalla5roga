@@ -2338,6 +2338,15 @@ class L10n {
     'Unread chat messages · ${digits("$count")}',
     'رسائل غير مقروءة · ${digits("$count")}',
   );
+  String groupNewMessages(int count) => _groupStatistic(
+    count,
+    'New Message',
+    'New Messages',
+    'رسالة جديدة',
+    'رسالتان جديدتان',
+    'رسائل جديدة',
+    'رسالة جديدة',
+  );
   String groupUnseenOutings(int count) => _t(
     'Unseen outings · ${digits("$count")}',
     'خروجات لم تُشاهد · ${digits("$count")}',
@@ -3289,6 +3298,31 @@ class L10n {
     final c = n(count);
     return _t('$c unread updates', '$c إشعارات غير مقروءة');
   }
+
+  String unreadNotifications(int count) => _t(
+    count == 1 ? '1 unread notification' : '${n(count)} unread notifications',
+    switch (count) {
+      0 => 'لا توجد إشعارات غير مقروءة',
+      1 => 'إشعار واحد غير مقروء',
+      2 => 'إشعاران غير مقروءين',
+      _ when count % 100 >= 3 && count % 100 <= 10 =>
+        '${n(count)} إشعارات غير مقروءة',
+      _ => '${n(count)} إشعار غير مقروء',
+    },
+  );
+
+  String moreNotificationMessages(int count) => _t(
+    '+${n(count)} more ${count == 1 ? 'message' : 'messages'}',
+    switch (count) {
+      1 => '+${n(count)} رسالة أخرى',
+      2 => '+${n(count)} رسالتان أخريان',
+      _ when count % 100 >= 3 && count % 100 <= 10 => '+${n(count)} رسائل أخرى',
+      _ => '+${n(count)} رسالة أخرى',
+    },
+  );
+
+  String get showFewerNotificationMessages =>
+      _t('Show fewer messages', 'عرض رسائل أقل');
 
   String get markAllRead => _t('mark all as read', 'تحديد الكل كمقروء');
   String get allRead => _t('All read', 'تمت القراءة');

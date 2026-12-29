@@ -10,6 +10,8 @@ import 'package:yalla_5roga/features/groups/presentation/widgets/groups_style.da
 
 import 'group_activity_indicators.dart';
 
+typedef GroupCardMessage = ({String sender, String body, DateTime? time});
+
 class GroupCard extends StatelessWidget {
   const GroupCard({
     super.key,
@@ -22,6 +24,7 @@ class GroupCard extends StatelessWidget {
     required this.onTap,
     this.isOwner = false,
     this.memberAvatars = const [],
+    this.message,
     this.activity = (chat: 0, outings: 0, voting: 0),
     this.onActivity,
   });
@@ -35,6 +38,7 @@ class GroupCard extends StatelessWidget {
   final VoidCallback onTap;
   final bool isOwner;
   final List<String> memberAvatars;
+  final GroupCardMessage? message;
   final GroupActivityCounts activity;
   final ValueChanged<GroupActivityKind>? onActivity;
 
@@ -244,6 +248,13 @@ class GroupCard extends StatelessWidget {
                           ],
                         ),
                       ],
+                      if (message case final preview?) ...[
+                        const SizedBox(height: 8),
+                        _GroupMessageLine(
+                          message: preview,
+                          unread: activity.chat > 0,
+                        ),
+                      ],
                       if (onActivity case final open?)
                         GroupActivityIndicators(counts: activity, onTap: open),
                     ],
@@ -259,6 +270,93 @@ class GroupCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _GroupMessageLine extends StatelessWidget {
+  const _GroupMessageLine({required this.message, required this.unread});
+
+  final GroupCardMessage message;
+  final bool unread;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final l10n = context.l10n;
+    final accent = unread ? palette.brandStrong : palette.textSecondary;
+    final timeLabel = message.time == null
+        ? ''
+        : l10n.formatRelative(message.time, fallback: '');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: unread
+            ? palette.brandSoft.withValues(alpha: palette.isDark ? 0.45 : 0.75)
+            : (palette.isDark
+                  ? Colors.white.withValues(alpha: 0.05)
+                  : palette.surfaceMuted),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: unread
+              ? palette.brandSoftBorder
+              : (palette.isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : palette.border),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(Icons.chat_bubble_rounded, size: 13, color: accent),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  if (message.sender.isNotEmpty)
+                    TextSpan(
+                      text: '\u2068${l10n.digits(message.sender)}\u2069: ',
+                      style: TextStyle(
+                        color: accent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  TextSpan(text: '\u2068${l10n.digits(message.body)}\u2069'),
+                ],
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GroupsStyle.text(
+                context,
+                12,
+                unread ? palette.textPrimary : palette.textSecondary,
+                weight: unread ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+          if (timeLabel.isNotEmpty) ...[
+            const SizedBox(width: 6),
+            Flexible(
+              flex: 0,
+              child: Text(
+                timeLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GroupsStyle.text(
+                  context,
+                  10.5,
+                  palette.textMuted,
+                  weight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

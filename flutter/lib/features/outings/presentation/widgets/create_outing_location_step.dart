@@ -167,6 +167,28 @@ class _CreateOutingLocationStepState extends State<CreateOutingLocationStep> {
     unawaited(_preview(custom: place.id.isEmpty && place.sourceId.isNotEmpty));
   }
 
+  void _selectLandmark(Place place) {
+    final form = widget.form;
+    if (!form.selectedPlaces.any(place.matchesSelection)) {
+      if (!form.canAddPlace(place)) {
+        final l10n = context.l10n;
+        AppSnackBar.showError(
+          form.selectedPlaces.length < form.maxSelections
+              ? l10n.pickLocationRequired
+              : form.specialEvent
+              ? l10n.creationEventOnePlace
+              : l10n.pickAtMostFivePlaces,
+        );
+        return;
+      }
+      form.addPlace(place);
+    }
+    _focus(place);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _revealSelectedCard(place);
+    });
+  }
+
   void _revealSelectedCard(Place place) {
     if (!_selectedCards.hasClients) return;
     final index = widget.form.selectedPlaces.indexWhere(place.matchesSelection);
@@ -438,8 +460,7 @@ class _CreateOutingLocationStepState extends State<CreateOutingLocationStep> {
                     context,
                     atlas,
                     site,
-                    onDestination: _openPlace,
-                    onPoint: _pin,
+                    onDestination: _selectLandmark,
                     initialPlace: _catalog.places
                         .where((p) => p.id == site.placeId)
                         .firstOrNull,

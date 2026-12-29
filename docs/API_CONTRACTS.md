@@ -688,6 +688,8 @@ Group readiness may include `request_target_user_id` for another current member 
 
 ## Group activity counters and receipts
 
+The same caller-scoped group responses include `avatars`, with up to two ready profile image references from active members. A group with no available profile images returns an empty array so the client can use the group cover. This field is additive, requires no database migration, and is safely ignored by existing clients.
+
 `GET /api/groups/cuser`, `GET /api/groups` and `GET /api/groups/{id}` return the caller's non-negative `unread_messages_count`, `unseen_outings_count`, and `unseen_voting_sessions_count`. `/cuser?ids=<id>,<id>` accepts up to 50 group UUIDs for a scoped refresh and omits memberships the caller lacks. Each `activity_items` entry contains the outing ID and title, unread chat count and latest unread message ID, unseen outing flag and deadline, and unseen voting round number and deadline. Items are returned only while they contribute to a counter.
 
 | Operation | Receipt |

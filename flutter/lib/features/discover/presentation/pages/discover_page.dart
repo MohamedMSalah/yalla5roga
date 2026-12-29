@@ -15,6 +15,7 @@ import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/map_location.dart';
+import 'package:yalla_5roga/core/widgets/landmark_sheet.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/place_catalog.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_details_page.dart';
@@ -141,6 +142,7 @@ class _DiscoverPageState extends State<_AccountDiscover>
         },
       );
     } else if (!active && _active) {
+      _landmarkRequest++;
       unawaited(_services?.cancel());
       _services = null;
       _catalog.deactivate();
@@ -167,6 +169,7 @@ class _DiscoverPageState extends State<_AccountDiscover>
 
   Place? _pending;
   bool _sheetOpen = false;
+  int _landmarkRequest = 0;
   Future<void> _point(LatLng point, {SuggestedPlace? existing}) async {
     final owner = widget.owner;
     if (owner == null ||
@@ -233,17 +236,53 @@ class _DiscoverPageState extends State<_AccountDiscover>
     });
   }
 
-  void _landmark(DiscoveryAtlas atlas, Landmark site) {
-    unawaited(
-      openLandmarkDetails(
+  Future<void> _landmark(DiscoveryAtlas atlas, Landmark site) async {
+    FocusScope.of(context).unfocus();
+    final request = ++_landmarkRequest;
+    final id = site.placeId;
+    if (id == null) {
+      final point = landmarkPoint(context, atlas, site);
+      await showLandmark(
         context,
         atlas,
         site,
         origin: _catalog.userLocation,
-        initialPlace: _catalog.markerPlaces
-            .where((p) => p.id == site.placeId)
-            .firstOrNull,
-      ),
+        directions: true,
+        onCreateOuting: () =>
+            Get.to(() => CreateOutingPage(initialPlaces: [point])),
+      );
+      return;
+    }
+
+    final selection = _catalog.selectionRequest;
+    final discover = context.read<DiscoverProvider>();
+    final existing =
+        _catalog.markerPlaces.where((place) => place.id == id).firstOrNull ??
+        discover.findById(id);
+    final place =
+        existing ??
+        (await discover.repository.getPlace(
+          id,
+          forceRefresh: true,
+        )).fold((_) => null, (place) => place);
+    if (!mounted ||
+        !_tabVisible ||
+        !_foreground ||
+        request != _landmarkRequest ||
+        selection != _catalog.selectionRequest ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
+    if (place != null && place.id == id && place.status == 'active') {
+      _catalog.revealPlace(place);
+      return;
+    }
+    await openLandmarkDetails(
+      context,
+      atlas,
+      site,
+      origin: _catalog.userLocation,
+      initialPlace: place,
     );
   }
 

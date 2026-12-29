@@ -15,20 +15,22 @@ Future<void> openLandmarkDetails(
   LatLng? origin,
   SuggestedPlace? initialPlace,
   ValueChanged<Place>? onDestination,
-  ValueChanged<LatLng>? onPoint,
 }) async {
   FocusScope.of(context).unfocus();
   final id = site.placeId;
   if (id == null) {
+    final reference = onDestination == null
+        ? null
+        : landmarkPoint(context, atlas, site);
     await showLandmark(
       context,
       atlas,
       site,
       origin: origin,
       directions: true,
-      destination: onPoint == null
+      destination: reference == null
           ? null
-          : (selected) => onPoint(selected.point),
+          : (_) => onDestination?.call(reference),
     );
     return;
   }
@@ -43,4 +45,18 @@ Future<void> openLandmarkDetails(
   );
   if (!context.mounted || chosen == null || chosen.id != id) return;
   onDestination?.call(chosen.toOutingPlace());
+}
+
+/// Reference sites are named map points, with no catalog venue identity.
+Place landmarkPoint(BuildContext context, DiscoveryAtlas atlas, Landmark site) {
+  final language = Localizations.localeOf(context).languageCode;
+  return Place(
+    name: site.label(language),
+    nameAr: site.ar,
+    nameEn: site.en,
+    area: atlas.contextFor(site, language),
+    latitude: site.point.latitude,
+    longitude: site.point.longitude,
+    vibe: OutingVibe.outdoor,
+  );
 }

@@ -127,7 +127,7 @@ Android and iOS use Firebase Core, Auth, Messaging, Crashlytics, Analytics and P
 
 ## Group Card activity
 
-`GroupsProvider` projects activity from the existing account- and origin-scoped group snapshot. The Group Card selector subscribes to its own count tuple. Positive counts render accessible actions with directional badges, and one deadline timer projects known expirations without polling. Private group data stays in `OfflineSnapshots`. Discover's public SQLite catalog has a separate lifecycle.
+`GroupsProvider` projects activity from the existing account- and origin-scoped group snapshot. The group list projects the latest available chat preview per group from the signed-in inbox. Group cards retain the Cairo Nightlife v2 card layout and show up to two preview member avatars from the list response before the full roster is loaded, alongside group totals, the latest chat preview, and activity indicators. Outing and voting activity retain their existing actions. One deadline timer projects known expirations without polling. Private group data stays in `OfflineSnapshots`. Discover's public SQLite catalog has a separate lifecycle.
 
 `AppSyncProvider` batches activity invalidations and replays pending display receipts. The existing account and origin keys scope durable pending chat cursor, outing view, and voting round view records. Acknowledged views stay projected until a scoped response confirms the new authoritative counts. Normal account clearing discards in-memory state and saved receipts for the old session. [Group activity contract](API_CONTRACTS.md#group-activity-counters-and-receipts)
 

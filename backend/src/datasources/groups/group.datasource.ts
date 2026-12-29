@@ -35,6 +35,23 @@ const groupWithCount = {
   _count: { select: { group_members_via_group_id: { where: activeMember } } },
 } satisfies Prisma.groupsInclude;
 
+const groupListInclude = {
+  ...groupWithCount,
+  group_members_via_group_id: {
+    where: {
+      users_ref: {
+        status: "active",
+        media_assets_ref: { is: { status: "ready" } },
+      },
+    },
+    orderBy: [{ joined_at: "asc" }, { user_id: "asc" }],
+    take: 2,
+    select: {
+      users_ref: { select: { media_assets_ref: { select: entityImageSelect } } },
+    },
+  },
+} satisfies Prisma.groupsInclude;
+
 function mapGroup(
   row: Prisma.groupsGetPayload<{ include: typeof groupWithCount }>,
   callerId?: string,
@@ -97,11 +114,15 @@ export class GroupDatasource {
         group_members_via_group_id: { some: { user_id: userId, ...activeMember } },
       },
       orderBy: { updated_at: "desc" },
-      include: groupWithCount,
+      include: groupListInclude,
     });
     const activity = await readGroupActivity(this.db, userId, rows.map((row) => row.id));
-    return rows.map((row) => ({
-      ...mapGroup(row, userId), ...(activity.get(row.id) ?? emptyGroupActivity),
+    return rows.map(({ group_members_via_group_id: members, ...row }) => ({
+      ...mapGroup(row, userId),
+      avatars: members
+        .map(({ users_ref }) => entityImageUrl(users_ref.media_assets_ref))
+        .filter((url): url is string => url !== null),
+      ...(activity.get(row.id) ?? emptyGroupActivity),
     }));
   }
 
