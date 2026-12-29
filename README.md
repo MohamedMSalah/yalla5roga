@@ -15,13 +15,13 @@
 
 ## Download for Android
 
-Choose **one APK** for your device. Most Android phones use **ARM64**. GitHub and Google Drive offer identical files for [v1.0.7](https://github.com/MohamedMSalah/yalla5roga/releases/tag/v1.0.7).
+Choose **one APK** for your device. Most Android phones use **ARM64**. GitHub and Google Drive offer identical files for [v1.0.8](https://github.com/MohamedMSalah/yalla5roga/releases/tag/v1.0.8).
 
 | Device | Architecture | GitHub | Google Drive |
 | --- | --- | --- | --- |
-| Most Android phones | `arm64-v8a` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.7/Yalla5roga-v1.0.7-arm64-v8a.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB&export=download&confirm=t) |
-| Older 32-bit ARM devices | `armeabi-v7a` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.7/Yalla5roga-v1.0.7-armeabi-v7a.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm&export=download&confirm=t) |
-| 64-bit x86 devices and emulators | `x86_64` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.7/Yalla5roga-v1.0.7-x86_64.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl&export=download&confirm=t) |
+| Most Android phones | `arm64-v8a` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.8/Yalla5roga-v1.0.8-arm64-v8a.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB&export=download&confirm=t) |
+| Older 32-bit ARM devices | `armeabi-v7a` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.8/Yalla5roga-v1.0.8-armeabi-v7a.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm&export=download&confirm=t) |
+| 64-bit x86 devices and emulators | `x86_64` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.8/Yalla5roga-v1.0.8-x86_64.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl&export=download&confirm=t) |
 
 ## Overview
 

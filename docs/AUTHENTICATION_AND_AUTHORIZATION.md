@@ -216,7 +216,7 @@ The internal authorization service checks the originating membership and partici
 
 ## Group Smart Meetup
 
-The authenticated socket checks current accepted membership for each group Meetup join and before delivering outbox events. Quick Meetup joins require session ownership. Outing-linked sessions must still belong to their original group. Revoked viewers leave the Meetup room and receive only its ID in the access-loss message. Location consent controls inputs while current members retain permission to see freshly resolved group readiness.
+The authenticated socket checks current accepted membership for each group Meetup join and before delivering outbox events. Outing-linked sessions must still belong to their original group. Revoked viewers leave the Meetup room and receive only its ID in the access-loss message. Group Smart Meetup resolves each non-excluded member's default **My Locations** (`saved_locations`) entry automatically (recovering the earliest valid non-private saved location if the default pointer is missing/invalid; explicit `private` defaults fail closed) while honoring group exclusions and per-location privacy modes (`HIDDEN`/`APPROXIMATE`/`EXACT`). Location requests apply only when a member has no valid saved location (`STARTING_LOCATION_REQUIRED`).
 
 Outing creation with Smart Meetup validates the current accepted membership of the selected group inside the create transaction. Group results can supply venues only for an outing in their own group. Quick Meetup results require session ownership and the same accepted membership if the planner associates the outing with a group.
 
