@@ -1,0 +1,134 @@
+{
+  "version": "1.0.9",
+  "build": 11,
+  "applicationId": "com.example.yalla_5roga",
+  "tag": "v1.0.9",
+  "source": "642c461f83d4c9eb91b03c9384f8bff02a462fc7",
+  "mergedCommits": {
+    "previousMain": "0897d5bef1601c9b5c9c7b16d96461c8a3fb756e",
+    "featureBranch": "refactor/unified-map-platform-discover-cards",
+    "discoverCardsFix": "6b0539bb",
+    "unifiedMapPlatform": "33712dcc",
+    "screenMigrations": "4f2f3bdf",
+    "docsAndVersionBump": "e34b1520",
+    "supersededBranchMergedOurs": "feature/readme-apk-107 (40a8836e)",
+    "integrationMerge": "642c461f83d4c9eb91b03c9384f8bff02a462fc7"
+  },
+  "signing": {
+    "subject": "CN=Yalla 5roga, O=Yalla 5roga, L=Cairo, C=EG",
+    "sha256": "3ca542c29819d8cc764f925023992521c64264a3cdb951ef7e9c60f6dd3f6612"
+  },
+  "backend": {
+    "unchanged": true,
+    "deployedSource": "c89a35dbea77b8223041158ec1411c8db54e868b",
+    "host": "193.122.55.127",
+    "origin": "https://193-122-55-127.sslip.io",
+    "activeSlot": "backend-blue (127.0.0.1:3000, f5be8ca08005)",
+    "reason": "Flutter-only release (Discover search bottom-card focus + unified AppMap platform + docs); zero backend, database, or Valhalla changes."
+  },
+  "database": {
+    "unchanged": true,
+    "applied": 36,
+    "pending": 0,
+    "latest": "20261231000000_smart_meetup_default_location_routing"
+  },
+  "graphify": {
+    "nodes": 18464,
+    "edges": 33378,
+    "communities": 434,
+    "command": "graphify update .",
+    "status": "updated"
+  },
+  "githubRelease": {
+    "tag": "v1.0.9",
+    "url": "https://github.com/MohamedMSalah/yalla5roga/releases/tag/v1.0.9",
+    "assets": [
+      {
+        "name": "Yalla5roga-v1.0.9-arm64-v8a.apk",
+        "abi": "arm64-v8a",
+        "versionCode": 2011,
+        "bytes": 50538603,
+        "sha256": "da93d14803d7cb5cba79f43bc1ce1f6d322d378a43abd62dc50c1888470a3827",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.9/Yalla5roga-v1.0.9-arm64-v8a.apk",
+        "httpHead": 200,
+        "verified": true
+      },
+      {
+        "name": "Yalla5roga-v1.0.9-armeabi-v7a.apk",
+        "abi": "armeabi-v7a",
+        "versionCode": 1011,
+        "bytes": 43878611,
+        "sha256": "86d5298e5e443500d085345014faae6931423709b0c7e387aed68d2521508890",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.9/Yalla5roga-v1.0.9-armeabi-v7a.apk",
+        "httpHead": 200,
+        "verified": true
+      },
+      {
+        "name": "Yalla5roga-v1.0.9-x86_64.apk",
+        "abi": "x86_64",
+        "versionCode": 4011,
+        "bytes": 53112291,
+        "sha256": "6c0efab506618952d533714b74815edc43fa7a250d44ddc8d7ec064d177ad742",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.9/Yalla5roga-v1.0.9-x86_64.apk",
+        "httpHead": 200,
+        "verified": true
+      }
+    ]
+  },
+  "drive": {
+    "folder": "https://drive.google.com/drive/folders/19yohCMPJr9UcoA8UvzYYcxw2-g-euy-W",
+    "updatedInPlace": true,
+    "duplicates": 0,
+    "files": [
+      {
+        "id": "1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB",
+        "name": "Yalla5roga-v1.0.9-arm64-v8a.apk",
+        "abi": "arm64-v8a",
+        "versionCode": 2011,
+        "bytes": 50538603,
+        "sha256": "da93d14803d7cb5cba79f43bc1ce1f6d322d378a43abd62dc50c1888470a3827",
+        "url": "https://drive.google.com/file/d/1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-29T19:07:18.006Z",
+        "status": "updated"
+      },
+      {
+        "id": "1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm",
+        "name": "Yalla5roga-v1.0.9-armeabi-v7a.apk",
+        "abi": "armeabi-v7a",
+        "versionCode": 1011,
+        "bytes": 43878611,
+        "sha256": "86d5298e5e443500d085345014faae6931423709b0c7e387aed68d2521508890",
+        "url": "https://drive.google.com/file/d/1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-29T19:13:12.848Z",
+        "status": "updated"
+      },
+      {
+        "id": "1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl",
+        "name": "Yalla5roga-v1.0.9-x86_64.apk",
+        "abi": "x86_64",
+        "versionCode": 4011,
+        "bytes": 53112291,
+        "sha256": "6c0efab506618952d533714b74815edc43fa7a250d44ddc8d7ec064d177ad742",
+        "url": "https://drive.google.com/file/d/1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-29T19:15:33.239Z",
+        "status": "updated"
+      }
+    ]
+  },
+  "flutter": {
+    "sourceTreeFingerprint": "84ad03f836ff8ad8d7832eb7a512fd7280d2e50b16594b88596ad99828d8b04c",
+    "symbolsPath": "C:\\Users\\m0ham\\.yalla5roga-symbols\\android\\1798570149501",
+    "stagedArtifactsDir": "D:\\Work space\\My projects\\Yalla5roga\\release-artifacts\\v1.0.9"
+  },
+  "tests": {
+    "flutterFormatChanged": 0,
+    "flutterAnalyzeLibErrors": 0,
+    "flutterAnalyzeLibWarnings": 0,
+    "flutterAnalyzeInfoPreExisting": 61,
+    "flutterMapAndDiscoverSuite": "93 passed, 0 failed (14 test files)",
+    "physicalDevice": "PENDING_RECONNECT (RKGYA00YY1W not attached to ADB during v1.0.9 verification)"
+  }
+}
