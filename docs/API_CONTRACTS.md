@@ -731,3 +731,14 @@ Mentions continue to use canonical inline stable-ID tokens `<@URI_ENCODED_UID|UR
 - `POST /webhooks/whatsapp` verifies HMAC-SHA256, account and destination, and deduplicates inbound WAMIDs. A signed native self-share can complete the original challenge automatically when the BSUID, time window and attested number match. A supplied request WAMID must match exactly. If omitted, the sender must have one unambiguous accepted prompt with an outbound digest. Concurrent prompts block inference. `CONTACT_RECEIVED` remains a legacy phase. A contact event that arrives during prompt reservation can receive 503 for a provider retry. Share and confirmation delivery depend on the production messaging credential. See the [reverse verification guide](development/WHATSAPP.md).
 
 - Protected `GET /monitoring/whatsapp` distinguishes `verificationConfigured`, `contactRequestsConfigured` and `verificationRepliesConfigured`. These describe local configuration only.
+
+## Outing chat voice notes — 2026-12-29
+
+Outing chat supports WhatsApp-style voice notes stored privately in Cloudflare R2 via the existing media upload flow and persisted as `chat_messages` rows with `message_type = 'voice'`:
+
+- **Media upload/confirm**: Accepts `audio/mp4`, `audio/m4a`, `audio/aac`, `audio/mpeg`, `audio/ogg`, and `audio/webm` up to `5 MB` (`MAX_CHAT_AUDIO_BYTES`, magic-byte verified by `audio-validation.ts`). Linked chat audio assets resolve signed URLs only for authorized outing participants and cannot be deleted while referenced by a message.
+- **REST `POST /api/outings/:outingId/messages`**: Accepts either text (`{ messageType?: "text", text, clientMessageId? }`) or voice (`{ messageType: "voice", audioMediaId, audioDurationMs, audioWaveform?, clientMessageId? }`) where `audioDurationMs` is `500..300000` and `audioWaveform` is up to `64` integers (`0..100`). Voice notes cannot be edited (delete-only while chat is open).
+- **Socket.IO `outing:recording`**: Client → server `{ outingId: uuid, isRecording: boolean }` (ack `{ ok, error? }`). Server derives `user_id` and `display_name`, checks room membership and `assertCanChat` (for start) / `assertChatParticipant` (for stop), enforces `500 ms` minimum start interval, auto-stops on `outing:leave`, `disconnect`, or `outing:send_voice`, and broadcasts `{ outing_id, user_id, display_name, is_recording, timestamp }` to other authorized sockets.
+- **Socket.IO `outing:send_voice`**: Client → server `{ outingId: uuid, audioMediaId: uuid, audioDurationMs, audioWaveform?, clientMessageId? }`. Persists via `SendMessageUseCase`, stops active recording presence, acks `{ ok: true, message }`, and fans out `outing:message` to room participants.
+- **Client scope note**: The Flutter client retired the standalone Quick Meetup UI (`QuickMeetupPage`), `CatalogStatusPage`, and `OfflinePlacesPage` in Cairo Nightlife v2; backend Quick Meetup endpoints remain untouched for API compatibility.
+

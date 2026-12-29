@@ -35,10 +35,10 @@ Friends and families can plan where to go without coordinating invitations, venu
 | [Groups](docs/USER_SCENARIOS.md#144-invitation-and-membership) | Create groups, invite people by phone, and manage membership. |
 | [Outings and special events](docs/USER_SCENARIOS.md#143-outing-creation) | Draft a plan, choose venues, and coordinate around a group or standalone occasion. |
 | [Voting, RSVP and check-in](docs/USER_SCENARIOS.md#145-place-voting) | Vote on venue options, record attendance intentions, and verify eligible arrivals using foreground GPS with permission. |
-| [Smart Meetup](docs/development/SMART_MEETUP_SEARCH.md) | Rank venues reachable from eligible starting points with group and Quick Meetup flows. |
+| [Smart Meetup](docs/development/SMART_MEETUP_SEARCH.md) | Rank venues reachable from eligible group starting points with Group Smart Meetup. |
 | [Discover](docs/USER_SCENARIOS.md#1410-discover-and-suggestions) | Browse venue branches on a map, filter the catalog, save places, and see reviews. |
-| [Offline access](docs/development/DISCOVER_LOCAL_CATALOG.md) | Browse installed catalog coverage from SQLite and use cached map regions or supported offline snapshots. |
-| [Outing chat](docs/USER_SCENARIOS.md#148-outing-chat) | Coordinate in an authorized chat with live updates, cached history, and queued sends. |
+| [Offline access](docs/development/DISCOVER_LOCAL_CATALOG.md) | Silently sync installed catalog coverage to SQLite with cached map regions and supported offline snapshots. |
+| [Outing chat](docs/USER_SCENARIOS.md#148-outing-chat) | Coordinate in an authorized chat with live updates, Socket.IO voice notes, cached history, and queued sends. |
 | [Notifications](docs/NOTIFICATIONS.md) | Receive invitation and outing updates in the inbox and eligible push notifications. |
 | [Location privacy](docs/AUTHENTICATION_AND_AUTHORIZATION.md#smart-meetup-location-authorization) | Manage saved or temporary starting locations and control their use for meetup routing. |
 

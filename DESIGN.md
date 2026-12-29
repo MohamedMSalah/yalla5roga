@@ -99,3 +99,22 @@ Verification covers `flutter analyze` and widget tests (`test/outing_details_red
   - Flutter uses injectable `ChatVoiceRecorder` (`record`) and `ChatVoicePlayer` (`audioplayers`) with `RECORD_AUDIO` / `NSMicrophoneUsageDescription` permissions, live recording waveform bar, playable waveform bubbles with RTL-aware seeking, and voice delete-only action sheets (editing disabled for voice notes).
   - Note: Nano Banana 3 concept mockups for the remaining 38 screens remain pending built-in quota reset (~04:22 AM local time); implementation proceeded from the 12 finalized showcase designs.
 
+## Cairo Nightlife v2 UI Structure & Screen Simplification — 2026-12-29
+
+- **Reference-aligned visual tokens & shared glass widgets (`flutter/lib/core/`)**:
+  - Updated `AppColors`, `AppPalette`, `AppTheme`, `AppCard`, `AppIconButton`, `CustomButton`, `OutingDateBadge`, and `OutingCard` to follow the Cairo Nightlife v2 glass surface, specular rim, radius (`22` cards, `20` inputs, `24/18/14` buttons), and gradient hierarchy (`actionGradient` `#7C3AED → #EC4899`, `sunsetGradient` `#7C3AED → #EC4899 → #FF6B35`, `tealGlowGradient`, `coralGradient`, `indigoGradient`, `dateBadgeGradient`) across Light/Dark and EN LTR/AR RTL.
+  - Added `AppAvatarStack` (`core/widgets/app_avatar_stack.dart`) for overlapping member/participant avatar rows across Groups, Group Details, Group Info, Group Chats, Outings, and Outing Details.
+- **Screen precision alignments**:
+  - **Groups & Group Details**: colored neon-bordered icon squares, gold owner crown, coral unread pill, recessed member/outing summary pill (`GroupCard`); vibrant Violet→Magenta→Sunset hero card with overlapping `AppAvatarStack` and gold-bordered `Owner` pill (`GroupHeroCard`); sunset gradient `Create an outing` and teal-cyan glow `Smart meet` actions wrapping `FilledButton` (`GroupDetailsActions`).
+  - **Group Chats & Group Info**: redesigned `GroupActivityPage` / `GroupActivityList` with `GroupPageBackground`, `GroupPageAppBar`, velvet-plum glass cards, gradient icon tiles, `AppAvatarStack`, and coral unread badge; added `GroupManagementCard` (`group_management_card.dart`) inside `GroupInfoSections` replacing bare list tiles with a unified glass card.
+  - **Home, Outing Details, Create Outing, Place Details**: `sunsetGradient` avatar ring (`HomeHeader`), translucent circular directional arrow badge (`HomeHeroBanner`), gradient `OutingIconBox` tiles, coral calendar / indigo group tiles, flush top-24 `sunsetGradient` `OutingChatBar`, lavender-white Dark / `#7C3AED` Light Directions pill, gradient step progress header (`CreateOutingStepHeader`), gradient-bordered `SmartMeetupLocationSource` pill, magenta underline tabs and gold star ratings (`PlaceDetails*`).
+- **Unified flows & retired screens**:
+  - `AddEditLocationPage` now delegates directly to `FirstLocationPage.add` / `FirstLocationPage.edit` using the exact same widgets (circular glass-wrapped `BackButton`, `"Edit location"` title, `"Save changes"` CTA, delete confirmation). Deleted unused `add_edit_location_body.dart`.
+  - `EditOutingPage` now delegates directly to `CreateOutingPage.edit(outing: ...)` opening on Step 1 (Location) with the outing name locked (`readOnly`, trailing lock icon, `buildUpdateChanges()` never includes `title` or `group_id`). Deleted unused `edit_outing_form.dart`.
+  - Removed standalone **Quick Meetup** (`QuickMeetupPage` + 7 standalone-only widgets), **Catalog Status** (`CatalogStatusPage`), and **Offline Places** (`OfflinePlacesPage` + Settings tile). `MeetupEntrySelector` routes directly to Group Smart Meetup while background catalog sync remains silent and intact.
+
+## Integrated Android 7–16 Foreground Alerts — 2026-12-29
+
+- Merged PR #3 (`709867e5`): upgraded the 7 Android notification channels to `yalla_*_v2` (`Importance.high`, `renderer_version = 3` with automatic `3 → 2` fallback), set `android.notification.priority: "high"` on visible notifications, restored foreground alert display across all eligible categories, and aligned `POST_NOTIFICATIONS` prompting.
+
+

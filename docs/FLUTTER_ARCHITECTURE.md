@@ -150,3 +150,14 @@ flowchart TD
   W --> C[Current number challenge]
   C --> N[Replacement number challenge]
 ```
+
+## Cairo Nightlife v2 & Outing Chat Voice Notes — 2026-12-29
+
+- **Shared Cairo Nightlife v2 primitives**: `AppAvatarStack` (`core/widgets/app_avatar_stack.dart`) and `GroupManagementCard` (`features/groups/presentation/widgets/group_management_card.dart`), plus gradient/glass styling across `AppPalette`, `AppCard`, `AppIconButton`, `CustomButton`, `OutingDateBadge`, `OutingCard`, `GroupActivityList`, `GroupHeroCard`, `GroupDetailsActions`, `OutingChatBar`, `PlaceDetails*`, and `SmartMeetupLocationSource`.
+- **Unified location and edit-outing reuse**:
+  - `AddEditLocationPage` delegates directly to `FirstLocationPage.add` / `FirstLocationPage.edit` (`FirstLocationSelection.seed(...)`), reusing `FirstLocationContent` across onboarding, add, and edit flows.
+  - `EditOutingPage` delegates directly to `CreateOutingPage.edit(outing: ...)`, opening on Step 1 (Location) while locking the outing name (`CreateOutingProvider.nameLocked`, `buildUpdateChanges()` omits `title` and `group_id`, `maxSelections => 1`).
+- **Retired standalone surfaces**: Removed `QuickMeetupPage` (and 7 standalone-only meetup widgets), `CatalogStatusPage`, and `OfflinePlacesPage` (and its Settings tile). `MeetupEntrySelector` opens Group Smart Meetup directly, and `CatalogNotificationsBootstrap` keeps silent background catalog sync intact.
+- **Outing chat voice notes & header**: `OutingChatAppBar` displays `outing.title`, participant avatars, connection status, and live recording/typing presence (`outing:recording` takes precedence over `outing:typing`). Injectable `ChatVoiceRecorder` (`record`) and `ChatVoicePlayer` (`audioplayers`) power `OutingChatVoiceController`, `OutingChatVoiceRecorderBar`, and RTL-aware `OutingChatVoiceBubble`.
+- **Android 7–16 foreground notifications**: Integrated PR #3 (`709867e5`) upgrading channels to `yalla_*_v2` (`Importance.high`), registering `notificationVersion: 3` with HTTP 400 fallback to `2`, and displaying all eligible push categories in the foreground.
+

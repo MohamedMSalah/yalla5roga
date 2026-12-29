@@ -618,7 +618,9 @@ A search batch can return up to 10 venues. A venue can match even if a participa
 
 ## Plan a Quick Meetup
 
-Open **Smart Meetup** from Home Quick Actions. Select **Quick Meetup**, or choose **Choose Existing Group** to plan with an accepted group. Quick Meetup opens your private planning map with your authorized default starting point when available.
+> **Note (2026-12-29):** The Flutter client retired the standalone Quick Meetup (`QuickMeetupPage`), Catalog Status (`CatalogStatusPage`), and Offline Places (`OfflinePlacesPage`) screens in Cairo Nightlife v2. **Smart Meetup** now opens directly into **Group Smart Meetup**, and offline catalog synchronization runs silently in the background. Existing backend Quick Meetup endpoints remain compatible.
+
+Open **Smart Meetup** from Home Quick Actions to choose an accepted group and open Group Smart Meetup. The historical standalone flow description below is retained for API compatibility reference.
 
 Tap **Add guest** and pick an approximate point or public landmark. You can add a display name, then edit or remove that entry from its menu. Guest points are planning estimates. You can save the meetup preference while routing is unavailable. Reopening Quick Meetup resumes the active session for up to 24 hours. Cancelling or expiry clears the guest points.
 

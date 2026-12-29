@@ -68,3 +68,9 @@ Forward migration `20261227000000_whatsapp_bsuid_contact_verification` expands `
 ## Settings feedback
 
 Migration `20261229000000_settings_feedback` adds an account-owned queue and a trigger on account deletion states. See [access and retention procedures](SETTINGS.md). No database write is required to load the [bundled landmark atlas](MAP_DISCOVERY.md). Map references without a public place ID must stay separate from catalog venues.
+
+## Outing chat voice messages & FCM renderer v3 — 2026-12-29
+
+- Forward-only additive migration `20261230000000_chat_voice_messages` extends `chat_messages` with `message_type` (`VARCHAR(16) NOT NULL DEFAULT 'text'`), nullable `audio_media_id` (`UUID`, FK to `media_assets(id) ON DELETE SET NULL`), nullable `audio_duration_ms` (`INTEGER`, CHECK `500..300000`), and nullable `audio_waveform` (`JSONB`), plus `chat_messages_message_type_check` (`'text'`, `'voice'`) and index `chat_messages_audio_media_id_idx`. Existing rows default cleanly to `'text'`.
+- Forward-only additive migration `20261230120000_fcm_renderer_v3` (PR #3) updates `ck_user_fcm_tokens_renderer_version` on `user_fcm_tokens` to allow `renderer_version IN (1, 2, 3)` so Android 8–16 clients registering `notificationVersion: 3` receive high-importance `yalla_*_v2` channels while older tokens remain compatible on `v1`.
+

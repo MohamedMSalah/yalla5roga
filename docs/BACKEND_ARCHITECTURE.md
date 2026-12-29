@@ -407,3 +407,11 @@ Departure preferences and explicit scheduling use the outing's existing access a
 ## Group activity projection
 
 The group listing datasource loads all requested memberships with one set-based activity projection. The query looks up unread chat ranges with the existing cursor and joins each eligible outing to its current voting round and caller receipt. Outing lifecycle publishers and chat use cases reuse the authenticated invalidation journal. Read and view writes run through authenticated REST transactions. [API contract](API_CONTRACTS.md#group-activity-counters-and-receipts)
+
+## Outing chat voice notes — 2026-12-29
+
+- `src/services/media/audio-validation.ts` validates allowed chat audio MIME types (`audio/mp4`, `audio/m4a`, `audio/aac`, `audio/mpeg`, `audio/ogg`, `audio/webm`), enforces `5 MB` max size (`MAX_CHAT_AUDIO_BYTES`), and verifies container/header magic bytes (`ftyp`, ADTS, `OggS`, WebM EBML, `ID3`/MP3 frame sync).
+- `src/datasources/media/media.datasource.ts` includes `chat_messages_via_audio_media_id` so linked voice notes derive `outing_id` for participant-only signed delivery and block deletion while referenced by any chat message.
+- `src/realtime/chat.gateway.ts` registers `outing:recording` (ephemeral server-derived presence with `500 ms` start throttle and automatic stop on `leave`/`disconnect`/`send_voice`) and `outing:send_voice` (persisted via `SendMessageUseCase` with idempotent `clientMessageId`, keeping REST `POST /api/outings/:outingId/messages` as canonical fallback).
+- Android notification delivery (PR #3, `709867e5`) partitions FCM multicast batches between `yalla_*_v2` (`renderer_version >= 3`) and `yalla_*_v1` channels with `android.notification.priority: "high"`, allows `sent` `departure_reminder` revalidation in foreground `systemPayload`, and gates `outing_invite` on `invitationNotifications`.
+
