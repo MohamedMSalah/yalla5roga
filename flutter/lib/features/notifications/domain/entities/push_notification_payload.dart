@@ -191,7 +191,7 @@ class PushNotificationPayload {
   bool get hasDisplayContent => title != null || body != null;
 
   String get channelKey {
-    if (type == 'smart_meetup_cancelled') return 'groups';
+    if (type.startsWith('smart_meetup')) return 'groups';
     if (type.contains('reminder') || type.contains('approaching'))
       return 'reminders';
     return switch (destination) {
@@ -206,8 +206,6 @@ class PushNotificationPayload {
     };
   }
 
-  bool get highPriority =>
-      const {'mentions', 'invitations', 'reminders'}.contains(channelKey);
   String get iosCategory => type == 'smart_meetup_cancelled'
       ? 'smart_meetup'
       : const {'group_invite_cancelled', 'group_invite_expired'}.contains(type)

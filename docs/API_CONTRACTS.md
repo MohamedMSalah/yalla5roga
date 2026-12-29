@@ -364,7 +364,7 @@ Android actions reuse existing message POST/clientMessageId, chat read PATCH, in
 
 See [notification delivery](NOTIFICATIONS.md) and [HTTP/OpenAPI evidence](audit/ANDROID_PUSH_OPENAPI_RESULTS.json). Native action execution is not verified by Swagger.
 
-POST `/api/users/cuser/fcm-token` accepts optional `notificationVersion` (1 or 2; default 1), `previousToken` and `language` (`en`/`ar`). All versions receive system-displayable ordinary alerts; only control messages remain data-only. The previous token is invalidated only if still owned by the authenticated account, preserving other devices. `language` updates `users.preferred_language`; per-device language is not stored. Platforms remain `android`, `ios`, `web`. Body DELETE is used by Flutter so tokens do not appear in request URLs. No schema migration is needed.
+POST `/api/users/cuser/fcm-token` accepts optional `notificationVersion` (1, 2, or 3; default 1), `previousToken` and `language` (`en`/`ar`). All versions receive system-displayable ordinary alerts; only control messages remain data-only. Version 3 routes Android visible alerts to high-importance `yalla_*_v2` channels; versions 1 and 2 retain `yalla_*_v1` compatibility. The previous token is invalidated only if still owned by the authenticated account, preserving other devices. `language` updates `users.preferred_language`; per-device language is not stored. Platforms remain `android`, `ios`, `web`. Body DELETE is used by Flutter so tokens do not appear in request URLs. Additive migration `20261230120000_fcm_renderer_v3` extends the `ck_user_fcm_tokens_renderer_version` check constraint to allow `3`.
 
 
 ## Dynamic places catalog — 2026-11-14

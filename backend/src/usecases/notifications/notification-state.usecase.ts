@@ -51,6 +51,7 @@ export class NotificationStateUseCase {
         ...notificationData(row.data),
       },
       row.event_key,
+      { allowSentDepartureReminder: true },
     );
     return { available: payload !== null, payload };
   }

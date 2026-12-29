@@ -22,7 +22,7 @@ export class RegisterFcmTokenUseCase {
     if (normalized !== "android" && normalized !== "ios" && normalized !== "web") {
       throw new ValidationError("Unsupported FCM platform");
     }
-    if (rendererVersion !== 1 && rendererVersion !== 2) throw new ValidationError("Unsupported notification renderer");
+    if (rendererVersion !== 1 && rendererVersion !== 2 && rendererVersion !== 3) throw new ValidationError("Unsupported notification renderer");
     const last_seen_at = new Date();
     // A globally unique token can move between accounts in a single write.
     const row = await prisma.$transaction(async tx => {

@@ -84,7 +84,6 @@ class OutingChatProvider extends ChangeNotifier {
       _socket?.isRoomReconnecting(id) ?? false;
 
   int unreadFor(String outingId) => _unread[outingId] ?? 0;
-  bool isViewing(String outingId) => _activeOutings.containsKey(outingId);
 
   Future<bool> focusMessage(String outingId, String messageId) async {
     final generation = _generation;

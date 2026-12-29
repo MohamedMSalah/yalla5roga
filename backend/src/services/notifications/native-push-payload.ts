@@ -100,7 +100,7 @@ const dataKeys = [
 ] as const;
 
 /** System-displayable alerts; silent controls never generate another visible card. */
-export function buildNativePush(payload: Record<string, unknown>, control: boolean, expiresAt?: Date): Omit<MulticastMessage, "tokens"> {
+export function buildNativePush(payload: Record<string, unknown>, control: boolean, expiresAt?: Date, channelVersion: 1 | 2 = 1): Omit<MulticastMessage, "tokens"> {
   const data: Record<string, string> = { schemaVersion: "1" };
   for (const key of dataKeys) if (typeof payload[key] === "string") data[key] = payload[key];
   const type = data.type ?? "system";
@@ -124,7 +124,6 @@ export function buildNativePush(payload: Record<string, unknown>, control: boole
   const resource = data.invitationId ?? data.sessionId ?? data.outingId ?? data.groupId ?? data.notificationId ?? data.eventId;
   const thread = `${kind.channel === "chat" || kind.channel === "mentions" ? "chat" : kind.channel}.${data.recipientUserId}.${resource}`;
   const badge = Number(data.unreadCount);
-  const high = ["mentions", "invitations", "reminders"].includes(kind.channel);
   const message: Omit<MulticastMessage, "tokens"> = {
     data,
     ...(!control && { notification: alert }),
@@ -132,10 +131,10 @@ export function buildNativePush(payload: Record<string, unknown>, control: boole
       priority: control ? "normal" : "high", ttl: Math.max(0, expires - Date.now()),
       ...(!control && {
         notification: {
-          ...alert, icon: kind.icon, channelId: `yalla_${kind.channel}_v1`,
+          ...alert, icon: kind.icon, channelId: `yalla_${kind.channel}_v${channelVersion}`,
           tag: `push.${createHash("sha256").update(data.recipientUserId ?? "").digest("hex").slice(0, 16)}.${data.notificationId ?? data.eventId}`,
           color: "#7C3AED", sound: "default",
-          priority: high ? "high" : "default", visibility: preview ? "public" : "secret",
+          priority: "high", visibility: preview ? "public" : "secret",
           ...(Number.isSafeInteger(badge) && badge >= 0 && { notificationCount: badge }),
         }
       }),

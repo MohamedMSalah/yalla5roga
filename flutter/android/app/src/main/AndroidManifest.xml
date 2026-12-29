@@ -32,7 +32,7 @@
         <!-- Default FCM channel when the OS displays a notification while backgrounded. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="yalla_outings_v1" />
+            android:value="yalla_outings_v2" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_notification" />
