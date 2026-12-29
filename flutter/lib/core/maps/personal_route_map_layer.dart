@@ -34,6 +34,8 @@ class PersonalRouteMapLayer {
     required bool Function() current,
   }) async {
     if (_shown == overlay) return;
+    // Lazy init: do not register 4 sources + 7 layers until a route is supplied.
+    if (!_installed && overlay == null) return;
     if (!_installed) {
       for (final id in [_alternatives, _selected, _origin, _destination]) {
         await map.addGeoJsonSource(id, _empty);
