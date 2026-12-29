@@ -329,3 +329,7 @@ Personalized departure reminders require a separate account opt-in. The existing
 ## Group activity badges
 
 Group Card counters are derived from outing activity and participant read or view receipts. They use the same authenticated socket transport as the rest of the app. Chat receipts continue through the existing conversation-read flow. Outing detail and voting round views produce no notification rows or push deliveries.
+
+## Stacked chat notification cards (`v1.0.10`)
+
+`ChatNotificationCard` (`flutter/lib/features/notifications/presentation/widgets/cards/chat_notification_card.dart`) groups outing-chat notifications per Today/Earlier section. Collapsed stacks display layered card edges, up to two sender avatars, unread count, and an expand toggle for older messages in the conversation (`moreNotificationMessages` / `showFewerNotificationMessages`). `inboxUnreadRows` counts each visible conversation stack once. `NotificationsList` selects `NotificationsProvider.isHydrating` (`_isLoading || (_userId != null && !_hasLoaded)`) so `NotificationsSkeleton` displays only while actively hydrating a signed-in session. Production inbox persistence runs on self-hosted PostgreSQL `18.7` on Oracle Cloud.

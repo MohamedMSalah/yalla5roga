@@ -15,13 +15,13 @@
 
 ## Download for Android
 
-Choose **one APK** for your device. Most Android phones use **ARM64**. GitHub and Google Drive offer identical files for [v1.0.9](https://github.com/MohamedMSalah/yalla5roga/releases/tag/v1.0.9).
+Choose **one APK** for your device. Most Android phones use **ARM64**. GitHub and Google Drive offer identical files for [v1.0.10](https://github.com/MohamedMSalah/yalla5roga/releases/tag/v1.0.10).
 
 | Device | Architecture | GitHub | Google Drive |
 | --- | --- | --- | --- |
-| Most Android phones | `arm64-v8a` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.9/Yalla5roga-v1.0.9-arm64-v8a.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB&export=download&confirm=t) |
-| Older 32-bit ARM devices | `armeabi-v7a` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.9/Yalla5roga-v1.0.9-armeabi-v7a.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm&export=download&confirm=t) |
-| 64-bit x86 devices and emulators | `x86_64` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.9/Yalla5roga-v1.0.9-x86_64.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl&export=download&confirm=t) |
+| Most Android phones | `arm64-v8a` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.10/Yalla5roga-v1.0.10-arm64-v8a.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB&export=download&confirm=t) |
+| Older 32-bit ARM devices | `armeabi-v7a` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.10/Yalla5roga-v1.0.10-armeabi-v7a.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm&export=download&confirm=t) |
+| 64-bit x86 devices and emulators | `x86_64` | [Download APK](https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.10/Yalla5roga-v1.0.10-x86_64.apk) | [Download APK](https://drive.usercontent.google.com/download?id=1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl&export=download&confirm=t) |
 
 ## Overview
 
@@ -32,14 +32,14 @@ Friends and families can plan where to go without coordinating invitations, venu
 | Feature | What it does |
 | --- | --- |
 | [Account setup](docs/USER_SCENARIOS.md#142-account-and-authentication) | Sign in with a phone number and password, or verify your phone by SMS when creating an account. New accounts save a private default starting location before entering Home. |
-| [Groups](docs/USER_SCENARIOS.md#144-invitation-and-membership) | Create groups, invite people by phone, and manage membership. |
+| [Groups](docs/USER_SCENARIOS.md#144-invitation-and-membership) | Create groups, invite people by phone, view member avatars and latest message previews, and manage membership. |
 | [Outings and special events](docs/USER_SCENARIOS.md#143-outing-creation) | Draft a plan, choose venues, and coordinate around a group or standalone occasion. |
 | [Voting, RSVP and check-in](docs/USER_SCENARIOS.md#145-place-voting) | Vote on venue options, record attendance intentions, and verify eligible arrivals using foreground GPS with permission. |
 | [Smart Meetup](docs/development/SMART_MEETUP_SEARCH.md) | Rank venues reachable from eligible group starting points with Group Smart Meetup. |
-| [Discover](docs/USER_SCENARIOS.md#1410-discover-and-suggestions) | Browse venue branches on a map, filter the catalog, save places, and see reviews. |
+| [Discover](docs/USER_SCENARIOS.md#1410-discover-and-suggestions) | Browse venue branches and Egyptian landmarks on the unified `AppMap`, create outings directly from landmarks, filter the catalog, save places, and see reviews. |
 | [Offline access](docs/development/DISCOVER_LOCAL_CATALOG.md) | Silently sync installed catalog coverage to SQLite with cached map regions and supported offline snapshots. |
-| [Outing chat](docs/USER_SCENARIOS.md#148-outing-chat) | Coordinate in an authorized chat with live updates, Socket.IO voice notes, cached history, and queued sends. |
-| [Notifications](docs/NOTIFICATIONS.md) | Receive invitation and outing updates in the inbox and eligible push notifications. |
+| [Outing chat](docs/VOICE_NOTES.md) | Coordinate in an authorized chat with live updates, hardened Socket.IO voice notes (LRU disk cache, retry queue, interruption handling), cached history, and queued sends. |
+| [Notifications](docs/NOTIFICATIONS.md) | Receive invitation and outing updates in stacked, expandable chat notification cards and eligible push notifications. |
 | [Location privacy](docs/AUTHENTICATION_AND_AUTHORIZATION.md#smart-meetup-location-authorization) | Manage saved or temporary starting locations and control their use for meetup routing. |
 
 ## Technology stack
@@ -48,7 +48,7 @@ Friends and families can plan where to go without coordinating invitations, venu
 | --- | --- |
 | Mobile | Flutter, Dart, Provider, Dio, Material 3 |
 | API | Node.js, TypeScript, Express, Zod, OpenAPI |
-| Database | Neon PostgreSQL, PostGIS, Prisma. [Private PostgreSQL rehearsal](VPS_DEPLOYMENT.md#private-postgresql-rehearsal) |
+| Database | Self-hosted PostgreSQL 18.7, PostGIS 3.6.4, Prisma (Oracle Cloud). [Deployment guide](VPS_DEPLOYMENT.md) |
 | Local storage | SQLite with sqflite, SharedPreferences, native map cache |
 | Identity | Firebase Authentication and Admin SDK, server-managed bcrypt passwords |
 | Realtime and push | Socket.IO, Firebase Cloud Messaging, backend outbox |
@@ -67,7 +67,7 @@ flowchart LR
     App -->|"REST and Socket.IO"| API["Express API"]
     App -->|"Identity and push"| Firebase["Firebase Auth and FCM"]
     API -->|"Identity verification and push"| Firebase
-    API --> DB["Neon PostgreSQL and PostGIS"]
+    API --> DB["PostgreSQL 18.7 + PostGIS (Oracle Cloud)"]
     API --> Router["Private Valhalla routing"]
     API --> Media["Cloudflare R2"]
 ```

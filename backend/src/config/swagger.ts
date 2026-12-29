@@ -229,6 +229,10 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
         description: "List notifications and mark them as read",
       },
       {
+        name: "Settings",
+        description: "Authenticated user support feedback and settings",
+      },
+      {
         name: "Media",
         description:
           "Direct-to-R2 media uploads, access-checked delivery URLs, and owner deletes. Private media (profiles, groups, outings, chat) is only served through short-lived signed URLs; public place media uses the Cloudflare CDN.",

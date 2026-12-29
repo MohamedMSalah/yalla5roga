@@ -104,6 +104,8 @@ class NotificationsProvider extends ChangeNotifier {
 
   bool get isInitialLoading => !_hasLoaded;
 
+  bool get isHydrating => _isLoading || (_userId != null && !_hasLoaded);
+
   String? get errorMessage => _errorMessage;
 
   List<NotificationItem> get visible =>

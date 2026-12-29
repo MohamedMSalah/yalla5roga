@@ -81,8 +81,9 @@ class _NotificationsListState extends State<NotificationsList> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final (loaded, filter) = context.select(
-      (NotificationsProvider provider) => (provider.hasLoaded, provider.filter),
+    final (showSkeleton, filter) = context.select(
+      (NotificationsProvider provider) =>
+          (provider.isHydrating, provider.filter),
     );
     final items = context.select(
       (NotificationsProvider provider) => provider.visible,
@@ -116,7 +117,7 @@ class _NotificationsListState extends State<NotificationsList> {
       findChildIndexCallback: (key) => indices[key],
       itemBuilder: (context, index) {
         if (entries.isEmpty) {
-          if (!loaded) return const NotificationsSkeleton();
+          if (showSkeleton) return const NotificationsSkeleton();
           return AppEmptyState(
             icon: unreadOnly
                 ? Icons.mark_email_read_outlined
