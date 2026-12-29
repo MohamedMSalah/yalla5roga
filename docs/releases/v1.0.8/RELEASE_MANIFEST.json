@@ -1,0 +1,173 @@
+{
+  "version": "1.0.8",
+  "build": 10,
+  "applicationId": "com.example.yalla_5roga",
+  "tag": "v1.0.8",
+  "source": "c89a35dbea77b8223041158ec1411c8db54e868b",
+  "mergedCommits": {
+    "previousMain": "08218b02c25097e0d023169cd05656d05480cc7f",
+    "featureBranch": "feature/discover-map-smart-meetup",
+    "discoverFixCommit": "3f387678",
+    "smartMeetupRefactorCommit": "c1530839",
+    "releaseBumpCommit": "353876789c07e63e386b8c91064404916a494279",
+    "integrationMerge": "c89a35dbea77b8223041158ec1411c8db54e868b"
+  },
+  "signing": {
+    "subject": "CN=Yalla 5roga, O=Yalla 5roga, L=Cairo, C=EG",
+    "sha256": "3ca542c29819d8cc764f925023992521c64264a3cdb951ef7e9c60f6dd3f6612"
+  },
+  "backend": {
+    "deployedSource": "c89a35dbea77b8223041158ec1411c8db54e868b",
+    "host": "193.122.55.127",
+    "origin": "https://193-122-55-127.sslip.io",
+    "strategy": "blue-green",
+    "previousSlot": "backend-green (127.0.0.1:3001, ab926a963206)",
+    "activeSlot": "backend-blue (127.0.0.1:3000, f5be8ca08005)",
+    "backendImageTag": "yalla5roga-backend:production-amd64",
+    "backendImageId": "f5be8ca08005",
+    "migrationImageTag": "yalla5roga-migration:production-amd64",
+    "migrationImageId": "4b2ef4cf5771",
+    "rollbackImageTag": "yalla5roga-backend:before-c89a35db",
+    "rollbackImageId": "ab926a963206",
+    "healthChecks": {
+      "nginxUpstreamHeader": "127.0.0.1:3000",
+      "internalHealthHttp": 200,
+      "dependenciesStatus": "backend=ok, valhalla=ok, infrastructure=ok",
+      "publicRootHttp": 200,
+      "socketIoPollingHttp": 200,
+      "anonymousUsersCuserHttp": 401,
+      "anonymousOutingsHttp": 401,
+      "apiDocsHttp": 404
+    }
+  },
+  "database": {
+    "engine": "self-hosted PostgreSQL 18.7 + PostGIS 3.6.4",
+    "applied": 36,
+    "pending": 0,
+    "latest": "20261231000000_smart_meetup_default_location_routing",
+    "preDeploymentBackup": {
+      "vpsPath": "/var/backups/yalla/20261229T174821Z.dump",
+      "localPath": "D:\\Work space\\My projects\\Yalla5roga\\database-backups\\release-1.0.8-20261229T174821Z\\20261229T174821Z.dump",
+      "bytes": 19750752,
+      "sha256": "85cb764688e846db465f1d73bc707baac76389435498f950ec45d99e533fe657",
+      "pgRestoreListEntries": 2047,
+      "r2EncryptedObject": "backups/postgres/20261229T174821Z.dump.age",
+      "r2EncryptedBytes": 19755768,
+      "r2Etag": "0d6a794a65b1f65a53dbf147c374ec33",
+      "verifiedLocalHashMatch": true
+    }
+  },
+  "valhalla": {
+    "version": "3.9.3",
+    "unchanged": true
+  },
+  "graphify": {
+    "nodes": 18329,
+    "edges": 33193,
+    "communities": 415,
+    "command": "graphify update .",
+    "status": "updated"
+  },
+  "githubRelease": {
+    "tag": "v1.0.8",
+    "url": "https://github.com/MohamedMSalah/yalla5roga/releases/tag/v1.0.8",
+    "assets": [
+      {
+        "name": "Yalla5roga-v1.0.8-arm64-v8a.apk",
+        "abi": "arm64-v8a",
+        "versionCode": 2010,
+        "bytes": 50538451,
+        "sha256": "771e4cb0c47fdd85df3679bd2d4cc4b453518eaa7e53b0fbdfd0a7b044c1c79c",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.8/Yalla5roga-v1.0.8-arm64-v8a.apk",
+        "httpHead": 200,
+        "verified": true
+      },
+      {
+        "name": "Yalla5roga-v1.0.8-armeabi-v7a.apk",
+        "abi": "armeabi-v7a",
+        "versionCode": 1010,
+        "bytes": 43878459,
+        "sha256": "38d925d2a9f0dc953663e10d3649688c19ffb798ba4a6dbc01885d578a2255a4",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.8/Yalla5roga-v1.0.8-armeabi-v7a.apk",
+        "httpHead": 200,
+        "verified": true
+      },
+      {
+        "name": "Yalla5roga-v1.0.8-x86_64.apk",
+        "abi": "x86_64",
+        "versionCode": 4010,
+        "bytes": 53112139,
+        "sha256": "a937d3d80f7dda0f55a8b5d649371b1a28f7fc129aa43d449ad6b58a1a9741e2",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.8/Yalla5roga-v1.0.8-x86_64.apk",
+        "httpHead": 200,
+        "verified": true
+      }
+    ]
+  },
+  "drive": {
+    "folder": "https://drive.google.com/drive/folders/19yohCMPJr9UcoA8UvzYYcxw2-g-euy-W",
+    "updatedInPlace": true,
+    "duplicates": 0,
+    "files": [
+      {
+        "id": "1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB",
+        "name": "Yalla5roga-v1.0.8-arm64-v8a.apk",
+        "abi": "arm64-v8a",
+        "versionCode": 2010,
+        "bytes": 50538451,
+        "sha256": "771e4cb0c47fdd85df3679bd2d4cc4b453518eaa7e53b0fbdfd0a7b044c1c79c",
+        "url": "https://drive.google.com/file/d/1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-29T18:22:17.292Z",
+        "status": "updated"
+      },
+      {
+        "id": "1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm",
+        "name": "Yalla5roga-v1.0.8-armeabi-v7a.apk",
+        "abi": "armeabi-v7a",
+        "versionCode": 1010,
+        "bytes": 43878459,
+        "sha256": "38d925d2a9f0dc953663e10d3649688c19ffb798ba4a6dbc01885d578a2255a4",
+        "url": "https://drive.google.com/file/d/1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-29T18:24:20.398Z",
+        "status": "updated"
+      },
+      {
+        "id": "1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl",
+        "name": "Yalla5roga-v1.0.8-x86_64.apk",
+        "abi": "x86_64",
+        "versionCode": 4010,
+        "bytes": 53112139,
+        "sha256": "a937d3d80f7dda0f55a8b5d649371b1a28f7fc129aa43d449ad6b58a1a9741e2",
+        "url": "https://drive.google.com/file/d/1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-29T18:27:05.761Z",
+        "status": "updated"
+      }
+    ]
+  },
+  "flutter": {
+    "sourceTreeFingerprint": "eb3b3e46dd04f5d328ff6d49bb68e2c3c9b78778d9e2a765963c79133c8a4494",
+    "symbolsPath": "C:\\Users\\m0ham\\.yalla5roga-symbols\\android\\1798566573886",
+    "stagedArtifactsDir": "D:\\Work space\\My projects\\Yalla5roga\\release-artifacts\\v1.0.8"
+  },
+  "tests": {
+    "backendBuild": "PASS",
+    "backendTypecheck": "PASS (0 errors)",
+    "backendOfflineTests": "20 passed, 0 failed, 8 DB-dependent skipped",
+    "flutterFormatChanged": 0,
+    "flutterAnalyzeLibErrors": 0,
+    "flutterAnalyzeLibWarnings": 0,
+    "flutterAnalyzeInfoPreExisting": 61,
+    "flutterAnalyzeLocalTestPreExistingErrors": 2,
+    "flutterTargetedTests": "65 passed, 0 failed (12 test files incl. discover_map_v108_test.dart and group_meetup_map_layers_test.dart)",
+    "physicalDevice": {
+      "device": "Samsung Galaxy A56 (SM_A566B, RKGYA00YY1W)",
+      "installedVersion": "1.0.8 (versionCode=2010)",
+      "discover": "PASS",
+      "smartMeetup": "PASS (2 participants / 2 starting locations ready, Start Search returned 16 places found)",
+      "logcatErrors": 0
+    }
+  }
+}
