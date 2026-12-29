@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
-import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
+import 'package:yalla_5roga/core/widgets/app_map.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/app_launcher.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/place_catalog_attribution.dart';
-import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
 import 'package:yalla_5roga/features/place_reviews/presentation/widgets/ratings_summary_widget.dart';
@@ -210,8 +208,9 @@ class _PlaceOverviewState extends State<PlaceOverview> {
             borderRadius: BorderRadius.circular(AppRadii.card),
             child: SizedBox(
               height: 190,
-              child: YallaMapView(
+              child: AppMap(
                 controller: _map,
+                features: const YallaMapFeatures.placePreview(),
                 center: LatLng(place.latitude!, place.longitude!),
                 zoom: 15,
                 places: [place.toOutingPlace()],
@@ -219,9 +218,6 @@ class _PlaceOverviewState extends State<PlaceOverview> {
                   focusedId: place.id,
                   selected: [place.toOutingPlace()],
                 ),
-                customControls: true,
-                showLocationButton: false,
-                interactive: false,
               ),
             ),
           ),

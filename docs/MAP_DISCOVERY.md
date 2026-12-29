@@ -30,11 +30,23 @@ The default build makes no manifest requests. To use an existing same-origin pub
 
 The client stores a valid response by origin and path. It refreshes in the background after 24 hours and uses changes on the next cold start. The bundled snapshot is authoritative for existing IDs. Disable the feed by leaving the path empty. To retire supplemental records serve an empty list and allow refresh and restart.
 
+## Single-source configurable map widget
+
+All screens render maps through [`AppMap`](../flutter/lib/core/widgets/app_map.dart) paired with an explicit [`YallaMapFeatures`](../flutter/lib/core/maps/yalla_map_features.dart) configuration. `AppMap` wraps `YallaMapView` and, when `accountPersonalLocations` is enabled, `PersonalLocationsMap`, so individual screens toggle layers and controls explicitly instead of relying on implicit callback presence:
+
+- `YallaMapFeatures.discover(...)`: places, standard clustering (`clusterRadius: 48`, `clusterMaxZoom: 13`, matching Outing maps), landmarks, regions, personal locations, account toggle, user GPS dot, custom controls.
+- `YallaMapFeatures.outingPicker(...)`: places, standard clustering, landmarks, personal locations, optional selection checks.
+- `YallaMapFeatures.smartMeetup(...)`: places, optional clustering/overlap, landmarks, participant pins, reachability overlay, recent highlight.
+- `YallaMapFeatures.placePreview()`: non-interactive single-place preview without clustering, landmarks, regions, personal locations, GPS, or banners.
+- `YallaMapFeatures.locationPicker(...)`: coordinate picking without catalog venue layers.
+
+`YallaMapView` still accepts legacy parameters when `features` is omitted so existing widget tests keep working unchanged. Atlas installation runs serialized inside the map work queue rather than concurrently with marker/filter writes, and `atlas-names` / `atlas-regions-*` are anchored below `yalla-pins` when place layers are enabled. Selected places are always written to `yalla-selected` so tapping a card highlights its pin immediately, even if it sits in the 20% off-screen buffer.
+
 ## Interaction and regression checks
 
-Discover scales unselected public venue sprites to 56% of their previous size at density 1. On Android the native renderer sizes raw bitmap images in physical pixels. Apply the device pixel ratio to illustrated landmarks, compact cluster sprites and the 48 logical pixel fallback hit box. Cap the Discover venue scale at 88% of its original size. Keep native text sizes in logical units. Selected ordinary venues, saved markers and other workflows keep their previous sizing. A catalog match for an illustrated landmark retains the illustration when Discover focuses it. The standard vector style gives secondary cultural POIs text labels without adding repeated generic symbols.
+Discover uses standard venue pin sizing and clustering (`clusterRadius: 48`, `clusterMaxZoom: 13`), matching the Outing map configuration on native devices. On Android the native renderer sizes raw bitmap images in physical pixels. Apply the device pixel ratio to illustrated landmarks and the 48 logical pixel fallback hit box. Keep native text sizes in logical units. Discover card publishing and `_NearbyCatalog` center-prioritize in-viewport places ahead of 20%-buffer rows before applying page caps. The standard vector style gives secondary cultural POIs text labels without adding repeated generic symbols.
 
-Ordinary places retain category icons alongside the illustrated landmarks. Discover uses a 32 pixel venue cluster radius through zoom 11 and smaller cluster sprites and counts. Other modes retain the 48 pixel radius through zoom 13 or their existing unclustered mode.
+Ordinary places retain category icons alongside the illustrated landmarks. Other modes retain the 48 pixel radius through zoom 13 or their existing unclustered mode.
 
 Discover, both Create Outing map pickers and the Smart Meetup canvases dispatch illustrated site taps through `openLandmarkDetails`. A canonical ID opens the existing place details route directly. Only a matching initial record is accepted. In an outing picker, the primary action returns the loaded venue to the current picker. Back navigation leaves the selection alone. Reference-only sites show their own local description and illustration. They can return a coordinate on explicit selection. Nearby catalog places stay on the map and never populate the landmark sheet.
 
