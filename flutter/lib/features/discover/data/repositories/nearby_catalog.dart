@@ -235,9 +235,10 @@ class _NearbyCatalog {
       return;
     }
     if (stopped()) return;
+    final orderedRows = _prioritizeCenter(page.rows, f);
     final map = {
       for (final p in private) p.id: p,
-      for (final row in page.rows.take(320))
+      for (final row in orderedRows.take(320))
         row['id'] as String: repo.remote.parsePlace(row),
     };
     if (page.limited && f.search.isNotEmpty) {
@@ -251,5 +252,26 @@ class _NearbyCatalog {
       limited: page.limited || map.length > 160 || page.rows.length > 320,
       offline: false,
     );
+  }
+
+  List<PlaceRow> _prioritizeCenter(List<PlaceRow> rows, PlaceFilters f) {
+    final centerLat = f.rankingLatitude;
+    final centerLng = f.rankingLongitude;
+    if (rows.length <= 320 || centerLat == null || centerLng == null) {
+      return rows;
+    }
+    double squaredDistance(PlaceRow row) {
+      final lat = (row['latitude'] as num?)?.toDouble();
+      final lng = (row['longitude'] as num?)?.toDouble();
+      if (lat == null || lng == null || !lat.isFinite || !lng.isFinite) {
+        return double.infinity;
+      }
+      final dLat = lat - centerLat;
+      final dLng = lng - centerLng;
+      return dLat * dLat + dLng * dLng;
+    }
+
+    return List<PlaceRow>.of(rows)
+      ..sort((a, b) => squaredDistance(a).compareTo(squaredDistance(b)));
   }
 }

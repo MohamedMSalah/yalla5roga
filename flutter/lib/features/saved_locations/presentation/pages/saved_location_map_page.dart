@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_camera_manager.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_style.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/widgets/app_empty_state.dart';
-import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
+import 'package:yalla_5roga/core/widgets/app_map.dart';
 
 import '../providers/saved_locations_provider.dart';
 
@@ -62,8 +60,11 @@ class _SavedLocationMapPageState extends State<SavedLocationMapPage> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        YallaMapView(
+                        AppMap(
                           controller: _controller,
+                          features: const YallaMapFeatures.locationPicker(
+                            locationButton: true,
+                          ),
                           center: widget.initial ?? cairoMapCenter,
                           zoom: widget.initial == null ? 12 : 16,
                           onUserMove: () => setState(() => _moving = true),

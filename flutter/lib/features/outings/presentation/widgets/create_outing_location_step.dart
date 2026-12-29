@@ -9,7 +9,7 @@ import 'package:get/get.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:yalla_5roga/core/maps/yalla_map_camera_manager.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
+import 'package:yalla_5roga/core/widgets/app_map.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
@@ -19,8 +19,6 @@ import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
 import 'package:yalla_5roga/core/widgets/map_controls.dart';
 import 'package:yalla_5roga/features/discover/presentation/widgets/place_catalog_filters.dart';
 import 'package:yalla_5roga/core/widgets/planning_cover.dart';
-import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
-import 'package:yalla_5roga/features/saved_locations/presentation/widgets/personal_locations_map.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_details_page.dart';
@@ -411,51 +409,49 @@ class _CreateOutingLocationStepState extends State<CreateOutingLocationStep> {
                 color: style.dark ? const Color(0xFF111A2A) : style.field,
                 child: ValueListenableBuilder(
                   valueListenable: _panelInset,
-                  builder: (context, inset, _) => PersonalLocationsMap(
+                  builder: (context, inset, _) => AppMap(
                     controller: _map,
-                    showToggle: !searches && !keyboard,
-                    onCatalogPlaceSelected: _openPlace,
-                    builder: (context, markers, onTap) => YallaMapView(
-                      controller: _map,
-                      personalLocations: markers,
-                      onPersonalLocationTap: onTap,
-                      center: center,
-                      zoom: center == cairoMapCenter ? 12 : 15,
-                      selectionBottom: inset,
-                      controlsTop: 4,
+                    features: YallaMapFeatures.outingPicker(
+                      selectionChecks: true,
                       customControls: true,
-                      showLocationButton: false,
-                      categories: _catalog.categories,
-                      places: _places,
-                      privatePlaces: _privatePlaces,
-                      selection: YallaMapPlaceSelection(
-                        mode: selected.length > 1
-                            ? YallaMapSelectionMode.multiple
-                            : YallaMapSelectionMode.single,
-                        selected: selected,
-                        showChecks: true,
-                      ),
-                      onPlaceTap: _openPlace,
-                      onLandmark: (atlas, site) => openLandmarkDetails(
-                        context,
-                        atlas,
-                        site,
-                        onDestination: _openPlace,
-                        onPoint: _pin,
-                        initialPlace: _catalog.places
-                            .where((p) => p.id == site.placeId)
-                            .firstOrNull,
-                      ),
-                      onTap: _pin,
-                      onUserMove: () {
-                        if (_catalog.filters.search.trim().isEmpty) {
-                          _catalog.cameraMoving();
-                        }
-                        _searchFocus.unfocus();
-                      },
-                      onViewportChanged: (bounds, camera) =>
-                          _catalog.setBounds(bounds, zoom: camera.zoom),
+                      accountPersonalLocations: true,
+                      personalLocationsToggle: !searches && !keyboard,
                     ),
+                    onPersonalCatalogPlaceSelected: _openPlace,
+                    center: center,
+                    zoom: center == cairoMapCenter ? 12 : 15,
+                    selectionBottom: inset,
+                    controlsTop: 4,
+                    categories: _catalog.categories,
+                    places: _places,
+                    privatePlaces: _privatePlaces,
+                    selection: YallaMapPlaceSelection(
+                      mode: selected.length > 1
+                          ? YallaMapSelectionMode.multiple
+                          : YallaMapSelectionMode.single,
+                      selected: selected,
+                      showChecks: true,
+                    ),
+                    onPlaceTap: _openPlace,
+                    onLandmark: (atlas, site) => openLandmarkDetails(
+                      context,
+                      atlas,
+                      site,
+                      onDestination: _openPlace,
+                      onPoint: _pin,
+                      initialPlace: _catalog.places
+                          .where((p) => p.id == site.placeId)
+                          .firstOrNull,
+                    ),
+                    onTap: _pin,
+                    onUserMove: () {
+                      if (_catalog.filters.search.trim().isEmpty) {
+                        _catalog.cameraMoving();
+                      }
+                      _searchFocus.unfocus();
+                    },
+                    onViewportChanged: (bounds, camera) =>
+                        _catalog.setBounds(bounds, zoom: camera.zoom),
                   ),
                 ),
               ),

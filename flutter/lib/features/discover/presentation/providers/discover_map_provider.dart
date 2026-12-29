@@ -484,10 +484,7 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
             places.where((p) => p.id == selectedPlaceId).firstOrNull ??
             _homePlace;
 
-  SuggestedPlace? get focusedMapPlace {
-    final place = selectedPlace;
-    return place != null && !isOutsideViewport(place) ? place : null;
-  }
+  SuggestedPlace? get focusedMapPlace => selectedPlace;
 
   List<SuggestedPlace> _withHomePlace(List<SuggestedPlace> results) {
     final place = _homePlace;
@@ -1072,21 +1069,45 @@ class DiscoverMapProvider extends PlaceCatalogProvider {
       activeDistanceKm != null;
 
   void _publishPage(List<SuggestedPlace> items, {required int count}) {
+    final ordered = _prioritizeViewport(items);
     if (_homePlace == null &&
         selectedPlaceId != null &&
-        !items.any((place) => place.id == selectedPlaceId)) {
+        !ordered.any((place) => place.id == selectedPlaceId)) {
       selectedPlaceId = null;
     }
-    if (!listEquals(_localPage, items)) _localPage = items;
-    final visible = items.take(count.clamp(0, 160)).toList(growable: false);
-    final selected = items
+    if (!listEquals(_localPage, ordered)) _localPage = ordered;
+    final visible = ordered.take(count.clamp(0, 160)).toList(growable: false);
+    final selected = ordered
         .where((place) => place.id == selectedPlaceId)
         .firstOrNull;
     final cards = selected != null && !visible.contains(selected)
         ? [selected, ...visible.take(159)]
         : visible;
     if (!listEquals(places, cards)) places = cards;
-    hasMore = places.length < items.length && places.length < 160;
+    hasMore = places.length < ordered.length && places.length < 160;
+  }
+
+  List<SuggestedPlace> _prioritizeViewport(List<SuggestedPlace> items) {
+    if (items.length < 2 ||
+        filters.search.trim().isNotEmpty ||
+        filters.hasGeography) {
+      return items;
+    }
+    final visible = DiscoverViewport.parse(_visibleBounds ?? '');
+    if (visible == null) return items;
+    final inside = <SuggestedPlace>[];
+    final outside = <SuggestedPlace>[];
+    for (final place in items) {
+      if (place.latitude != null &&
+          place.longitude != null &&
+          visible.containsPoint(place.latitude, place.longitude)) {
+        inside.add(place);
+      } else {
+        outside.add(place);
+      }
+    }
+    if (inside.isEmpty || outside.isEmpty) return items;
+    return [...inside, ...outside];
   }
 
   bool get hasMoreCards => _usingPager ? _pager.hasMore : hasMore;

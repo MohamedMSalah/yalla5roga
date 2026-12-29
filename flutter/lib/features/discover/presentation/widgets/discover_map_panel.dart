@@ -1,10 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
-import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
-import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
+import 'package:yalla_5roga/core/widgets/app_map.dart';
 import 'package:yalla_5roga/features/discover/domain/entities/suggested_place.dart';
+import 'package:yalla_5roga/features/discover/presentation/providers/place_catalog_provider.dart';
 
 class DiscoverMapPanel extends StatelessWidget {
   const DiscoverMapPanel({
@@ -17,6 +15,7 @@ class DiscoverMapPanel extends StatelessWidget {
     this.focusedPlace,
     this.userLocation,
   });
+
   final YallaMapController controller;
   final PlaceCatalogProvider catalog;
   final LatLng center;
@@ -24,9 +23,17 @@ class DiscoverMapPanel extends StatelessWidget {
   final String? selectedId;
   final SuggestedPlace? focusedPlace;
   final ValueChanged<SuggestedPlace> onSelect;
+
   @override
-  Widget build(BuildContext context) => YallaMapView(
+  Widget build(BuildContext context) => AppMap(
     controller: controller,
+    features: const YallaMapFeatures.discover(
+      accountPersonalLocations: false,
+      personalLocationsToggle: false,
+      customControls: false,
+      locationButton: true,
+      offlineStatusBanner: true,
+    ),
     center: center,
     userLocation: userLocation,
     selectionBottom: controller.selectionBottom,

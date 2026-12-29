@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_camera_manager.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
 import 'package:yalla_5roga/core/theme/app_palette.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
+import 'package:yalla_5roga/core/widgets/app_map.dart';
 
 import '../providers/first_location_selection.dart';
 
@@ -48,13 +46,15 @@ class FirstLocationMap extends StatelessWidget {
           return Stack(
             fit: StackFit.expand,
             children: [
-              YallaMapView(
+              AppMap(
                 controller: controller,
+                features: YallaMapFeatures.locationPicker(
+                  interactive: enabled,
+                  customControls: true,
+                  locationButton: false,
+                ),
                 center: selection.point ?? cairoMapCenter,
                 zoom: selected ? 16 : 12,
-                interactive: enabled,
-                showLocationButton: false,
-                customControls: true,
                 attributionTop: 8,
                 idleDebounce: const Duration(milliseconds: 140),
                 onMapTouchChanged: (down) {

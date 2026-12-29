@@ -1,9 +1,8 @@
 import 'package:yalla_5roga/features/discover/presentation/pages/landmark_details.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:yalla_5roga/core/maps/yalla_map_place_selection.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
+import 'package:yalla_5roga/core/widgets/app_map.dart';
 
 import '../../domain/entities/meetup_results.dart';
 import '../providers/meetup_map_state.dart';
@@ -41,20 +40,20 @@ class SmartMeetupMapCanvas extends StatelessWidget {
     final picked = pins.visible
         .where((place) => place.id == selection?.placeId)
         .firstOrNull;
-    final map = YallaMapView(
+    final map = AppMap(
       controller: interaction.controller,
+      features: YallaMapFeatures.smartMeetup(
+        compact: compact,
+        groupMap: groupMap,
+      ),
       onLandmark: (atlas, site) => openLandmarkDetails(context, atlas, site),
       zoom: 8,
       controlsTop: compact ? 80 : 0,
-      showLocationButton: !compact && !groupMap,
-      showOfflineResourcesMessage: !compact && !groupMap,
-      customControls: groupMap,
       attributionTop: groupMap ? 130 : null,
       places: pins.visible,
       recentPlaces: pins.highlighted,
       personalLocations: origins,
       personalLocationColors: colors,
-      participantPins: groupMap,
       pinEntrance: groupMap ? pins.entranceFrames : null,
       reachability: context.read<MeetupReachabilityOverlay>(),
       selection: YallaMapPlaceSelection(

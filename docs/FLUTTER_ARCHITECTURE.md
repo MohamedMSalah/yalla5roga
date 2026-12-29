@@ -136,7 +136,7 @@ See [map rendering, placement and interactions](MAP_DISCOVERY.md) and [Settings 
 ```mermaid
 flowchart TD
   P[Settings preferences] --> T[ThemeProvider and LocaleProvider]
-  T --> M[YallaMapView]
+  T --> M["AppMap + YallaMapFeatures -> YallaMapView"]
   A[DiscoveryAtlas and LandmarkLayout] --> L[LandmarkLayer]
   M --> L
   L --> G[MapLibre symbols and region labels]
@@ -160,4 +160,10 @@ flowchart TD
 - **Retired standalone surfaces**: Removed `QuickMeetupPage` (and 7 standalone-only meetup widgets), `CatalogStatusPage`, and `OfflinePlacesPage` (and its Settings tile). `MeetupEntrySelector` opens Group Smart Meetup directly, and `CatalogNotificationsBootstrap` keeps silent background catalog sync intact.
 - **Outing chat voice notes & header**: `OutingChatAppBar` displays `outing.title`, participant avatars, connection status, and live recording/typing presence (`outing:recording` takes precedence over `outing:typing`). Injectable `ChatVoiceRecorder` (`record`) and `ChatVoicePlayer` (`audioplayers`) power `OutingChatVoiceController`, `OutingChatVoiceRecorderBar`, and RTL-aware `OutingChatVoiceBubble`.
 - **Android 7–16 foreground notifications**: Integrated PR #3 (`709867e5`) upgrading channels to `yalla_*_v2` (`Importance.high`), registering `notificationVersion: 3` with HTTP 400 fallback to `2`, and displaying all eligible push categories in the foreground.
+
+## Unified AppMap & Discover Pin Fix — 2026-12-29
+
+- **Single-source map widget**: `AppMap` (`core/widgets/app_map.dart`) and `YallaMapFeatures` (`core/maps/yalla_map_features.dart`) expose explicit boolean toggles and named presets (`discover`, `outingPicker`, `smartMeetup`, `placePreview`, `locationPicker`). All 9 map call sites across Discover, Outings, Smart Meetup, place previews, and saved locations now render through `AppMap`.
+- **Discover pin rendering & selection fixes**: Aligned `YallaMapFeatures.discover()` with Outing maps (`compactPins: false`, `clusterRadius: 48`, `clusterMaxZoom: 13`), removed stale closure memoization in `DiscoverMapView`, serialized atlas installation inside `YallaMapView._work`, stopped stripping selected pins from `yalla-selected`, kept outside-viewport selections in `focusedMapPlace`, and prioritized in-viewport places ahead of 20%-buffer rows.
+- **Landmark layer caching & anchoring**: `LandmarkLayer.install` supports optional `showLandmarks`, `showRegions`, `belowLayerId`, and `regionsBelowLayerId` anchoring, and `LandmarkLayer.image` caches decoded `Uint8List` bytes (with `_pending` deduplication) instead of zone-bound `Future<Uint8List>` instances.
 

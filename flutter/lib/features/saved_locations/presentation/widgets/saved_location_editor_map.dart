@@ -4,9 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
-import 'package:yalla_5roga/core/maps/yalla_map_controller.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/yalla_map_view.dart';
+import 'package:yalla_5roga/core/widgets/app_map.dart';
 
 class SavedLocationEditorMap extends StatefulWidget {
   const SavedLocationEditorMap({
@@ -99,12 +98,15 @@ class _SavedLocationEditorMapState extends State<SavedLocationEditorMap> {
         builder: (context, constraints) => Stack(
           fit: StackFit.expand,
           children: [
-            YallaMapView(
+            AppMap(
               controller: widget.controller,
+              features: YallaMapFeatures.locationPicker(
+                interactive: widget.enabled,
+                personalLocations: true,
+                locationButton: false,
+              ),
               center: widget.initialCenter,
               zoom: point == null ? 12 : 16,
-              interactive: widget.enabled,
-              showLocationButton: false,
               attributionTop: 8,
               personalLocations: [
                 if (point != null)

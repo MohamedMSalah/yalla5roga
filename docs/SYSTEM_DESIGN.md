@@ -571,7 +571,7 @@ Simple weekday schedules are parsed only when exactly representable by the exist
 
 ## Vector map viewport and selection workflow — 2026-11-14
 
-YallaMapView renders the existing OpenMapTiles style through MapLibre. A 350 ms native gesture settle triggers compact viewport pages. Text search is debounced separately. The provider retires superseded Dio requests, rejects stale responses, and caps the viewport at 128 results. At low zoom MapLibre clusters native GeoJSON and at higher zoom individual pins use the existing category styling and selection layer. User-visible cards reuse the existing image cache.
+AppMap (configured via explicit YallaMapFeatures toggles over YallaMapView) renders the existing OpenMapTiles style through MapLibre across all map surfaces. A 350 ms native gesture settle triggers compact viewport pages. Text search is debounced separately. The provider retires superseded Dio requests, rejects stale responses, and caps the viewport at 128 results. At low zoom MapLibre clusters native GeoJSON and at higher zoom individual pins use the existing category styling and selection layer. User-visible cards reuse the existing image cache.
 
 Pin or card focus updates presentation selection and camera only. Create Outing's existing picker owns explicit single/multiple confirmation and custom geographic candidates. Catalog providers retain camera state across picker navigation. Explicit offline region downloads use the configured vector style and the native offline database with bounded area/tile/concurrency limits; ordinary tile viewing does not guarantee offline coverage. No backend lifecycle or notification workflow changed.
 
