@@ -32,13 +32,16 @@ The client stores a valid response by origin and path. It refreshes in the backg
 
 ## Single-source configurable map widget
 
-All screens render maps through [`AppMap`](../flutter/lib/core/widgets/app_map.dart) paired with an explicit [`YallaMapFeatures`](../flutter/lib/core/maps/yalla_map_features.dart) configuration. `AppMap` wraps `YallaMapView` and, when `accountPersonalLocations` is enabled, `PersonalLocationsMap`, so individual screens toggle layers and controls explicitly instead of relying on implicit callback presence:
+> **Mandatory rule:** Any new feature requiring a map **MUST** use the centralized `AppMap` widget. Creating independent map implementations outside the shared map module is prohibited unless explicitly approved by the project architecture.
 
-- `YallaMapFeatures.discover(...)`: places, standard clustering (`clusterRadius: 48`, `clusterMaxZoom: 13`, matching Outing maps), landmarks, regions, personal locations, account toggle, user GPS dot, custom controls.
-- `YallaMapFeatures.outingPicker(...)`: places, standard clustering, landmarks, personal locations, optional selection checks.
-- `YallaMapFeatures.smartMeetup(...)`: places, optional clustering/overlap, landmarks, participant pins, reachability overlay, recent highlight.
-- `YallaMapFeatures.placePreview()`: non-interactive single-place preview without clustering, landmarks, regions, personal locations, GPS, or banners.
-- `YallaMapFeatures.locationPicker(...)`: coordinate picking without catalog venue layers.
+All screens render maps through [`AppMap`](../flutter/lib/core/widgets/app_map.dart) paired with [`MapConfig`](../flutter/lib/core/maps/map_config.dart), [`MapLayout`](../flutter/lib/core/maps/map_layout.dart), and [`MapFeatures` / `YallaMapFeatures`](../flutter/lib/core/maps/yalla_map_features.dart). See [AGENTS.md](../AGENTS.md) for the full configuration, layout, capability-extension, and lifecycle guide:
+
+- `MapConfig.discover(...)`: places, standard clustering (`clusterRadius: 48`, `clusterMaxZoom: 13`), landmarks, regions, personal locations, account toggle, user GPS dot, custom controls. Search uses the main bottom `DiscoverPlaceCarousel` cards exclusively (no top `AtlasSuggestions` strip), and tapping any bottom card focuses and highlights that place on the map while keeping search results open.
+- `MapConfig.outingPicker(...)`: places, standard clustering, landmarks, personal locations, optional selection checks.
+- `MapConfig.smartMeetup(...)`: places, optional clustering/overlap, landmarks, participant pins, reachability overlay, recent highlight.
+- `MapConfig.placeDetails(...)`: non-interactive embedded single-place preview inside scroll views (`MapLayout.fullWidth`).
+- `MapConfig.homePreview(...)`: minimal fixed or expandable preview (`MapLayout.fullWidth` / `MapLayout.expandable`).
+- `MapConfig.locationPicker(...)`: coordinate picking without catalog venue layers.
 
 `YallaMapView` still accepts legacy parameters when `features` is omitted so existing widget tests keep working unchanged. Atlas installation runs serialized inside the map work queue rather than concurrently with marker/filter writes, and `atlas-names` / `atlas-regions-*` are anchored below `yalla-pins` when place layers are enabled. Selected places are always written to `yalla-selected` so tapping a card highlights its pin immediately, even if it sits in the 20% off-screen buffer.
 
