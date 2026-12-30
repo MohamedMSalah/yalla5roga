@@ -1,0 +1,192 @@
+{
+  "version": "1.0.11",
+  "build": 13,
+  "applicationId": "com.example.yalla_5roga",
+  "tag": "v1.0.11",
+  "source": "1d2f37b41726ab3c96848aa4884479bfacea6141",
+  "mergedCommits": {
+    "previousMain": "95f800360c8e43654a81d0328d0cf1fc54b4c4db",
+    "featureBranch": "feature/smart-meetup-road-branching",
+    "featureInitialCommit": "2a68634b8c969e830a9c2b945e8257dbd7fa6534",
+    "featureFixCommit": "625b7363e7b63021ede2e14f4da471582143239b",
+    "mergeCommit": "1d2f37b41726ab3c96848aa4884479bfacea6141"
+  },
+  "signing": {
+    "subject": "CN=Yalla 5roga, O=Yalla 5roga, L=Cairo, C=EG",
+    "sha256": "3ca542c29819d8cc764f925023992521c64264a3cdb951ef7e9c60f6dd3f6612"
+  },
+  "backend": {
+    "unchanged": false,
+    "deployedSource": "625b7363e7b63021ede2e14f4da471582143239b",
+    "dirty": false,
+    "imageDigest": "sha256:15ed0db01d58d2f8e502eeaabfe3d4fbfe5ebbe9abf6c90c1c88c8ee",
+    "imageTags": [
+      "yalla5roga-backend:production-amd64",
+      "yalla5roga-backend:production",
+      "yalla5roga-backend:v111-625b7363"
+    ],
+    "rollbackImageDigest": "sha256:aba6a0740b898231baff0ecaf52156d3ec741715716206009b313ade0c9cc05a",
+    "rollbackTags": [
+      "yalla5roga-backend:before-v111",
+      "yalla5roga-backend:recover",
+      "yalla5roga-backend:recover-amd64"
+    ],
+    "host": "193.122.55.127",
+    "origin": "https://193-122-55-127.sslip.io",
+    "activeSlot": "backend-blue (127.0.0.1:3000, healthy)",
+    "deploymentStrategy": "blue-green (yalla5roga-update backend local)",
+    "deepHealth": {
+      "backend": true,
+      "valhalla": true,
+      "infrastructure": true
+    },
+    "publicEndpoints": {
+      "root": 200,
+      "socketIoPolling": 200,
+      "apiDocs": 404,
+      "anonymousRoadNetwork": "401 (APP_CHECK_REQUIRED)"
+    }
+  },
+  "database": {
+    "engine": "PostgreSQL 18.7 + PostGIS 3.6.4 (self-hosted on Oracle Cloud)",
+    "unchanged": true,
+    "newMigrationsRequired": 0,
+    "latest": "20261231000000_smart_meetup_default_location_routing",
+    "backup": {
+      "file": "20261229T223942Z.dump",
+      "r2EncryptedObject": "backups/postgres/20261229T223942Z.dump.age",
+      "r2EncryptedBytes": 19764314,
+      "r2Etag": "08b97ce1bc0678bca0aa890ed2089ce7"
+    }
+  },
+  "graphify": {
+    "nodes": 18717,
+    "edges": 33769,
+    "communities": 434,
+    "command": "graphify update .",
+    "status": "updated",
+    "verifiedSymbols": [
+      "MeetupRoadNetworkService",
+      "RoadNetworkBranchEngine",
+      "MeetupRoadNetwork"
+    ]
+  },
+  "githubRelease": {
+    "tag": "v1.0.11",
+    "url": "https://github.com/MohamedMSalah/yalla5roga/releases/tag/v1.0.11",
+    "assets": [
+      {
+        "name": "Yalla5roga-v1.0.11-arm64-v8a.apk",
+        "abi": "arm64-v8a",
+        "versionCode": 2013,
+        "bytes": 50669427,
+        "sha256": "a02da9848a9bef18ab27a8c3e915a529dae6514d2090ed168ebada8e995c7e24",
+        "md5": "6c800bd777c236daf148c9071c760525",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.11/Yalla5roga-v1.0.11-arm64-v8a.apk",
+        "httpHead": 200,
+        "verified": true
+      },
+      {
+        "name": "Yalla5roga-v1.0.11-armeabi-v7a.apk",
+        "abi": "armeabi-v7a",
+        "versionCode": 1013,
+        "bytes": 43993051,
+        "sha256": "671b448d199aa51fddb97d406deb6fa5d948c610b0091316c8b3f0c56a6544da",
+        "md5": "0beffa02165aeacd05a5d3228f9aee99",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.11/Yalla5roga-v1.0.11-armeabi-v7a.apk",
+        "httpHead": 200,
+        "verified": true
+      },
+      {
+        "name": "Yalla5roga-v1.0.11-x86_64.apk",
+        "abi": "x86_64",
+        "versionCode": 4013,
+        "bytes": 53308651,
+        "sha256": "180babaf08fdf19e9ec682a3f7e0d02b4a76bcc47a6fa0521fe42cf5eb9afd32",
+        "md5": "815aac3c525e80b6f35f83356e3b15f0",
+        "url": "https://github.com/MohamedMSalah/yalla5roga/releases/download/v1.0.11/Yalla5roga-v1.0.11-x86_64.apk",
+        "httpHead": 200,
+        "verified": true
+      }
+    ]
+  },
+  "drive": {
+    "folder": "https://drive.google.com/drive/folders/19yohCMPJr9UcoA8UvzYYcxw2-g-euy-W",
+    "updatedInPlace": true,
+    "duplicates": 0,
+    "files": [
+      {
+        "id": "1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB",
+        "name": "Yalla5roga-v1.0.11-arm64-v8a.apk",
+        "abi": "arm64-v8a",
+        "versionCode": 2013,
+        "bytes": 50669427,
+        "sha256": "a02da9848a9bef18ab27a8c3e915a529dae6514d2090ed168ebada8e995c7e24",
+        "url": "https://drive.google.com/file/d/1r9LNRtlkiM_rpcy2_HDhlowlunHD-8IB/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-30T00:07:09.706Z",
+        "httpHead": 200,
+        "status": "updated"
+      },
+      {
+        "id": "1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm",
+        "name": "Yalla5roga-v1.0.11-armeabi-v7a.apk",
+        "abi": "armeabi-v7a",
+        "versionCode": 1013,
+        "bytes": 43993051,
+        "sha256": "671b448d199aa51fddb97d406deb6fa5d948c610b0091316c8b3f0c56a6544da",
+        "url": "https://drive.google.com/file/d/1oAMwfyjjlwTKdTIQ-QMB5CcC59ZR23Jm/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-30T00:10:28.788Z",
+        "httpHead": 200,
+        "status": "updated"
+      },
+      {
+        "id": "1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl",
+        "name": "Yalla5roga-v1.0.11-x86_64.apk",
+        "abi": "x86_64",
+        "versionCode": 4013,
+        "bytes": 53308651,
+        "sha256": "180babaf08fdf19e9ec682a3f7e0d02b4a76bcc47a6fa0521fe42cf5eb9afd32",
+        "url": "https://drive.google.com/file/d/1PJStBYmNUqsqE6_i013-Szdu3zOPQnWl/view?usp=drivesdk",
+        "sharing": "anyone:reader,user:owner",
+        "modifiedTime": "2026-12-30T00:13:41.279Z",
+        "httpHead": 200,
+        "status": "updated"
+      }
+    ]
+  },
+  "flutter": {
+    "symbolsPath": "C:\\Users\\m0ham\\.yalla5roga-symbols\\android\\1798588070550",
+    "stagedArtifactsDir": "D:\\Work space\\My projects\\Yalla5roga\\release-artifacts\\v1.0.11"
+  },
+  "tests": {
+    "backendTypecheck": "PASS",
+    "backendBuild": "PASS",
+    "openApiValidation": "PASS (217 operations matched)",
+    "backendRoadNetworkAndValhallaSuite": "22 passed, 0 failed, 1 skipped",
+    "flutterAnalyzeLibErrors": 0,
+    "flutterAnalyzeLibWarnings": 0,
+    "flutterAnalyzeModifiedFilesInfoPreExisting": 2,
+    "flutterTargetedSuite": "55 passed, 0 failed (8 test files)",
+    "physicalDevice": {
+      "serial": "RKGYA00YY1W",
+      "model": "SM-A566B (arm64-v8a, Android 17)",
+      "installedVersion": "1.0.11 (versionCode 2013)",
+      "verified": [
+        "Final APK install -r succeeded",
+        "Groups tab Group Cards show no stale/read message previews (active outings unread only)",
+        "Smart Meet header and map have no participants icon button or status chip",
+        "Real Valhalla road-network branches illuminate progressively along Salah Salem Street, Giza bridge approaches, and Cairo-Asyout Agricultural Road with bright leading wavefront tips",
+        "Settled road network remains cleanly visible converging on 9 recommended places",
+        "Map pan gesture moves basemap and road overlays together smoothly",
+        "Tapping Pacific gym EG venue pin opens its card with View Details and Use for Outing",
+        "Zero crashes, zero AndroidRuntime exceptions, zero debug log noise in release build"
+      ],
+      "observedLimitations": [
+        "Quantized APPROXIMATE peer origin in test group yalla5roga z sits near/in the Nile, so Valhalla returned no car route for that cell (strictly no fabricated branches).",
+        "Unrelated pre-existing production log error observed: POST /api/outings/:outingId/messages returning HTTP 500 (PrismaClientUnknownRequestError on chat_messages.create) — chat.datasource.ts was untouched by v1.0.11."
+      ]
+    }
+  }
+}
