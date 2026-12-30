@@ -9,7 +9,6 @@ import 'package:yalla_5roga/core/maps/yalla_map_markers.dart';
 import 'package:yalla_5roga/core/network/app_sync_provider.dart';
 import 'package:yalla_5roga/core/theme/app_motion.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
-import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/discover/presentation/pages/discover_place_details_page.dart';
 import 'package:yalla_5roga/features/groups/presentation/providers/groups_provider.dart';
@@ -31,7 +30,6 @@ import '../providers/meetup_reachability_overlay.dart';
 import '../providers/meetup_search_provider.dart';
 import '../providers/smart_meetup_provider.dart';
 import '../widgets/group_meetup_map_overlays.dart';
-import '../widgets/group_meetup_map_participants_sheet.dart';
 import '../widgets/group_meetup_preferences.dart';
 import '../widgets/meetup_venue_selection_sheet.dart';
 import '../widgets/smart_meetup_map_canvas.dart';
@@ -85,7 +83,7 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     highlightBest: _compact,
     stagger: _compact,
   );
-  late final _exploration = MeetupReachabilityOverlay(animateSearch: _compact);
+  late final MeetupReachabilityOverlay _exploration;
   MeetupSession? _originSession;
   List<MeetupRecommendation> _visibleRows = const [];
   ReachableGeometry? _visibleGeometry;
@@ -102,6 +100,12 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
       ..addListener(_savedLocationsChanged);
     _lastDefaultOrigin = _resolveMyLocationOrigin();
     final sessions = context.read<SmartMeetupRepository>();
+    final discovery = context.read<MeetupDiscoveryRepository>();
+    _exploration = MeetupReachabilityOverlay(
+      animateSearch: _compact,
+      repository: _compact ? discovery : null,
+      account: _account,
+    );
     _options = MeetupPreferencesProvider(sessions, _account)
       ..options = widget.options;
     if (widget.groupId case final groupId?) {
@@ -398,26 +402,6 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
     search.start(_draft);
   }
 
-  Future<void> _participants() async {
-    if (!_isCurrent || _showingGroupSheet) return;
-    _showingGroupSheet = true;
-    final bool? locations;
-    try {
-      locations = await AppBottomSheet.show<bool>(
-        context: context,
-        builder: (_) => GroupMeetupMapParticipantsSheet(
-          search: _sessionSearch,
-          account: _account,
-          groupId: widget.groupId!,
-        ),
-      );
-    } finally {
-      _showingGroupSheet = false;
-      if (mounted) _sessionSearch?.setActive(_active);
-    }
-    if (locations == true && _isCurrent) _openLocations();
-  }
-
   Future<void> _openLocations() async {
     await Get.to<void>(() => const MyLocationsPage());
     if (!mounted || !_isCurrent) return;
@@ -609,7 +593,7 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
       ListenableProvider.value(value: _exploration),
     ],
     child: Scaffold(
-      appBar: SmartMeetAppBar(onParticipants: _participants),
+      appBar: const SmartMeetAppBar(),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -623,7 +607,6 @@ class _SmartMeetupMapPageState extends State<SmartMeetupMapPage>
             onEditFilters: _showGroupFilters,
             onFilter: _editGroupFilter,
             onStart: _startGroupSearch,
-            onParticipants: _participants,
             onLocations: _openLocations,
             onVoting: _selectForVoting,
             selectionLimit: widget.selectionLimit ?? 5,

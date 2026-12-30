@@ -10,14 +10,15 @@ import { ValhallaRoutingProvider } from "./valhalla-routing.provider.js";
 function createRoutingServices() {
   const config = getValhallaConfig();
   if (!config) return {
-    health: null, transit: null,
+    client: null, health: null, transit: null,
     route: new UnavailableRoutePreviewService(),
     matrix: new TravelMatrixService(null, null, 0),
   };
-  const provider = new ValhallaRoutingProvider(new ValhallaClient(config), config.matrixBatchSize);
+  const client = new ValhallaClient(config);
+  const provider = new ValhallaRoutingProvider(client, config.matrixBatchSize);
   const health = new RoutingHealthService(provider);
   return {
-    health, transit: { health, provider },
+    client, health, transit: { health, provider },
     route: new RouteService(provider, health, config.cacheTtlSeconds),
     matrix: new TravelMatrixService(provider, health, config.cacheTtlSeconds),
   };
@@ -25,6 +26,10 @@ function createRoutingServices() {
 
 let services: ReturnType<typeof createRoutingServices> | undefined;
 const routingServices = () => services ??= createRoutingServices();
+
+export function getValhallaClient(): ValhallaClient | null {
+  return routingServices().client;
+}
 
 export function getRoutingHealthService() {
   return routingServices().health;

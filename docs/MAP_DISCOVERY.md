@@ -38,7 +38,7 @@ All screens render maps through [`AppMap`](../flutter/lib/core/widgets/app_map.d
 
 - `MapConfig.discover(...)`: places, standard clustering (`clusterRadius: 48`, `clusterMaxZoom: 13`), landmarks, regions, personal locations, account toggle, user GPS dot, custom controls. Search uses the main bottom `DiscoverPlaceCarousel` cards exclusively (no top `AtlasSuggestions` strip), and tapping any bottom card focuses and highlights that place on the map while keeping search results open.
 - `MapConfig.outingPicker(...)`: places, standard clustering, landmarks, personal locations, optional selection checks.
-- `MapConfig.smartMeetup(...)`: places, optional clustering/overlap, landmarks, participant pins, reachability overlay, recent highlight.
+- `MapConfig.smartMeetup(...)`: places, optional clustering/overlap, landmarks, participant pins, reachability overlay (with real Valhalla `/expansion` + `/route` road-network branching animation rendered via `RoadNetworkBranchEngine` and glow/core `ReachabilityMapLayer` lines for secondary, primary, shared, and leading segments — zero fabricated straight lines), recent highlight. The Smart Meet screen omits the participants app bar button and top readiness chip while retaining origin map markers.
 - `MapConfig.placeDetails(...)`: non-interactive embedded single-place preview inside scroll views (`MapLayout.fullWidth`).
 - `MapConfig.homePreview(...)`: minimal fixed or expandable preview (`MapLayout.fullWidth` / `MapLayout.expandable`).
 - `MapConfig.locationPicker(...)`: coordinate picking without catalog venue layers.

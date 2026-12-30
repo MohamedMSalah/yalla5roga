@@ -16,26 +16,14 @@ import 'meetup_preference_chips.dart';
 import 'smart_meetup_map_place_card.dart';
 
 class SmartMeetAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const SmartMeetAppBar({super.key, required this.onParticipants});
-
-  final VoidCallback onParticipants;
+  const SmartMeetAppBar({super.key});
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   @override
-  Widget build(BuildContext context) => AppBar(
-    centerTitle: true,
-    title: Text(context.l10n.smartMeetTitle),
-    actions: [
-      IconButton(
-        onPressed: onParticipants,
-        tooltip: context.l10n.meetupParticipantsTitle,
-        icon: const Icon(Icons.people_outline_rounded),
-      ),
-      const SizedBox(width: AppSpacing.xs),
-    ],
-  );
+  Widget build(BuildContext context) =>
+      AppBar(centerTitle: true, title: Text(context.l10n.smartMeetTitle));
 }
 
 enum _MapState {
@@ -60,7 +48,6 @@ class GroupMeetupMapOverlays extends StatelessWidget {
     required this.onEditFilters,
     required this.onFilter,
     required this.onStart,
-    required this.onParticipants,
     required this.onLocations,
     required this.onVoting,
     required this.onOuting,
@@ -72,7 +59,7 @@ class GroupMeetupMapOverlays extends StatelessWidget {
   final MeetupPreferences preferences;
   final bool editing, preparationFailed, offline, selecting;
   final int selectionLimit;
-  final VoidCallback onPrepare, onEditFilters, onStart, onParticipants;
+  final VoidCallback onPrepare, onEditFilters, onStart;
   final VoidCallback onLocations, onVoting;
   final ValueChanged<GroupMeetupFilter> onFilter;
   final ValueChanged<MeetupPlaceSelection> onOuting, onDetails;
@@ -229,10 +216,6 @@ class GroupMeetupMapOverlays extends StatelessWidget {
                           _SmartMeetFilterHeader(
                             draft: preferences,
                             onFilter: onFilter,
-                          ),
-                          _ParticipantsStatusChip(
-                            readiness: readiness,
-                            onPressed: onParticipants,
                           ),
                           if (status != null)
                             _MapStatus(
@@ -448,64 +431,6 @@ class _SmartMeetFilterHeader extends StatelessWidget {
               onPressed: () => onFilter(filter.filter),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _ParticipantsStatusChip extends StatelessWidget {
-  const _ParticipantsStatusChip({
-    required this.readiness,
-    required this.onPressed,
-  });
-
-  final MeetupReadinessSummary? readiness;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final summary = readiness;
-    return _MapPanel(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadii.sheet),
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.compact,
-            vertical: AppSpacing.sm,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: AppSpacing.sm,
-            children: [
-              Icon(
-                Icons.people_alt_outlined,
-                color: context.palette.brandStrong,
-              ),
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      summary == null
-                          ? l10n.meetupParticipantsTitle
-                          : l10n.smartMeetupParticipantCount(summary.intended),
-                      style: context.texts.labelLarge,
-                    ),
-                    if (summary != null)
-                      Text(
-                        l10n.smartMeetupUsableStarts(summary.usable),
-                        style: context.texts.bodySmall,
-                      ),
-                  ],
-                ),
-              ),
-              Icon(context.chevronForward, size: 18),
-            ],
-          ),
-        ),
       ),
     );
   }

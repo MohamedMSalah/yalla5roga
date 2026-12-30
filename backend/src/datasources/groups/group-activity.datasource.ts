@@ -47,7 +47,9 @@ export async function readGroupActivity(
         SELECT count(*)::int AS unread_messages_count,
                max(m.sent_at) AS latest_unread_at
         FROM chat_messages m
-        WHERE m.outing_id = o.id AND m.deleted_at IS NULL AND m.sender_id <> ${userId}
+        WHERE o.status IN ('draft','voting','confirmed')
+          AND (o.activity_end IS NULL OR o.activity_end > statement_timestamp())
+          AND m.outing_id = o.id AND m.deleted_at IS NULL AND m.sender_id <> ${userId}
           AND m.sent_at > GREATEST(o.joined_at, o.accepted_at)
           AND (m.sent_at, m.id) > (
             COALESCE(c.last_read_at, '-infinity'::timestamptz),

@@ -140,6 +140,7 @@ export const operations = {
     "POST /api/smart-meetups/:sessionId/calculate",
     "GET /api/smart-meetups/:sessionId/calculations/:calculationId",
     "GET /api/smart-meetups/:sessionId",
+    "GET /api/smart-meetups/:sessionId/road-network",
     "GET /api/smart-meetups/:sessionId/readiness",
     "POST /api/smart-meetups/:sessionId/refresh",
     "GET /api/smart-meetups/:sessionId/preferences",

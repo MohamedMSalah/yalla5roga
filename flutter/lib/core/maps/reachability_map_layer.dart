@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 
 typedef ReachableMapRegion = ({
@@ -10,6 +11,7 @@ typedef ReachableMapRoad = ({
   List<List<double>> coordinates,
   String color,
   bool shared,
+  bool primary,
   bool leading,
   double opacity,
 });
@@ -131,16 +133,133 @@ class ReachabilityMapLayer {
         enableInteraction: false,
       );
       if (!current()) return;
-      for (final (source, name, width, opacity, shared) in [
-        (_roads, 'connected', 2.4, .67, false),
-        (_roads, 'overlap', 3.2, .86, true),
-        (_highlights, 'leading', 3.3, .93, false),
+      for (final (source, name, width, opacity, filter, overrideColor) in [
+        (
+          _roads,
+          'secondary-glow',
+          4.8,
+          .22,
+          [
+            'all',
+            [
+              '==',
+              ['get', 'shared'],
+              false,
+            ],
+            [
+              '==',
+              ['get', 'primary'],
+              false,
+            ],
+          ],
+          null,
+        ),
+        (
+          _roads,
+          'secondary-core',
+          1.9,
+          .68,
+          [
+            'all',
+            [
+              '==',
+              ['get', 'shared'],
+              false,
+            ],
+            [
+              '==',
+              ['get', 'primary'],
+              false,
+            ],
+          ],
+          null,
+        ),
+        (
+          _roads,
+          'primary-glow',
+          7.6,
+          .28,
+          [
+            'all',
+            [
+              '==',
+              ['get', 'shared'],
+              false,
+            ],
+            [
+              '==',
+              ['get', 'primary'],
+              true,
+            ],
+          ],
+          null,
+        ),
+        (
+          _roads,
+          'primary-core',
+          3.1,
+          .90,
+          [
+            'all',
+            [
+              '==',
+              ['get', 'shared'],
+              false,
+            ],
+            [
+              '==',
+              ['get', 'primary'],
+              true,
+            ],
+          ],
+          null,
+        ),
+        (
+          _roads,
+          'overlap-glow',
+          9.2,
+          .34,
+          [
+            '==',
+            ['get', 'shared'],
+            true,
+          ],
+          dark ? '#E9D5FF' : '#6D28D9',
+        ),
+        (
+          _roads,
+          'overlap-core',
+          3.6,
+          .94,
+          [
+            '==',
+            ['get', 'shared'],
+            true,
+          ],
+          dark ? '#F5EEFF' : '#482D73',
+        ),
+        (
+          _highlights,
+          'leading-glow',
+          8.4,
+          .36,
+          null,
+          dark ? '#FAF5FF' : '#FFFFFF',
+        ),
+        (
+          _highlights,
+          'leading-core',
+          3.6,
+          .98,
+          null,
+          dark ? '#FAF5FF' : '#FFFFFF',
+        ),
       ]) {
         await map.addLineLayer(
           source,
           '$source-$name',
           ml.LineLayerProperties(
-            lineColor: shared ? (dark ? '#F0E7FF' : '#482D73') : color,
+            lineColor: overrideColor ?? color,
             lineOpacity: [
               '*',
               opacity,
@@ -150,17 +269,18 @@ class ReachabilityMapLayer {
             lineJoin: 'round',
             lineCap: 'round',
           ),
-          filter: [
-            '==',
-            ['get', 'shared'],
-            shared,
-          ],
+          filter: filter,
           belowLayerId: below,
           enableInteraction: false,
         );
         if (!current()) return;
       }
       _installed = true;
+      if (kDebugMode) {
+        debugPrint(
+          '[SmartMeetupRoads] ReachabilityMapLayer installed below=$below',
+        );
+      }
     }
     final frame = latest();
     if (!identical(frame?.regions, _shown?.regions)) {
@@ -237,8 +357,15 @@ class ReachabilityMapLayer {
             road.coordinates,
             road.color,
             road.shared,
+            primary: road.primary,
             opacity: road.opacity,
           ),
+        );
+      }
+      if (kDebugMode &&
+          (_shown?.roads.length ?? -1) != (frame?.roads.length ?? 0)) {
+        debugPrint(
+          '[SmartMeetupRoads] setRoads roads=${roads.length} highlights=${highlights.length}',
         );
       }
       await map.setGeoJsonSource(_roads, _collection(roads));
@@ -258,10 +385,16 @@ class ReachabilityMapLayer {
     Object coordinates,
     String color,
     bool shared, {
+    bool? primary,
     double? opacity,
   }) => {
     'type': 'Feature',
     'geometry': {'type': type, 'coordinates': coordinates},
-    'properties': {'color': color, 'shared': shared, 'opacity': ?opacity},
+    'properties': {
+      'color': color,
+      'shared': shared,
+      'primary': ?primary,
+      'opacity': ?opacity,
+    },
   };
 }

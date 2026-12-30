@@ -60,6 +60,10 @@ export class MeetupSessionController {
     this.cancelSearch = ownerResponse((uid, req) => discovery.cancel(scope(uid, req), searchId(req),
       req.body.batch_id.toLowerCase()));
     this.readiness = ownerResponse((uid, req) => readiness.execute(uid, req.params.sessionId as string));
+    this.roadNetwork = ownerResponse((uid, req, res) => whileConnected(res, signal =>
+      discovery.roadNetwork(scope(uid, req),
+        typeof req.query.search_id === "string" ? req.query.search_id.toLowerCase() : undefined,
+        signal)));
     this.getPreferences = ownerResponse((uid, req) => getPreferences.execute(uid, req.params.sessionId as string));
     this.updatePreferences = ownerResponse((uid, req) =>
       preferences.execute(uid, req.params.sessionId as string, req.body));
@@ -83,6 +87,7 @@ export class MeetupSessionController {
   readonly searchMore;
   readonly cancelSearch;
   readonly readiness;
+  readonly roadNetwork;
   readonly getPreferences;
   readonly updatePreferences;
   readonly resetPreferences;

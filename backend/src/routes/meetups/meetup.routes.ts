@@ -52,6 +52,9 @@ export function createMeetupRoutes(auth: RequestHandler = authMiddleware) {
     params: params.extend({ calculationId: z.uuid() }), query: empty, body: empty,
   }), controller.calculation);
   router.get(path, auth, noInputs, controller.get);
+  router.get(path + "/road-network", auth, validate({
+    params, query: z.strictObject({ search_id: z.uuid().optional() }).optional(), body: empty,
+  }), controller.roadNetwork);
   router.get(path + "/readiness", auth, noInputs, controller.readiness);
   router.post(path + "/refresh", auth, noInputs, controller.get);
   router.get(path + "/preferences", auth, noInputs, controller.getPreferences);

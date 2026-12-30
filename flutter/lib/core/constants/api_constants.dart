@@ -19,6 +19,8 @@ class ApiConstants {
   static String meetupCalculation(String id, String calculationId) =>
       '${smartMeetup(id)}/calculations/$calculationId';
   static String meetupSearches(String id) => '${smartMeetup(id)}/searches';
+  static String meetupRoadNetwork(String id) =>
+      '${smartMeetup(id)}/road-network';
   static const standaloneMeetup = '/api/smart-meetups/standalone';
   static const meetupFilterOptions = '/api/smart-meetups/filter-options';
   static String meetupPreferences(String id) =>

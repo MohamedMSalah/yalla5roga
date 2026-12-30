@@ -355,6 +355,45 @@ export function extendMeetupOpenApi(spec: {
     delete: operation("cancelMeetupSession", "Cancel your own planning session", bySession, session),
   };
   spec.paths[path + "/readiness"] = { get: operation("getGroupMeetupReadiness", "Read current participant readiness", bySession, ref("MeetupReadiness")) };
+  const roadOrigin = object({
+    originKey: { type: "string", minLength: 1, maxLength: 64 },
+    latitude, longitude,
+    visibility: choices(["SELF", "EXACT", "APPROXIMATE"]),
+  });
+  const roadSegment = object({
+    id: { type: "string", minLength: 1, maxLength: 96 },
+    originKey: { type: "string", minLength: 1, maxLength: 64 },
+    parentId: nullableString,
+    tier: choices(["primary", "secondary"]),
+    depth: count,
+    shared: flag,
+    startProgress: { type: "number", minimum: 0, maximum: 1 },
+    endProgress: { type: "number", minimum: 0, maximum: 1 },
+    coordinates: { type: "array", minItems: 2, items: position },
+  });
+  spec.components.schemas.MeetupRoadOrigin = roadOrigin;
+  spec.components.schemas.MeetupRoadSegment = roadSegment;
+  spec.components.schemas.MeetupRoadNetwork = object({
+    available: flag,
+    inputVersion: version,
+    convergenceCenter: { ...object({ latitude, longitude }), nullable: true },
+    origins: { type: "array", items: ref("MeetupRoadOrigin") },
+    segments: { type: "array", items: ref("MeetupRoadSegment") },
+  });
+  const roadNetworkOp = operation(
+    "getMeetupRoadNetwork",
+    "Read real connected Valhalla road-network branches for visible Smart Meetup origins",
+    bySession,
+    ref("MeetupRoadNetwork"),
+  );
+  spec.paths[path + "/road-network"] = {
+    get: {
+      ...roadNetworkOp,
+      parameters: [...roadNetworkOp.parameters, { in: "query", name: "search_id", schema: uuid,
+        description: "Optional active discovery search ID used to converge primary trunks on the top recommended venue." }],
+      description: "Returns deduplicated real street segments from Valhalla /expansion and /route strictly for already-visible authorized origins. Hidden participant locations are never included.",
+    },
+  };
   spec.paths[path + "/refresh"] = { post: operation("refreshMeetupSession", "Revalidate planning inputs", bySession, session) };
   spec.paths["/api/smart-meetups/filter-options"] = {
     get: operation("getMeetupFilterOptions", "List countries, governorates, administrative areas, categories and optimization options", [], ref("MeetupFilterOptions")),
