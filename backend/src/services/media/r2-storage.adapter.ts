@@ -61,6 +61,10 @@ export class R2StorageAdapter implements MediaStorageAdapter {
       region: "auto",
       forcePathStyle: true,
       maxAttempts: 2,
+      // Prevent AWS SDK v3.729+ from injecting x-amz-checksum-crc32=AAAAAA==
+      // into presigned PUT URLs, which Cloudflare R2 rejects with HTTP 400.
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
       endpoint: options.endpoint ?? `https://${options.accountId}.r2.cloudflarestorage.com`,
       credentials: {
         accessKeyId: options.accessKeyId,

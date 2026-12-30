@@ -21,7 +21,11 @@ class OutingChatBody extends StatelessWidget {
     required this.currentUserName,
     required this.highlightedMessageId,
     required this.onVisibleMessage,
+    this.onVisibleMessages,
     required this.onEdit,
+    this.onReply,
+    this.onTapReplyTarget,
+    this.onTapStatus,
     required this.showMentions,
     required this.mentionSessionId,
     required this.mentionCandidates,
@@ -46,7 +50,10 @@ class OutingChatBody extends StatelessWidget {
   final String? currentUserName;
   final String? highlightedMessageId;
   final bool Function(ChatMessage) onVisibleMessage;
+  final void Function(List<ChatMessage>)? onVisibleMessages;
   final ValueChanged<ChatMessage> onEdit;
+  final ValueChanged<ChatMessage>? onReply, onTapStatus;
+  final ValueChanged<String>? onTapReplyTarget;
   final bool showMentions;
   final int mentionSessionId;
   final List<GroupMember> mentionCandidates;
@@ -80,7 +87,11 @@ class OutingChatBody extends StatelessWidget {
                   currentUserName: currentUserName,
                   highlightedMessageId: highlightedMessageId,
                   onVisibleMessage: onVisibleMessage,
+                  onVisibleMessages: onVisibleMessages,
                   onEdit: onEdit,
+                  onReply: onReply,
+                  onTapReplyTarget: onTapReplyTarget,
+                  onTapStatus: onTapStatus,
                   voicePlayer: voicePlayer,
                 ),
               ],

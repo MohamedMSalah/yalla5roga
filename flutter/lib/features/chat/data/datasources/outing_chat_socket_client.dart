@@ -92,6 +92,8 @@ class OutingChatSocketClient {
       StreamController<OutingChatTypingSocketEvent>.broadcast();
   final _recordingController =
       StreamController<OutingChatRecordingSocketEvent>.broadcast();
+  final _messageStatusController =
+      StreamController<OutingChatMessageStatusSocketEvent>.broadcast();
   final _arrivalController = StreamController<String>.broadcast();
   final _dataController = StreamController<RealtimeChange>.broadcast();
   final _notificationController =
@@ -128,6 +130,8 @@ class OutingChatSocketClient {
       _typingController.stream;
   Stream<OutingChatRecordingSocketEvent> get recordingEvents =>
       _recordingController.stream;
+  Stream<OutingChatMessageStatusSocketEvent> get messageStatusUpdates =>
+      _messageStatusController.stream;
   Stream<String> get arrivalChanges => _arrivalController.stream;
   Stream<bool> get connectionChanges => _connectionController.stream;
 
@@ -355,6 +359,9 @@ class OutingChatSocketClient {
       socket.on('outing:recording', (raw) {
         if (session == _session) _onRecording(raw);
       });
+      socket.on('outing:message_status', (raw) {
+        if (session == _session) _onMessageStatus(raw);
+      });
       socket.on('outing:arrival_changed', (dynamic raw) {
         final id = _asStringKeyedMap(raw)?['outing_id'];
         if (!_disposed &&
@@ -578,17 +585,26 @@ class OutingChatSocketClient {
     });
   }
 
-  Future<ChatMessage?> sendVoiceMessage({
+  Future<SocketVoiceSendResult> sendVoiceMessage({
     required String outingId,
     required String audioMediaId,
     required int audioDurationMs,
     required List<int> audioWaveform,
     required String clientMessageId,
+    String? replyToMessageId,
   }) async {
-    if (_disposed || outingId.isEmpty || audioMediaId.isEmpty) return null;
+    if (_disposed || outingId.isEmpty || audioMediaId.isEmpty) {
+      return const SocketVoiceSendResult(
+        errorCode: 'INVALID_PAYLOAD',
+        retryable: true,
+      );
+    }
     final socket = _socket;
     if (socket == null || !socket.connected || !_joined.contains(outingId)) {
-      return null;
+      return const SocketVoiceSendResult(
+        errorCode: 'NOT_IN_ROOM',
+        retryable: true,
+      );
     }
     final ack = await _emitWithAck(socket, 'outing:send_voice', {
       'outingId': outingId,
@@ -596,12 +612,70 @@ class OutingChatSocketClient {
       'audioDurationMs': audioDurationMs,
       'audioWaveform': audioWaveform,
       'clientMessageId': clientMessageId,
+      if (replyToMessageId != null && replyToMessageId.isNotEmpty)
+        'replyToMessageId': replyToMessageId,
+    });
+    if (ack['ok'] != true) {
+      final code = ack['error']?.toString() ?? 'SEND_FAILED';
+      final terminal =
+          code == 'FORBIDDEN' ||
+          code == 'CHAT_CLOSED' ||
+          code == 'INVALID_MEDIA' ||
+          code == 'NOT_FOUND';
+      return SocketVoiceSendResult(errorCode: code, retryable: !terminal);
+    }
+    final raw = _asStringKeyedMap(ack['message']);
+    if (raw == null) {
+      return const SocketVoiceSendResult(
+        errorCode: 'EMPTY_ACK',
+        retryable: true,
+      );
+    }
+    final message = ChatMessageModel.fromJson(raw, outingId: outingId);
+    if (message.id.isEmpty) {
+      return const SocketVoiceSendResult(
+        errorCode: 'EMPTY_ACK',
+        retryable: true,
+      );
+    }
+    return SocketVoiceSendResult(message: message);
+  }
+
+  Future<List<ChatMessageStatusUpdate>?> acknowledgeMessagesDelivered(
+    String outingId,
+    List<String> messageIds,
+  ) => _acknowledgeReceipt('outing:message_delivered', outingId, messageIds);
+
+  Future<List<ChatMessageStatusUpdate>?> acknowledgeMessagesRead(
+    String outingId,
+    List<String> messageIds,
+  ) => _acknowledgeReceipt('outing:message_read', outingId, messageIds);
+
+  Future<List<ChatMessageStatusUpdate>?> _acknowledgeReceipt(
+    String event,
+    String outingId,
+    List<String> messageIds,
+  ) async {
+    if (_disposed || outingId.isEmpty || messageIds.isEmpty) return null;
+    final socket = _socket;
+    if (socket == null || !socket.connected || !_joined.contains(outingId)) {
+      return null;
+    }
+    final ack = await _emitWithAck(socket, event, {
+      'outingId': outingId,
+      'messageIds': messageIds,
     });
     if (ack['ok'] != true) return null;
-    final raw = _asStringKeyedMap(ack['message']);
-    if (raw == null) return null;
-    final message = ChatMessageModel.fromJson(raw, outingId: outingId);
-    return message.id.isEmpty ? null : message;
+    final rawUpdates = ack['updates'];
+    if (rawUpdates is! List) return const [];
+    final updates = <ChatMessageStatusUpdate>[];
+    for (final item in rawUpdates) {
+      final map = _asStringKeyedMap(item);
+      if (map == null) continue;
+      final parsed = ChatMessageStatusUpdate.tryFromJson(map);
+      if (parsed != null) updates.add(parsed);
+    }
+    return updates;
   }
 
   Future<void> dispose() async {
@@ -611,6 +685,7 @@ class OutingChatSocketClient {
     await _readController.close();
     await _typingController.close();
     await _recordingController.close();
+    await _messageStatusController.close();
     await _connectionController.close();
     await _arrivalController.close();
     await _dataController.close();
@@ -803,6 +878,26 @@ class OutingChatSocketClient {
     );
   }
 
+  void _onMessageStatus(dynamic raw) {
+    if (_disposed || _messageStatusController.isClosed) return;
+    final map = _asStringKeyedMap(raw);
+    if (map == null) return;
+    final outingId = (map['outing_id'] ?? map['outingId'])?.toString() ?? '';
+    final rawUpdates = map['updates'];
+    if (outingId.isEmpty || rawUpdates is! List) return;
+    final updates = <ChatMessageStatusUpdate>[];
+    for (final item in rawUpdates) {
+      final entry = _asStringKeyedMap(item);
+      if (entry == null) continue;
+      final parsed = ChatMessageStatusUpdate.tryFromJson(entry);
+      if (parsed != null) updates.add(parsed);
+    }
+    if (updates.isEmpty) return;
+    _messageStatusController.add(
+      OutingChatMessageStatusSocketEvent(outingId: outingId, updates: updates),
+    );
+  }
+
   void _emitConnection(bool connected) {
     if (_disposed || _connectionController.isClosed) return;
     _connectionController.add(connected);
@@ -913,4 +1008,26 @@ class OutingChatRecordingSocketEvent {
   final String displayName;
   final bool isRecording;
   final DateTime? timestamp;
+}
+
+class OutingChatMessageStatusSocketEvent {
+  const OutingChatMessageStatusSocketEvent({
+    required this.outingId,
+    required this.updates,
+  });
+
+  final String outingId;
+  final List<ChatMessageStatusUpdate> updates;
+}
+
+class SocketVoiceSendResult {
+  const SocketVoiceSendResult({
+    this.message,
+    this.errorCode,
+    this.retryable = false,
+  });
+
+  final ChatMessage? message;
+  final String? errorCode;
+  final bool retryable;
 }

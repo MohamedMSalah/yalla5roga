@@ -1,5 +1,6 @@
 import { chatHistoryQuerySchema } from "../../validators/chat/chat.validator.js";
 import type { NextFunction, Request, Response } from "express";
+import { AcknowledgeMessagesUseCase } from "../../usecases/chat/acknowledge-messages.usecase.js";
 import { ListMessagesUseCase } from "../../usecases/chat/list-messages.usecase.js";
 import { MarkChatReadUseCase } from "../../usecases/chat/mark-chat-read.usecase.js";
 import { SendMessageUseCase } from "../../usecases/chat/send-message.usecase.js";
@@ -17,10 +18,12 @@ export class ChatController {
       res.json({ success: true, data: message });
     } catch (error) { next(error); }
   };
+
   constructor(
     private readonly listMessages = new ListMessagesUseCase(),
     private readonly sendMessage = new SendMessageUseCase(),
     private readonly markRead = new MarkChatReadUseCase(),
+    private readonly receipts = new AcknowledgeMessagesUseCase(),
   ) {}
 
   listByOuting = async (req: Request, res: Response, next: NextFunction) => {
@@ -61,6 +64,7 @@ export class ChatController {
         audio_media_id: isVoice ? req.body.audioMediaId : null,
         audio_duration_ms: isVoice ? req.body.audioDurationMs : null,
         audio_waveform: isVoice ? req.body.audioWaveform ?? null : null,
+        reply_to_message_id: req.body.replyToMessageId ?? null,
         client_message_id: req.body.clientMessageId ?? null,
       });
 
@@ -80,6 +84,48 @@ export class ChatController {
         req.body?.through_message_id,
       );
       res.json({ success: true, data: read });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  markDelivered = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.user?.uid) throw new UnauthorizedError();
+      const updates = await this.receipts.markDelivered(
+        req.params.outingId as string,
+        req.user.uid,
+        req.body.messageIds,
+      );
+      res.json({ success: true, data: updates });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  markMessagesRead = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.user?.uid) throw new UnauthorizedError();
+      const updates = await this.receipts.markRead(
+        req.params.outingId as string,
+        req.user.uid,
+        req.body.messageIds,
+      );
+      res.json({ success: true, data: updates });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getMessageReceipts = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.user?.uid) throw new UnauthorizedError();
+      const details = await this.receipts.getReceipts(
+        req.params.outingId as string,
+        req.params.messageId as string,
+        req.user.uid,
+      );
+      res.json({ success: true, data: details });
     } catch (error) {
       next(error);
     }

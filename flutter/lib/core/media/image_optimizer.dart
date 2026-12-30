@@ -6,13 +6,30 @@ import 'package:image/image.dart' as img;
 
 typedef OptimizedImage = ({Uint8List bytes, String mimeType});
 
+enum MediaUploadFailureCode {
+  audioFileInvalid,
+  authFailed,
+  forbidden,
+  storageUnavailable,
+  uploadTimeout,
+  networkFailed,
+  uploadFailed,
+  cancelled,
+}
+
 class MediaUploadException implements Exception {
-  const MediaUploadException(this.message);
+  const MediaUploadException(
+    this.message, {
+    this.code = MediaUploadFailureCode.uploadFailed,
+    this.statusCode,
+  });
 
   final String message;
+  final MediaUploadFailureCode code;
+  final int? statusCode;
 
   @override
-  String toString() => 'MediaUploadException: $message';
+  String toString() => 'MediaUploadException(${code.name}): $message';
 }
 
 class ImageOptimizer {

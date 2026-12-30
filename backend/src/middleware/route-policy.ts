@@ -222,6 +222,9 @@ export const operations = {
   "chat": [
     "GET /api/outings/:outingId/messages",
     "POST /api/outings/:outingId/messages",
+    "POST /api/outings/:outingId/messages/delivered",
+    "POST /api/outings/:outingId/messages/read",
+    "GET /api/outings/:outingId/messages/:messageId/receipts",
     "PATCH /api/outings/:outingId/read",
     "PATCH /api/outings/:outingId/messages/:messageId",
     "DELETE /api/outings/:outingId/messages/:messageId"

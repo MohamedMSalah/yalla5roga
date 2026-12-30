@@ -14,11 +14,17 @@ class ChatMessageModel extends ChatMessage {
     super.clientMessageId,
     super.sentAt,
     super.deliveryStatus,
+    super.failureReason,
     super.messageType,
     super.audioUrl,
     super.audioDurationMs,
     super.audioWaveform,
     super.localAudioPath,
+    super.replyToMessageId,
+    super.replyTo,
+    super.totalRecipients,
+    super.deliveredCount,
+    super.readCount,
   });
 
   factory ChatMessageModel.fromEntity(ChatMessage message) {
@@ -34,11 +40,17 @@ class ChatMessageModel extends ChatMessage {
       clientMessageId: message.clientMessageId,
       sentAt: message.sentAt,
       deliveryStatus: message.deliveryStatus,
+      failureReason: message.failureReason,
       messageType: message.messageType,
       audioUrl: message.audioUrl,
       audioDurationMs: message.audioDurationMs,
       audioWaveform: message.audioWaveform,
       localAudioPath: message.localAudioPath,
+      replyToMessageId: message.replyToMessageId,
+      replyTo: message.replyTo,
+      totalRecipients: message.totalRecipients,
+      deliveredCount: message.deliveredCount,
+      readCount: message.readCount,
     );
   }
 
@@ -60,6 +72,14 @@ class ChatMessageModel extends ChatMessage {
         for (final value in rawWaveform.take(64))
           if (value is num && value.isFinite) value.round().clamp(0, 100),
     ];
+    final rawReply = json['reply_to'] ?? json['replyTo'];
+    final replyTo = rawReply is Map
+        ? ChatReplyReference.fromJson(rawReply)
+        : null;
+    final totalRecipients = json['total_recipients'] ?? json['totalRecipients'];
+    final deliveredCount = json['delivered_count'] ?? json['deliveredCount'];
+    final readCount = json['read_count'] ?? json['readCount'];
+
     return ChatMessageModel(
       id: apiString(json['id']) ?? '',
       outingId:
@@ -76,22 +96,32 @@ class ChatMessageModel extends ChatMessage {
           apiString(json['client_message_id']) ??
           apiString(json['clientMessageId']),
       sentAt: DateTime.tryParse(sentAtRaw ?? ''),
-      deliveryStatus: MessageDeliveryStatus.values.firstWhere(
-        (status) =>
-            status.name ==
-            (apiString(json['delivery_status']) ??
-                apiString(json['deliveryStatus'])),
-        orElse: () => MessageDeliveryStatus.sent,
+      deliveryStatus: parseDeliveryStatus(
+        apiString(json['delivery_status']) ?? apiString(json['deliveryStatus']),
       ),
-      messageType: typeRaw == 'voice'
-          ? ChatMessageType.voice
-          : ChatMessageType.text,
+      failureReason: ChatMessageFailureReason.tryParse(
+        json['failureReason'] ?? json['failure_reason'],
+      ),
+      messageType: switch (typeRaw) {
+        'voice' => ChatMessageType.voice,
+        'image' => ChatMessageType.image,
+        'video' => ChatMessageType.video,
+        _ => ChatMessageType.text,
+      },
       audioUrl: apiString(json['audio_url']) ?? apiString(json['audioUrl']),
       audioDurationMs: durationMs,
       audioWaveform: List.unmodifiable(waveform),
       localAudioPath:
           apiString(json['localAudioPath']) ??
           apiString(json['local_audio_path']),
+      replyToMessageId:
+          apiString(json['reply_to_message_id']) ??
+          apiString(json['replyToMessageId']) ??
+          replyTo?.id,
+      replyTo: replyTo,
+      totalRecipients: totalRecipients is num ? totalRecipients.toInt() : 0,
+      deliveredCount: deliveredCount is num ? deliveredCount.toInt() : 0,
+      readCount: readCount is num ? readCount.toInt() : 0,
     );
   }
 }

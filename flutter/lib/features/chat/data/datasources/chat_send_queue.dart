@@ -87,11 +87,20 @@ class ChatSendQueue {
   }
 
   /// Returns whether another attempt is needed after a transient failure.
-  Future<bool> flush(Future<ChatMessage> Function(ChatMessage) send) {
-    return _drain ??= _flush(send).whenComplete(() => _drain = null);
+  Future<bool> flush(
+    Future<ChatMessage> Function(ChatMessage) send, {
+    bool Function(ChatMessage)? shouldSkip,
+  }) {
+    return _drain ??= _flush(
+      send,
+      shouldSkip: shouldSkip,
+    ).whenComplete(() => _drain = null);
   }
 
-  Future<bool> _flush(Future<ChatMessage> Function(ChatMessage) send) async {
+  Future<bool> _flush(
+    Future<ChatMessage> Function(ChatMessage) send, {
+    bool Function(ChatMessage)? shouldSkip,
+  }) async {
     final uid = userId();
     final generation = _generation;
     if (uid == null) return false;
@@ -100,6 +109,7 @@ class ChatSendQueue {
     for (final message in _read(uid)) {
       if (!current()) return false;
       if (message.deliveryStatus != MessageDeliveryStatus.pending) continue;
+      if (shouldSkip?.call(message) == true) continue;
       final key = '${_prefix(uid)}${message.clientMessageId}';
       try {
         final saved = await send(message);
@@ -119,6 +129,13 @@ class ChatSendQueue {
         }
         final failed = message.copyWith(
           deliveryStatus: MessageDeliveryStatus.failed,
+          failureReason:
+              message.failureReason ??
+              (status == 403
+                  ? ChatMessageFailureReason.forbidden
+                  : status == 409
+                  ? ChatMessageFailureReason.chatClosed
+                  : ChatMessageFailureReason.persistenceFailed),
         );
         await _write(uid, failed);
         if (!current()) return false;

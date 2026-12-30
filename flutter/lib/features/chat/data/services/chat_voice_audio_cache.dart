@@ -80,6 +80,43 @@ class ChatVoiceAudioCache {
     }
   }
 
+  /// Atomically copies a verified local recording into the account-scoped
+  /// cache so the sender's raw temp file can be cleaned up safely.
+  Future<File?> putLocalFile({
+    required String uid,
+    required String assetId,
+    required String sourcePath,
+  }) async {
+    if (uid.trim().isEmpty || assetId.trim().isEmpty || sourcePath.isEmpty) {
+      return null;
+    }
+    try {
+      final source = File(sourcePath);
+      if (!await source.exists()) return null;
+      final size = await source.length();
+      if (size < _minValidAudioBytes || size > _maxSingleFileBytes) {
+        return null;
+      }
+      final dir = await _accountDir(uid);
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+      final target = await _fileFor(uid, assetId);
+      final tempFile = File(
+        '${target.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
+      );
+      await source.copy(tempFile.path);
+      if (await target.exists()) {
+        await target.delete();
+      }
+      final saved = await tempFile.rename(target.path);
+      await _evictIfNeeded(dir);
+      return saved;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Downloads [url] atomically into `<cache>/<uid>/<assetId>.m4a`,
   /// deduplicating concurrent requests for the same asset.
   Future<File> downloadAndCache({
@@ -91,14 +128,15 @@ class ChatVoiceAudioCache {
     final key = '$uid:$assetId';
     final existing = _inflight[key];
     if (existing != null) return existing;
-    final work = _download(
-      uid: uid,
-      assetId: assetId,
-      url: url,
-      dio: dio ?? _dio,
-    ).whenComplete(() {
-      _inflight.remove(key);
-    });
+    final work =
+        _download(
+          uid: uid,
+          assetId: assetId,
+          url: url,
+          dio: dio ?? _dio,
+        ).whenComplete(() {
+          _inflight.remove(key);
+        });
     _inflight[key] = work;
     return work;
   }

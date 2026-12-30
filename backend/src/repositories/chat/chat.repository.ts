@@ -1,6 +1,8 @@
 import { ChatDatasource } from "../../datasources/chat/chat.datasource.js";
 import type {
   ChatMessage,
+  ChatMessageReceiptDetail,
+  ChatMessageStatusUpdate,
   ChatHistoryPage,
   StoredChatRead,
   CreateChatMessageInput,
@@ -37,5 +39,33 @@ export class ChatRepository implements IChatRepository {
 
   updateMessage(id: string, text: string): Promise<ChatMessage> {
     return this.datasource.updateMessage(id, text);
+  }
+
+  markMessagesDelivered(
+    outingId: string,
+    recipientId: string,
+    messageIds: string[],
+  ): Promise<ChatMessageStatusUpdate[]> {
+    return this.datasource.markMessagesDelivered(outingId, recipientId, messageIds);
+  }
+
+  markMessagesRead(
+    outingId: string,
+    recipientId: string,
+    messageIds: string[],
+  ): Promise<{ updates: ChatMessageStatusUpdate[]; newestMessageId: string | null }> {
+    return this.datasource.markMessagesRead(outingId, recipientId, messageIds);
+  }
+
+  markReceiptsReadThrough(
+    outingId: string,
+    recipientId: string,
+    throughMessageId?: string,
+  ): Promise<ChatMessageStatusUpdate[]> {
+    return this.datasource.markReceiptsReadThrough(outingId, recipientId, throughMessageId);
+  }
+
+  getMessageReceipts(outingId: string, messageId: string): Promise<ChatMessageReceiptDetail[]> {
+    return this.datasource.getMessageReceipts(outingId, messageId);
   }
 }

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:yalla_5roga/core/media/media_reference.dart';
 import 'package:yalla_5roga/core/media/media_url_resolver.dart';
 import 'package:yalla_5roga/features/chat/data/services/chat_voice_audio_cache.dart';
+import 'package:yalla_5roga/features/chat/data/services/chat_voice_diagnostics.dart';
 
 enum VoicePlaybackError { unavailable, networkFailed, playbackFailed }
 
@@ -85,6 +86,13 @@ class AudioPlayersChatVoicePlayer implements ChatVoicePlayer {
       );
     });
     _completeSub = _player.onPlayerComplete.listen((_) {
+      final finishedId = _state.value.activeMessageId;
+      if (finishedId != null) {
+        ChatVoiceDiagnostics.log(
+          stage: 'playback_complete',
+          messageId: finishedId,
+        );
+      }
       _state.value = const VoicePlaybackState();
     });
     _playerStateSub = _player.onPlayerStateChanged.listen((playerState) {
@@ -180,6 +188,13 @@ class AudioPlayersChatVoicePlayer implements ChatVoicePlayer {
 
     Source? source;
     VoicePlaybackError failure = VoicePlaybackError.unavailable;
+    final assetId = audioUrl == null ? null : parseMediaId(audioUrl);
+    ChatVoiceDiagnostics.log(
+      stage: 'playback_start',
+      messageId: messageId,
+      mediaId: assetId,
+      durationMs: fallbackDurationMs,
+    );
     try {
       if (localPath != null && localPath.isNotEmpty) {
         final localFile = File(localPath);
@@ -188,13 +203,17 @@ class AudioPlayersChatVoicePlayer implements ChatVoicePlayer {
         }
       }
       if (source == null && audioUrl != null && audioUrl.isNotEmpty) {
-        final assetId = parseMediaId(audioUrl);
         final cache = _audioCache;
         final uid = _uidProvider();
         if (assetId != null && cache != null && uid != null && uid.isNotEmpty) {
           final cached = await cache.getCached(uid, assetId);
           if (_disposed || gen != _requestGeneration) return;
           if (cached != null) {
+            ChatVoiceDiagnostics.log(
+              stage: 'playback_cache_hit',
+              messageId: messageId,
+              mediaId: assetId,
+            );
             source = DeviceFileSource(cached.path);
           } else {
             final downloaded = await _downloadWithRefresh(
@@ -202,6 +221,7 @@ class AudioPlayersChatVoicePlayer implements ChatVoicePlayer {
               uid: uid,
               assetId: assetId,
               reference: audioUrl,
+              messageId: messageId,
             );
             if (_disposed || gen != _requestGeneration) return;
             source = downloaded == null
@@ -216,18 +236,37 @@ class AudioPlayersChatVoicePlayer implements ChatVoicePlayer {
           }
         }
       }
-    } on DioException {
+    } on DioException catch (error) {
       if (_disposed || gen != _requestGeneration) return;
       failure = VoicePlaybackError.networkFailed;
+      ChatVoiceDiagnostics.log(
+        stage: 'playback_error',
+        messageId: messageId,
+        mediaId: assetId,
+        statusCode: error.response?.statusCode,
+        errorCode: 'network_failed',
+      );
       source = null;
-    } catch (_) {
+    } catch (error) {
       if (_disposed || gen != _requestGeneration) return;
       failure = VoicePlaybackError.playbackFailed;
+      ChatVoiceDiagnostics.log(
+        stage: 'playback_error',
+        messageId: messageId,
+        mediaId: assetId,
+        errorCode: error.runtimeType.toString(),
+      );
       source = null;
     }
 
     if (_disposed || gen != _requestGeneration) return;
     if (source == null) {
+      ChatVoiceDiagnostics.log(
+        stage: 'playback_error',
+        messageId: messageId,
+        mediaId: assetId,
+        errorCode: failure.name,
+      );
       _state.value = VoicePlaybackState(
         error: failure,
         errorMessageId: messageId,
@@ -236,8 +275,14 @@ class AudioPlayersChatVoicePlayer implements ChatVoicePlayer {
     }
     try {
       await _player.play(source);
-    } catch (_) {
+    } catch (error) {
       if (_disposed || gen != _requestGeneration) return;
+      ChatVoiceDiagnostics.log(
+        stage: 'playback_error',
+        messageId: messageId,
+        mediaId: assetId,
+        errorCode: error.runtimeType.toString(),
+      );
       _state.value = VoicePlaybackState(
         error: VoicePlaybackError.playbackFailed,
         errorMessageId: messageId,
@@ -250,19 +295,32 @@ class AudioPlayersChatVoicePlayer implements ChatVoicePlayer {
     required String uid,
     required String assetId,
     required String reference,
+    required String messageId,
   }) async {
     final url = await _resolveUrl(reference, forceRefresh: false);
     if (url == null || url.isEmpty) return null;
     try {
-      return await cache.downloadAndCache(
+      final file = await cache.downloadAndCache(
         uid: uid,
         assetId: assetId,
         url: url,
         dio: _downloadDio,
       );
+      ChatVoiceDiagnostics.log(
+        stage: 'playback_downloaded',
+        messageId: messageId,
+        mediaId: assetId,
+      );
+      return file;
     } on DioException catch (error) {
       final status = error.response?.statusCode;
       if (status != 401 && status != 403) rethrow;
+      ChatVoiceDiagnostics.log(
+        stage: 'playback_url_refreshed',
+        messageId: messageId,
+        mediaId: assetId,
+        statusCode: status,
+      );
       final freshUrl = await _resolveUrl(reference, forceRefresh: true);
       if (freshUrl == null || freshUrl.isEmpty) rethrow;
       return cache.downloadAndCache(

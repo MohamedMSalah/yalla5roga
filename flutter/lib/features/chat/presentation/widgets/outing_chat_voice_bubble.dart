@@ -23,33 +23,6 @@ class OutingChatVoiceBubble extends StatelessWidget {
   final ChatVoicePlayer? player;
   final MediaUploadProgress? uploadProgress;
 
-  static const _fallbackBars = <int>[
-    24,
-    38,
-    62,
-    44,
-    80,
-    56,
-    34,
-    72,
-    90,
-    64,
-    48,
-    36,
-    78,
-    52,
-    40,
-    66,
-    84,
-    46,
-    30,
-    58,
-    70,
-    42,
-    32,
-    54,
-  ];
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -80,7 +53,7 @@ class OutingChatVoiceBubble extends StatelessWidget {
     final progress = totalMs > 0 ? (posMs / totalMs).clamp(0.0, 1.0) : 0.0;
     final bars = message.audioWaveform.isNotEmpty
         ? message.audioWaveform.take(32).toList()
-        : _fallbackBars;
+        : const <int>[];
     final displayDuration = Duration(
       milliseconds: active && posMs > 0 ? posMs : totalMs,
     );
@@ -189,36 +162,53 @@ class OutingChatVoiceBubble extends StatelessWidget {
                     },
                     child: SizedBox(
                       height: 30,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          for (var i = 0; i < bars.length; i++)
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 1,
-                                ),
-                                child: FractionallySizedBox(
-                                  heightFactor: (bars[i] / 100).clamp(
-                                    0.18,
-                                    1.0,
-                                  ),
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color:
-                                          progress > 0 &&
-                                              (i / bars.length) <= progress
-                                          ? activeBarColor
-                                          : inactiveBarColor,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
+                      child: bars.isEmpty
+                          ? Center(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(
+                                  minHeight: 4,
+                                  value: progress,
+                                  backgroundColor: inactiveBarColor,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    activeBarColor,
                                   ),
                                 ),
                               ),
+                            )
+                          : Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                for (var i = 0; i < bars.length; i++)
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 1,
+                                      ),
+                                      child: FractionallySizedBox(
+                                        heightFactor: (bars[i] / 100).clamp(
+                                          0.18,
+                                          1.0,
+                                        ),
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color:
+                                                progress > 0 &&
+                                                    (i / bars.length) <=
+                                                        progress
+                                                ? activeBarColor
+                                                : inactiveBarColor,
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                        ],
-                      ),
                     ),
                   ),
                 ),

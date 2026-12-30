@@ -5,6 +5,7 @@ import 'package:yalla_5roga/core/error/exception_mapper.dart';
 import 'package:yalla_5roga/core/media/media_reference.dart';
 import 'package:yalla_5roga/core/media/media_upload_service.dart';
 import 'package:yalla_5roga/features/chat/data/datasources/chat_send_queue.dart';
+import 'package:yalla_5roga/features/chat/data/services/chat_voice_audio_cache.dart';
 import 'package:yalla_5roga/features/chat/domain/outing_chat_message_merge.dart';
 
 import 'package:yalla_5roga/core/cache/cache_policy.dart';
@@ -37,86 +38,142 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
   final RequestDeduper _deduper;
   final ChatSendQueue? sendQueue;
   final MediaUploadService? mediaUploads;
+  final _inFlightVoiceClientIds = <String>{};
+
+  @override
+  void markVoiceSendActive(String clientMessageId) {
+    _inFlightVoiceClientIds.add(clientMessageId);
+  }
+
+  @override
+  void markVoiceSendInactive(String clientMessageId) {
+    _inFlightVoiceClientIds.remove(clientMessageId);
+  }
 
   Future<bool> flushSends() async {
     if (!await networkInfo.isConnected) return true;
-    return await sendQueue?.flush((pending) async {
-          final outingId = pending.outingId!;
-          final generation = _generation;
-          if (pending.isVoice) {
-            var mediaId = parseMediaId(pending.audioUrl);
-            if (mediaId == null) {
-              final uploader = mediaUploads;
-              final localPath = pending.localAudioPath;
-              if (uploader == null) {
-                throw const ServerException(
-                  'Voice uploads are not configured',
-                  'UNAVAILABLE',
-                  503,
-                );
-              }
-              if (localPath == null ||
-                  localPath.isEmpty ||
-                  !await File(localPath).exists()) {
-                throw const ServerException(
-                  'Voice recording file is no longer available',
-                  'MISSING_LOCAL_FILE',
-                  422,
-                );
-              }
-              try {
-                final uploaded = await uploader.uploadLocalAudio(
-                  path: localPath,
-                  outingId: outingId,
-                );
-                mediaId = uploaded.mediaId;
-                await updateQueuedVoiceMessage(
-                  pending.copyWith(audioUrl: uploaded.reference),
-                );
-              } on MediaUploadException catch (error) {
-                final lower = error.message.toLowerCase();
-                final permanent =
-                    lower.contains('missing') ||
-                    lower.contains('empty') ||
-                    lower.contains('limit') ||
-                    lower.contains('corrupted') ||
-                    lower.contains('unsupported') ||
-                    lower.contains('permission');
-                if (permanent) {
-                  throw ServerException(error.message, 'INVALID_MEDIA', 422);
+    return await sendQueue?.flush(
+          (pending) async {
+            final outingId = pending.outingId!;
+            final generation = _generation;
+            if (pending.isVoice) {
+              var mediaId = parseMediaId(pending.audioUrl);
+              if (mediaId == null) {
+                final uploader = mediaUploads;
+                final localPath = pending.localAudioPath;
+                if (uploader == null) {
+                  throw const ServerException(
+                    'Voice uploads are not configured',
+                    'UNAVAILABLE',
+                    503,
+                  );
                 }
-                throw NetworkException(error.message);
+                if (localPath == null ||
+                    localPath.isEmpty ||
+                    !await File(localPath).exists()) {
+                  throw const ServerException(
+                    'Voice recording file is no longer available',
+                    'MISSING_LOCAL_FILE',
+                    422,
+                  );
+                }
+                try {
+                  final uploaded = await uploader.uploadLocalAudio(
+                    path: localPath,
+                    outingId: outingId,
+                    traceId: pending.clientMessageId,
+                  );
+                  mediaId = uploaded.mediaId;
+                  await updateQueuedVoiceMessage(
+                    pending.copyWith(audioUrl: uploaded.reference),
+                  );
+                } on MediaUploadException catch (error) {
+                  switch (error.code) {
+                    case MediaUploadFailureCode.authFailed:
+                      throw ServerException(error.message, 'UNAUTHORIZED', 401);
+                    case MediaUploadFailureCode.storageUnavailable:
+                      throw ServerException(error.message, 'UNAVAILABLE', 503);
+                    case MediaUploadFailureCode.uploadTimeout:
+                    case MediaUploadFailureCode.networkFailed:
+                      throw NetworkException(error.message);
+                    case MediaUploadFailureCode.audioFileInvalid:
+                      throw ServerException(
+                        error.message,
+                        'INVALID_MEDIA',
+                        422,
+                      );
+                    case MediaUploadFailureCode.forbidden:
+                      throw ServerException(error.message, 'FORBIDDEN', 403);
+                    case MediaUploadFailureCode.cancelled:
+                    case MediaUploadFailureCode.uploadFailed:
+                      if (error.statusCode != null &&
+                          error.statusCode! >= 500) {
+                        throw ServerException(
+                          error.message,
+                          'UPLOAD_FAILED',
+                          error.statusCode,
+                        );
+                      }
+                      throw NetworkException(error.message);
+                  }
+                }
               }
+              final saved = await remote.sendVoiceMessage(
+                outingId: outingId,
+                audioMediaId: mediaId,
+                audioDurationMs: (pending.audioDurationMs ?? 500).clamp(
+                  500,
+                  300_000,
+                ),
+                audioWaveform: pending.audioWaveform,
+                senderId: pending.senderId!,
+                senderName: pending.sender,
+                clientMessageId: pending.clientMessageId!,
+                replyToMessageId: pending.replyToMessageId,
+              );
+              String? playbackPath = pending.localAudioPath;
+              final cache = ChatVoiceAudioCache.active;
+              if (cache != null &&
+                  playbackPath != null &&
+                  playbackPath.isNotEmpty &&
+                  pending.senderId != null) {
+                final cached = await cache.putLocalFile(
+                  uid: pending.senderId!,
+                  assetId: mediaId,
+                  sourcePath: playbackPath,
+                );
+                if (cached != null) {
+                  playbackPath = cached.path;
+                }
+              }
+              final enriched = saved.copyWith(
+                localAudioPath: playbackPath,
+                replyTo: saved.replyTo ?? pending.replyTo,
+                clearFailureReason: true,
+              );
+              if (generation == _generation) await _upsert(outingId, enriched);
+              return enriched;
             }
-            final saved = await remote.sendVoiceMessage(
+            final saved = await remote.sendMessage(
               outingId: outingId,
-              audioMediaId: mediaId,
-              audioDurationMs: (pending.audioDurationMs ?? 500).clamp(
-                500,
-                300_000,
-              ),
-              audioWaveform: pending.audioWaveform,
+              text: pending.text,
               senderId: pending.senderId!,
               senderName: pending.sender,
               clientMessageId: pending.clientMessageId!,
+              replyToMessageId: pending.replyToMessageId,
             );
             final enriched = saved.copyWith(
-              localAudioPath: pending.localAudioPath,
-              deliveryStatus: MessageDeliveryStatus.sent,
+              replyTo: saved.replyTo ?? pending.replyTo,
+              clearFailureReason: true,
             );
             if (generation == _generation) await _upsert(outingId, enriched);
             return enriched;
-          }
-          final saved = await remote.sendMessage(
-            outingId: outingId,
-            text: pending.text,
-            senderId: pending.senderId!,
-            senderName: pending.sender,
-            clientMessageId: pending.clientMessageId!,
-          );
-          if (generation == _generation) await _upsert(outingId, saved);
-          return saved;
-        }) ??
+          },
+          shouldSkip: (pending) =>
+              pending.isVoice &&
+              pending.clientMessageId != null &&
+              _inFlightVoiceClientIds.contains(pending.clientMessageId),
+        ) ??
         false;
   }
 
@@ -216,9 +273,6 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
           },
           (page) async {
             if (generation != _generation) return const Right([]);
-            // Recovery replaces a bounded authoritative window, including edited
-            // messages and tombstones missed while disconnected. Older history
-            // remains available through its normal cursor.
             final canonical = [...page.messages];
             var cursor = page.nextCursor;
             final retain = cachedMessages(outingId)
@@ -274,6 +328,8 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
     required String senderId,
     required String senderName,
     String? avatar,
+    String? replyToMessageId,
+    ChatReplyReference? replyTo,
   }) async {
     final now = DateTime.now();
     final clientMessageId = newClientUuid();
@@ -288,16 +344,15 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
       avatar: avatar,
       senderId: senderId,
       sentAt: now,
-      deliveryStatus: MessageDeliveryStatus.sent,
+      deliveryStatus: MessageDeliveryStatus.pending,
+      replyToMessageId: replyToMessageId,
+      replyTo: replyTo,
     );
     final queue = sendQueue;
     if (queue != null) {
-      final queued = pending.copyWith(
-        deliveryStatus: MessageDeliveryStatus.pending,
-      );
       try {
-        await queue.add(queued);
-        return Right(queued);
+        await queue.add(pending);
+        return Right(pending);
       } on AppException catch (error) {
         return Left(ExceptionMapper.toFailure(error));
       } catch (_) {
@@ -315,6 +370,7 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
         senderId: senderId,
         senderName: senderName,
         clientMessageId: clientMessageId,
+        replyToMessageId: replyToMessageId,
       ),
       reason: 'sendOutingChat',
     );
@@ -331,7 +387,8 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
           isMine: true,
           senderId: senderId,
           sentAt: remoteMessage.sentAt ?? now,
-          deliveryStatus: MessageDeliveryStatus.sent,
+          replyTo: remoteMessage.replyTo ?? replyTo,
+          clearFailureReason: true,
         );
         await _replace(outingId, pending.id, saved);
         return Right(saved);
@@ -349,6 +406,8 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
     required String senderName,
     required String clientMessageId,
     String? avatar,
+    String? replyToMessageId,
+    ChatReplyReference? replyTo,
   }) async {
     final generation = _generation;
     final result = await guardRemote(
@@ -361,6 +420,7 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
         senderId: senderId,
         senderName: senderName,
         clientMessageId: clientMessageId,
+        replyToMessageId: replyToMessageId,
       ),
       reason: 'sendOutingChatVoice',
     );
@@ -373,7 +433,8 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
           isMine: true,
           avatar: saved.avatar ?? avatar,
           senderId: senderId,
-          deliveryStatus: MessageDeliveryStatus.sent,
+          replyTo: saved.replyTo ?? replyTo,
+          clearFailureReason: true,
         );
         await _upsert(outingId, enriched);
         return Right(enriched);
@@ -387,6 +448,42 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
       networkInfo,
       () => remote.markRead(outingId),
       reason: 'markOutingChatRead',
+    );
+  }
+
+  @override
+  Future<Either<Failure, List<ChatMessageStatusUpdate>>> markMessagesDelivered(
+    String outingId,
+    List<String> messageIds,
+  ) {
+    return guardRemote(
+      networkInfo,
+      () => remote.markMessagesDelivered(outingId, messageIds),
+      reason: 'markOutingMessagesDelivered',
+    );
+  }
+
+  @override
+  Future<Either<Failure, List<ChatMessageStatusUpdate>>> markMessagesRead(
+    String outingId,
+    List<String> messageIds,
+  ) {
+    return guardRemote(
+      networkInfo,
+      () => remote.markMessagesRead(outingId, messageIds),
+      reason: 'markOutingMessagesRead',
+    );
+  }
+
+  @override
+  Future<Either<Failure, List<ChatMessageReceiptDetail>>> getMessageReceipts(
+    String outingId,
+    String messageId,
+  ) {
+    return guardRemote(
+      networkInfo,
+      () => remote.getMessageReceipts(outingId, messageId),
+      reason: 'getOutingMessageReceipts',
     );
   }
 
@@ -418,6 +515,7 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
     try {
       final pending = message.copyWith(
         deliveryStatus: MessageDeliveryStatus.pending,
+        clearFailureReason: true,
       );
       await queue.add(pending);
       return Right(pending);
@@ -495,48 +593,16 @@ class OutingChatRepositoryImpl implements OutingChatRepository {
     List<ChatMessage> localMessages,
     List<ChatMessage> remoteMessages,
   ) {
-    if (localMessages.any((item) => isLocalPendingMessageId(item.id)) ||
-        remoteMessages.any((item) => isLocalPendingMessageId(item.id))) {
-      final byClientId = {
-        for (final item in [...localMessages, ...remoteMessages])
-          if (!isLocalPendingMessageId(item.id) && item.clientMessageId != null)
-            item.clientMessageId,
-      };
-      localMessages = localMessages
-          .where(
-            (item) =>
-                !isLocalPendingMessageId(item.id) ||
-                !byClientId.contains(item.clientMessageId),
-          )
-          .toList();
-      remoteMessages = remoteMessages
-          .where(
-            (item) =>
-                !isLocalPendingMessageId(item.id) ||
-                !byClientId.contains(item.clientMessageId),
-          )
-          .toList();
-    }
-    final byId = <String, ChatMessage>{};
+    var next = <ChatMessage>[];
     for (final message in localMessages) {
       if (message.id.isEmpty) continue;
-      byId[message.id] = message;
+      next = upsertOutingChatMessage(next, message);
     }
     for (final message in remoteMessages) {
       if (message.id.isEmpty) continue;
-      if (byId[message.id]?.isDeleted == true && !message.isDeleted) {
-        continue;
-      }
-      byId[message.id] = message;
+      next = upsertOutingChatMessage(next, message);
     }
-    final merged = byId.values.toList()
-      ..sort((a, b) {
-        final aTime = a.sentAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final bTime = b.sentAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final byTime = aTime.compareTo(bTime);
-        return byTime != 0 ? byTime : a.id.compareTo(b.id);
-      });
-    return merged;
+    return next;
   }
 
   String _clock(DateTime at) {

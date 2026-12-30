@@ -1,3 +1,4 @@
+import { logger } from "../monitoring/logger.js";
 import { observeSocketAck } from "../monitoring/socket.js";
 import { increment } from "../monitoring/metrics.js";
 import { report } from "../monitoring/issues.js";
@@ -9,9 +10,10 @@ import {
   MAX_CHAT_AUDIO_DURATION_MS,
   MIN_CHAT_AUDIO_DURATION_MS,
 } from "../services/media/audio-validation.js";
+import { AcknowledgeMessagesUseCase } from "../usecases/chat/acknowledge-messages.usecase.js";
 import { SendMessageUseCase } from "../usecases/chat/send-message.usecase.js";
 import { voiceWaveformSchema } from "../validators/chat/chat.validator.js";
-import type { ChatMessage } from "../types/chat/chat.types.js";
+import type { ChatMessage, ChatMessageStatusUpdate } from "../types/chat/chat.types.js";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../utils/errors.js";
 import { serializeChatMessage } from "./chat-emitter.js";
 import { outingRealtimeUsers } from "./data-changes.js";
@@ -40,7 +42,13 @@ const sendVoicePayloadSchema = z.object({
     .min(MIN_CHAT_AUDIO_DURATION_MS)
     .max(MAX_CHAT_AUDIO_DURATION_MS),
   audioWaveform: voiceWaveformSchema.optional(),
+  replyToMessageId: z.uuid().optional().nullable(),
   clientMessageId: z.uuid().optional(),
+});
+
+const receiptAckPayloadSchema = z.object({
+  outingId: z.uuid(),
+  messageIds: z.array(z.uuid()).min(1).max(100),
 });
 
 export type ChatGatewayDeps = {
@@ -54,8 +62,19 @@ export type ChatGatewayDeps = {
     audioMediaId: string;
     audioDurationMs: number;
     audioWaveform?: number[];
+    replyToMessageId?: string | null;
     clientMessageId?: string;
   }) => Promise<ChatMessage>;
+  acknowledgeDelivered?: (
+    outingId: string,
+    userId: string,
+    messageIds: string[],
+  ) => Promise<ChatMessageStatusUpdate[]>;
+  acknowledgeRead?: (
+    outingId: string,
+    userId: string,
+    messageIds: string[],
+  ) => Promise<ChatMessageStatusUpdate[]>;
   now?: () => number;
   typingMinIntervalMs?: number;
   recordingMinIntervalMs?: number;
@@ -66,6 +85,7 @@ type Ack = (payload: {
   error?: string;
   room?: string;
   message?: ReturnType<typeof serializeChatMessage>;
+  updates?: ChatMessageStatusUpdate[];
 }) => void;
 
 function safeAck(ack: unknown, payload: Parameters<Ack>[0]) {
@@ -108,8 +128,18 @@ export function registerChatGateway(io: Server, deps: ChatGatewayDeps = {}): voi
         audio_media_id: input.audioMediaId,
         audio_duration_ms: input.audioDurationMs,
         audio_waveform: input.audioWaveform ?? null,
+        reply_to_message_id: input.replyToMessageId ?? null,
         client_message_id: input.clientMessageId ?? null,
       }));
+  const defaultReceipts = new AcknowledgeMessagesUseCase();
+  const acknowledgeDelivered =
+    deps.acknowledgeDelivered ??
+    ((outingId, userId, messageIds) =>
+      defaultReceipts.markDelivered(outingId, userId, messageIds));
+  const acknowledgeRead =
+    deps.acknowledgeRead ??
+    ((outingId, userId, messageIds) =>
+      defaultReceipts.markRead(outingId, userId, messageIds));
   const now = deps.now ?? Date.now;
   const typingMinIntervalMs = deps.typingMinIntervalMs ?? 500;
   const recordingMinIntervalMs = deps.recordingMinIntervalMs ?? 500;
@@ -437,9 +467,20 @@ export function registerChatGateway(io: Server, deps: ChatGatewayDeps = {}): voi
         return;
       }
 
-      const { outingId, audioMediaId, audioDurationMs, audioWaveform, clientMessageId } = parsed.data;
+      const {
+        outingId,
+        audioMediaId,
+        audioDurationMs,
+        audioWaveform,
+        replyToMessageId,
+        clientMessageId,
+      } = parsed.data;
       const room = outingChatRoom(outingId);
       if (!socket.rooms.has(room)) {
+        logger.warn(
+          { event: "socket_send_voice_rejected", outingId, mediaId: audioMediaId, clientMessageId, errorCode: "NOT_IN_ROOM" },
+          "Socket voice send rejected because socket is not in room",
+        );
         safeAck(ack, { ok: false, error: "NOT_IN_ROOM" });
         return;
       }
@@ -451,11 +492,23 @@ export function registerChatGateway(io: Server, deps: ChatGatewayDeps = {}): voi
           audioMediaId,
           audioDurationMs,
           audioWaveform,
+          replyToMessageId: replyToMessageId ?? null,
           clientMessageId,
         });
         if (activeRecordingOutings.has(outingId)) {
           await stopActiveRecording(outingId, uid);
         }
+        logger.info(
+          {
+            event: "socket_send_voice_ok",
+            outingId,
+            messageId: saved.id,
+            mediaId: audioMediaId,
+            clientMessageId,
+            durationMs: audioDurationMs,
+          },
+          "Socket voice note persisted and acknowledged",
+        );
         safeAck(ack, { ok: true, message: serializeChatMessage(saved) });
       } catch (error) {
         if (error instanceof ForbiddenError) {
@@ -475,9 +528,57 @@ export function registerChatGateway(io: Server, deps: ChatGatewayDeps = {}): voi
           safeAck(ack, { ok: false, error: "INVALID_MEDIA" });
           return;
         }
+        logger.warn(
+          { event: "socket_send_voice_failed", outingId, mediaId: audioMediaId, clientMessageId, errorCode: "SEND_FAILED" },
+          "Socket voice note send failed",
+        );
         report(error, "socket", "chat_send_voice");
         safeAck(ack, { ok: false, error: "SEND_FAILED" });
       }
     });
+
+    const handleReceiptAck = (
+      eventName: "outing:message_delivered" | "outing:message_read",
+      handler: (outingId: string, uid: string, messageIds: string[]) => Promise<ChatMessageStatusUpdate[]>,
+    ) => {
+      socket.on(eventName, async (raw: unknown, callback?: unknown) => {
+        const ack = observeSocketAck(eventName, callback);
+        const uid = uidOf(socket);
+        if (!uid) {
+          safeAck(ack, { ok: false, error: "UNAUTHORIZED" });
+          return;
+        }
+        const parsed = receiptAckPayloadSchema.safeParse(raw);
+        if (!parsed.success) {
+          safeAck(ack, { ok: false, error: "INVALID_PAYLOAD" });
+          return;
+        }
+        const { outingId, messageIds } = parsed.data;
+        const room = outingChatRoom(outingId);
+        if (!socket.rooms.has(room)) {
+          safeAck(ack, { ok: false, error: "NOT_IN_ROOM" });
+          return;
+        }
+        try {
+          const updates = await handler(outingId, uid, messageIds);
+          safeAck(ack, { ok: true, updates });
+        } catch (error) {
+          if (error instanceof ForbiddenError) {
+            await socket.leave(room);
+            safeAck(ack, { ok: false, error: "FORBIDDEN" });
+            return;
+          }
+          if (error instanceof NotFoundError) {
+            safeAck(ack, { ok: false, error: "NOT_FOUND" });
+            return;
+          }
+          report(error, "socket", eventName);
+          safeAck(ack, { ok: false, error: "ACK_FAILED" });
+        }
+      });
+    };
+
+    handleReceiptAck("outing:message_delivered", acknowledgeDelivered);
+    handleReceiptAck("outing:message_read", acknowledgeRead);
   });
 }

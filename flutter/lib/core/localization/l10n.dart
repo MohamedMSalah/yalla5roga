@@ -3691,6 +3691,56 @@ class L10n {
     'Voice messages are temporarily unavailable.',
     'الرسائل الصوتية غير متاحة حالياً.',
   );
+  String get voiceErrorRecordingFailed => _t('Recording failed', 'فشل التسجيل');
+  String get voiceErrorAudioInvalid => _t(
+    'Audio file is invalid or too large',
+    'الملف الصوتي غير صالح أو كبير جداً',
+  );
+  String get voiceErrorUploadFailed =>
+      _t('Upload failed. Tap to retry.', 'فشل الرفع. اضغط للمحاولة مرة أخرى.');
+  String get voiceErrorUploadTimeout => _t(
+    'Upload timed out. Tap to retry.',
+    'انتهت مهلة الرفع. اضغط للمحاولة مرة أخرى.',
+  );
+  String get voiceErrorAuthFailed => _t(
+    'Session expired. Please sign in again.',
+    'انتهت الجلسة. سجّل الدخول مرة أخرى.',
+  );
+  String get voiceErrorStorageUnavailable =>
+      _t('Storage is temporarily unavailable.', 'التخزين غير متاح مؤقتاً.');
+  String get voiceErrorPersistenceFailed => _t(
+    'Could not save message. Tap to retry.',
+    'تعذّر حفظ الرسالة. اضغط للمحاولة مرة أخرى.',
+  );
+  String get voiceErrorSocketTimeout => _t(
+    'Delivery timed out. Tap to retry.',
+    'انتهت مهلة الإرسال. اضغط للمحاولة مرة أخرى.',
+  );
+  String get voiceErrorNetworkFailed => _t(
+    'No connection. Check your network and retry.',
+    'لا يوجد اتصال. تحقق من الشبكة وحاول مجدداً.',
+  );
+  String get voiceErrorChatClosed => _t('Chat is closed', 'المحادثة مغلقة');
+  String get voiceErrorForbidden =>
+      _t('You cannot send messages here.', 'لا يمكنك إرسال رسائل هنا.');
+  String replyingTo(String name) => _t('Replying to $name', 'رد على $name');
+  String get replyPreviewVoice => _t('Voice message', 'رسالة صوتية');
+  String get replyPreviewPhoto => _t('Photo', 'صورة');
+  String get replyPreviewVideo => _t('Video', 'فيديو');
+  String get replyOriginalDeleted =>
+      _t('Original message deleted', 'تم حذف الرسالة الأصلية');
+  String get replyOriginalUnavailable =>
+      _t('Original message is unavailable', 'الرسالة الأصلية غير متاحة');
+  String get cancelReply => _t('Cancel reply', 'إلغاء الرد');
+  String get messageStatusSent => _t('Sent', 'تم الإرسال');
+  String get messageStatusDelivered => _t('Delivered', 'تم التسليم');
+  String get messageStatusRead => _t('Read', 'مقروءة');
+  String get messageInfoTitle => _t('Message info', 'تفاصيل الرسالة');
+  String get messageReadBy => _t('Read by', 'تمت القراءة بواسطة');
+  String get messageDeliveredTo => _t('Delivered to', 'تم التسليم إلى');
+  String get messagePendingFor => _t('Pending', 'قيد الانتظار');
+  String get messageReceiptsEmpty =>
+      _t('No recipient receipts yet', 'لا توجد إيصالات استلام بعد');
   String chatRecordingSingle(String name) =>
       _t('$name is recording audio…', '$name بيسجّل رسالة صوتية…');
   String chatRecordingDouble(String first, String second) => _t(

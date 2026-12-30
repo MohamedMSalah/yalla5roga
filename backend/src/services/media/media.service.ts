@@ -239,6 +239,21 @@ export class MediaService {
       ttlSeconds: this.config.uploadUrlTtlSeconds,
     });
 
+    if (isAllowedChatAudio) {
+      logger.info(
+        {
+          event: "voice_upload_intent",
+          mediaId: asset.id,
+          outingId: entityId,
+          mimeType: input.mimeType,
+          fileSize: input.fileSize,
+          provider: this.config.provider,
+          refreshed: Boolean(input.mediaId),
+        },
+        "Voice note upload intent created",
+      );
+    }
+
     return { asset, upload_url: presigned.url, upload_expires_at: presigned.expiresAt };
   }
 
@@ -287,17 +302,59 @@ export class MediaService {
     if (!asset.mime_type || asset.file_size === null || !Number.isSafeInteger(asset.file_size)) {
       throw new ConflictError("Upload metadata is incomplete; request a new upload URL");
     }
-    const stat = await staging.stat(asset.object_key);
-    if (!stat || stat.size !== asset.file_size || baseMimeType(stat.contentType) !== baseMimeType(asset.mime_type)) {
-      await this.rejectUpload(asset, staging);
-      throw new ConflictError("Uploaded object was not found in storage or did not match the upload intent");
-    }
     const isAudio = asset.purpose === "chat" && isChatAudioMimeType(asset.mime_type);
+    const stat = await staging.stat(asset.object_key);
+    if (!stat) {
+      await this.rejectUpload(asset, staging);
+      if (isAudio) {
+        logger.warn(
+          {
+            event: "voice_upload_rejected",
+            mediaId: asset.id,
+            mimeType: asset.mime_type,
+            expectedSize: asset.file_size,
+            reason: "object_missing",
+          },
+          "Voice note upload object missing from storage",
+        );
+      }
+      throw new ConflictError("UPLOAD_OBJECT_MISSING: Uploaded object was not found in storage");
+    }
+    if (stat.size !== asset.file_size || baseMimeType(stat.contentType) !== baseMimeType(asset.mime_type)) {
+      await this.rejectUpload(asset, staging);
+      if (isAudio) {
+        logger.warn(
+          {
+            event: "voice_upload_rejected",
+            mediaId: asset.id,
+            expectedMimeType: baseMimeType(asset.mime_type),
+            actualMimeType: baseMimeType(stat.contentType),
+            expectedSize: asset.file_size,
+            actualSize: stat.size,
+            reason: "metadata_mismatch",
+          },
+          "Voice note upload metadata mismatch",
+        );
+      }
+      throw new ConflictError("UPLOAD_METADATA_MISMATCH: Uploaded object did not match the upload intent");
+    }
     const maxBytes = isAudio ? this.config.maxAudioUploadBytes : this.config.maxUploadBytes;
     const bytes = await staging.read(asset.object_key, Math.min(asset.file_size, maxBytes));
     if (!bytes || bytes.length !== asset.file_size) {
       await this.rejectUpload(asset, staging);
-      throw new ValidationError("Uploaded media size does not match the upload intent");
+      if (isAudio) {
+        logger.warn(
+          {
+            event: "voice_upload_rejected",
+            mediaId: asset.id,
+            expectedSize: asset.file_size,
+            actualSize: bytes?.length ?? 0,
+            reason: "size_mismatch",
+          },
+          "Voice note upload size mismatch",
+        );
+      }
+      throw new ValidationError("AUDIO_FILE_INVALID: Uploaded media size does not match the upload intent");
     }
     let optimized: { bytes: Buffer; mimeType: string };
     try {
@@ -305,7 +362,21 @@ export class MediaService {
         ? validateAudio(bytes, asset.mime_type, this.config.maxAudioUploadBytes)
         : await optimizeImage(bytes, asset.mime_type, this.config.maxUploadBytes);
     } catch (error) {
-      if (error instanceof ValidationError) await this.rejectUpload(asset, staging);
+      if (error instanceof ValidationError) {
+        await this.rejectUpload(asset, staging);
+        if (isAudio) {
+          logger.warn(
+            {
+              event: "voice_upload_rejected",
+              mediaId: asset.id,
+              mimeType: asset.mime_type,
+              fileSize: bytes.length,
+              reason: "invalid_audio_bytes",
+            },
+            "Voice note audio validation failed",
+          );
+        }
+      }
       throw error;
     }
     // Confirmation verifies bytes; catalog publication requires a separate rights and identity decision.
@@ -333,6 +404,18 @@ export class MediaService {
       throw error;
     }
     await this.removeStaging(staging, asset.object_key);
+    if (isAudio) {
+      logger.info(
+        {
+          event: "voice_upload_confirmed",
+          mediaId: result.id,
+          mimeType: result.mime_type,
+          fileSize: result.file_size,
+          provider: this.config.provider,
+        },
+        "Voice note upload verified and promoted",
+      );
+    }
     return result;
   }
 
@@ -417,6 +500,18 @@ export class MediaService {
       key: asset.object_key,
       ttlSeconds: this.config.signedGetUrlTtlSeconds,
     });
+    if (asset.purpose === "chat" && asset.mime_type && isChatAudioMimeType(asset.mime_type)) {
+      logger.info(
+        {
+          event: "voice_delivery_url",
+          mediaId: asset.id,
+          mimeType: asset.mime_type,
+          provider: this.config.provider,
+          expiresInSeconds: this.config.signedGetUrlTtlSeconds,
+        },
+        "Voice note delivery URL issued",
+      );
+    }
     return {
       media_id: asset.id,
       object_key: asset.object_key,

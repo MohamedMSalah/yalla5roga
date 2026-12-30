@@ -22,8 +22,12 @@ class OutingChatMessageList extends StatefulWidget {
     this.onEdit,
     this.onDelete,
     this.onRetry,
+    this.onReply,
+    this.onTapReplyTarget,
+    this.onTapStatus,
     this.highlightedMessageId,
     this.onVisibleMessage,
+    this.onVisibleMessages,
     this.voicePlayer,
     this.voiceUploadProgressFor,
   });
@@ -33,9 +37,15 @@ class OutingChatMessageList extends StatefulWidget {
   final String? currentUserName;
   final VoidCallback? onLoadOlder;
   final bool loadingOlder;
-  final ValueChanged<ChatMessage>? onEdit, onDelete, onRetry;
+  final ValueChanged<ChatMessage>? onEdit,
+      onDelete,
+      onRetry,
+      onReply,
+      onTapStatus;
+  final ValueChanged<String>? onTapReplyTarget;
   final String? highlightedMessageId;
   final bool Function(ChatMessage)? onVisibleMessage;
+  final void Function(List<ChatMessage>)? onVisibleMessages;
   final ChatVoicePlayer? voicePlayer;
   final MediaUploadProgress? Function(String? clientMessageId)?
   voiceUploadProgressFor;
@@ -60,12 +70,17 @@ class _OutingChatMessageListState extends State<OutingChatMessageList> {
   }
 
   void _scheduleVisibilityCheck() {
-    if (_checkQueued || widget.onVisibleMessage == null) return;
+    if (_checkQueued ||
+        (widget.onVisibleMessage == null && widget.onVisibleMessages == null)) {
+      return;
+    }
     _checkQueued = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkQueued = false;
       if (!mounted || _seeking) return;
       _laidOut.removeWhere((_, context) => !context.mounted);
+      final visibleIncoming = <ChatMessage>[];
+      ChatMessage? newestVisible;
       for (final message in widget.messages.reversed) {
         if (message.sentAt == null ||
             message.id.startsWith('local_') ||
@@ -73,19 +88,24 @@ class _OutingChatMessageListState extends State<OutingChatMessageList> {
             message.senderId == widget.currentUserId) {
           continue;
         }
+        if (intersectsViewport(_laidOut[message.id])) {
+          newestVisible ??= message;
+          visibleIncoming.add(message);
+        }
+      }
+      if (visibleIncoming.isNotEmpty) {
+        widget.onVisibleMessages?.call(visibleIncoming);
+      }
+      if (newestVisible != null && widget.onVisibleMessage != null) {
         final previous = _lastReported;
-        if (previous != null) {
-          final order = message.sentAt!.compareTo(previous.sentAt!);
-          if (order < 0 ||
-              order == 0 && message.id.compareTo(previous.id) <= 0) {
-            break;
-          }
+        final isNewer =
+            previous == null ||
+            newestVisible.sentAt!.compareTo(previous.sentAt!) > 0 ||
+            (newestVisible.sentAt!.compareTo(previous.sentAt!) == 0 &&
+                newestVisible.id.compareTo(previous.id) > 0);
+        if (isNewer && widget.onVisibleMessage?.call(newestVisible) == true) {
+          _lastReported = newestVisible;
         }
-        if (!intersectsViewport(_laidOut[message.id])) continue;
-        if (widget.onVisibleMessage?.call(message) == true) {
-          _lastReported = message;
-        }
-        break;
       }
     });
   }
@@ -138,6 +158,9 @@ class _OutingChatMessageListState extends State<OutingChatMessageList> {
   @override
   void didUpdateWidget(covariant OutingChatMessageList oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.highlightedMessageId != oldWidget.highlightedMessageId) {
+      _focusedId = null;
+    }
     final last = widget.messages.lastOrNull;
     if (last != null && last.id != oldWidget.messages.lastOrNull?.id) {
       _insertedId = last.id;
@@ -215,10 +238,18 @@ class _OutingChatMessageListState extends State<OutingChatMessageList> {
           name: mine ? '$name (${context.l10n.you})' : name,
           mine: mine,
           grouped: grouped,
+          currentUserId: widget.currentUserId,
           members: widget.members,
           voicePlayer: widget.voicePlayer,
           voiceUploadProgress: message.isVoice
               ? widget.voiceUploadProgressFor?.call(message.clientMessageId)
+              : null,
+          onReply: !message.isDeleted && widget.onReply != null
+              ? () => widget.onReply!(message)
+              : null,
+          onTapReplyTarget: widget.onTapReplyTarget,
+          onTapStatus: mutable && widget.onTapStatus != null
+              ? () => widget.onTapStatus!(message)
               : null,
           onEdit: mutable && !message.isVoice && widget.onEdit != null
               ? () => widget.onEdit!(message)
