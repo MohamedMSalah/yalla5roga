@@ -15,8 +15,12 @@ import { buildMediaReference } from "../../services/media/media.service.js";
 import { assertCanChat, assertChatParticipant } from "../../services/chat/chat-access.js";
 import { deletedAccountPlaceholder } from "../../services/users/account-deletion-access.js";
 import type {
+  ChatDeliveryStatus,
   ChatMessage,
+  ChatMessageReceiptDetail,
+  ChatMessageStatusUpdate,
   ChatMessageType,
+  ChatReplyPreview,
   ChatHistoryPage,
   ChatRead,
   StoredChatRead,
@@ -24,10 +28,27 @@ import type {
   UpsertChatReadInput,
 } from "../../types/chat/chat.types.js";
 
+const senderUserSelect = {
+  name: true,
+  status: true,
+  media_assets_ref: { select: entityImageSelect },
+} satisfies Prisma.usersSelect;
+
 const senderProfile = {
-  outing_participants_ref: { select: { users_via_user_id: { select: {
-    name: true, status: true, media_assets_ref: { select: entityImageSelect },
-  } } } },
+  outing_participants_ref: { select: { users_via_user_id: { select: senderUserSelect } } },
+  reply_to_message: {
+    select: {
+      id: true,
+      sender_id: true,
+      message_type: true,
+      text: true,
+      audio_duration_ms: true,
+      deleted_at: true,
+      outing_participants_ref: {
+        select: { users_via_user_id: { select: { name: true, status: true } } },
+      },
+    },
+  },
 } satisfies Prisma.chat_messagesInclude;
 
 function normalizeWaveform(raw: Prisma.JsonValue | null | undefined): number[] | null {
@@ -41,9 +62,40 @@ function normalizeWaveform(raw: Prisma.JsonValue | null | undefined): number[] |
   return out;
 }
 
+function deriveDeliveryStatus(
+  totalRecipients: number,
+  deliveredCount: number,
+  readCount: number,
+): ChatDeliveryStatus {
+  if (totalRecipients > 0 && readCount >= totalRecipients) return "read";
+  if (totalRecipients > 0 && deliveredCount >= totalRecipients) return "delivered";
+  return "sent";
+}
+
+function projectReplyPreview(
+  reply: Prisma.chat_messagesGetPayload<{ include: typeof senderProfile }>["reply_to_message"],
+): ChatReplyPreview | null {
+  if (!reply) return null;
+  const user = reply.outing_participants_ref.users_via_user_id;
+  const isDeletedAccount = user.status === "deletion_pending" || user.status === "deleted";
+  const isDeleted = Boolean(reply.deleted_at) || isDeletedAccount;
+  const replyType: ChatMessageType = reply.message_type === "voice" ? "voice" : "text";
+  return {
+    id: reply.id,
+    sender_id: isDeletedAccount ? deletedAccountPlaceholder : reply.sender_id,
+    sender: isDeletedAccount ? "Deleted account" : user.name,
+    message_type: replyType,
+    text: isDeleted ? "" : (reply.text ?? ""),
+    audio_duration_ms: isDeleted ? null : reply.audio_duration_ms,
+    is_deleted: isDeleted,
+  };
+}
+
 function withSender(row: Prisma.chat_messagesGetPayload<{ include: typeof senderProfile }>): ChatMessage {
   const {
     outing_participants_ref,
+    reply_to_message,
+    reply_to_message_id,
     text,
     message_type,
     audio_media_id,
@@ -56,6 +108,7 @@ function withSender(row: Prisma.chat_messagesGetPayload<{ include: typeof sender
   } = row;
   const normalizedType: ChatMessageType = message_type === "voice" ? "voice" : "text";
   const user = outing_participants_ref.users_via_user_id;
+  const replyTo = projectReplyPreview(reply_to_message);
   if (user.status === "deletion_pending" || user.status === "deleted") {
     return {
       ...message,
@@ -65,6 +118,12 @@ function withSender(row: Prisma.chat_messagesGetPayload<{ include: typeof sender
       audio_url: null,
       audio_duration_ms: null,
       audio_waveform: null,
+      reply_to_message_id: reply_to_message_id ?? null,
+      reply_to: replyTo,
+      delivery_status: "sent",
+      total_recipients: 0,
+      delivered_count: 0,
+      read_count: 0,
       sender: "Deleted account",
       avatar: null,
     };
@@ -77,6 +136,12 @@ function withSender(row: Prisma.chat_messagesGetPayload<{ include: typeof sender
     audio_url: deleted || !audio_media_id ? null : buildMediaReference(audio_media_id),
     audio_duration_ms: deleted ? null : audio_duration_ms,
     audio_waveform: deleted ? null : normalizeWaveform(audio_waveform),
+    reply_to_message_id: reply_to_message_id ?? null,
+    reply_to: deleted ? null : replyTo,
+    delivery_status: "sent",
+    total_recipients: 0,
+    delivered_count: 0,
+    read_count: 0,
     sender: user.name,
     avatar: entityImageUrl(user.media_assets_ref),
   };
@@ -89,13 +154,81 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
+type ReceiptStatsRow = {
+  message_id: string;
+  total_recipients: number;
+  delivered_count: number;
+  read_count: number;
+};
+
+async function queryReceiptStats(
+  db: Prisma.TransactionClient,
+  outingId: string,
+  messageIds: readonly string[],
+): Promise<Map<string, ChatMessageStatusUpdate>> {
+  const uniqueIds = [...new Set(messageIds)];
+  if (uniqueIds.length === 0) return new Map();
+  const rows = await db.$queryRaw<ReceiptStatsRow[]>`
+    SELECT r.message_id,
+           COUNT(*)::int AS total_recipients,
+           COUNT(r.delivered_at)::int AS delivered_count,
+           COUNT(r.read_at)::int AS read_count
+    FROM chat_message_receipts r
+    JOIN users u ON u.id = r.recipient_id AND u.status = 'active'
+    WHERE r.outing_id = ${outingId}::uuid
+      AND r.message_id = ANY(${uniqueIds}::uuid[])
+      AND v2_can_participate(r.outing_id, r.recipient_id)
+    GROUP BY r.message_id
+  `;
+  const map = new Map<string, ChatMessageStatusUpdate>();
+  for (const row of rows) {
+    map.set(row.message_id, {
+      message_id: row.message_id,
+      delivery_status: deriveDeliveryStatus(
+        row.total_recipients,
+        row.delivered_count,
+        row.read_count,
+      ),
+      total_recipients: row.total_recipients,
+      delivered_count: row.delivered_count,
+      read_count: row.read_count,
+    });
+  }
+  return map;
+}
+
+async function hydrateReceiptStats(
+  outingId: string,
+  messages: ChatMessage[],
+): Promise<ChatMessage[]> {
+  if (messages.length === 0) return messages;
+  const stats = await queryReceiptStats(
+    prisma,
+    outingId,
+    messages.map((m) => m.id),
+  );
+  return messages.map((m) => {
+    const s = stats.get(m.id);
+    if (!s) return m;
+    return {
+      ...m,
+      delivery_status: s.delivery_status,
+      total_recipients: s.total_recipients,
+      delivered_count: s.delivered_count,
+      read_count: s.read_count,
+    };
+  });
+}
+
 export class ChatDatasource {
   async findMessageById(id: string): Promise<ChatMessage | null> {
     const message = await prisma.chat_messages.findUnique({
       where: { id },
       include: senderProfile,
     });
-    return message ? withSender(message) : null;
+    if (!message) return null;
+    const [hydrated] = await hydrateReceiptStats(message.outing_id, [withSender(message)]);
+    return hydrated ?? null;
   }
 
   async findMessageByClientId(
@@ -109,26 +242,28 @@ export class ChatDatasource {
       },
       include: senderProfile,
     });
-    return message ? withSender(message) : null;
+    if (!message) return null;
+    const [hydrated] = await hydrateReceiptStats(outingId, [withSender(message)]);
+    return hydrated ?? null;
   }
 
-  findMessagesByOutingId(outingId: string, page?: ChatHistoryPage,
+  async findMessagesByOutingId(outingId: string, page?: ChatHistoryPage,
   ): Promise<ChatMessage[]> {
-    return prisma.chat_messages.findMany({
+    const rows = await prisma.chat_messages.findMany({
       where: { outing_id: outingId },
       include: senderProfile,
-      orderBy: [{ sent_at: page ? "desc" : "asc" }, { id: page ? "desc" : "asc" },
-        ],
+      orderBy: [{ sent_at: page ? "desc" : "asc" }, { id: page ? "desc" : "asc" }],
       ...(page && { take: page.limit }),
-      ...(page?.before && { cursor: { outing_id_id: { id: page.before, outing_id: outingId } }, skip: 1,
-        }),
-    }).then((rows) => (page ? rows.reverse() : rows).map(withSender));
+      ...(page?.before && { cursor: { outing_id_id: { id: page.before, outing_id: outingId } }, skip: 1 }),
+    });
+    const ordered = (page ? rows.reverse() : rows).map(withSender);
+    return hydrateReceiptStats(outingId, ordered);
   }
 
   /**
-   * Inserts the message. When the client sent a client_message_id and the
-   * same (outing, sender, client_message_id) already exists, the retry hits
-   * uq_chat_messages_client_msg and the stored row is returned instead.
+   * Inserts the message and seeds per-recipient delivery/read receipts inside
+   * the same transaction. When client_message_id hits uniqueness on retry,
+   * returns the previously stored message with current receipt stats.
    */
   async createMessage(data: CreateChatMessageInput): Promise<ChatMessage> {
     try {
@@ -139,6 +274,17 @@ export class ChatDatasource {
         });
         await assertCanChat(data.outing_id, data.sender_id, tx);
         const audience = await chatParticipantIds(outing, tx);
+        if (data.reply_to_message_id) {
+          const target = await tx.chat_messages.findUnique({
+            where: {
+              outing_id_id: { outing_id: data.outing_id, id: data.reply_to_message_id },
+            },
+            select: { id: true },
+          });
+          if (!target) {
+            throw new NotFoundError("Reply target message");
+          }
+        }
         const isVoice = data.message_type === "voice";
         if (isVoice) {
           if (!data.audio_media_id) {
@@ -174,7 +320,7 @@ export class ChatDatasource {
             }
           }
         }
-        const message = withSender(await tx.chat_messages.create({
+        const created = withSender(await tx.chat_messages.create({
           data: {
             outing_id: data.outing_id,
             sender_id: data.sender_id,
@@ -183,12 +329,29 @@ export class ChatDatasource {
             audio_media_id: isVoice ? data.audio_media_id ?? null : null,
             audio_duration_ms: isVoice ? data.audio_duration_ms ?? null : null,
             audio_waveform: isVoice && data.audio_waveform ? data.audio_waveform : undefined,
+            reply_to_message_id: data.reply_to_message_id ?? null,
             client_message_id: data.client_message_id ?? randomUUID(),
           },
           include: senderProfile,
-        }),
-        );
+        }));
         const recipients = audience.filter((id) => id !== data.sender_id);
+        if (recipients.length > 0) {
+          await tx.chat_message_receipts.createMany({
+            data: recipients.map((recipient_id) => ({
+              message_id: created.id,
+              outing_id: data.outing_id,
+              recipient_id,
+            })),
+            skipDuplicates: true,
+          });
+        }
+        const message: ChatMessage = {
+          ...created,
+          delivery_status: "sent",
+          total_recipients: recipients.length,
+          delivered_count: 0,
+          read_count: 0,
+        };
         const mentions = new Set(mentionedUserIds(message.text));
         const notificationBody = isVoice && !message.text
           ? "Voice message"
@@ -216,6 +379,9 @@ export class ChatDatasource {
               messageType: message.message_type,
               mention: String(mentioned),
               messageSentAt: message.sent_at.toISOString(),
+              ...(message.reply_to_message_id
+                ? { replyToMessageId: message.reply_to_message_id }
+                : {}),
             },
           });
         }
@@ -230,6 +396,160 @@ export class ChatDatasource {
       if (!existing) throw error;
       return existing;
     }
+  }
+
+  async markMessagesDelivered(
+    outingId: string,
+    recipientId: string,
+    messageIds: string[],
+  ): Promise<ChatMessageStatusUpdate[]> {
+    const uniqueIds = [...new Set(messageIds)];
+    if (uniqueIds.length === 0) return [];
+    return prisma.$transaction(async (tx) => {
+      await assertChatParticipant(outingId, recipientId, tx);
+      const updated = await tx.$queryRaw<{ message_id: string }[]>`
+        UPDATE chat_message_receipts
+        SET delivered_at = COALESCE(delivered_at, statement_timestamp()),
+            updated_at = statement_timestamp()
+        WHERE outing_id = ${outingId}::uuid
+          AND recipient_id = ${recipientId}
+          AND message_id = ANY(${uniqueIds}::uuid[])
+          AND delivered_at IS NULL
+        RETURNING message_id
+      `;
+      if (updated.length === 0) return [];
+      const stats = await queryReceiptStats(
+        tx,
+        outingId,
+        updated.map((r) => r.message_id),
+      );
+      return [...stats.values()];
+    });
+  }
+
+  async markMessagesRead(
+    outingId: string,
+    recipientId: string,
+    messageIds: string[],
+  ): Promise<{ updates: ChatMessageStatusUpdate[]; newestMessageId: string | null }> {
+    const uniqueIds = [...new Set(messageIds)];
+    if (uniqueIds.length === 0) return { updates: [], newestMessageId: null };
+    return prisma.$transaction(async (tx) => {
+      await assertChatParticipant(outingId, recipientId, tx);
+      const updated = await tx.$queryRaw<{ message_id: string }[]>`
+        UPDATE chat_message_receipts
+        SET delivered_at = COALESCE(delivered_at, statement_timestamp()),
+            read_at = COALESCE(read_at, statement_timestamp()),
+            updated_at = statement_timestamp()
+        WHERE outing_id = ${outingId}::uuid
+          AND recipient_id = ${recipientId}
+          AND message_id = ANY(${uniqueIds}::uuid[])
+          AND read_at IS NULL
+        RETURNING message_id
+      `;
+      if (updated.length === 0) return { updates: [], newestMessageId: null };
+      const updatedIds = updated.map((r) => r.message_id);
+      const [newest] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM chat_messages
+        WHERE outing_id = ${outingId}::uuid
+          AND id = ANY(${updatedIds}::uuid[])
+        ORDER BY sent_at DESC, id DESC
+        LIMIT 1
+      `;
+      const stats = await queryReceiptStats(tx, outingId, updatedIds);
+      return {
+        updates: [...stats.values()],
+        newestMessageId: newest?.id ?? null,
+      };
+    });
+  }
+
+  async markReceiptsReadThrough(
+    outingId: string,
+    recipientId: string,
+    throughMessageId?: string,
+  ): Promise<ChatMessageStatusUpdate[]> {
+    return prisma.$transaction(async (tx) => {
+      await assertChatParticipant(outingId, recipientId, tx);
+      let updated: { message_id: string }[];
+      if (throughMessageId) {
+        updated = await tx.$queryRaw<{ message_id: string }[]>`
+          UPDATE chat_message_receipts r
+          SET delivered_at = COALESCE(r.delivered_at, statement_timestamp()),
+              read_at = COALESCE(r.read_at, statement_timestamp()),
+              updated_at = statement_timestamp()
+          FROM chat_messages m, chat_messages boundary
+          WHERE boundary.outing_id = ${outingId}::uuid
+            AND boundary.id = ${throughMessageId}::uuid
+            AND m.outing_id = ${outingId}::uuid
+            AND m.id = r.message_id
+            AND r.outing_id = ${outingId}::uuid
+            AND r.recipient_id = ${recipientId}
+            AND r.read_at IS NULL
+            AND (m.sent_at, m.id) <= (boundary.sent_at, boundary.id)
+          RETURNING r.message_id
+        `;
+      } else {
+        updated = await tx.$queryRaw<{ message_id: string }[]>`
+          UPDATE chat_message_receipts
+          SET delivered_at = COALESCE(delivered_at, statement_timestamp()),
+              read_at = COALESCE(read_at, statement_timestamp()),
+              updated_at = statement_timestamp()
+          WHERE outing_id = ${outingId}::uuid
+            AND recipient_id = ${recipientId}
+            AND read_at IS NULL
+          RETURNING message_id
+        `;
+      }
+      if (updated.length === 0) return [];
+      const stats = await queryReceiptStats(
+        tx,
+        outingId,
+        updated.map((r) => r.message_id),
+      );
+      return [...stats.values()];
+    });
+  }
+
+  async getMessageReceipts(
+    outingId: string,
+    messageId: string,
+  ): Promise<ChatMessageReceiptDetail[]> {
+    const rows = await prisma.$queryRaw<
+      Array<{
+        recipient_id: string;
+        name: string;
+        avatar_bucket: string | null;
+        avatar_key: string | null;
+        avatar_id: string | null;
+        delivered_at: Date | null;
+        read_at: Date | null;
+      }>
+    >`
+      SELECT r.recipient_id,
+             u.name,
+             ma.id AS avatar_id,
+             ma.bucket AS avatar_bucket,
+             ma.object_key AS avatar_key,
+             r.delivered_at,
+             r.read_at
+      FROM chat_message_receipts r
+      JOIN users u ON u.id = r.recipient_id AND u.status = 'active'
+      LEFT JOIN media_assets ma ON ma.id = u.profile_media_id AND ma.status = 'ready'
+      WHERE r.outing_id = ${outingId}::uuid
+        AND r.message_id = ${messageId}::uuid
+        AND v2_can_participate(r.outing_id, r.recipient_id)
+      ORDER BY r.read_at DESC NULLS LAST,
+               r.delivered_at DESC NULLS LAST,
+               u.name ASC
+    `;
+    return rows.map((row) => ({
+      recipient_id: row.recipient_id,
+      name: row.name,
+      avatar: row.avatar_id ? buildMediaReference(row.avatar_id) : null,
+      delivered_at: row.delivered_at,
+      read_at: row.read_at,
+    }));
   }
 
   async upsertRead(data: UpsertChatReadInput): Promise<StoredChatRead> {
@@ -318,11 +638,22 @@ export class ChatDatasource {
               deleted_at: new Date(),
             },
       });
-      const saved = withSender(await tx.chat_messages.findUniqueOrThrow({
-          where: { id },
-          include: senderProfile,
-        }),
-      );
+      const savedRow = await tx.chat_messages.findUniqueOrThrow({
+        where: { id },
+        include: senderProfile,
+      });
+      const stats = await queryReceiptStats(tx, current.outing_id, [id]);
+      const base = withSender(savedRow);
+      const s = stats.get(id);
+      const saved: ChatMessage = s
+        ? {
+            ...base,
+            delivery_status: s.delivery_status,
+            total_recipients: s.total_recipients,
+            delivered_count: s.delivered_count,
+            read_count: s.read_count,
+          }
+        : base;
       if (!changed.count) {
         if (!text && !saved.text && !saved.audio_url) return saved;
         throw new ConflictError(saved.text || saved.audio_url ? "MESSAGE_EDIT_WINDOW_EXPIRED" : "MESSAGE_DELETED");

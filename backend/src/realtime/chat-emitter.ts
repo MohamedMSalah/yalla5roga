@@ -1,12 +1,25 @@
 import { errorCode, logger } from "../monitoring/logger.js";
 import type { Server } from "socket.io";
-import type { ChatMessage, ChatRead } from "../types/chat/chat.types.js";
+import type { ChatMessage, ChatMessageStatusUpdate, ChatRead } from "../types/chat/chat.types.js";
 import { outingChatRoom, userRealtimeRoom } from "./rooms.js";
 
 let io: Server | null = null;
+let resolveCurrentAudience: ((outingId: string) => Promise<string[]>) | null = null;
 
-export function bindChatEmitter(server: Server | null): void {
+export function bindChatEmitter(
+  server: Server | null,
+  options?: { resolveAudience?: (outingId: string) => Promise<string[]> },
+): void {
   io = server;
+  resolveCurrentAudience = server ? (options?.resolveAudience ?? null) : null;
+}
+
+async function currentOutingAudience(outingId: string): Promise<Set<string>> {
+  if (resolveCurrentAudience) {
+    return new Set(await resolveCurrentAudience(outingId));
+  }
+  const { outingRealtimeUsers } = await import("./data-changes.js");
+  return new Set(await outingRealtimeUsers(outingId, false));
 }
 
 export function getChatIo(): Server | null {
@@ -26,6 +39,12 @@ export function serializeChatMessage(message: ChatMessage) {
     audio_url: message.audio_url ?? null,
     audio_duration_ms: message.audio_duration_ms ?? null,
     audio_waveform: message.audio_waveform ?? null,
+    reply_to_message_id: message.reply_to_message_id ?? null,
+    reply_to: message.reply_to ?? null,
+    delivery_status: message.delivery_status ?? "sent",
+    total_recipients: message.total_recipients ?? 0,
+    delivered_count: message.delivered_count ?? 0,
+    read_count: message.read_count ?? 0,
     sent_at:
       message.sent_at instanceof Date
         ? message.sent_at.toISOString()
@@ -46,7 +65,7 @@ export function serializeChatRead(read: ChatRead) {
 }
 
 /**
- * Fan-out after REST persistence. Delivery only â€” never persists.
+ * Fan-out after REST persistence. Delivery only — never persists.
  * Clients dedupe by message `id`.
  */
 export async function emitOutingMessage(
@@ -59,8 +78,7 @@ export async function emitOutingMessage(
   try {
     const sockets = await io.in(outingChatRoom(outingId)).fetchSockets();
     if (!sockets.length) return;
-    const { outingRealtimeUsers } = await import("./data-changes.js");
-    const current = new Set(await outingRealtimeUsers(outingId, false));
+    const current = await currentOutingAudience(outingId);
     for (const socket of sockets) {
       if (!current.has(socket.data.uid)) await socket.leave(outingChatRoom(outingId));
       else if (authorized.has(socket.data.uid)) socket.emit("outing:message", payload);
@@ -75,8 +93,7 @@ export async function emitOutingRead(outingId: string, read: ChatRead): Promise<
   try {
     const sockets = await io.in(outingChatRoom(outingId)).fetchSockets();
     if (sockets.length === 0) return;
-    const { outingRealtimeUsers } = await import("./data-changes.js");
-    const audience = new Set(await outingRealtimeUsers(outingId, false));
+    const audience = await currentOutingAudience(outingId);
     for (const socket of sockets) {
       if (audience.has(socket.data.uid)) socket.emit("outing:read", serializeChatRead(read));
       else await socket.leave(outingChatRoom(outingId));
@@ -86,6 +103,24 @@ export async function emitOutingRead(outingId: string, read: ChatRead): Promise<
   }
 }
 
+export async function emitOutingMessageStatus(
+  outingId: string,
+  updates: readonly ChatMessageStatusUpdate[],
+): Promise<void> {
+  if (!io || updates.length === 0) return;
+  try {
+    const sockets = await io.in(outingChatRoom(outingId)).fetchSockets();
+    if (sockets.length === 0) return;
+    const audience = await currentOutingAudience(outingId);
+    const payload = { outing_id: outingId, updates };
+    for (const socket of sockets) {
+      if (audience.has(socket.data.uid)) socket.emit("outing:message_status", payload);
+      else await socket.leave(outingChatRoom(outingId));
+    }
+  } catch (error) {
+    logger.warn({ errorCode: errorCode(error) }, "Chat status event delivery failed");
+  }
+}
 
 /** Invalidates the roster for currently authorized participants. */
 export function emitOutingArrivalChanged(outingId: string, participantIds: string[]): void {

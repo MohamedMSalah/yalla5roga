@@ -173,6 +173,15 @@ class ApiConstants {
   static String outingChatMessages(String outingId) =>
       '/api/outings/$outingId/messages';
 
+  static String outingChatMessagesDelivered(String outingId) =>
+      '/api/outings/$outingId/messages/delivered';
+
+  static String outingChatMessagesRead(String outingId) =>
+      '/api/outings/$outingId/messages/read';
+
+  static String outingChatMessageReceipts(String outingId, String messageId) =>
+      '/api/outings/$outingId/messages/$messageId/receipts';
+
   static String outingActivityView(String outingId) =>
       '/api/outings/$outingId/activity-view';
 

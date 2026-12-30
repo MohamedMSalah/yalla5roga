@@ -10,7 +10,7 @@ import 'package:yalla_5roga/core/network/api_client.dart';
 import 'package:yalla_5roga/core/network/api_payload.dart';
 
 export 'package:yalla_5roga/core/media/image_optimizer.dart'
-    show MediaUploadException;
+    show MediaUploadException, MediaUploadFailureCode;
 
 /// Backend media purposes. The wire value is the enum name.
 enum MediaPurpose { profile, group, outing, place, chat, review }
@@ -32,9 +32,9 @@ class UploadedMedia {
   final MediaVisibility visibility;
 }
 
-/// Uploads local image files directly to Cloudflare R2 (or the backend mock
-/// storage in local development). The API validates the staged object before
-/// making its stable reference available to the app.
+/// Uploads local image and voice-note files directly to Cloudflare R2 (or the
+/// backend mock storage in local development). The API validates the staged
+/// object before making its stable reference available to the app.
 ///
 /// Flow per file:
 /// 1. `POST /api/media/upload-url` → pending asset + presigned PUT URL.
@@ -48,16 +48,22 @@ class MediaUploadService {
     this.apiBaseUrl,
     this.maxUploadBytes = 10 * 1024 * 1024,
     this.optimizer = const ImageOptimizer(),
-  }) : _storageDio =
-           storageDio ??
-           Dio(
-             BaseOptions(
-               connectTimeout: const Duration(seconds: 10),
-               sendTimeout: const Duration(seconds: 30),
-               receiveTimeout: const Duration(seconds: 15),
-               followRedirects: false,
-             ),
-           );
+  }) : _storageDio = storageDio ?? _createStorageDio() {
+    _storageDio.interceptors.removeImplyContentTypeInterceptor();
+  }
+
+  static Dio _createStorageDio() {
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        sendTimeout: const Duration(seconds: 45),
+        receiveTimeout: const Duration(seconds: 20),
+        followRedirects: false,
+      ),
+    );
+    dio.interceptors.removeImplyContentTypeInterceptor();
+    return dio;
+  }
 
   static const Set<String> supportedMimeTypes = {
     'image/jpeg',
@@ -109,6 +115,7 @@ class MediaUploadService {
     final operation = Object();
     String? assetId = mediaId;
     var confirmed = false;
+    var cleanupOnFailure = true;
     try {
       _setProgress(operation, MediaUploadStage.compressing);
       final optimized = await optimizer.optimize(
@@ -118,7 +125,7 @@ class MediaUploadService {
       final bytes = optimized.bytes;
       final mimeType = optimized.mimeType;
       _setProgress(operation, MediaUploadStage.uploading, 0);
-      final intent = await _requestUpload(
+      final intent = await _requestUploadWithAuthRetry(
         purpose: purpose,
         mimeType: mimeType,
         fileSize: bytes.length,
@@ -139,6 +146,7 @@ class MediaUploadService {
           );
         },
         options: Options(
+          contentType: mimeType,
           headers: {
             Headers.contentTypeHeader: mimeType,
             Headers.contentLengthHeader: bytes.length,
@@ -150,11 +158,18 @@ class MediaUploadService {
       if (uploadResponse.statusCode == null ||
           uploadResponse.statusCode! < 200 ||
           uploadResponse.statusCode! >= 300) {
-        throw const MediaUploadException('Storage rejected the upload');
+        throw MediaUploadException(
+          'Storage rejected the upload',
+          code: MediaUploadFailureCode.uploadFailed,
+          statusCode: uploadResponse.statusCode,
+        );
       }
 
       _setProgress(operation, MediaUploadStage.verifying);
-      final confirmedAsset = await _confirmUpload(assetId);
+      final confirmedAsset = await _confirmUploadWithAuthRetry(
+        assetId,
+        onTransientFailure: () => cleanupOnFailure = false,
+      );
       confirmed = true;
       final visibility =
           MediaVisibility.parse(confirmedAsset['visibility']) ??
@@ -167,34 +182,40 @@ class MediaUploadService {
     } on MediaUploadException {
       rethrow;
     } on DioException catch (error) {
-      throw MediaUploadException(_dioMessage(error));
+      throw _dioException(error);
     } catch (_) {
       throw const MediaUploadException('Image upload could not be completed');
     } finally {
       _operations.remove(operation);
       _progress.value = _operations.values.lastOrNull;
-      // Orphan cleanup: a failed upload must not leave a pending row behind.
-      if (!confirmed && assetId != null) {
+      // Orphan cleanup: a failed upload must not leave a pending row behind,
+      // unless verification failed transiently after bytes reached storage.
+      if (!confirmed && cleanupOnFailure && assetId != null) {
         await _bestEffortDelete(assetId);
       }
     }
   }
 
   /// Uploads a recorded voice note [path] for an outing chat and returns its
-  /// stable `media://<id>` reference.
+  /// stable `media://<id>` reference. Never deletes the caller's local file.
   Future<UploadedMedia> uploadLocalAudio({
     required String path,
     required String outingId,
     String mimeType = 'audio/mp4',
+    String? traceId,
     void Function(MediaUploadProgress progress)? onProgress,
     CancelToken? cancelToken,
   }) async {
     if (!supportedAudioMimeTypes.contains(mimeType)) {
-      throw const MediaUploadException('Unsupported audio format');
+      throw const MediaUploadException(
+        'Unsupported audio format',
+        code: MediaUploadFailureCode.audioFileInvalid,
+      );
     }
     final operation = Object();
     String? assetId;
     var confirmed = false;
+    var cleanupOnFailure = true;
     void report(MediaUploadStage stage, [double? fraction]) {
       _setProgress(operation, stage, fraction);
       onProgress?.call((stage: stage, fraction: fraction));
@@ -203,27 +224,33 @@ class MediaUploadService {
     try {
       final file = File(path);
       if (!await file.exists()) {
-        throw const MediaUploadException('Voice recording file is missing');
+        throw const MediaUploadException(
+          'Voice recording file is missing',
+          code: MediaUploadFailureCode.audioFileInvalid,
+        );
       }
       final fileSize = await file.length();
       if (fileSize <= 16 || fileSize > maxAudioUploadBytes) {
         throw const MediaUploadException(
           'Voice message is empty or exceeds the 5 MB limit',
+          code: MediaUploadFailureCode.audioFileInvalid,
         );
       }
       final bytes = await _readAudioBytes(path);
       if (bytes.length <= 16 || bytes.length > maxAudioUploadBytes) {
         throw const MediaUploadException(
           'Voice message is empty or exceeds the 5 MB limit',
+          code: MediaUploadFailureCode.audioFileInvalid,
         );
       }
-      if (!_hasValidAudioHeader(bytes, mimeType)) {
+      if (!hasValidAudioHeader(bytes, mimeType)) {
         throw const MediaUploadException(
           'Voice recording appears corrupted or does not match its format',
+          code: MediaUploadFailureCode.audioFileInvalid,
         );
       }
       report(MediaUploadStage.uploading, 0);
-      final intent = await _requestUpload(
+      final intent = await _requestUploadWithAuthRetry(
         purpose: MediaPurpose.chat,
         mimeType: mimeType,
         fileSize: bytes.length,
@@ -231,6 +258,13 @@ class MediaUploadService {
       );
       assetId = intent.mediaId;
       final uploadUrl = _reachableStorageUrl(intent.uploadUrl);
+      if (kDebugMode || kProfileMode) {
+        debugPrint(
+          '[VoiceNote] stage=upload_put traceId=${traceId ?? '-'} '
+          'outingId=$outingId mediaId=$assetId fileBytes=${bytes.length} '
+          'mimeType=$mimeType',
+        );
+      }
       final uploadResponse = await _storageDio.put<void>(
         uploadUrl,
         data: bytes,
@@ -239,6 +273,7 @@ class MediaUploadService {
           report(MediaUploadStage.uploading, total > 0 ? sent / total : null);
         },
         options: Options(
+          contentType: mimeType,
           headers: {
             Headers.contentTypeHeader: mimeType,
             Headers.contentLengthHeader: bytes.length,
@@ -250,10 +285,17 @@ class MediaUploadService {
       if (uploadResponse.statusCode == null ||
           uploadResponse.statusCode! < 200 ||
           uploadResponse.statusCode! >= 300) {
-        throw const MediaUploadException('Storage rejected the voice upload');
+        throw MediaUploadException(
+          'Storage rejected the voice upload',
+          code: MediaUploadFailureCode.uploadFailed,
+          statusCode: uploadResponse.statusCode,
+        );
       }
       report(MediaUploadStage.verifying);
-      final confirmedAsset = await _confirmUpload(assetId);
+      final confirmedAsset = await _confirmUploadWithAuthRetry(
+        assetId,
+        onTransientFailure: () => cleanupOnFailure = false,
+      );
       confirmed = true;
       final visibility =
           MediaVisibility.parse(confirmedAsset['visibility']) ??
@@ -266,19 +308,22 @@ class MediaUploadService {
     } on MediaUploadException {
       rethrow;
     } on DioException catch (error) {
-      throw MediaUploadException(_dioMessage(error, isAudio: true));
+      throw _dioException(error, isAudio: true);
     } catch (_) {
-      throw const MediaUploadException('Voice upload could not be completed');
+      throw const MediaUploadException(
+        'Voice upload could not be completed',
+        code: MediaUploadFailureCode.uploadFailed,
+      );
     } finally {
       _operations.remove(operation);
       _progress.value = _operations.values.lastOrNull;
-      if (!confirmed && assetId != null) {
+      if (!confirmed && cleanupOnFailure && assetId != null) {
         await _bestEffortDelete(assetId);
       }
     }
   }
 
-  static bool _hasValidAudioHeader(Uint8List bytes, String mimeType) {
+  static bool hasValidAudioHeader(Uint8List bytes, String mimeType) {
     switch (mimeType) {
       case 'audio/mp4':
       case 'audio/m4a':
@@ -328,6 +373,35 @@ class MediaUploadService {
     await _bestEffortDelete(assetId);
   }
 
+  Future<_UploadIntent> _requestUploadWithAuthRetry({
+    required MediaPurpose purpose,
+    required String mimeType,
+    required int fileSize,
+    String? entityId,
+    String? mediaId,
+  }) async {
+    try {
+      return await _requestUpload(
+        purpose: purpose,
+        mimeType: mimeType,
+        fileSize: fileSize,
+        entityId: entityId,
+        mediaId: mediaId,
+      );
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 401) rethrow;
+      // AuthInterceptor already refreshed the Firebase token on the 401.
+      // Safe to retry intent creation once with the refreshed session.
+      return _requestUpload(
+        purpose: purpose,
+        mimeType: mimeType,
+        fileSize: fileSize,
+        entityId: entityId,
+        mediaId: mediaId,
+      );
+    }
+  }
+
   Future<_UploadIntent> _requestUpload({
     required MediaPurpose purpose,
     required String mimeType,
@@ -349,9 +423,32 @@ class MediaUploadService {
     final id = '${data['media_id'] ?? ''}';
     final url = '${data['upload_url'] ?? ''}';
     if (id.isEmpty || url.isEmpty) {
-      throw const MediaUploadException('Upload intent was incomplete');
+      throw const MediaUploadException(
+        'Upload intent was incomplete',
+        code: MediaUploadFailureCode.uploadFailed,
+      );
     }
     return _UploadIntent(mediaId: id, uploadUrl: url);
+  }
+
+  Future<Map<String, dynamic>> _confirmUploadWithAuthRetry(
+    String mediaId, {
+    required VoidCallback onTransientFailure,
+  }) async {
+    try {
+      return await _confirmUpload(mediaId);
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 401) {
+        try {
+          return await _confirmUpload(mediaId);
+        } on DioException catch (retryError) {
+          if (_isTransientFailure(retryError)) onTransientFailure();
+          rethrow;
+        }
+      }
+      if (_isTransientFailure(error)) onTransientFailure();
+      rethrow;
+    }
   }
 
   Future<Map<String, dynamic>> _confirmUpload(String mediaId) async {
@@ -359,6 +456,19 @@ class MediaUploadService {
       ApiConstants.mediaConfirm(mediaId),
     );
     return apiPayload(response.data);
+  }
+
+  bool _isTransientFailure(DioException error) {
+    final status = error.response?.statusCode;
+    return error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.connectionError ||
+        status == 408 ||
+        status == 429 ||
+        status == 502 ||
+        status == 503 ||
+        status == 504;
   }
 
   Future<void> _bestEffortDelete(String mediaId) async {
@@ -409,32 +519,79 @@ class MediaUploadService {
     }
   }
 
-  static String _dioMessage(DioException error, {bool isAudio = false}) {
+  static MediaUploadException _dioException(
+    DioException error, {
+    bool isAudio = false,
+  }) {
     final kind = isAudio ? 'voice note' : 'image';
+    if (error.type == DioExceptionType.cancel) {
+      return MediaUploadException(
+        isAudio ? 'Voice upload was cancelled.' : 'Upload was cancelled.',
+        code: MediaUploadFailureCode.cancelled,
+      );
+    }
     if (error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.sendTimeout ||
         error.type == DioExceptionType.receiveTimeout) {
-      return isAudio
-          ? 'Voice upload timed out. Check your connection and try again.'
-          : 'Upload timed out. Check your connection and try again.';
+      return MediaUploadException(
+        isAudio
+            ? 'Voice upload timed out. Check your connection and try again.'
+            : 'Upload timed out. Check your connection and try again.',
+        code: MediaUploadFailureCode.uploadTimeout,
+      );
     }
     final status = error.response?.statusCode;
-    if (status == 401 || status == 403) {
-      return 'You do not have permission to upload this $kind';
+    if (status == 401) {
+      return MediaUploadException(
+        'Authentication failed. Please sign in again and retry.',
+        code: MediaUploadFailureCode.authFailed,
+        statusCode: 401,
+      );
+    }
+    if (status == 403) {
+      return MediaUploadException(
+        'You do not have permission to upload this $kind',
+        code: MediaUploadFailureCode.forbidden,
+        statusCode: 403,
+      );
     }
     if (status == 413) {
-      return isAudio
-          ? 'Voice note exceeds the 5 MB upload limit'
-          : 'Selected image is too large';
+      return MediaUploadException(
+        isAudio
+            ? 'Voice note exceeds the 5 MB upload limit'
+            : 'Selected image is too large',
+        code: MediaUploadFailureCode.audioFileInvalid,
+        statusCode: 413,
+      );
+    }
+    if (status == 503) {
+      return MediaUploadException(
+        'Storage is temporarily unavailable. Please try again shortly.',
+        code: MediaUploadFailureCode.storageUnavailable,
+        statusCode: 503,
+      );
     }
     if (status != null) {
-      return isAudio
-          ? 'Voice upload failed ($status)'
-          : 'Upload failed ($status)';
+      return MediaUploadException(
+        isAudio ? 'Voice upload failed ($status)' : 'Upload failed ($status)',
+        code: MediaUploadFailureCode.uploadFailed,
+        statusCode: status,
+      );
     }
-    return isAudio
-        ? 'Voice upload failed. Check your connection and try again.'
-        : 'Upload failed. Check your connection and try again.';
+    if (error.type == DioExceptionType.connectionError) {
+      return MediaUploadException(
+        isAudio
+            ? 'Network unavailable while uploading voice note.'
+            : 'Network unavailable while uploading.',
+        code: MediaUploadFailureCode.networkFailed,
+      );
+    }
+    return MediaUploadException(
+      isAudio
+          ? 'Voice upload failed. Check your connection and try again.'
+          : 'Upload failed. Check your connection and try again.',
+      code: MediaUploadFailureCode.uploadFailed,
+    );
   }
 }
 

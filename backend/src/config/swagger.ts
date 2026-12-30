@@ -1002,6 +1002,7 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             audioMediaId: { ...uuid, description: "Confirmed chat audio media asset ID (required when messageType is voice)." },
             audioDurationMs: { type: "integer", minimum: 500, maximum: 300000, description: "Recorded voice note duration in milliseconds (required when messageType is voice)." },
             audioWaveform: { type: "array", maxItems: 64, items: { type: "integer", minimum: 0, maximum: 100 }, description: "Normalized waveform bars (0..100) for rendering." },
+            replyToMessageId: { ...uuid, nullable: true, description: "Optional message ID in the same outing being replied to." },
             clientMessageId: {
               ...uuid,
               description:
@@ -1009,6 +1010,50 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             },
           },
         },
+        ChatReplyPreview: {
+          type: "object",
+          required: ["id", "sender_id", "sender", "message_type", "text", "is_deleted"],
+          properties: {
+            id: uuid,
+            sender_id: firebaseUid,
+            sender: { type: "string" },
+            message_type: { type: "string", enum: ["text", "voice"] },
+            text: { type: "string", maxLength: 2000 },
+            audio_duration_ms: { type: "integer", nullable: true },
+            is_deleted: { type: "boolean" },
+          },
+        },
+        ChatReceiptAckRequest: {
+          type: "object",
+          required: ["messageIds"],
+          properties: {
+            messageIds: { type: "array", minItems: 1, maxItems: 100, items: uuid },
+          },
+        },
+        ChatMessageStatusUpdate: {
+          type: "object",
+          required: ["message_id", "delivery_status", "total_recipients", "delivered_count", "read_count"],
+          properties: {
+            message_id: uuid,
+            delivery_status: { type: "string", enum: ["sent", "delivered", "read"] },
+            total_recipients: { type: "integer", minimum: 0 },
+            delivered_count: { type: "integer", minimum: 0 },
+            read_count: { type: "integer", minimum: 0 },
+          },
+        },
+        ChatMessageReceiptDetail: {
+          type: "object",
+          required: ["recipient_id", "name"],
+          properties: {
+            recipient_id: firebaseUid,
+            name: { type: "string" },
+            avatar: { type: "string", nullable: true },
+            delivered_at: { ...dateTime, nullable: true },
+            read_at: { ...dateTime, nullable: true },
+          },
+        },
+        ChatMessageStatusListResponse: listResponse("ChatMessageStatusUpdate"),
+        ChatMessageReceiptListResponse: listResponse("ChatMessageReceiptDetail"),
         ChatMessage: {
           type: "object",
           required: [
@@ -1029,6 +1074,12 @@ const swaggerOptions: swaggerJsdoc.OAS3Options = {
             audio_url: { type: "string", nullable: true, description: "Stable media://<id> reference for confirmed voice notes." },
             audio_duration_ms: { type: "integer", nullable: true },
             audio_waveform: { type: "array", nullable: true, items: { type: "integer", minimum: 0, maximum: 100 } },
+            reply_to_message_id: { ...uuid, nullable: true },
+            reply_to: { ...ref("ChatReplyPreview"), nullable: true },
+            delivery_status: { type: "string", enum: ["sent", "delivered", "read"] },
+            total_recipients: { type: "integer", minimum: 0 },
+            delivered_count: { type: "integer", minimum: 0 },
+            read_count: { type: "integer", minimum: 0 },
             client_message_id: { ...uuid, nullable: true },
             sent_at: dateTime,
           },

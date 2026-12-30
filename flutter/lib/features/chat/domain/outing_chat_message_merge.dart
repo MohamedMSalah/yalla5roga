@@ -4,6 +4,8 @@ bool isLocalPendingMessageId(String id) => id.startsWith('local_');
 
 /// Upserts [message] into [items] by server id and drops matching optimistic
 /// `local_*` rows so REST + socket delivery cannot double-render.
+/// Prevents delivery status regressions (`sent < delivered < read`) and
+/// preserves reply metadata and local audio paths across partial updates.
 List<ChatMessage> upsertOutingChatMessage(
   List<ChatMessage> items,
   ChatMessage message,
@@ -23,25 +25,61 @@ List<ChatMessage> upsertOutingChatMessage(
     return items;
   }
 
+  ChatMessage? existingMatch;
   String? preservedLocalPath = message.localAudioPath;
-  if (isServer && !message.isDeleted && preservedLocalPath == null) {
-    for (final item in items) {
-      final matches =
-          item.id == message.id ||
-          (isLocalPendingMessageId(item.id) && _sameOptimistic(item, message));
-      if (matches &&
-          item.localAudioPath != null &&
-          item.localAudioPath!.isNotEmpty) {
-        preservedLocalPath = item.localAudioPath;
-        break;
-      }
+  for (final item in items) {
+    final matches =
+        item.id == message.id ||
+        (isServer &&
+            isLocalPendingMessageId(item.id) &&
+            _sameOptimistic(item, message));
+    if (!matches) continue;
+    if (item.id == message.id) existingMatch = item;
+    if (isServer &&
+        !message.isDeleted &&
+        preservedLocalPath == null &&
+        item.localAudioPath != null &&
+        item.localAudioPath!.isNotEmpty) {
+      preservedLocalPath = item.localAudioPath;
     }
   }
 
-  final mergedMessage =
-      preservedLocalPath != null && preservedLocalPath != message.localAudioPath
-      ? message.copyWith(localAudioPath: preservedLocalPath)
-      : message;
+  var mergedMessage = message;
+  if (preservedLocalPath != null &&
+      preservedLocalPath != mergedMessage.localAudioPath) {
+    mergedMessage = mergedMessage.copyWith(localAudioPath: preservedLocalPath);
+  }
+  if (isServer &&
+      existingMatch != null &&
+      !isLocalPendingMessageId(existingMatch.id)) {
+    final higherStatus =
+        existingMatch.deliveryStatus.rank > mergedMessage.deliveryStatus.rank
+        ? existingMatch.deliveryStatus
+        : mergedMessage.deliveryStatus;
+    final total = mergedMessage.totalRecipients > existingMatch.totalRecipients
+        ? mergedMessage.totalRecipients
+        : existingMatch.totalRecipients;
+    final delivered =
+        mergedMessage.deliveredCount > existingMatch.deliveredCount
+        ? mergedMessage.deliveredCount
+        : existingMatch.deliveredCount;
+    final read = mergedMessage.readCount > existingMatch.readCount
+        ? mergedMessage.readCount
+        : existingMatch.readCount;
+    final replyToId =
+        mergedMessage.replyToMessageId ?? existingMatch.replyToMessageId;
+    final replyTo = mergedMessage.isDeleted
+        ? null
+        : (mergedMessage.replyTo ?? existingMatch.replyTo);
+    mergedMessage = mergedMessage.copyWith(
+      deliveryStatus: higherStatus,
+      totalRecipients: total,
+      deliveredCount: delivered,
+      readCount: read,
+      replyToMessageId: replyToId,
+      replyTo: replyTo,
+    );
+  }
 
   final without = <ChatMessage>[
     for (final item in items)

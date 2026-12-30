@@ -9,7 +9,9 @@ import { logger } from "./logger.js";
 import { collect, increment, observe } from "./metrics.js";
 
 const known = new Set(["data:reconcile", "data:changed", "catalog:changed", "outing:join", "outing:leave",
-  "outing:message", "outing:read", "outing:typing", "group:join", "group:leave", "outing:arrival_changed",
+  "outing:message", "outing:read", "outing:typing", "outing:recording", "outing:send_voice",
+  "outing:message_delivered", "outing:message_read", "outing:message_status",
+  "group:join", "group:leave", "outing:arrival_changed",
   "outing:voting_round_updated", "outing:voting_closed", "outing:location_confirmed",
   "meetup:join", "meetup:leave", "smart_meetup:session_updated", "smart_meetup:session_expired",
   "smart_meetup:readiness_changed", "smart_meetup:preferences_changed", "smart_meetup:results_invalidated",

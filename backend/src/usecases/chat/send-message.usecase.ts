@@ -2,6 +2,7 @@ import type { IChatRepository } from "../../repositories/chat/i-chat.repository.
 import { ChatRepository } from "../../repositories/chat/chat.repository.js";
 import { assertCanChat } from "../../services/chat/chat-access.js";
 import { emitOutingMessage } from "../../realtime/chat-emitter.js";
+import { logger } from "../../monitoring/logger.js";
 import { prisma } from "../../config/database.js";
 import { canonicalizeMentions } from "../../services/chat/chat-mentions.js";
 import {
@@ -12,11 +13,9 @@ import type {
   ChatMessage,
   CreateChatMessageInput,
 } from "../../types/chat/chat.types.js";
-import { ConflictError, NotFoundError, ValidationError,
-} from "../../utils/errors.js";
+import { ConflictError, NotFoundError, ValidationError } from "../../utils/errors.js";
 
-import { emitDataChange, emitGroupActivity, outingRealtimeUsers,
-} from "../../realtime/data-changes.js";
+import { emitDataChange, emitGroupActivity, outingRealtimeUsers } from "../../realtime/data-changes.js";
 
 export class SendMessageUseCase {
   constructor(
@@ -61,12 +60,10 @@ export class SendMessageUseCase {
       if (!committed) throw error;
     }
 
-    const outing = await prisma.outings.findUnique({ where: { id: input.outing_id },
-    });
+    const outing = await prisma.outings.findUnique({ where: { id: input.outing_id } });
     if (!outing) throw new NotFoundError("Outing");
     const existing = committed ?? (input.client_message_id
-      ? await this.chat.findMessageByClientId(input.outing_id, input.sender_id, input.client_message_id,
-          )
+      ? await this.chat.findMessageByClientId(input.outing_id, input.sender_id, input.client_message_id)
       : null);
     // Reuse the committed tokens on retries, including after member/name changes.
     const text = existing
@@ -77,15 +74,32 @@ export class SendMessageUseCase {
     if (!existing) await this.guard(input.outing_id, input.sender_id);
     const message = existing ??
       (await this.chat.createMessage({
-      outing_id: input.outing_id,
-      sender_id: input.sender_id,
-      message_type: isVoice ? "voice" : "text",
-      text,
-      audio_media_id: isVoice ? input.audio_media_id ?? null : null,
-      audio_duration_ms: isVoice ? input.audio_duration_ms ?? null : null,
-      audio_waveform: isVoice ? input.audio_waveform ?? null : null,
-      client_message_id: input.client_message_id ?? null,
-    }));
+        outing_id: input.outing_id,
+        sender_id: input.sender_id,
+        message_type: isVoice ? "voice" : "text",
+        text,
+        audio_media_id: isVoice ? input.audio_media_id ?? null : null,
+        audio_duration_ms: isVoice ? input.audio_duration_ms ?? null : null,
+        audio_waveform: isVoice ? input.audio_waveform ?? null : null,
+        reply_to_message_id: input.reply_to_message_id ?? null,
+        client_message_id: input.client_message_id ?? null,
+      }));
+
+    if (isVoice) {
+      logger.info(
+        {
+          event: "voice_message_persisted",
+          outingId: input.outing_id,
+          messageId: message.id,
+          clientMessageId: input.client_message_id ?? message.client_message_id,
+          mediaId: input.audio_media_id,
+          durationMs: input.audio_duration_ms,
+          replyToMessageId: message.reply_to_message_id,
+          reusedExisting: Boolean(existing),
+        },
+        "Voice note message persisted",
+      );
+    }
 
     // Real-time delivery after durable write (idempotent retries reuse same id).
     const audience = await outingRealtimeUsers(input.outing_id, false);

@@ -25,6 +25,8 @@ abstract class OutingChatRepository {
     required String senderId,
     required String senderName,
     String? avatar,
+    String? replyToMessageId,
+    ChatReplyReference? replyTo,
   });
 
   Future<Either<Failure, ChatMessage>> sendVoiceMessage({
@@ -36,9 +38,26 @@ abstract class OutingChatRepository {
     required String senderName,
     required String clientMessageId,
     String? avatar,
+    String? replyToMessageId,
+    ChatReplyReference? replyTo,
   }) async => const Left(CacheFailure('Voice messages are not configured'));
 
   Future<Either<Failure, OutingChatReadResult>> markRead(String outingId);
+
+  Future<Either<Failure, List<ChatMessageStatusUpdate>>> markMessagesDelivered(
+    String outingId,
+    List<String> messageIds,
+  ) async => const Right([]);
+
+  Future<Either<Failure, List<ChatMessageStatusUpdate>>> markMessagesRead(
+    String outingId,
+    List<String> messageIds,
+  ) async => const Right([]);
+
+  Future<Either<Failure, List<ChatMessageReceiptDetail>>> getMessageReceipts(
+    String outingId,
+    String messageId,
+  ) async => const Right([]);
 
   Future<Either<Failure, ChatMessage>> mutateMessage(
     String outingId,
@@ -54,6 +73,10 @@ abstract class OutingChatRepository {
   Future<void> updateQueuedVoiceMessage(ChatMessage message) async {}
 
   Future<void> removeQueuedVoiceMessage(String clientMessageId) async {}
+
+  void markVoiceSendActive(String clientMessageId) {}
+
+  void markVoiceSendInactive(String clientMessageId) {}
 
   Future<void> clearCache();
 }

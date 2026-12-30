@@ -21,6 +21,7 @@ abstract class OutingChatDataSource {
     required String senderId,
     required String senderName,
     required String clientMessageId,
+    String? replyToMessageId,
   });
   Future<ChatMessage> sendVoiceMessage({
     required String outingId,
@@ -30,8 +31,21 @@ abstract class OutingChatDataSource {
     required String senderId,
     required String senderName,
     required String clientMessageId,
+    String? replyToMessageId,
   });
   Future<OutingChatReadResult> markRead(String outingId);
+  Future<List<ChatMessageStatusUpdate>> markMessagesDelivered(
+    String outingId,
+    List<String> messageIds,
+  );
+  Future<List<ChatMessageStatusUpdate>> markMessagesRead(
+    String outingId,
+    List<String> messageIds,
+  );
+  Future<List<ChatMessageReceiptDetail>> getMessageReceipts(
+    String outingId,
+    String messageId,
+  );
 }
 
 class OutingChatRemoteDataSourceImpl implements OutingChatDataSource {
@@ -75,11 +89,17 @@ class OutingChatRemoteDataSourceImpl implements OutingChatDataSource {
     required String senderId,
     required String senderName,
     required String clientMessageId,
+    String? replyToMessageId,
   }) async {
     try {
       final response = await _client.post<Map<String, dynamic>>(
         ApiConstants.outingChatMessages(outingId),
-        data: {'text': text, 'clientMessageId': clientMessageId},
+        data: {
+          'text': text,
+          'clientMessageId': clientMessageId,
+          if (replyToMessageId != null && replyToMessageId.isNotEmpty)
+            'replyToMessageId': replyToMessageId,
+        },
         options: Options(extra: {expectedUserIdKey: senderId}),
       );
       final payload = apiPayload(response.data);
@@ -113,6 +133,7 @@ class OutingChatRemoteDataSourceImpl implements OutingChatDataSource {
     required String senderId,
     required String senderName,
     required String clientMessageId,
+    String? replyToMessageId,
   }) async {
     try {
       final response = await _client.post<Map<String, dynamic>>(
@@ -123,6 +144,8 @@ class OutingChatRemoteDataSourceImpl implements OutingChatDataSource {
           'audioDurationMs': audioDurationMs,
           'audioWaveform': audioWaveform,
           'clientMessageId': clientMessageId,
+          if (replyToMessageId != null && replyToMessageId.isNotEmpty)
+            'replyToMessageId': replyToMessageId,
         },
         options: Options(extra: {expectedUserIdKey: senderId}),
       );
@@ -166,6 +189,69 @@ class OutingChatRemoteDataSourceImpl implements OutingChatDataSource {
       );
       final payload = apiPayload(response.data);
       return OutingChatReadResultModel.fromJson(payload, outingId: outingId);
+    } on DioException catch (error) {
+      throw _unwrap(error);
+    }
+  }
+
+  @override
+  Future<List<ChatMessageStatusUpdate>> markMessagesDelivered(
+    String outingId,
+    List<String> messageIds,
+  ) => _postReceiptAck(
+    ApiConstants.outingChatMessagesDelivered(outingId),
+    messageIds,
+  );
+
+  @override
+  Future<List<ChatMessageStatusUpdate>> markMessagesRead(
+    String outingId,
+    List<String> messageIds,
+  ) => _postReceiptAck(
+    ApiConstants.outingChatMessagesRead(outingId),
+    messageIds,
+  );
+
+  Future<List<ChatMessageStatusUpdate>> _postReceiptAck(
+    String path,
+    List<String> messageIds,
+  ) async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        path,
+        data: {'messageIds': messageIds},
+      );
+      final raw = response.data?['data'];
+      if (raw is! List) return const [];
+      final updates = <ChatMessageStatusUpdate>[];
+      for (final item in raw) {
+        if (item is Map) {
+          final parsed = ChatMessageStatusUpdate.tryFromJson(item);
+          if (parsed != null) updates.add(parsed);
+        }
+      }
+      return updates;
+    } on DioException catch (error) {
+      throw _unwrap(error);
+    }
+  }
+
+  @override
+  Future<List<ChatMessageReceiptDetail>> getMessageReceipts(
+    String outingId,
+    String messageId,
+  ) async {
+    try {
+      final response = await _client.get<Map<String, dynamic>>(
+        ApiConstants.outingChatMessageReceipts(outingId, messageId),
+        useSnapshots: false,
+      );
+      final raw = response.data?['data'];
+      if (raw is! List) return const [];
+      return [
+        for (final item in raw)
+          if (item is Map) ChatMessageReceiptDetail.fromJson(item),
+      ];
     } on DioException catch (error) {
       throw _unwrap(error);
     }

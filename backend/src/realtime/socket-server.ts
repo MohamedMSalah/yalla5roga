@@ -30,16 +30,20 @@ export function eventBudget() {
   let typing = 0;
   let recording = 0;
   let sendVoice = 0;
+  let deliveredAck = 0;
+  let readAck = 0;
   return (event: unknown, now = Date.now()) => {
     if (now >= reset) {
       reset = now + 10_000;
-      packets = joins = reconciles = typing = recording = sendVoice = 0;
+      packets = joins = reconciles = typing = recording = sendVoice = deliveredAck = readAck = 0;
     }
     if (++packets > 120 || typeof event !== "string") return false;
     if (event === "data:reconcile") return ++reconciles <= 15;
     if (event === "outing:typing") return ++typing <= 20;
     if (event === "outing:recording") return ++recording <= 20;
     if (event === "outing:send_voice") return ++sendVoice <= 15;
+    if (event === "outing:message_delivered") return ++deliveredAck <= 40;
+    if (event === "outing:message_read") return ++readAck <= 40;
     if (event.endsWith(":join") || event.endsWith(":subscribe")) return ++joins <= 40;
     return true;
   };

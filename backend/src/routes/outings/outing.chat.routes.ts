@@ -6,6 +6,7 @@ import {
   messageParamsSchema, editMessageBodySchema,
   chatHistoryQuerySchema,
   chatReadBodySchema,
+  receiptAckBodySchema,
   sendMessageBodySchema,
 } from "../../validators/chat/chat.validator.js";
 
@@ -225,6 +226,100 @@ router.patch(
   controller.markAsRead,
 );
 
+/**
+ * @openapi
+ * /api/outings/{outingId}/messages/delivered:
+ *   post:
+ *     tags: [Outing Chat]
+ *     summary: Acknowledge delivered outing messages
+ *     operationId: markOutingMessagesDelivered
+ *     parameters:
+ *       - $ref: "#/components/parameters/ChatOutingId"
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: "#/components/schemas/ChatReceiptAckRequest"
+ *     responses:
+ *       "200":
+ *         description: Updated delivery status summaries for changed messages
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ChatMessageStatusListResponse"
+ *       "400":
+ *         $ref: "#/components/responses/BadRequest"
+ *       "401":
+ *         $ref: "#/components/responses/Unauthorized"
+ *       "403":
+ *         $ref: "#/components/responses/Forbidden"
+ * /api/outings/{outingId}/messages/read:
+ *   post:
+ *     tags: [Outing Chat]
+ *     summary: Acknowledge read outing messages
+ *     operationId: markOutingMessagesRead
+ *     parameters:
+ *       - $ref: "#/components/parameters/ChatOutingId"
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: "#/components/schemas/ChatReceiptAckRequest"
+ *     responses:
+ *       "200":
+ *         description: Updated read status summaries for changed messages
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ChatMessageStatusListResponse"
+ *       "400":
+ *         $ref: "#/components/responses/BadRequest"
+ *       "401":
+ *         $ref: "#/components/responses/Unauthorized"
+ *       "403":
+ *         $ref: "#/components/responses/Forbidden"
+ * /api/outings/{outingId}/messages/{messageId}/receipts:
+ *   get:
+ *     tags: [Outing Chat]
+ *     summary: List per-recipient delivery and read receipts for a message
+ *     operationId: getOutingMessageReceipts
+ *     parameters:
+ *       - $ref: "#/components/parameters/ChatOutingId"
+ *       - in: path
+ *         name: messageId
+ *         required: true
+ *         schema: { type: string, format: uuid }
+ *     responses:
+ *       "200":
+ *         description: Per-recipient delivery and read timestamps
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/ChatMessageReceiptListResponse"
+ *       "401":
+ *         $ref: "#/components/responses/Unauthorized"
+ *       "403":
+ *         $ref: "#/components/responses/Forbidden"
+ *       "404":
+ *         $ref: "#/components/responses/NotFound"
+ */
+router.post(
+  "/:outingId/messages/delivered",
+  validate({ params: outingIdParamsSchema, body: receiptAckBodySchema }),
+  controller.markDelivered,
+);
+router.post(
+  "/:outingId/messages/read",
+  validate({ params: outingIdParamsSchema, body: receiptAckBodySchema }),
+  controller.markMessagesRead,
+);
+router.get(
+  "/:outingId/messages/:messageId/receipts",
+  validate({ params: messageParamsSchema }),
+  controller.getMessageReceipts,
+);
 router.patch("/:outingId/messages/:messageId", validate({ params: messageParamsSchema, body: editMessageBodySchema }), controller.mutate);
 router.delete("/:outingId/messages/:messageId", validate({ params: messageParamsSchema }), controller.mutate);
 

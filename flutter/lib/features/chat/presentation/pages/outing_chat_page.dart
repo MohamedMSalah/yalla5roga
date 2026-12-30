@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
+import 'package:yalla_5roga/core/theme/app_colors.dart';
+import 'package:yalla_5roga/core/theme/app_tokens.dart';
 import 'package:yalla_5roga/core/utils/extensions.dart';
 import 'package:yalla_5roga/core/utils/member_display_name.dart';
+import 'package:yalla_5roga/core/widgets/app_bottom_sheet.dart';
 import 'package:yalla_5roga/core/widgets/app_page_background.dart';
 import 'package:yalla_5roga/core/widgets/app_snackbar.dart';
+import 'package:yalla_5roga/core/widgets/user_avatar.dart';
 import 'package:yalla_5roga/features/auth/presentation/providers/auth_provider.dart';
 import 'package:yalla_5roga/features/chat/data/services/chat_voice_player.dart';
 import 'package:yalla_5roga/features/chat/data/services/chat_voice_recorder.dart';
@@ -61,6 +65,9 @@ class _OutingChatPageState extends State<OutingChatPage>
   var _ignoreMentionUpdates = false;
   Timer? _closeTimer;
   ChatMessage? _editing;
+  ChatMessage? _replyingTo;
+  String? _highlightedMessageId;
+  Timer? _highlightTimer;
   Timer? _editExpiryTimer;
   DateTime? _scheduledClose;
   OutingChatProvider? _chat;
@@ -102,20 +109,20 @@ class _OutingChatPageState extends State<OutingChatPage>
     }
   }
 
+  bool _isEligibleForReadAck() =>
+      mounted &&
+      _subscribed &&
+      _targetResolved &&
+      _readingAs != null &&
+      _readingAs == context.read<AuthProvider>().user?.id &&
+      ModalRoute.isCurrentOf(context) != false &&
+      _routeAnimation?.status != AnimationStatus.forward &&
+      _outings?.isUnavailable(_outingId) != true &&
+      (WidgetsBinding.instance.lifecycleState == null ||
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed);
+
   bool _recordVisibleMessage(ChatMessage message) {
-    if (!mounted ||
-        !_subscribed ||
-        !_targetResolved ||
-        _readingAs == null ||
-        _readingAs != context.read<AuthProvider>().user?.id ||
-        ModalRoute.isCurrentOf(context) == false ||
-        _routeAnimation?.status == AnimationStatus.forward ||
-        _outings?.isUnavailable(_outingId) == true ||
-        (WidgetsBinding.instance.lifecycleState != null &&
-            WidgetsBinding.instance.lifecycleState !=
-                AppLifecycleState.resumed)) {
-      return false;
-    }
+    if (!_isEligibleForReadAck()) return false;
     unawaited(
       context.read<GroupsProvider>().recordActivityView(
         GroupActivityView(
@@ -128,6 +135,174 @@ class _OutingChatPageState extends State<OutingChatPage>
       ),
     );
     return true;
+  }
+
+  void _recordVisibleMessages(List<ChatMessage> messages) {
+    if (!_isEligibleForReadAck()) return;
+    _chat?.queueReadAck(_outingId, messages.map((m) => m.id));
+  }
+
+  void _startReply(ChatMessage message) {
+    if (message.isDeleted) return;
+    final outing = _liveOuting(_outings ?? context.read<OutingsProvider>());
+    if (outing.isChatClosed) return;
+    if (_editing != null) _cancelEdit();
+    setState(() => _replyingTo = message);
+    _focusNode.requestFocus();
+  }
+
+  void _cancelReply() {
+    if (_replyingTo == null) return;
+    setState(() => _replyingTo = null);
+  }
+
+  Future<void> _jumpToReplyTarget(String targetId) async {
+    final chat = _chat ?? context.read<OutingChatProvider>();
+    final exists = chat
+        .messagesFor(_outingId)
+        .any((m) => m.id == targetId && !m.isDeleted);
+    if (!exists) {
+      final loaded = await chat.focusMessage(_outingId, targetId);
+      if (!mounted) return;
+      if (!loaded) {
+        AppSnackBar.showError(context.l10n.replyOriginalUnavailable);
+        return;
+      }
+    }
+    _highlightTimer?.cancel();
+    setState(() => _highlightedMessageId = targetId);
+    _highlightTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted && _highlightedMessageId == targetId) {
+        setState(() => _highlightedMessageId = null);
+      }
+    });
+  }
+
+  Future<void> _showMessageReceipts(ChatMessage message) async {
+    final chat = _chat ?? context.read<OutingChatProvider>();
+    final result = await chat.getMessageReceipts(_outingId, message.id);
+    if (!mounted) return;
+    final l10n = context.l10n;
+    await AppBottomSheet.show<void>(
+      context: context,
+      builder: (sheet) => result.fold(
+        (failure) => Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Text(failure.message, style: sheet.texts.bodyMedium),
+        ),
+        (details) {
+          final readBy = details.where((d) => d.readAt != null).toList();
+          final deliveredTo = details
+              .where((d) => d.readAt == null && d.deliveredAt != null)
+              .toList();
+          final pending = details
+              .where((d) => d.deliveredAt == null && d.readAt == null)
+              .toList();
+
+          Widget section(
+            String title,
+            IconData icon,
+            Color iconColor,
+            List<ChatMessageReceiptDetail> items,
+            DateTime? Function(ChatMessageReceiptDetail) timeOf,
+          ) {
+            if (items.isEmpty) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(
+                    top: AppSpacing.sm,
+                    bottom: AppSpacing.xs,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(icon, size: 16, color: iconColor),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        '$title (${items.length})',
+                        style: sheet.texts.labelLarge?.copyWith(
+                          color: sheet.palette.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                for (final item in items)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: UserAvatar(
+                      url: item.avatar ?? '',
+                      size: 32,
+                      enabled: false,
+                    ),
+                    title: Text(item.name, style: sheet.texts.bodyMedium),
+                    trailing: timeOf(item) == null
+                        ? null
+                        : Text(
+                            l10n.formatTime(timeOf(item)!.toLocal()),
+                            style: sheet.texts.labelSmall?.copyWith(
+                              color: sheet.palette.textSecondary,
+                            ),
+                          ),
+                  ),
+              ],
+            );
+          }
+
+          return ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 420),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(l10n.messageInfoTitle, style: sheet.texts.titleMedium),
+                  const SizedBox(height: AppSpacing.xs),
+                  if (details.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.md,
+                      ),
+                      child: Text(
+                        l10n.messageReceiptsEmpty,
+                        style: sheet.texts.bodyMedium?.copyWith(
+                          color: sheet.palette.textSecondary,
+                        ),
+                      ),
+                    )
+                  else ...[
+                    section(
+                      l10n.messageReadBy,
+                      Icons.done_all,
+                      AppColors.skyTeal,
+                      readBy,
+                      (d) => d.readAt,
+                    ),
+                    section(
+                      l10n.messageDeliveredTo,
+                      Icons.check,
+                      AppColors.emeraldMint,
+                      deliveredTo,
+                      (d) => d.deliveredAt,
+                    ),
+                    section(
+                      l10n.messagePendingFor,
+                      Icons.schedule,
+                      sheet.palette.textMuted,
+                      pending,
+                      (_) => null,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -166,6 +341,9 @@ class _OutingChatPageState extends State<OutingChatPage>
     _closeTimer?.cancel();
     _scheduledClose = null;
     _editing = null;
+    _replyingTo = null;
+    _highlightedMessageId = null;
+    _highlightTimer?.cancel();
     if (_voice.isRecording) unawaited(_cancelRecording());
     unawaited(_player.stop());
     _selectedMentions.clear();
@@ -246,6 +424,7 @@ class _OutingChatPageState extends State<OutingChatPage>
   void initState() {
     super.initState();
     _targetResolved = widget.messageId == null;
+    _highlightedMessageId = widget.messageId;
     WidgetsBinding.instance.addObserver(this);
     _outings = context.read<OutingsProvider>()..openOuting(_outingId);
     _controller.addListener(_onTextChanged);
@@ -258,6 +437,7 @@ class _OutingChatPageState extends State<OutingChatPage>
     _outings?.closeOuting(_outingId);
     _closeTimer?.cancel();
     _editExpiryTimer?.cancel();
+    _highlightTimer?.cancel();
     _voice
       ..removeListener(_onVoiceChanged)
       ..dispose();
@@ -353,6 +533,8 @@ class _OutingChatPageState extends State<OutingChatPage>
     }
     final user = context.read<AuthProvider>().user;
     if (user == null) return;
+    final replyTo = _replyingTo;
+    if (replyTo != null) setState(() => _replyingTo = null);
     final chat = _chat ?? context.read<OutingChatProvider>();
     final sent = await chat.sendVoiceMessage(
       outingId: _outingId,
@@ -362,6 +544,7 @@ class _OutingChatPageState extends State<OutingChatPage>
       senderId: user.id,
       senderName: user.name,
       avatar: user.imageUrl,
+      replyTo: replyTo,
     );
     if (!sent && mounted && chat.errorMessage == null) {
       AppSnackBar.showError(context.l10n.voiceUploadUnavailable);
@@ -504,6 +687,7 @@ class _OutingChatPageState extends State<OutingChatPage>
     final user = context.read<AuthProvider>().user;
     if (user == null) return;
     final editing = _editing;
+    final replyTo = editing == null ? _replyingTo : null;
     if (editing != null && !editing.canEditAt(DateTime.now())) {
       _cancelEdit();
       AppSnackBar.showError(context.l10n.messageEditExpired);
@@ -521,10 +705,14 @@ class _OutingChatPageState extends State<OutingChatPage>
             senderId: user.id,
             senderName: user.name,
             avatar: user.imageUrl,
+            replyTo: replyTo,
           );
     if (!sent || !mounted || _controller.value != draft) return;
     _editExpiryTimer?.cancel();
-    setState(() => _editing = null);
+    setState(() {
+      _editing = null;
+      _replyingTo = null;
+    });
     _ignoreMentionUpdates = true;
     _controller.clear();
     _previousValue = TextEditingValue.empty;
@@ -723,9 +911,14 @@ class _OutingChatPageState extends State<OutingChatPage>
                   closed: closed,
                   currentUserId: currentUserId,
                   currentUserName: currentUser?.name,
-                  highlightedMessageId: widget.messageId,
+                  highlightedMessageId:
+                      _highlightedMessageId ?? widget.messageId,
                   onVisibleMessage: _recordVisibleMessage,
+                  onVisibleMessages: _recordVisibleMessages,
                   onEdit: _edit,
+                  onReply: closed ? null : _startReply,
+                  onTapReplyTarget: _jumpToReplyTarget,
+                  onTapStatus: _showMessageReceipts,
                   showMentions: showMentions,
                   mentionSessionId: _mentionSessionId,
                   mentionCandidates: mentionCandidates,
@@ -753,6 +946,18 @@ class _OutingChatPageState extends State<OutingChatPage>
                   mentionMenuOpen: showMentions,
                   onMention: closed ? null : _toggleMentionMenu,
                   onCancelEdit: _editing == null ? null : _cancelEdit,
+                  replyingTo: _replyingTo,
+                  replySenderName: _replyingTo == null
+                      ? null
+                      : (_replyingTo!.senderId == currentUserId
+                            ? l10n.you
+                            : (membersById[_replyingTo!.senderId] != null
+                                  ? MemberDisplayName.resolve(
+                                      membersById[_replyingTo!.senderId]!,
+                                    )
+                                  : _replyingTo!.sender)),
+                  onCancelReply: _cancelReply,
+                  members: members,
                   chatClosedLabel: l10n.chatClosed,
                   chatClosedHint: l10n.chatCompletionHint,
                   onSend: _send,

@@ -22,7 +22,11 @@ class OutingChatTimeline extends StatelessWidget {
     required this.currentUserName,
     required this.highlightedMessageId,
     required this.onVisibleMessage,
+    this.onVisibleMessages,
     required this.onEdit,
+    this.onReply,
+    this.onTapReplyTarget,
+    this.onTapStatus,
     this.voicePlayer,
   });
 
@@ -35,7 +39,10 @@ class OutingChatTimeline extends StatelessWidget {
   final String? currentUserName;
   final String? highlightedMessageId;
   final bool Function(ChatMessage) onVisibleMessage;
+  final void Function(List<ChatMessage>)? onVisibleMessages;
   final ValueChanged<ChatMessage> onEdit;
+  final ValueChanged<ChatMessage>? onReply, onTapStatus;
+  final ValueChanged<String>? onTapReplyTarget;
   final ChatVoicePlayer? voicePlayer;
 
   @override
@@ -59,8 +66,12 @@ class OutingChatTimeline extends StatelessWidget {
               key: ValueKey((outingId, currentUserId)),
               highlightedMessageId: highlightedMessageId,
               onVisibleMessage: onVisibleMessage,
+              onVisibleMessages: onVisibleMessages,
               messages: messages,
               members: members,
+              onReply: closed ? null : onReply,
+              onTapReplyTarget: onTapReplyTarget,
+              onTapStatus: onTapStatus,
               onEdit: closed ? null : onEdit,
               onDelete: closed
                   ? null

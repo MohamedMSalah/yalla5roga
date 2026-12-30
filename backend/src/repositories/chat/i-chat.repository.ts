@@ -1,5 +1,7 @@
 import type {
   ChatMessage,
+  ChatMessageReceiptDetail,
+  ChatMessageStatusUpdate,
   ChatHistoryPage,
   StoredChatRead,
   CreateChatMessageInput,
@@ -13,4 +15,8 @@ export interface IChatRepository {
   createMessage(data: CreateChatMessageInput): Promise<ChatMessage>;
   upsertRead(data: UpsertChatReadInput): Promise<StoredChatRead>;
   deleteMessage(id: string): Promise<ChatMessage>;
+  markMessagesDelivered(outingId: string, recipientId: string, messageIds: string[]): Promise<ChatMessageStatusUpdate[]>;
+  markMessagesRead(outingId: string, recipientId: string, messageIds: string[]): Promise<{ updates: ChatMessageStatusUpdate[]; newestMessageId: string | null }>;
+  markReceiptsReadThrough(outingId: string, recipientId: string, throughMessageId?: string): Promise<ChatMessageStatusUpdate[]>;
+  getMessageReceipts(outingId: string, messageId: string): Promise<ChatMessageReceiptDetail[]>;
 }
